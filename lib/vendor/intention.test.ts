@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  IntentionInputSchema,
+  IntentionChomeInputSchema,
+  intentionPlaceLabel,
   isIntentionSeasonOpen,
-  normalizeIntentionInput,
+  rowToIntentionPlace,
   rowToIntentionResponse,
   type IntentionSeason,
 } from "./intention";
@@ -14,33 +15,38 @@ const season: IntentionSeason = {
   closesOn: "2027-01-31",
 };
 
-describe("IntentionInputSchema", () => {
-  it("区画数は 1〜3、頻度は決められた値だけ受け付ける", () => {
-    const ok = IntentionInputSchema.safeParse({ boothCount: 2, frequency: "monthly", preferredMonths: [] });
-    expect(ok.success).toBe(true);
-    expect(IntentionInputSchema.safeParse({ boothCount: 4, frequency: "monthly", preferredMonths: [] }).success).toBe(false);
-    expect(IntentionInputSchema.safeParse({ boothCount: 1, frequency: "daily", preferredMonths: [] }).success).toBe(false);
+describe("IntentionChomeInputSchema（丁目が必須、場所は任意）", () => {
+  it("丁目だけを受け付ける（場所は null 扱い）", () => {
+    const parsed = IntentionChomeInputSchema.parse({ chome: 3 });
+    expect(parsed.chome).toBe(3);
+    expect(parsed.placeId).toBeUndefined();
   });
 
-  it("月は 1〜12、ひとことは 200 字まで", () => {
-    expect(IntentionInputSchema.safeParse({ boothCount: 1, frequency: "weekly", preferredMonths: [13] }).success).toBe(false);
-    expect(
-      IntentionInputSchema.safeParse({ boothCount: 1, frequency: "weekly", preferredMonths: [], note: "あ".repeat(201) }).success,
-    ).toBe(false);
+  it("丁目と場所（UUID）を受け付ける", () => {
+    expect(IntentionChomeInputSchema.safeParse({ chome: 3, placeId: "11111111-1111-4111-8111-111111111111" }).success).toBe(true);
+  });
+
+  it("丁目が無い・1〜7の外・整数でないものは受け付けない", () => {
+    expect(IntentionChomeInputSchema.safeParse({}).success).toBe(false);
+    expect(IntentionChomeInputSchema.safeParse({ chome: 0 }).success).toBe(false);
+    expect(IntentionChomeInputSchema.safeParse({ chome: 8 }).success).toBe(false);
+    expect(IntentionChomeInputSchema.safeParse({ chome: 2.5 }).success).toBe(false);
+  });
+
+  it("場所の ID が UUID でなければ受け付けない", () => {
+    expect(IntentionChomeInputSchema.safeParse({ chome: 3, placeId: "12" }).success).toBe(false);
+  });
+
+  it("区画数・頻度など、ほかの項目は無視する（丁目と場所だけを保存する）", () => {
+    const parsed = IntentionChomeInputSchema.parse({ chome: 3, boothCount: 3, frequency: "weekly" });
+    expect(parsed).toEqual({ chome: 3 });
   });
 });
 
-describe("normalizeIntentionInput", () => {
-  it("月は重複を除いて昇順に、空のひとことは null にする", () => {
-    const parsed = IntentionInputSchema.parse({
-      boothCount: 1,
-      frequency: "weekly",
-      preferredMonths: [5, 3, 5, 12],
-      note: "  ",
-    });
-    const input = normalizeIntentionInput(parsed);
-    expect(input.preferredMonths).toEqual([3, 5, 12]);
-    expect(input.note).toBeNull();
+describe("intentionPlaceLabel", () => {
+  it("区画番号を表示し、名前があれば添える", () => {
+    expect(intentionPlaceLabel({ id: "a", storeNumber: 12, name: null, chome: 1, lat: null, lng: null })).toBe("12番");
+    expect(intentionPlaceLabel({ id: "b", storeNumber: 3, name: "追手筋側", chome: 1, lat: null, lng: null })).toBe("3番（追手筋側）");
   });
 });
 
@@ -53,25 +59,20 @@ describe("isIntentionSeasonOpen", () => {
   });
 });
 
-describe("rowToIntentionResponse", () => {
-  it("月を昇順に並べ、欠けた月の配列は空にする", () => {
-    const response = rowToIntentionResponse({
-      season_year: 2027,
-      booth_count: 2,
-      frequency: "seasonal",
-      preferred_months: [4, 3],
-      note: null,
-      updated_at: "2026-12-02T00:00:00Z",
-    });
-    expect(response.preferredMonths).toEqual([3, 4]);
-    const empty = rowToIntentionResponse({
-      season_year: 2027,
-      booth_count: 1,
-      frequency: "weekly",
-      preferred_months: null,
-      note: null,
-      updated_at: "2026-12-02T00:00:00Z",
-    });
-    expect(empty.preferredMonths).toEqual([]);
+describe("row mapping", () => {
+  it("回答の行を、丁目と（任意の）場所の形に変換する", () => {
+    expect(
+      rowToIntentionResponse({ season_year: 2027, chome: 3, place_id: null, updated_at: "2026-12-02T00:00:00Z" }),
+    ).toEqual({ seasonYear: 2027, chome: 3, placeId: null, updatedAt: "2026-12-02T00:00:00Z" });
+  });
+
+  it("場所の行を、区画番号・丁目・地図の点の位置の形に変換する", () => {
+    expect(
+      rowToIntentionPlace({ id: "p1", store_number: 7, place_name: null, district: "3", latitude: 33.56, longitude: 133.53 }),
+    ).toEqual({ id: "p1", storeNumber: 7, name: null, chome: 3, lat: 33.56, lng: 133.53 });
+  });
+
+  it("丁目が引けない場所は chome を null にする", () => {
+    expect(rowToIntentionPlace({ id: "p2", store_number: 8, place_name: null, district: null, latitude: null, longitude: null }).chome).toBeNull();
   });
 });

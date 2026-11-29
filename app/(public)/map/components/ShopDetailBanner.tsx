@@ -3,8 +3,8 @@ import { useCategorizedShop } from "@/lib/categories/CategoryContext";
 
 import { memo, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { recordShopView, sourceFromReferrer } from "@/lib/analytics/shopViews";
+import { recordFeatureUsage } from "@/lib/analytics/featureUsage";
 import type { CSSProperties, ReactNode } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -62,8 +62,6 @@ type ShopDetailBannerProps = {
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const OSEKKAI_FALLBACK =
-  "あら、ここのお店、最近行ってないねぇ。今日は何が出ちゅうか、ちょっと見てきてくれん？";
 const BOTTOM_NAV_HEIGHT = 56;
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -168,6 +166,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
       shop.id,
       layout === "inline" ? sourceFromReferrer(document.referrer, window.location.origin) : "map"
     );
+    recordFeatureUsage("shop");
   }, [shop.id, layout]);
 
   // お気に入りは商品名の日本語の原文で保存する（英語表示で訳された名前でも、言語を切り替えてもずれない）
@@ -380,7 +379,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   }, [contentInteractive, isMobileOverlay, lastMainSurfaceRef, surface, syncDrawerSurface]);
 
   // ─── 共有 ──────────────────────────────────────────────────────────────────
-  // 店舗ページ（/shops/001）の URL を送る。OGP があるので LINE では店名と写真のカードになる。
+  // 店舗ページ（/shops/1001 のような店舗 ID の URL）を送る。OGP があるので LINE では店名と写真のカードになる。
   // 共有シートが使える端末はそれを出し、無い端末は LINE の共有画面へ（URL はクリップボードにも入れる）
   const shareCode = formatShopIdToCode(shop.id);
   const handleShare = useCallback(async () => {
@@ -599,7 +598,8 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               ここへ案内
             </motion.button>
           )}
-{shareCode && (          <motion.button
+          {shareCode && (
+          <motion.button
             type="button"
             onClick={handleShare}
             whileTap={{ scale: 0.96 }}
@@ -608,7 +608,8 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           >
             <Share2 className="h-4 w-4" aria-hidden />
             共有
-          </motion.button>)}
+          </motion.button>
+          )}
         </div>
 
         <div className="space-y-6 px-5 pb-8 pt-5">
@@ -626,6 +627,14 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               activePostRef={activePostRef}
               activePostCarouselRef={activePostCarouselRef}
             />
+          )}
+
+          {/* ── お店の紹介（出店者が書いた平文。空なら出さない） ── */}
+          {shop.introduction && (
+            <section>
+              <SectionTitle>お店の紹介</SectionTitle>
+              <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-nicchyo-ink">{shop.introduction}</p>
+            </section>
           )}
 
           {/* ── 商品（写真が主役） ──────────────────────────────────────── */}
@@ -650,31 +659,6 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               onToggleProduct={handleProductTap}
               onOpenPhoto={openPhoto}
             />
-          </section>
-
-          {/* ── お店のこだわり ──────────────────────────────────────────── */}
-          <section>
-            <div className="mb-2.5">
-              <SectionTitle>お店のこだわり</SectionTitle>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="shrink-0">
-                <Image
-                  src="/images/obaasan_transparent.webp"
-                  alt="おせっかいばあちゃん"
-                  width={60}
-                  height={60}
-                  className="h-14 w-14 opacity-80"
-                />
-              </div>
-              <div
-                className="relative w-full rounded-card border px-4 py-3 text-sm leading-relaxed text-nicchyo-ink"
-                style={{ borderColor: theme.border, backgroundColor: theme.bg }}
-              >
-                <span className="absolute -left-2 top-4 h-3.5 w-3.5 rotate-45 border-b border-l" style={{ borderColor: theme.border, backgroundColor: theme.bg }} aria-hidden />
-                <span className="font-semibold">{shop.shopStrength?.trim() || OSEKKAI_FALLBACK}</span>
-              </div>
-            </div>
           </section>
 
           {/* ── AI に相談 ──────────────────────────────────────────────── */}

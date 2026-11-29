@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { ShopPreview } from "@/components/admin/ShopPreview";
 import { formatMarketAddress, parseMarketAddress } from "@/lib/market-schedule/address";
 import { slotLabel } from "../../../map/types/editableShop";
-import type { ChomeJudgement } from "@/lib/map/chomeBoundaries";
-import { CHOMES, getChome, normalizeChomeId, type ChomeId } from "@/lib/map/chomes";
 import { EDITOR_COLORS } from "../editorTheme";
 import type { EditableShop, EditableVendor } from "../types";
 import {
@@ -17,18 +15,6 @@ import {
   noteStyle,
   panelWrap,
 } from "./panelStyles";
-
-/** 自動判定の結果を、パネルに出す一文にする */
-export function describeChomeJudgement(judged: ChomeJudgement | null): string {
-  if (!judged) return "";
-  if (judged.status === "ok") return `自動判定: ${getChome(judged.chomeId)?.name ?? ""}`;
-  if (judged.status === "near_boundary") {
-    const names = judged.candidates.map((id) => `${id}丁目`).join("・");
-    return `境目のすぐ上にあるため、自動では決められません${names ? `（候補: ${names}）` : ""}`;
-  }
-  if (judged.status === "ambiguous") return "丁目の区間が重なっていて、自動では決められません（設定の誤り）";
-  return "自動判定の対象外です（丁目の区間に入っていません）";
-}
 
 /**
  * 区画を選んだときの右パネル。区画は出店者の id だけを持ち、出店者の情報は別に保存する。
@@ -42,7 +28,8 @@ export default function SlotVendorPanel({
   onApplyFieldObservation,
   onAddressChange,
   onChomeChange,
-  autoChome,
+  chomeLabels = [],
+  marketName,
   onDelete,
 }: {
   shop: EditableShop;
@@ -54,12 +41,18 @@ export default function SlotVendorPanel({
   vendor: EditableVendor | null;
   onApplyFieldObservation?: () => void;
   onAddressChange?: (address: { main: number; branch: number | null } | null) => void;
-  /** 丁目を選ぶ（手で設定）／"auto" で自動判定に戻す */
-  onChomeChange: (value: ChomeId | "auto") => void;
-  /** この区画の位置からの自動判定の結果（道の位置が無い区画は null） */
-  autoChome: ChomeJudgement | null;
+  /** 丁目を選ぶ（空欄は未設定） */
+  onChomeChange: (value: string) => void;
+  /** この区画の市の丁目の名前（市の管理画面で登録したもの）。選択肢になる */
+  chomeLabels?: readonly string[];
+  /** この区画の市の名前（丁目の見出しに使う） */
+  marketName?: string;
   onDelete: () => void;
 }) {
+  // 今の丁目が市の登録から外れていても、その値を選択肢に残す（黙って別の丁目に変わらないように）
+  const chomeOptions = shop.chome && !chomeLabels.includes(shop.chome)
+    ? [...chomeLabels, shop.chome]
+    : [...chomeLabels];
   const [previewVendor, setPreviewVendor] = useState<string | null>(null);
   const hasRegisteredVendors = (shop.placeVendors?.length ?? 0) > 0;
   const hasMultipleVendors = (shop.placeVendors?.length ?? 0) > 1;
@@ -103,36 +96,21 @@ export default function SlotVendorPanel({
       </div>}
 
       <label>
-        <span style={label}>日曜市の丁目</span>
+        <span style={label}>{marketName ?? "この市"}の丁目</span>
         <select
-          aria-label="日曜市の丁目"
-          value={shop.chomeLocked ? String(normalizeChomeId(shop.chome) ?? "auto") : "auto"}
-          onChange={(e) => onChomeChange(e.target.value === "auto" ? "auto" : (Number(e.target.value) as ChomeId))}
-          style={{ ...inputStyle, marginBottom: 4 }}
+          aria-label={`${marketName ?? "この市"}の丁目`}
+          value={shop.chome ?? ""}
+          onChange={(e) => onChomeChange(e.target.value)}
+          style={{ ...inputStyle, marginBottom: 12 }}
         >
-          <option value="auto">自動（道の位置から決める）</option>
-          {CHOMES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
+          <option value="">未設定</option>
+          {chomeOptions.map((name) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>
       </label>
-      <p style={{ ...noteStyle, marginBottom: 12 }}>
-        いまの丁目: {shop.chome ?? "未設定"}
-        {shop.chomeLocked ? "（手で設定）" : ""}
-        {autoChome && <><br />{describeChomeJudgement(autoChome)}</>}
-        {!shop.chomeLocked && autoChome?.status === "ok" && normalizeChomeId(shop.chome) !== autoChome.chomeId && (
-          <><br />今の丁目と自動判定が違います。</>
-        )}
-      </p>
-      {/* 「自動」は、手で設定していない区画では選び直しても変わらず（同じ値の選択は onChange が呼ばれない）、
-          今の丁目と自動判定がずれた既存の区画を直せないので、ボタンで直接直せるようにする */}
-      {!shop.chomeLocked && autoChome?.status === "ok" && normalizeChomeId(shop.chome) !== autoChome.chomeId && (
-        <button type="button" onClick={() => onChomeChange("auto")} style={{ ...buttonStyle, marginBottom: 12 }}>
-          自動判定の値（{getChome(autoChome.chomeId)?.shortName}）にする
-        </button>
-      )}
 
       {(shop.placeName || shop.placeVendors?.length) ? <div style={{ ...noteStyle, marginBottom: 12 }}>
         {shop.placeName && <p>出店場所: {shop.placeName}</p>}
