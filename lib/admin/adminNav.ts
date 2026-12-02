@@ -122,13 +122,6 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         access: "admin",
       },
       {
-        label: "旧店舗番号の確認",
-        href: "/admin/legacy-shop-identities",
-        icon: ClipboardList,
-        description: "以前の店舗番号と店舗の対応を確認する",
-        access: "admin",
-      },
-      {
         label: "受信トレイ",
         href: "/admin/notifications",
         icon: Inbox,
