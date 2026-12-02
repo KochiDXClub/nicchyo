@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { showToast } from "@/lib/admin/toast";
+import { findSameNameShops } from "@/lib/admin/shopName";
 
 type Category = { id: string; name: string };
 type FieldMarker = { markerId: string; markerNumber: number | null };
@@ -18,11 +19,6 @@ type ExistingShop = { id: string; name: string; storeNumber: number | null };
 
 const inputClass =
   "w-full rounded-lg border border-line bg-white px-3 py-3 text-base text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200";
-
-/** 空白の違い・全角半角・大文字小文字の違いは同じ名前とみなす */
-export function normalizeShopName(name: string): string {
-  return name.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-}
 
 export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose: () => void }) {
   const router = useRouter();
@@ -52,8 +48,7 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
   }, []);
 
   const duplicates = useMemo(() => {
-    const key = normalizeShopName(name);
-    return key === "" ? [] : shops.filter((s) => normalizeShopName(s.name) === key);
+    return findSameNameShops(name, shops);
   }, [name, shops]);
 
   const create = async () => {
@@ -71,7 +66,13 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
       const res = await fetch("/api/admin/shops", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shop_name: trimmed, category_id: categoryId || null, marker_id: markerId || null }),
+        body: JSON.stringify({
+          shop_name: trimmed,
+          category_id: categoryId || null,
+          marker_id: markerId || null,
+          // 同じ名前の店があっても、別の店だと確かめたうえで作る（サーバー側の確認を通すため）
+          confirm_duplicate: confirmedDuplicate,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !data.id) throw new Error(data.error ?? "店舗を作れませんでした");

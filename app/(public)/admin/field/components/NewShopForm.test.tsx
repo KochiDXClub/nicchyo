@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NewShopForm, normalizeShopName } from "./NewShopForm";
+import { NewShopForm } from "./NewShopForm";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -26,13 +26,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("normalizeShopName", () => {
-  it("空白・全角半角・大文字小文字の違いは同じ名前とみなす", () => {
-    expect(normalizeShopName(" はな　や ")).toBe(normalizeShopName("はなや"));
-    expect(normalizeShopName("ＡＢＣ商店")).toBe(normalizeShopName("abc商店"));
-  });
-});
-
 describe("NewShopForm", () => {
   it("店名を入れて作ると、店舗の編集画面へ進む", async () => {
     render(<NewShopForm shops={shops} onClose={() => {}} />);
@@ -42,7 +35,12 @@ describe("NewShopForm", () => {
     fireEvent.change(screen.getByLabelText("店名"), { target: { value: "新しい八百屋" } });
     fireEvent.click(button);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/field/new-id"));
-    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ shop_name: "新しい八百屋", category_id: null, marker_id: null });
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({
+      shop_name: "新しい八百屋",
+      category_id: null,
+      marker_id: null,
+      confirm_duplicate: false,
+    });
   });
 
   it("出店位置を選んで作ると、その id を紐づけとして送る（座標は送らない）", async () => {
