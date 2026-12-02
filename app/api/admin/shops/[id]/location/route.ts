@@ -53,9 +53,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   });
 
   const record = field.data;
+  // 紐づけ済みなら、店番は紐づけ先のマーカーの現在の店番（保存時の写しより新しい）
+  const linkedMarker = record?.marker_id ? ((locations.data as LocationRow[] | null) ?? []).find((l) => l.id === record.marker_id) : undefined;
   // 現場の観測は確認用。複数の出店場所から勝手に一つを「現在地」にしない。
   const current = record && record.latitude != null && record.longitude != null
-    ? { markerId: record.marker_id ?? null, storeNumber: record.store_number, lat: record.latitude, lng: record.longitude,
+    ? { markerId: record.marker_id ?? null, storeNumber: linkedMarker ? linkedMarker.store_number : record.store_number, lat: record.latitude, lng: record.longitude,
         vendorId: id, vendorName: nameById.get(id) ?? "", recorded: true,
         accuracyM: record.accuracy_m, source: record.source }
     : null;

@@ -120,7 +120,9 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
   /** 紐づけ先の出店位置（マーカー）の id。""は未選択（住所録に無い新しい店など） */
   const [markerId, setMarkerId] = useState("");
   const selectedMarker = locations.find((l) => l.markerId === markerId) ?? null;
-  const storeNumber = selectedMarker ? String(selectedMarker.storeNumber ?? "") : "";
+  /** マーカーに紐づいていない、既存の店番（保存済みの値）。保存で消さないために持つ */
+  const [legacyStoreNumber, setLegacyStoreNumber] = useState<number | null>(null);
+  const storeNumber = selectedMarker ? String(selectedMarker.storeNumber ?? "") : legacyStoreNumber != null ? String(legacyStoreNumber) : "";
   const [pin, setPin] = useState<LatLng | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
@@ -135,7 +137,15 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
     setLocations(data.locations ?? []);
     setHasSharedPlace(!!data.current?.sharedPlace);
     if (data.current) {
-      setMarkerId(data.current.markerId ?? "");
+      if (data.current.markerId) {
+        setMarkerId(data.current.markerId);
+        setLegacyStoreNumber(null);
+      } else {
+        // 紐づけ前の店番は、同じ店番のマーカーが一つに決まるときだけ選んでおく（同じ店番が複数あれば選ばない）
+        const sameNumber = (data.locations ?? []).filter((l) => l.markerId && l.storeNumber != null && l.storeNumber === data.current?.storeNumber);
+        setMarkerId(sameNumber.length === 1 ? (sameNumber[0].markerId ?? "") : "");
+        setLegacyStoreNumber(data.current.storeNumber ?? null);
+      }
       setPin({ lat: data.current.lat, lng: data.current.lng });
       if (data.current.recorded) setRecordedInfo({ source: data.current.source ?? null, accuracyM: data.current.accuracyM ?? null });
     }
@@ -264,8 +274,8 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
 
   /** 位置を記録として保存する。現在地（gps）でも地図で指した位置（pin）でも、同じ保存 */
   const saveLocation = async (position: LatLng, meta: { source: "gps" | "pin"; accuracyM: number | null }) => {
-    // 紐づけ先は出店位置（マーカー）。住所録に無い新しい店舗はまだ決まっていないので、未選択でよい
-    const n = selectedMarker ? selectedMarker.storeNumber : null;
+    // 紐づけ先は出店位置（マーカー）。マーカーを選んでいなければ、既存の店番をそのまま送る（消さない）
+    const n = selectedMarker ? selectedMarker.storeNumber : legacyStoreNumber;
     setLocationBusy(true);
     try {
       // 記録として保存するだけで、地図のデータは変わらない
@@ -524,6 +534,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
         <Field label="紐づける出店位置（マーカー）。住所録に無い新しい店は選ばなくてよい">
           <select value={markerId} onChange={(e) => pickMarker(e.target.value)} className={inputClass}>
             <option value="">（選ばない）</option>
+            {!selectedMarker && legacyStoreNumber != null && <option value="" disabled>店番 {legacyStoreNumber}（マーカー未紐づけ）</option>}
             {locations.filter((l) => l.markerId).map((l) => (
               <option key={l.markerId} value={l.markerId ?? ""}>
                 店番 {l.storeNumber}{l.vendorName && l.vendorId !== shopId ? `（${l.vendorName}）` : ""}

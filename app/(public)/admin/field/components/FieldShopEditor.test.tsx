@@ -50,6 +50,8 @@ describe("FieldShopEditor", () => {
   let storedTranslation: unknown = null;
   let previewGate: Promise<void> | null = null;
   let sharedPlace = false;
+  /** 紐づけ前の既存の店番。matched は同じ店番のマーカーがある、unmatched は無い */
+  let legacyMode: null | "matched" | "unmatched" = null;
   let legacyPlacement: { storeNumber: number; lat: number; lng: number; district: string | null; marketDate: string } | null = null;
   const calls: { url: string; method: string; body?: unknown }[] = [];
 
@@ -59,6 +61,7 @@ describe("FieldShopEditor", () => {
     storedTranslation = null;
     previewGate = null;
     sharedPlace = false;
+    legacyMode = null;
     legacyPlacement = null;
     vi.stubGlobal(
       "fetch",
@@ -79,6 +82,10 @@ describe("FieldShopEditor", () => {
         if (url.endsWith("/field-memo")) return json({ memo: "", maxLength: 2000 });
         if (url.endsWith("/location") && method === "PUT") return json({ ok: true });
         if (url.endsWith("/location")) {
+          if (legacyMode) {
+            const legacyLocations = legacyMode === "matched" ? [{ markerId: "m-12", storeNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null }] : [];
+            return json({ locations: legacyLocations, current: { markerId: null, storeNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null, recorded: true, source: "pin" }, legacyPlacement });
+          }
           const marker = { markerId: "m-12", storeNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null };
           return json({ locations: [marker], current: { ...marker, markerId: "m-12", sharedPlace }, legacyPlacement });
         }
@@ -275,6 +282,27 @@ describe("FieldShopEditor", () => {
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
     confirm.mockRestore();
+  });
+
+  it("マーカーに紐づいていない既存の店番は、位置を保存しても消えない（同じ店番のマーカーが無いとき）", async () => {
+    legacyMode = "unmatched";
+    render(<FieldShopEditor shopId={baseShop.id} />);
+    expect(await screen.findByRole("option", { name: "店番 12（マーカー未紐づけ）" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "地図で位置を直す（任意）" }));
+    fireEvent.click(screen.getByRole("button", { name: "この位置を記録" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ markerId: null, storeNumber: 12 });
+  });
+
+  it("同じ店番のマーカーが一つあれば、既存の店番を持つ店をそのマーカーに選んでおく", async () => {
+    legacyMode = "matched";
+    render(<FieldShopEditor shopId={baseShop.id} />);
+    await waitFor(() => expect(screen.getByDisplayValue("店番 12")).toBeTruthy());
+    expect((screen.getByDisplayValue("店番 12") as HTMLSelectElement).value).toBe("m-12");
+    fireEvent.click(screen.getByRole("button", { name: "地図で位置を直す（任意）" }));
+    fireEvent.click(screen.getByRole("button", { name: "この位置を記録" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ markerId: "m-12", storeNumber: 12 });
   });
 
   it("位置の保存に成功しても、未保存のフォーム入力は消えない", async () => {
