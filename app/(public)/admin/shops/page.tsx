@@ -398,6 +398,7 @@ function AdminShopsContent() {
                   fillHeight
                   actions={(shop) => shopActions(shop)}
                   mobileLayout="list"
+                  onRowClick={(shop) => router.push(`/admin/shops/${shop.id}`)}
                   mobileCard={(shop, index) => (
                     <div className="flex items-start gap-2 px-3 py-3">
                       <label className="flex h-11 w-11 shrink-0 items-center justify-center">
