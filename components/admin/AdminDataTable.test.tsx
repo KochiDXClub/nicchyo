@@ -84,6 +84,23 @@ describe("AdminDataTable の行のクリック", () => {
     expect(onAction).toHaveBeenCalled();
     expect(onRowClick).not.toHaveBeenCalled();
   });
+
+  it("Ctrl / ⌘ を押しながらのクリックでは、行のクリックとして扱わない", () => {
+    const onRowClick = vi.fn();
+    render(<AdminDataTable rows={ROWS} getRowId={(r) => r.id} columns={COLUMNS} onRowClick={onRowClick} />);
+    fireEvent.click(screen.getByText("田中商店"), { ctrlKey: true });
+    fireEvent.click(screen.getByText("田中商店"), { metaKey: true });
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it("文字を選んでいるときは、行のクリックとして扱わない", () => {
+    const onRowClick = vi.fn();
+    render(<AdminDataTable rows={ROWS} getRowId={(r) => r.id} columns={COLUMNS} onRowClick={onRowClick} />);
+    const spy = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "田中" } as unknown as Selection);
+    fireEvent.click(screen.getByText("田中商店"));
+    spy.mockRestore();
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
 });
 
 describe("useRowSelection", () => {

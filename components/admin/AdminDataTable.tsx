@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Tooltip } from "./desktop/Tooltip";
 import { SortableColumnHeader, type SortDirection } from "./desktop/SortableTableHeader";
@@ -62,6 +62,21 @@ const ESTIMATED_ROW_HEIGHT = 64;
 /** 行の中の操作部分（ボタン・リンク・入力・ラベル）を押したときは、行の操作にしない */
 function isInteractiveTarget(target: EventTarget): boolean {
   return target instanceof Element && target.closest("a,button,input,select,textarea,label,[role='button']") !== null;
+}
+
+/**
+ * 行のクリックで詳細を開く。次のときは何もしない（操作の邪魔をしないため）：
+ * 操作部分（ボタン・リンクなど）を押したとき、文字を選んでいるとき、Ctrl / ⌘ を押しているとき
+ * （その場合は店舗名のリンクで別タブを開ける）。
+ */
+function rowClickHandler<T>(onRowClick: ((row: T) => void) | undefined, row: T) {
+  if (!onRowClick) return undefined;
+  return (event: ReactMouseEvent<HTMLElement>) => {
+    if (isInteractiveTarget(event.target)) return;
+    if (window.getSelection()?.toString()) return;
+    if (event.metaKey || event.ctrlKey) return;
+    onRowClick(row);
+  };
 }
 
 /**
@@ -166,10 +181,7 @@ export function AdminDataTable<T>({
                   <tr
                     key={id}
                     className={cn("hover:bg-nicchyo-base/60", onRowClick && "cursor-pointer")}
-                    onClick={onRowClick ? (event) => {
-                      if (isInteractiveTarget(event.target)) return;
-                      onRowClick(row);
-                    } : undefined}
+                    onClick={rowClickHandler(onRowClick, row)}
                   >
                     {selection && (
                       <td className="px-4 py-3">
@@ -214,10 +226,7 @@ export function AdminDataTable<T>({
         >
           <ul className="divide-y divide-line">
             {rows.map((row, index) => (
-              <li key={getRowId(row)} onClick={onRowClick ? (event) => {
-                if (isInteractiveTarget(event.target)) return;
-                onRowClick(row);
-              } : undefined}>{mobileCard(row, index)}</li>
+              <li key={getRowId(row)} onClick={rowClickHandler(onRowClick, row)}>{mobileCard(row, index)}</li>
             ))}
           </ul>
         </div>
@@ -225,10 +234,7 @@ export function AdminDataTable<T>({
       {mobileCard && mobileLayout === "cards" && (
         <ul className="space-y-3 sm:hidden">
           {rows.map((row, index) => (
-            <li key={getRowId(row)} onClick={onRowClick ? (event) => {
-              if (isInteractiveTarget(event.target)) return;
-              onRowClick(row);
-            } : undefined}>{mobileCard(row, index)}</li>
+            <li key={getRowId(row)} onClick={rowClickHandler(onRowClick, row)}>{mobileCard(row, index)}</li>
           ))}
         </ul>
       )}
