@@ -15,7 +15,7 @@ function mockClient(legacyError = false) {
     const result = (): Result => {
       if (table === "market_locations") return { data: [{ id: locationId, store_number: 183, latitude: 33.56, longitude: 133.53, district: "三丁目" }], error: null };
       if (table === "vendors") return { data: [{ id: vendorId, shop_name: "店" }], error: null };
-      if (table === "field_shop_locations") return { data: { store_number: 20, latitude: 33.55, longitude: 133.52, accuracy_m: 10, source: "gps" }, error: null };
+      if (table === "field_shop_locations") return { data: { marker_id: null }, error: null };
       return filtered ? (legacyError ? { data: null, error: { message: "failed" } } : { data: { location_id: locationId, market_date: "2026-11-01" }, error: null }) : { data: [], error: null };
     };
     const query = {
