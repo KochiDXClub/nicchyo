@@ -12,6 +12,7 @@ import type { AdminShopDetail } from "@/lib/admin/shopEdit";
 import { Surface, buttonClass } from "@/components/ui";
 import { ListingStatusBadge } from "../ListingStatusBadge";
 import { ShopAccountSection } from "./components/ShopAccountSection";
+import { ShopFieldMemoSection } from "./components/ShopFieldMemoSection";
 
 
 const EMPTY = "未入力";
@@ -157,6 +158,8 @@ function AdminShopDetailContent() {
               <Row label="X">{orEmpty(shop.sns_x)}</Row>
               <Row label="ホームページ">{orEmpty(shop.sns_hp)}</Row>
             </Section>
+
+            <ShopFieldMemoSection vendorId={shop.id} />
 
             <ShopAccountSection vendorId={shop.id} />
 
