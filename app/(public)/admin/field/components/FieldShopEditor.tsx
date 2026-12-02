@@ -25,6 +25,7 @@ import { PAYMENT_OPTIONS, RAIN_OPTIONS, TIME_OPTIONS } from "@/lib/vendor/storeO
 import { isEndAfterStart } from "@/lib/vendor/businessHours";
 import { CHOMES, type ChomeId } from "@/lib/map/chomes";
 import { FieldMarketPlaceCard } from "./FieldMarketPlaceCard";
+import { FieldMemoCard } from "./FieldMemoCard";
 import { LocationPicker, type FieldLocation, type LatLng } from "./LocationPicker";
 import { CONSOLE_SIDEBAR_PANEL_LEFT_CLASS } from "@/components/navigation/ConsoleSidebar";
 
@@ -366,6 +367,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
       <FieldShopPhotoCard shopId={shopId} shop={shop} setShop={setShop} photoUseAllowedInForm={form.photo_use_allowed} />
 
       <FieldMarketPlaceCard shopId={shopId} />
+      <FieldMemoCard shopId={shopId} />
 
       <Card title="基本の情報">
         <Field label="店名">
