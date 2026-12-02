@@ -3,7 +3,11 @@ import { createClient } from "@/utils/supabase/client";
 import { imageUploadInfo, resizeImageToBlob, STORE_IMAGE_CONFIG } from "@/lib/image/clientCompression";
 import { normalizeShopImageKind } from "@/lib/shopImages";
 import { recropStoreThumbnail, uploadStoreImage } from "./storeService";
-import type { AskAnswer, VendorAskSnapshot } from "@/lib/vendor/askQuestions";
+import { SEASON_ID_BY_KEY, type AskAnswer, type SeasonKey, type VendorAskSnapshot } from "@/lib/vendor/askQuestions";
+
+const SEASON_KEY_BY_ID: Record<number, SeasonKey> = Object.fromEntries(
+  Object.entries(SEASON_ID_BY_KEY).map(([key, id]) => [id, key as SeasonKey])
+);
 import type { PaymentMethod, RainPolicy } from "../_types";
 
 // 出店者ページの「にちよさんの質問」の読み書き。質問の中身と選び方は
@@ -42,7 +46,7 @@ export async function fetchAskSnapshot(
     supabase
       .from("vendors")
       .select(
-        "shop_name, shop_image_url, shop_image_kind, category_id, style, style_tags, main_products, main_product_prices, schedule, sns_x, business_hours_start, business_hours_end, payment_methods, payment_note, sns_instagram, sns_hp, rain_policy, rain_note, rain_answered_at, signature_product_name, strength, introduction, motivation, years_running, sunday_love"
+        "shop_name, shop_image_url, shop_image_kind, category_id, style, style_tags, main_products, main_product_prices, schedule, introduction, sns_x, business_hours_start, business_hours_end, payment_methods, payment_note, sns_instagram, sns_hp, rain_policy, rain_note, rain_answered_at, signature_product_name, strength, motivation, years_running, sunday_love"
       )
       .eq("id", vendorId)
       .single(),
@@ -80,10 +84,25 @@ export async function fetchAskSnapshot(
   }
   const vendor = vendorResult.data;
   const products = (productResult.data ?? []) as {
+    id: string;
     name: string;
     image_url: string | null;
     description: string | null;
   }[];
+  // 旬は商品の行ごとに持つ（product_seasons）。商品が無ければ問い合わせない
+  const seasonsByProductId = new Map<string, SeasonKey[]>();
+  if (products.length > 0) {
+    const { data: seasonRows, error: seasonError } = await supabase
+      .from("product_seasons")
+      .select("product_id, season_id")
+      .in("product_id", products.map((product) => product.id));
+    if (seasonError) throw seasonError;
+    for (const row of (seasonRows ?? []) as { product_id: string; season_id: number }[]) {
+      const key = SEASON_KEY_BY_ID[row.season_id];
+      if (!key) continue;
+      seasonsByProductId.set(row.product_id, [...(seasonsByProductId.get(row.product_id) ?? []), key]);
+    }
+  }
   const weekly = weeklyResult.data;
   const owner = ownerResult.data as { owner_name: string | null; is_public: boolean | null } | null;
   const categories = (categoryResult.data ?? []) as { id: string; name: string }[];
@@ -111,6 +130,7 @@ export async function fetchAskSnapshot(
       name,
       price: prices[name] ?? null,
       imageUrl: products.find((item) => item.name === name)?.image_url ?? undefined,
+      seasons: seasonsByProductId.get(products.find((item) => item.name === name)?.id ?? "") ?? [],
     })),
     schedule: (vendor.schedule as string[] | null) ?? [],
     snsX: vendor.sns_x ?? undefined,
@@ -141,6 +161,9 @@ export async function fetchAskSnapshot(
     motivation: vendor.motivation ?? undefined,
     yearsRunning: vendor.years_running ?? null,
     sundayLove: vendor.sunday_love ?? undefined,
+    productPhotos: Object.fromEntries(
+      products.flatMap(({ name, image_url }) => image_url ? [[name, image_url]] : [])
+    ),
     weekly: weekly
       ? {
           isOpen: weekly.is_open ?? null,
@@ -324,22 +347,12 @@ async function saveSignature(
 
 type ProductItem = Extract<AskAnswer, { id: "products" }>["items"][number];
 
-/**
- * 主な商品（名前・値段・写真）を保存する。名前と値段は vendors に、写真は products テーブルの
- * 同じ名前の商品に置く（看板商品と同じ決まり）。写真は WebP に変換して vendor-images に保存する。
- * 一覧から外した商品は、写真を外し、説明や旬を持たない行は products からも消す（そのままだと、全部外したあとに商品名だけ復活する）
- */
-async function saveProducts(supabase: SupabaseClient, vendorId: string, items: ProductItem[]): Promise<void> {
-  const [vendorResult, rowsResult] = await Promise.all([
-    supabase.from("vendors").select("main_products, signature_product_name").eq("id", vendorId).single(),
-    supabase.from("products").select("id, name, image_url, description").eq("vendor_id", vendorId),
-  ]);
-  if (vendorResult.error) throw vendorResult.error;
-  if (rowsResult.error) throw rowsResult.error;
-  const rows = (rowsResult.data ?? []) as { id: string; name: string; image_url: string | null; description: string | null }[];
-  const mainProducts = (vendorResult.data?.main_products as string[] | null) ?? [];
-  const signatureName = (vendorResult.data?.signature_product_name as string | null)?.trim();
-
+async function saveProductPhotos(
+  supabase: SupabaseClient,
+  vendorId: string,
+  items: Pick<ProductItem, "name" | "imageFile">[],
+  rows: { id: string; name: string; image_url: string | null }[],
+) {
   for (const item of items) {
     if (item.imageFile === undefined) continue;
     const existing = rows.find((row) => row.name === item.name);
@@ -374,6 +387,31 @@ async function saveProducts(supabase: SupabaseClient, vendorId: string, items: P
       .eq("vendor_id", vendorId);
     if (error) throw error;
   }
+}
+
+/**
+ * 主な商品（名前・値段・写真）を保存する。名前と値段は vendors に、写真は products テーブルの
+ * 同じ名前の商品に置く（看板商品と同じ決まり）。写真は WebP に変換して vendor-images に保存する。
+ * 一覧から外した商品は、写真を外し、説明や旬を持たない行は products からも消す（そのままだと、全部外したあとに商品名だけ復活する）
+ */
+async function saveProducts(supabase: SupabaseClient, vendorId: string, items: ProductItem[]): Promise<void> {
+  const [vendorResult, rowsResult, weeklyResult] = await Promise.all([
+    supabase.from("vendors").select("main_products, signature_product_name").eq("id", vendorId).single(),
+    supabase.from("products").select("id, name, image_url, description").eq("vendor_id", vendorId),
+    // 今週以外の週でも、写真のために残した商品は翌週以降も使うので、どの週に載った名前も掃除の対象から外す
+    supabase.from("vendor_weekly_status").select("products").eq("vendor_id", vendorId),
+  ]);
+  if (vendorResult.error) throw vendorResult.error;
+  if (rowsResult.error) throw rowsResult.error;
+  if (weeklyResult.error) throw weeklyResult.error;
+  const weeklyNames = new Set(
+    ((weeklyResult.data ?? []) as { products: string[] | null }[]).flatMap((row) => row.products ?? []),
+  );
+  const rows = (rowsResult.data ?? []) as { id: string; name: string; image_url: string | null; description: string | null }[];
+  const mainProducts = (vendorResult.data?.main_products as string[] | null) ?? [];
+  const signatureName = (vendorResult.data?.signature_product_name as string | null)?.trim();
+
+  await saveProductPhotos(supabase, vendorId, items, rows);
 
   const prices: Record<string, number | null> = {};
   for (const item of items) prices[item.name] = item.price;
@@ -383,11 +421,19 @@ async function saveProducts(supabase: SupabaseClient, vendorId: string, items: P
     main_product_prices: prices,
   });
 
+  // 旬は、触った商品だけ置き換える。行が無くて旬も空なら、行は作らない
+  for (const item of items) {
+    if (item.seasons === undefined) continue;
+    await saveProductSeasons(supabase, vendorId, rows, item.name, item.seasons);
+  }
+
   // 画面に出ていた商品（主な商品が空のときは products の商品）のうち、一覧から外したもの。
   // 看板商品は別の質問で決めたものなので残す。画面に出ていなかった行には触らない
   const kept = new Set(items.map((item) => item.name));
   const shown = new Set(mainProducts.length > 0 ? mainProducts : rows.map((row) => row.name));
-  const removed = rows.filter((row) => shown.has(row.name) && !kept.has(row.name) && row.name !== signatureName);
+  const removed = rows.filter(
+    (row) => shown.has(row.name) && !kept.has(row.name) && row.name !== signatureName && !weeklyNames.has(row.name),
+  );
   if (removed.length === 0) return;
 
   // 説明や旬は「マイショップ」の画面で登録するもので、行を消すと一緒に消える（product_seasons は on delete cascade）。
@@ -417,6 +463,51 @@ async function saveProducts(supabase: SupabaseClient, vendorId: string, items: P
   }
 }
 
+/**
+ * 1商品の旬を置き換える（行が無いときは、旬があるときだけ行を作る）。
+ * product_seasons は出店者の権限で直接書けない（RLS に書き込みのポリシーが無い）ので、
+ * 店舗の権限を確かめる API（/api/vendor/product-seasons）を通して書く。
+ */
+async function saveProductSeasons(
+  supabase: SupabaseClient,
+  vendorId: string,
+  rows: { id: string; name: string }[],
+  name: string,
+  seasons: SeasonKey[]
+): Promise<void> {
+  // 写真の保存で作った行は、この前に取った rows にはないので、もう一度探す。
+  // 同じ名前の行が重なっていても止まらないよう、1件だけ取る
+  const { data: found, error: findError } = await supabase
+    .from("products")
+    .select("id")
+    .eq("vendor_id", vendorId)
+    .eq("name", name)
+    .order("id")
+    .limit(1);
+  if (findError) throw findError;
+  let productId = ((found ?? [])[0] as { id: string } | undefined)?.id ?? rows.find((row) => row.name === name)?.id;
+  if (!productId) {
+    if (seasons.length === 0) return;
+    const { data, error } = await supabase
+      .from("products")
+      .insert({ vendor_id: vendorId, name })
+      .select("id")
+      .single();
+    if (error || !data) throw error ?? new Error("商品を登録できませんでした。");
+    productId = data.id as string;
+  }
+
+  const response = await fetch("/api/vendor/product-seasons", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ productId, seasons }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new AskUserFacingError(body?.error ?? "旬を保存できませんでした。");
+  }
+}
+
 /** 1つの質問の回答を保存する。weekDate は「今週」の日曜（YYYY-MM-DD） */
 export async function saveAskAnswer(
   vendorId: string,
@@ -427,6 +518,12 @@ export async function saveAskAnswer(
 
   switch (answer.id) {
     case "weekly-products": {
+      if (answer.photos?.length) {
+        const { data, error } = await supabase.from("products").select("id, name, image_url")
+          .eq("vendor_id", vendorId).in("name", answer.products);
+        if (error) throw error;
+        await saveProductPhotos(supabase, vendorId, answer.photos, data ?? []);
+      }
       const { error } = await supabase.from("vendor_weekly_status").upsert(
         {
           vendor_id: vendorId,
@@ -495,9 +592,6 @@ export async function saveAskAnswer(
         style_tags: answer.tags,
         style: answer.note.trim(),
       });
-    case "introduction":
-      // 200字は DB の check 制約と入力欄の maxLength の両方で守る
-      return updateVendor(supabase, vendorId, { introduction: orNull(answer.text) });
     case "owner": {
       // 店主名は専用テーブルへ。公開するかどうかも本人の設定として保存する
       const { error } = await supabase.from("vendor_owner_profiles").upsert(
@@ -523,6 +617,8 @@ export async function saveAskAnswer(
       });
     case "strength":
       return updateVendor(supabase, vendorId, { strength: orNull(answer.text) });
+    case "introduction":
+      return updateVendor(supabase, vendorId, { introduction: orNull(answer.text) });
     case "motivation":
       return updateVendor(supabase, vendorId, { motivation: orNull(answer.text) });
     case "years":

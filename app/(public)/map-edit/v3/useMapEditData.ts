@@ -5,7 +5,7 @@ import {
 } from "../../map/utils/mapRouteGeometry";
 import type { MapRouteConfig, MapRoutePoint } from "../../map/types/mapRoute";
 import { NEW_VENDOR_ID_PREFIX } from "../../map/types/editableShop";
-import type { ChomeBoundary, ChomeSection } from "@/lib/map/chomeBoundaries";
+import type { MarketArea } from "@/lib/market/marketAreas";
 import { createProjection } from "./geo";
 import type { EntityChange } from "./editHistory";
 import type {
@@ -36,14 +36,15 @@ async function fetchMapLayout() {
     landmarks?: EditableLandmark[];
     route?: { points: MapRoutePoint[]; config: MapRouteConfig };
     roads?: EditableRoad[];
+    markets?: { id: string; slug: string; name: string; markerColor?: string }[];
     vendors?: EditableVendor[];
     categories?: VendorCategory[];
     /** DB に道基準の位置の列があるか（無ければマイグレーション前で、保存できない） */
     schemaReady?: boolean;
     fieldObservationsUnavailable?: boolean;
     mapSettingsLimits?: MapSettingsLimits;
-    /** 丁目の境目と区間（古い API・マイグレーション前は無い／空） */
-    chome?: { boundaries?: ChomeBoundary[]; sections?: ChomeSection[] };
+    /** 市ごとの丁目（古い API・マイグレーション前は無い／空） */
+    marketAreas?: MarketArea[];
   }>;
 }
 
@@ -103,6 +104,7 @@ export function useMapEditData({
   const [shops, setShops] = useState<EditableShop[]>([]);
   const [landmarks, setLandmarks] = useState<EditableLandmark[]>([]);
   const [roads, setRoads] = useState<EditableRoad[]>([]);
+  const [markets, setMarkets] = useState<NonNullable<Awaited<ReturnType<typeof fetchMapLayout>>["markets"]>>([]);
   const [routeConfig, setRouteConfig] = useState<MapRouteConfig>(getDefaultMapRouteConfig());
   const [vendors, setVendors] = useState<EditableVendor[]>([]);
   const [categories, setCategories] = useState<VendorCategory[]>([]);
@@ -110,8 +112,7 @@ export function useMapEditData({
   const [schemaReady, setSchemaReady] = useState(true);
   const [fieldObservationsUnavailable, setFieldObservationsUnavailable] = useState(false);
   const [mapSettingsLimits, setMapSettingsLimits] = useState<MapSettingsLimits>(DEFAULT_MAP_SETTINGS_LIMITS);
-  const [chomeBoundaries, setChomeBoundaries] = useState<ChomeBoundary[]>([]);
-  const [chomeSections, setChomeSections] = useState<ChomeSection[]>([]);
+  const [marketAreas, setMarketAreas] = useState<MarketArea[]>([]);
 
   const [snapshots, setSnapshots] = useState<SnapshotItem[]>([]);
   const [isLoadingSnapshots, setIsLoadingSnapshots] = useState(false);
@@ -129,10 +130,10 @@ export function useMapEditData({
     setShops(Array.isArray(nextData.shops) ? nextData.shops : []);
     setLandmarks(Array.isArray(nextData.landmarks) ? nextData.landmarks : []);
     setRoads(Array.isArray(nextData.roads) ? nextData.roads : []);
+    setMarkets(nextData.markets ?? []);
     setVendors(Array.isArray(nextData.vendors) ? nextData.vendors : []);
     setFieldObservationsUnavailable(nextData.fieldObservationsUnavailable === true);
-    setChomeBoundaries(nextData.chome?.boundaries ?? []);
-    setChomeSections(nextData.chome?.sections ?? []);
+    setMarketAreas(nextData.marketAreas ?? []);
     clearPending?.();
   }, [clearPending]);
 
@@ -151,14 +152,14 @@ export function useMapEditData({
         setShops(nextShops);
         setLandmarks(nextLandmarks);
         setRoads(nextRoads);
+        setMarkets(data.markets ?? []);
         setRouteConfig(nextConfig);
         setVendors(nextVendors);
         setCategories(Array.isArray(data.categories) ? data.categories : []);
         setSchemaReady(data.schemaReady !== false);
         setFieldObservationsUnavailable(data.fieldObservationsUnavailable === true);
         if (data.mapSettingsLimits) setMapSettingsLimits(data.mapSettingsLimits);
-        setChomeBoundaries(data.chome?.boundaries ?? []);
-        setChomeSections(data.chome?.sections ?? []);
+        setMarketAreas(data.marketAreas ?? []);
 
         const allPoints = nextRoads.flatMap((road) => road.points);
         const center = getRouteCenter(allPoints);
@@ -280,6 +281,7 @@ export function useMapEditData({
     setLandmarks,
     roads,
     setRoads,
+    markets,
     routeConfig,
     vendors,
     setVendors,
@@ -287,8 +289,7 @@ export function useMapEditData({
     schemaReady,
     fieldObservationsUnavailable,
     mapSettingsLimits,
-    chomeBoundaries,
-    chomeSections,
+    marketAreas,
     hasUnsavedChanges,
     handleSave,
     projection,

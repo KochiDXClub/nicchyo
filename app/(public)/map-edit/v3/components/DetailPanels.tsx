@@ -45,25 +45,41 @@ export function RoadListPanel({
   );
 }
 
+/** 道の上に空きの出店場所（丸いマーカー）を1つ追加する。出店者は後から丸に結び付ける */
+function PlaceAddButton({ onAddPlace }: { onAddPlace: () => boolean }) {
+  return (
+    <div style={{ marginTop: 12 }}>
+      <span style={label}>出店場所（丸いマーカー）</span>
+      <button type="button" style={buttonStyle} onClick={() => onAddPlace()}>
+        この道に出店場所を追加
+      </button>
+    </div>
+  );
+}
+
 export function RoadDetailPanel({
   road,
+  onAddPlace,
   onNameChange,
   onKindChange,
+  markets,
+  onMarketChange,
   onWiderClick,
   onNarrowerClick,
   onDelete,
-  onStartSplit,
   shopCountOnRoad,
 }: {
   road: EditableRoad;
   onNameChange: (value: string) => void;
   onKindChange: (kind: RoadKind) => void;
+  markets: { id: string; slug: string; name: string }[];
+  onMarketChange: (id: string) => void;
   onWiderClick: () => void;
   onNarrowerClick: () => void;
   onDelete: () => void;
-  /** 区画分けツールをこの道で始める */
-  onStartSplit: () => void;
   shopCountOnRoad: (roadId: string) => number;
+  /** 空きの出店場所を、この道に1つ追加する */
+  onAddPlace?: () => boolean;
 }) {
   return (
     <div style={panelWrap}>
@@ -85,6 +101,22 @@ export function RoadDetailPanel({
         ))}
       </select>
 
+      {onAddPlace && <PlaceAddButton onAddPlace={onAddPlace} />}
+
+      {markets.length > 1 && (
+        <label style={label}>
+          所属する市
+          <select
+            value={road.marketId ?? markets.find((market) => market.slug === "nichiyo")?.id ?? ""}
+            onChange={(event) => onMarketChange(event.target.value)}
+            disabled={shopCountOnRoad(road.id) > 0}
+            style={inputStyle}
+          >
+            {markets.map((market) => <option key={market.id} value={market.id}>{market.name}</option>)}
+          </select>
+        </label>
+      )}
+
       <span style={label}>道幅（{road.widthMeters}m）</span>
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <span onClick={onNarrowerClick} style={buttonStyle}>
@@ -105,16 +137,6 @@ export function RoadDetailPanel({
         </span>
       </div>
 
-      {road.kind === "market" && (
-        <>
-          <span style={label}>区画（現在 {shopCountOnRoad(road.id)} 区画）</span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" onClick={onStartSplit} style={buttonStyle}>
-              区画分け…
-            </button>
-          </div>
-        </>
-      )}
     </div>
   );
 }

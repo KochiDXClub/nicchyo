@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { notFound, redirect } from "next/navigation";
-import { readPublicLegacyIdentities } from "@/lib/shops/publicIdentity.server";
+import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { formatShopIdToCode, normalizeShopCodeToId } from "@/lib/shops/route";
+import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
 import { SITE_URL } from "@/lib/constants";
 import { resolveShopImage } from "@/lib/shopImages";
@@ -26,19 +25,11 @@ type ShopPageProps = {
  */
 const fetchShop = cache(async (shopId: number): Promise<ShopProfile | null> => {
   try {
-    const shops = await fetchPublicShopProfiles(await getLocale());
+    const shops = await fetchPublicShopProfiles(await getLocale(), shopId >= 1000);
     return shops.find((shop) => shop.id === shopId) ?? null;
   } catch {
     return null;
   }
-});
-
-const resolvePublicId = cache(async (shopId: number): Promise<number | null> => {
-  if (shopId > 999) return shopId;
-  try {
-    const { enabled, aliases } = await readPublicLegacyIdentities();
-    return enabled ? aliases[String(shopId)] ?? null : shopId;
-  } catch { return null; }
 });
 
 /**
@@ -62,11 +53,9 @@ export async function generateMetadata({ params }: ShopPageProps): Promise<Metad
   const shopId = normalizeShopCodeToId(shopCode);
   if (shopId === null) return {};
 
-  const code = formatShopIdToCode(shopId);
-  if (!code) return {};
+  const code = String(shopId);
 
-  const resolvedId = await resolvePublicId(shopId);
-  const shop = resolvedId === null ? null : await fetchShop(resolvedId);
+  const shop = await fetchShop(shopId);
   const shopName = shop?.name?.trim() || `店舗 ${code}`;
   const products = shop?.products?.slice(0, 3).join("・") ?? "";
   const description = products
@@ -111,15 +100,9 @@ export default async function ShopPage({ params }: ShopPageProps) {
     notFound();
   }
 
-  const normalizedCode = formatShopIdToCode(shopId);
+  const normalizedCode = String(shopId);
 
-  if (normalizedCode === null) {
-    notFound();
-  }
-
-  const resolvedId = await resolvePublicId(shopId);
-  if (resolvedId !== null && resolvedId !== shopId) redirect(`/shops/${resolvedId}`);
-  const shop = resolvedId === null ? null : await fetchShop(resolvedId);
+  const shop = await fetchShop(shopId);
   const shopName = shop?.name?.trim() || `店舗 ${normalizedCode}`;
 
   const localBusinessJsonLd = {
@@ -153,7 +136,7 @@ export default async function ShopPage({ params }: ShopPageProps) {
             <p className="text-xs font-semibold tracking-[0.12em] text-amber-700">日曜市の店舗情報</p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">{shopName}</h1>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              {resolvedId === null ? "以前の店舗番号に対応するお店を確認できません。番号が別のお店を指さないよう、対応を確認しています。" : "このお店の情報はまだ登録されていません。地図で場所を確認できます。"}
+              このお店の情報はまだ登録されていません。地図で場所を確認できます。
             </p>
             <a
               href={`/map?shop=${normalizedCode}`}

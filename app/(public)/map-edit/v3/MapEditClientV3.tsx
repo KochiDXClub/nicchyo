@@ -5,25 +5,23 @@ import "./mapEditor.css";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
 import { useUnsavedChangesWarning } from "@/lib/hooks/useUnsavedChangesWarning";
 import { distanceMeters, getRouteCenter } from "../../map/utils/mapRouteGeometry";
-import { resolveSlotPositions, roadLengthMeters, roadSlotLatLng } from "@/lib/map/roadSlotPosition";
+import { resolveSlotPositions } from "@/lib/map/roadSlotPosition";
 import type { MapRoutePoint, RoadKind } from "../../map/types/mapRoute";
 import { EMPTY_HISTORY, focusOfOperation, netChanges, type EditHistory, type EditOperation } from "./editHistory";
 import { ROAD_KIND_DEFAULT_WIDTH, ROAD_KIND_LABELS, type CanvasHandlers, type EditableShop, type Selection, type Tool } from "./types";
 import { useMapEditData } from "./useMapEditData";
-import { newSlotOffsetM, useMapEditOperations } from "./useMapEditOperations";
-import { initialSplitSettings, planRoadSlots, type SlotOnRoad, type SlotSplitSettings } from "./slotSplitPlan";
+import { useMapEditOperations } from "./useMapEditOperations";
 import { useLaneKeyboardNavigation } from "./useLaneKeyboardNavigation";
 import MapEditCanvasMapLibre from "./components/MapEditCanvasMapLibre";
 import { MapEditHeader } from "./components/MapEditHeader";
 import { SnapshotHistoryPanel } from "./components/SnapshotHistoryPanel";
 import { RoadDetailPanel, RoadListPanel, LandmarkDetailPanel } from "./components/DetailPanels";
 import SlotVendorPanel from "./components/SlotVendorPanel";
-import { useChomeJudge } from "./useChomeJudge";
+import { SUNDAY_MARKET_MARKER_COLOR, markerColorForRoad } from "@/lib/market/markerColor";
 import PendingChangeLog from "./components/PendingChangeLog";
-import RoadLaneView, { buildLaneRoadGroups, type LaneRoadGroup } from "./components/RoadLaneView";
+import { buildLaneRoadGroups, type LaneRoadGroup } from "./laneGroups";
 import ToolPalette from "./components/ToolPalette";
 import ToolHint from "./components/ToolHint";
-import SlotSplitPanel from "./components/SlotSplitPanel";
 import SlotMigrationPanel from "./components/SlotMigrationPanel";
 
 const MAX_ZOOM_IDX = 2;
@@ -33,33 +31,12 @@ const POINT_SNAP_DISTANCE_METERS = 6;
 // 直前の点とほぼ同じ場所のクリックは点を増やさない（ダブルクリックの2回目のクリックなど）
 const DUPLICATE_POINT_METERS = 0.5;
 
-// 公開マップ（Leaflet 版 RoadOverlay.tsx・MapLibre 版 MapViewMapLibre.tsx）は、道ごとの幅
-// （map_roads.width_meters）をまだ読まず、すべての道を同じ幅（既定 22m）で描く。
-// この状態で幅の違う道（小路など）を描いて保存すると、来訪者のマップには追手筋と同じ幅で出てしまう。
-// 道ごとの幅で描くようになるまで、「道を描く」ツールは使えないようにする
-// （描く処理そのものは入れてあり、無効化を外すだけで使える。既存の道の編集・削除は対象外）
-const isRoadCreationDisabled = true;
-
-/** 道基準の位置を持ち、指定の道に乗っている区画（区画分けツールの対象） */
-function slotsOnRoad(shops: EditableShop[], roadId: string): SlotOnRoad[] {
-  return shops.flatMap((s) =>
-    s.roadId === roadId && s.roadSide && s.roadDistanceM != null
-      ? [{ locationId: s.locationId, side: s.roadSide, distanceM: s.roadDistanceM, hasVendor: !!s.vendorId || !!s.placeName }]
-      : []
-  );
-}
-
 export default function MapEditClientV3() {
   const [tool, setTool] = useState<Tool>("select");
   const [selection, setSelection] = useState<Selection | null>(null);
   const [draft, setDraft] = useState<{ lat: number; lng: number }[]>([]);
   const [drawAxis, setDrawAxis] = useState<"h" | "v" | "free">("free");
-  // 区画分けツールで選んだ道と、その設定
-  const [splitRoadId, setSplitRoadId] = useState<string | null>(null);
-  const [splitSettings, setSplitSettings] = useState<SlotSplitSettings | null>(null);
-
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [laneOpen, setLaneOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [history, setHistory] = useState<EditHistory>(EMPTY_HISTORY);
   const changes = useMemo(() => netChanges(history), [history]);
@@ -76,8 +53,6 @@ export default function MapEditClientV3() {
   });
   const { shops, roads, landmarks, projection, setMessage, hasUnsavedChanges, setIsHistoryOpen } = data;
 
-  const { judge } = useChomeJudge(roads, data.chomeBoundaries, data.chomeSections);
-
   const ops = useMapEditOperations({
     history,
     setHistory,
@@ -91,18 +66,35 @@ export default function MapEditClientV3() {
     setVendors: data.setVendors,
     routeConfig: data.routeConfig,
     mapSettingsLimits: data.mapSettingsLimits,
-    judgeChome: judge,
     setMessage,
   });
 
   // 画面に出す区画。道基準の位置を持つ区画は、今の道の形から緯度経度を計算し直す
   // （道の点を動かすと、保存する前から区画がついてくる）
   const displayShops = useMemo(() => resolveSlotPositions(shops, roads), [shops, roads]);
+  // 区画の市は、乗っている道の市で決まる。日曜市以外の区画だけ、その市のマーカー色で地図に出す
+  // （日曜市は市の色の設定にかかわらず従来の配色。色ではなく市の slug で判定する）
+  const slotMarketColors = useMemo(() => {
+    const roadMarket = new Map(roads.map((road) => [road.id, road.marketId]));
+    const colors = new Map<string, string>();
+    for (const shop of displayShops) {
+      const marketId = shop.roadId ? roadMarket.get(shop.roadId) : null;
+      const market = marketId ? data.markets.find((m) => m.id === marketId) : null;
+      if (market && market.slug !== "nichiyo") colors.set(shop.locationId, markerColorForRoad(marketId, data.markets));
+    }
+    return colors;
+  }, [displayShops, roads, data.markets]);
 
   const selectedShop = useMemo(
     () => (selection?.kind === "slot" ? displayShops.find((s) => s.locationId === selection.id) ?? null : null),
     [displayShops, selection]
   );
+  // 選んだ区画の市（乗っている道の市。道が無ければ日曜市）。丁目の選択肢と見出しに使う
+  const selectedShopMarket = useMemo(() => {
+    if (!selectedShop) return null;
+    const roadMarketId = roads.find((r) => r.id === selectedShop.roadId)?.marketId;
+    return (roadMarketId ? data.markets.find((m) => m.id === roadMarketId) : null) ?? data.markets.find((m) => m.slug === "nichiyo") ?? null;
+  }, [selectedShop, roads, data.markets]);
   const selectedRoad = useMemo(
     () => (selection?.kind === "road" ? roads.find((r) => r.id === selection.id) ?? null : null),
     [roads, selection]
@@ -125,64 +117,14 @@ export default function MapEditClientV3() {
     return { occupied, vacant: shops.length - occupied };
   }, [shops]);
 
-  // 区画レーン（下部の一覧）の並び順。レーン表示とキーボード/WASDナビゲーションの
-  // 両方がこの同じ並び順を参照する（表示と操作の向きが食い違わないようにするため）
+  // 区画の並び順（道→丁目→北側/南側）。キーボード/WASDナビゲーションがこの並び順を参照する
+  // （並び順と移動の向きが食い違わないようにするため）
   const laneGroups: LaneRoadGroup[] = useMemo(
     () => buildLaneRoadGroups(displayShops, roads, ops.roadIdOf),
     [displayShops, roads, ops.roadIdOf]
   );
 
   const unanchoredCount = useMemo(() => shops.filter((s) => !s.roadId).length, [shops]);
-
-  // ── 区画分け ──────────────────────────────
-  const splitRoad = useMemo(() => roads.find((r) => r.id === splitRoadId) ?? null, [roads, splitRoadId]);
-  const splitRoadLengthM = useMemo(() => (splitRoad ? roadLengthMeters(splitRoad.points) : 0), [splitRoad]);
-  const slotsOnSplitRoad: SlotOnRoad[] = useMemo(() => (splitRoad ? slotsOnRoad(shops, splitRoad.id) : []), [shops, splitRoad]);
-  const splitPlan = useMemo(
-    () => (splitRoad && splitSettings ? planRoadSlots(splitRoadLengthM, splitSettings, slotsOnSplitRoad) : null),
-    [splitRoad, splitSettings, splitRoadLengthM, slotsOnSplitRoad]
-  );
-  const previewSlots = useMemo(() => {
-    if (!splitRoad || !splitPlan || splitPlan.error) return [];
-    const deleted = new Set(splitPlan.deletes.map((d) => d.locationId));
-    const onRoad = shops.filter((s) => s.roadId === splitRoad.id && !deleted.has(s.locationId));
-    const shopById = new Map(displayShops.map((s) => [s.locationId, s]));
-    return [
-      ...splitPlan.creates.map((c) => ({
-        ...roadSlotLatLng(splitRoad.points, { distanceM: c.distanceM, side: c.side, offsetM: newSlotOffsetM(onRoad, c.side) }),
-        status: "create" as const,
-      })),
-      ...splitPlan.moves.map((m) => ({
-        ...roadSlotLatLng(splitRoad.points, {
-          distanceM: m.toM,
-          side: m.side,
-          offsetM: shopById.get(m.locationId)?.roadOffsetM ?? 0,
-        }),
-        status: "move" as const,
-      })),
-      ...splitPlan.deletes.flatMap((d) => {
-        const shop = shopById.get(d.locationId);
-        return shop ? [{ lat: shop.lat, lng: shop.lng, status: "delete" as const }] : [];
-      }),
-    ];
-  }, [splitRoad, splitPlan, shops, displayShops]);
-
-  const startSplit = useCallback(
-    (roadId: string) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      if (road.kind !== "market") {
-        setMessage("区画分けは「出店可の通り」でだけ使えます。");
-        return;
-      }
-      setTool("splitSlots");
-      setSplitRoadId(road.id);
-      setSplitSettings(initialSplitSettings(roadLengthMeters(road.points), slotsOnRoad(shops, road.id)));
-      setSheetOpen(true);
-      setSelection({ kind: "road", id: road.id });
-    },
-    [roads, shops, setMessage]
-  );
 
   const focusOn = useCallback(
     (point: { lat: number; lng: number }) => setFocus(projection.toLocal(point.lat, point.lng)),
@@ -194,15 +136,11 @@ export default function MapEditClientV3() {
   const backToSelect = useCallback(() => {
     setTool("select");
     setDraft([]);
-    setSplitRoadId(null);
-    setSplitSettings(null);
   }, []);
 
   const changeTool = useCallback(
     (next: Tool) => {
       setDraft([]);
-      setSplitRoadId(null);
-      setSplitSettings(null);
       setTool(next);
       // 描いている道の頂点ハンドルと接続先の点が重なって紛らわしくならないよう、
       // 選択ツール以外に切り替えるときは道の選択を外す
@@ -233,15 +171,11 @@ export default function MapEditClientV3() {
 
   const selectRoad = useCallback(
     (roadId: string) => {
-      if (tool === "splitSlots") {
-        startSplit(roadId);
-        return;
-      }
       setSelection({ kind: "road", id: roadId });
         setIsHistoryOpen(false);
       setSheetOpen(true);
     },
-    [tool, startSplit, setIsHistoryOpen]
+    [setIsHistoryOpen]
   );
 
   // 道の一覧で名前をタップした時は、選択に加えて地図側もその道の位置へ移動する
@@ -395,6 +329,11 @@ export default function MapEditClientV3() {
         if (key) { setSelection({ kind: "landmark", id: key }); setSheetOpen(true); }
         return;
       }
+      // 店舗を置く道具は、Esc で抜けるまで続けて置ける（道に乗せず、タップした場所に置く）
+      if (tool === "placeShop") {
+        ops.addShopAt(lat, lng);
+        return;
+      }
       if (tool === "select") setSelection(null);
     },
     onMapDoubleClick: () => {
@@ -409,13 +348,11 @@ export default function MapEditClientV3() {
   const toolHintMessage =
     tool === "drawRoad"
         ? "クリックで点を追加、ダブルクリックかEnterで確定、Escで中断（既存の道の点の近くをクリックすると、その点に合わせます）"
-        : tool === "splitSlots"
-          ? splitRoad
-            ? "右のパネルで区画数や範囲を決めて「適用」。Escで中断"
-            : "区画を割り振る「出店可の通り」をクリック。Escで中断"
-          : tool === "placeLandmark"
+        : tool === "placeLandmark"
             ? "建物を置く場所をクリック。Escで中断"
-            : null;
+            : tool === "placeShop"
+              ? "置きたい場所をクリックすると、出店場所を追加します（道の上でなくてもかまいません）。Escで終了"
+              : null;
 
   return (
     <div className="map-editor">
@@ -462,10 +399,10 @@ export default function MapEditClientV3() {
               selection={selection}
               unsavedKeys={unsavedKeys}
               shops={displayShops}
+              slotMarketColors={slotMarketColors}
               roads={roads}
               landmarks={landmarks}
               draft={draft}
-              previewSlots={previewSlots}
               search={search}
               zoomIdx={zoomIdx}
               setZoomIdx={setZoomIdx}
@@ -480,15 +417,7 @@ export default function MapEditClientV3() {
               onZoomOut={() => setZoomIdx((prev) => Math.max(0, prev - 1))}
             />
             <div className="map-editor-tools">
-              <ToolPalette
-                tool={tool}
-                onChange={changeTool}
-                disabled={
-                  isRoadCreationDisabled
-                    ? { drawRoad: "公開マップが道ごとの幅で描くようになるまで、新しい道の追加は一時的に無効化しています" }
-                    : {}
-                }
-              />
+              <ToolPalette tool={tool} onChange={changeTool} />
             </div>
             {toolHintMessage && (
               <div className="map-editor-hint">
@@ -516,21 +445,8 @@ export default function MapEditClientV3() {
                 </div>
               </div>
             )}
-            {selection?.kind === "slot" && <button type="button" className="map-editor-lane-toggle" aria-expanded={laneOpen} aria-controls="map-editor-lane" onClick={() => setLaneOpen((v) => !v)}>{laneOpen ? "区画一覧を閉じる" : "区画一覧"}</button>}
             <button type="button" className="map-editor-sheet-toggle" aria-expanded={sheetOpen} aria-controls="map-editor-aside" onClick={() => setSheetOpen(true)}>詳細・操作を開く</button>
           </div>
-          {selection?.kind === "slot" && (
-            <div id="map-editor-lane" className={`map-editor-lane ${laneOpen ? "" : "is-closed"}`}><RoadLaneView
-              groups={laneGroups}
-              selectedLocationId={selection.id}
-              search={search}
-              onDropVendor={dropVendor}
-              onSelectShop={(locationId) => {
-                const shop = displayShops.find((s) => s.locationId === locationId);
-                if (shop) selectShopAndFocus(shop);
-              }}
-            /></div>
-          )}
         </div>
 
         <aside id="map-editor-aside" className={`map-editor-aside ${sheetOpen ? "" : "is-closed"}`} aria-label="地図の詳細と操作">
@@ -546,24 +462,6 @@ export default function MapEditClientV3() {
             />
           ) : (
             <>
-              {splitRoad && splitSettings && splitPlan && (
-                <SlotSplitPanel
-                  road={splitRoad}
-                  roadLengthM={splitRoadLengthM}
-                  settings={splitSettings}
-                  onChange={setSplitSettings}
-                  plan={splitPlan}
-                  unanchoredCount={shops.filter((s) => !s.roadId && ops.roadIdOf(s) === splitRoad.id).length}
-                  onApply={() => {
-                    if (ops.applySlotPlan(splitRoad, splitPlan)) {
-                      const roadId = splitRoad.id;
-                      backToSelect();
-                      setSelection({ kind: "road", id: roadId });
-                    }
-                  }}
-                  onCancel={backToSelect}
-                />
-              )}
               {!selection && unanchoredCount > 0 && data.schemaReady && (
                 <SlotMigrationPanel
                   unanchoredCount={unanchoredCount}
@@ -573,7 +471,7 @@ export default function MapEditClientV3() {
                   }}
                 />
               )}
-              {!splitRoad && (!selection || selection.kind === "road") && (
+              {(!selection || selection.kind === "road") && (
                 <RoadListPanel
                   roads={roads}
                   selectedRoadId={selectedRoad?.id ?? null}
@@ -590,23 +488,28 @@ export default function MapEditClientV3() {
                 <SlotVendorPanel
                   shop={selectedShop}
                   roadName={roads.find((r) => r.id === selectedShop.roadId)?.name ?? null}
+                  market={(() => {
+                    const roadMarketId = roads.find((r) => r.id === selectedShop.roadId)?.marketId;
+                    const market = (roadMarketId ? data.markets.find((m) => m.id === roadMarketId) : data.markets.find((m) => m.slug === "nichiyo")) ?? null;
+                    return market ? { name: market.name, color: slotMarketColors.get(selectedShop.locationId) ?? SUNDAY_MARKET_MARKER_COLOR } : null;
+                  })()}
                   vendor={data.vendors.find((v) => v.id === selectedShop.vendorId) ?? null}
                   onApplyFieldObservation={() => ops.applyFieldObservation(selectedShop.locationId)}
                   onAddressChange={(address) => { ops.setSlotAddress(selectedShop.locationId, address); }}
                   onChomeChange={(value) => ops.setSlotChome(selectedShop.locationId, value)}
-                  autoChome={
-                    selectedShop.roadId && selectedShop.roadDistanceM != null
-                      ? judge(selectedShop.roadId, selectedShop.roadDistanceM)
-                      : null
-                  }
+                  chomeLabels={data.marketAreas.filter((area) => area.marketId === selectedShopMarket?.id).map((area) => area.label)}
+                  marketName={selectedShopMarket?.name}
                   onDelete={() => {
                     if (ops.deleteSlot(selectedShop.locationId)) setSelection(null);
                   }}
                 />
               )}
-              {selectedRoad && !splitRoad && (
+              {selectedRoad && (
                 <RoadDetailPanel
                   road={selectedRoad}
+                  markets={data.markets}
+                  onAddPlace={() => ops.addSlot(selectedRoad)}
+                  onMarketChange={(marketId) => ops.patchRoad(selectedRoad.id, { marketId }, "の所属する市を変更")}
                   onNameChange={(value) =>
                     ops.patchRoad(selectedRoad.id, { name: value }, "の名前を変更", { coalesceKey: `road-name:${selectedRoad.id}` })
                   }
@@ -626,7 +529,6 @@ export default function MapEditClientV3() {
                   onDelete={() => {
                     if (ops.deleteRoad(selectedRoad.id)) setSelection(null);
                   }}
-                  onStartSplit={() => startSplit(selectedRoad.id)}
                   shopCountOnRoad={ops.shopCountOnRoad}
                 />
               )}

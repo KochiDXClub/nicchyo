@@ -18,8 +18,8 @@ export type EditableShop = {
   position: number;
   chome?: string;
   /**
-   * 丁目を手で設定した区画（true）。道の位置からの自動判定で上書きしない。
-   * 144番のように、境目の上にあって自動では決まらない区画のため。無ければ自動判定に従う
+   * 丁目を手で設定した区画（DB の chome_locked）。丁目は区画ごとに手で設定するので、画面では見ていない。
+   * 区画分け（丁目の境目による自動判定）は削除済み。
    */
   chomeLocked?: boolean;
   /**
@@ -47,7 +47,7 @@ export function slotLabel(shop: Pick<EditableShop, "position" | "officialNumber"
 
 /**
  * 丁目の表示順・許容値の一覧。サーバー側（_shared.ts の normalizeChome）と
- * クライアント側（v3/types.ts, RoadLaneView.tsx）の両方が同じ並び・値を
+ * クライアント側（v3/types.ts, v3/laneGroups.ts）の両方が同じ並び・値を
  * 参照できるよう、ここに1本化する（別々に持つと丁目の増減時に片方だけ
  * 更新し忘れ、区画情報が黙って落ちる恐れがあるため）。
  */

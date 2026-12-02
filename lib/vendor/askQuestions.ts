@@ -11,7 +11,7 @@ import type { ShopImageKind } from "@/lib/shopImages";
  *
  * 使われ方は2つある。
  * - 出店者トップ（/my-shop）: 入力が要る質問の数を「質問が◯つ」で知らせ、
- *   質問ページ（/my-shop/ask）で順に聞く（pendingQuestions）
+ *   店舗の編集（/vendor/store）の「続きを答える」で順に聞く（pendingQuestions）
  * - 店舗情報の編集（/vendor/store）: すべての質問を一覧にして、いつでも答え直せる
  *
  * tier は、トップで聞く順番を決める（weekly → urgent → maniac）。
@@ -20,6 +20,24 @@ import type { ShopImageKind } from "@/lib/shopImages";
  * - maniac  : マニアックな質問。急ぎのあとに聞く
  * - profile : 店舗情報の基本項目。トップでは聞かず、編集画面だけに出す
  */
+
+/** 旬（季節をまたぐ商品の季節）。product_seasons の season_id は 0〜3 の順 */
+export type SeasonKey = "spring_summer" | "summer_autumn" | "autumn_winter" | "winter_spring";
+
+export const SEASON_OPTIONS: { key: SeasonKey; label: string }[] = [
+  { key: "spring_summer", label: "春ー夏" },
+  { key: "summer_autumn", label: "夏ー秋" },
+  { key: "autumn_winter", label: "秋ー冬" },
+  { key: "winter_spring", label: "冬ー春" },
+];
+
+/** product_seasons.season_id（0〜3）と旬のキーの対応 */
+export const SEASON_ID_BY_KEY: Record<SeasonKey, number> = {
+  spring_summer: 0,
+  summer_autumn: 1,
+  autumn_winter: 2,
+  winter_spring: 3,
+};
 
 export type AskQuestionId =
   | "weekly-products"
@@ -31,6 +49,7 @@ export type AskQuestionId =
   | "website"
   | "rain"
   | "strength"
+  | "introduction"
   | "motivation"
   | "years"
   | "sunday-love"
@@ -38,7 +57,6 @@ export type AskQuestionId =
   | "shop-name"
   | "category"
   | "style"
-  | "introduction"
   | "owner"
   | "products"
   | "schedule"
@@ -81,7 +99,7 @@ export type VendorAskSnapshot = {
   ownerName?: string;
   ownerNamePublic: boolean;
   /** 主な商品・値段・写真（店舗情報の編集画面の「主な商品」）。写真は products テーブルの同じ名前の商品から読む */
-  products: { name: string; price: number | null; imageUrl?: string }[];
+  products: { name: string; price: number | null; imageUrl?: string; seasons?: SeasonKey[] }[];
   schedule: string[];
   businessHoursStart?: string;
   businessHoursEnd?: string;
@@ -99,11 +117,13 @@ export type VendorAskSnapshot = {
   /** 雨の日の質問に答えたか。rainPolicy の既定値（当日判断）のままとは区別する */
   rainAnswered: boolean;
   strength?: string;
-  /** お店の紹介文（出店者が書く平文、200字まで）。店舗バナーの商品の上に出す */
+  /** お店の紹介（商品の上に出る平文、200字まで） */
   introduction?: string;
   motivation?: string;
   yearsRunning?: number | null;
   sundayLove?: string;
+  /** 同じ出店者の同名商品で共通の写真。過去の週だけで扱った商品も含む */
+  productPhotos?: Record<string, string>;
   /** 今週（次の日曜）の回答。行が無ければ null */
   weekly: { isOpen: boolean | null; products: string[] } | null;
 };
@@ -228,6 +248,16 @@ export const ASK_QUESTIONS: readonly AskQuestion[] = [
     },
   },
 
+  {
+    id: "introduction",
+    tier: "profile",
+    text: "お店の紹介を書いてや。商品の上に出るよ",
+    placeholder: "例: 朝採れの野菜を、その場で袋詰めしています。",
+    input: "long-text",
+    isAnswered: (s) => filled(s.introduction),
+    summary: (s) => textOrNull(s.introduction),
+  },
+
   // マニアックな質問
   {
     id: "strength",
@@ -299,15 +329,6 @@ export const ASK_QUESTIONS: readonly AskQuestion[] = [
       if (filled(s.style)) parts.push(s.style!.trim());
       return parts.length > 0 ? parts.join("・") : null;
     },
-  },
-  {
-    id: "introduction",
-    tier: "profile",
-    text: "お店の紹介を書いてや！（来訪者が店の商品の上で読めるよ）",
-    input: "long-text",
-    placeholder: "（例）朝どれの野菜を並べちょります。",
-    isAnswered: (s) => filled(s.introduction),
-    summary: (s) => textOrNull(s.introduction),
   },
   {
     id: "owner",
@@ -444,7 +465,7 @@ export function isClearAnswer(answer: AskAnswer): boolean {
 
 /** 出店者が1つの質問に答えた内容。保存は askService.saveAskAnswer が行う */
 export type AskAnswer =
-  | { id: "weekly-products"; products: string[] }
+  | { id: "weekly-products"; products: string[]; photos?: { name: string; imageFile: File | null }[] }
   | { id: "hours"; start: string; end: string }
   | { id: "signature"; name: string; imageFile: File | null }
   | { id: "signature-pr"; text: string }
@@ -454,6 +475,7 @@ export type AskAnswer =
   | { id: "website"; value: string }
   | { id: "rain"; policy: RainPolicy; note: string }
   | { id: "strength"; text: string }
+  | { id: "introduction"; text: string }
   | { id: "motivation"; text: string }
   | { id: "years"; years: number }
   | { id: "sunday-love"; text: string }
@@ -469,8 +491,8 @@ export type AskAnswer =
   | { id: "shop-name"; text: string }
   | { id: "category"; categoryId: string }
   | { id: "style"; tags: string[]; note: string }
-  | { id: "introduction"; text: string }
   | { id: "owner"; name: string; isPublic: boolean }
   // imageFile: 触っていなければ undefined（今の写真のまま）、外すなら null、選び直したなら新しい写真
-  | { id: "products"; items: { name: string; price: number | null; imageFile?: File | null }[] }
+  // seasons: 触っていなければ undefined（今の旬のまま）
+  | { id: "products"; items: { name: string; price: number | null; imageFile?: File | null; seasons?: SeasonKey[] }[] }
   | { id: "schedule"; items: string[] };

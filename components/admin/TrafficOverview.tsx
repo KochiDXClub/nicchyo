@@ -6,7 +6,7 @@
  * アナリティクスページから読み込むサーバーコンポーネント。
  */
 
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/adminClient";
 import { cookies } from "next/headers";
 import TrafficChartCard, { type TrafficGranularity, type TrafficPoint } from "@/components/admin/TrafficChartCard";
 import { createClient } from "@/utils/supabase/server";
@@ -203,26 +203,10 @@ function buildTrafficSeries(
   } satisfies Record<TrafficGranularity, TrafficPoint[]>;
 }
 
-function createAdminReadClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    return null;
-  }
-
-  return createServiceClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
-
 export async function TrafficOverview() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
-  const adminReadClient = createAdminReadClient();
+  const adminReadClient = createAdminClient();
   const dataClient = adminReadClient ?? supabase;
 
   const now = new Date();
@@ -416,12 +400,12 @@ export async function TrafficOverview() {
                 <p className="text-xs font-semibold uppercase tracking-[0.25em] text-nicchyo-ink/55">
                   Stay Time
                 </p>
-                <h2 id="duration-chart" className="mt-2 text-xl font-bold text-gray-900">
+                <h2 id="duration-chart" className="mt-2 text-xl font-bold text-nicchyo-ink">
                   日別の平均滞在時間
                 </h2>
               </div>
               <div className="text-right">
-                <p className="text-sm text-gray-500">平均 {formatMinutes(webAverageStayMinutes)}</p>
+                <p className="text-sm text-nicchyo-ink/70">平均 {formatMinutes(webAverageStayMinutes)}</p>
                 <div className="mt-2 flex items-center justify-end gap-4 text-xs text-nicchyo-ink/55">
                   <span className="inline-flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
@@ -495,11 +479,11 @@ export async function TrafficOverview() {
                 <p className="text-xs font-semibold uppercase tracking-[0.25em] text-nicchyo-ink/55">
                   URL Analytics
                 </p>
-                <h2 id="url-summary" className="mt-2 text-xl font-bold text-gray-900">
+                <h2 id="url-summary" className="mt-2 text-xl font-bold text-nicchyo-ink">
                   URL別の来訪者数と滞在時間
                 </h2>
               </div>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-nicchyo-ink/70">
                 対象日: {formatShortDate(latestDayPageAnalytics[0]?.visit_date ?? todayIso)}
               </p>
             </div>

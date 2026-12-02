@@ -157,7 +157,7 @@ describe("答えの要約", () => {
       schedule: ["毎週日曜日"],
       snsX: "@yamada",
       strength: "あ",
-      introduction: "え",
+      introduction: "紹介文",
       motivation: "い",
       yearsRunning: 0,
       sundayLove: "う",
