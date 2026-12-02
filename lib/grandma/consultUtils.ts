@@ -7,27 +7,9 @@ import type {
   ConsultHistoryEntry,
   ConsultTurn,
 } from "@/app/(public)/consult/types/consultConversation";
-import type { Shop } from "@/app/(public)/map/data/shops";
 
 export const MARKET_CENTER = { lat: 33.565, lng: 133.531 };
 export const ON_SITE_RADIUS_KM = 0.5;
-
-const CHOME_VALUES = new Set([
-  "一丁目",
-  "二丁目",
-  "三丁目",
-  "四丁目",
-  "五丁目",
-  "六丁目",
-  "七丁目",
-]);
-
-export function normalizeChome(value: string | null): Shop["chome"] {
-  if (value && CHOME_VALUES.has(value)) {
-    return value as Shop["chome"];
-  }
-  return undefined;
-}
 
 export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const toRad = (value: number) => (value * Math.PI) / 180;

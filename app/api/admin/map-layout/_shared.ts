@@ -1,3 +1,4 @@
+import { toKnownChomeLabel } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -9,7 +10,6 @@ import { createAdminClient } from "@/lib/supabase/adminClient";
 import { fetchLandmarksFromDb } from "@/app/(public)/map/services/landmarksDb";
 import { fetchMapRouteFromDb } from "@/app/(public)/map/services/mapRouteDb";
 import {
-  CHOME_ORDER,
   NEW_VENDOR_ID_PREFIX,
   VENDOR_FIELD_LIMITS,
   type EditableShop,
@@ -32,11 +32,6 @@ export type EditableRoad = MapRoad & {
   points: MapRoutePoint[];
 };
 
-const CHOME_VALUES = new Set<string>(CHOME_ORDER);
-
-function normalizeChome(value: string | null): string | undefined {
-  return value && CHOME_VALUES.has(value) ? value : undefined;
-}
 
 /** サービスロールキーで RLS を回避する管理用クライアント（lib/supabase/adminClient.ts を再利用） */
 export function createAdminWriteClient(): SupabaseClient {
@@ -209,7 +204,7 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
           lat,
           lng,
           position: storeNumber,
-          chome: normalizeChome((row.district as string | null) ?? null),
+          chome: toKnownChomeLabel((row.district as string | null) ?? null),
           ...(row.chome_locked ? { chomeLocked: true } : {}),
           ...(row.official_number != null ? { officialNumber: Number(row.official_number) } : {}),
           ...(row.branch_number != null ? { branchNumber: Number(row.branch_number) } : {}),

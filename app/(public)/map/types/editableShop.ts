@@ -1,3 +1,4 @@
+import { CHOME_LABELS } from "@/lib/map/chomeLabel";
 import type { RoadSide } from "@/lib/map/roadSlotPosition";
 
 /**
@@ -51,7 +52,7 @@ export function slotLabel(shop: Pick<EditableShop, "position" | "officialNumber"
  * 参照できるよう、ここに1本化する（別々に持つと丁目の増減時に片方だけ
  * 更新し忘れ、区画情報が黙って落ちる恐れがあるため）。
  */
-export const CHOME_ORDER = ["一丁目", "二丁目", "三丁目", "四丁目", "五丁目", "六丁目", "七丁目"] as const;
+export const CHOME_ORDER = CHOME_LABELS;
 
 /**
  * 西から東へたどる丁目の順（六→七→五→…→一）。六丁目が西（高知城前）、一丁目が東（はりまや橋側）。
