@@ -9,6 +9,9 @@ export function ShopFieldMemoSection({ vendorId }: { vendorId: string }) {
 
   useEffect(() => {
     let active = true;
+    // 店舗が変わったとき、前の店舗のメモ・エラーを残さない
+    setMemo(null);
+    setError("");
     void fetch(`/api/admin/shops/${vendorId}/field-memo`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("メモを取得できませんでした");
