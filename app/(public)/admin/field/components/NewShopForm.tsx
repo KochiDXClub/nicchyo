@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { showToast } from "@/lib/admin/toast";
 
 type Category = { id: string; name: string };
+type FieldMarker = { markerId: string; markerNumber: number | null };
 type ExistingShop = { id: string; name: string; storeNumber: number | null };
 
 const inputClass =
@@ -28,6 +29,8 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
+  const [markers, setMarkers] = useState<FieldMarker[]>([]);
+  const [markerId, setMarkerId] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmedDuplicate, setConfirmedDuplicate] = useState(false);
 
@@ -38,6 +41,12 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
         if (res.ok) setCategories(((await res.json()) as { categories: Category[] }).categories ?? []);
       } catch {
         // カテゴリは任意。取れなくても店名だけで作れる
+      }
+      try {
+        const res = await fetch("/api/admin/field-markers");
+        if (res.ok) setMarkers(((await res.json()) as { markers: FieldMarker[] }).markers ?? []);
+      } catch {
+        // 出店位置は任意。取れなくても店は作れる
       }
     })();
   }, []);
@@ -62,7 +71,7 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
       const res = await fetch("/api/admin/shops", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shop_name: trimmed, category_id: categoryId || null }),
+        body: JSON.stringify({ shop_name: trimmed, category_id: categoryId || null, marker_id: markerId || null }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !data.id) throw new Error(data.error ?? "店舗を作れませんでした");
@@ -96,6 +105,17 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
           maxLength={100}
           className={inputClass}
         />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">出店位置（あとで選んでもよい）</span>
+        <select value={markerId} onChange={(e) => setMarkerId(e.target.value)} className={inputClass}>
+          <option value="">（選ばない）</option>
+          {markers.map((m) => (
+            <option key={m.markerId} value={m.markerId}>
+              出店位置 {m.markerNumber ?? "（番号なし）"}
+            </option>
+          ))}
+        </select>
       </label>
       <label className="block">
         <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">カテゴリ（あとで入れてもよい）</span>
