@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import * as maplibregl from "maplibre-gl";
+import { EDITOR_COLORS } from "./editorTheme";
 
 export type CurrentLocationState =
   | { status: "idle" }
@@ -38,7 +39,7 @@ export function useEditCurrentLocation(mapRef: RefObject<maplibregl.Map | null>)
         if (!markerRef.current) {
           const el = document.createElement("div");
           el.setAttribute("aria-label", "いまの位置");
-          el.style.cssText = "width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 2px rgba(37,99,235,.35)";
+          el.style.cssText = `width:16px;height:16px;border-radius:50%;background:${EDITOR_COLORS.unsaved};border:3px solid ${EDITOR_COLORS.surface};box-shadow:0 0 0 2px rgba(37,99,235,.35)`;
           markerRef.current = new maplibregl.Marker({ element: el });
         }
         markerRef.current.setLngLat(lngLat).addTo(map);
