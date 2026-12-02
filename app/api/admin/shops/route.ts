@@ -217,21 +217,27 @@ export async function POST(request: Request) {
     if (error || !created) return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
 
     if (location) {
-      const { error: locationError } = await adminClient.from("field_shop_locations").upsert(
-        {
-          vendor_id: created.id,
-          marker_id: location.markerId,
-          latitude: location.lat,
-          longitude: location.lng,
-          source: location.source,
-          accuracy_m: location.accuracyM,
-          updated_by: user.id,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "vendor_id" },
-      );
+      // 例外で落ちた場合も、エラーで返ってきた場合と同じく店を消す（店だけ残ると片方だけの登録になるため）
+      let locationError: unknown = null;
+      try {
+        const result = await adminClient.from("field_shop_locations").upsert(
+          {
+            vendor_id: created.id,
+            marker_id: location.markerId,
+            latitude: location.lat,
+            longitude: location.lng,
+            source: location.source,
+            accuracy_m: location.accuracyM,
+            updated_by: user.id,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "vendor_id" },
+        );
+        locationError = result.error;
+      } catch (e) {
+        locationError = e;
+      }
       if (locationError) {
-        // 位置が残らないなら店も残さない（店だけ残ると、片方だけの登録になるため）
         await adminClient.from("vendors").delete().eq("id", created.id);
         return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
       }

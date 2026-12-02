@@ -112,6 +112,15 @@ describe("POST /api/admin/shops（現場での新規登録）", () => {
     expect(logAdminAudit).not.toHaveBeenCalled();
   });
 
+  it("位置の記録が例外で落ちても、作った店を消して 500 にする", async () => {
+    fieldUpsert.mockImplementationOnce(() => {
+      throw new Error("network");
+    });
+    expect((await post({ shop_name: "花屋", location })).status).toBe(500);
+    expect(deleteVendor).toHaveBeenCalledTimes(1);
+    expect(logAdminAudit).not.toHaveBeenCalled();
+  });
+
   it("店名が空・長すぎる・カテゴリが不正なら 400 で、何も作らない", async () => {
     for (const body of [{}, { shop_name: "" }, { shop_name: "   " }, { shop_name: "あ".repeat(101) }, { shop_name: "花屋", category_id: "x" }]) {
       expect((await post(body)).status, JSON.stringify(body)).toBe(400);
