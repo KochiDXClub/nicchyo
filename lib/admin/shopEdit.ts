@@ -65,6 +65,8 @@ type Nullable<T> = { [K in keyof T]: T[K] | null };
 export type AdminShopDetail = Pick<ShopEditFields, "shop_name" | "listing_status" | "photo_use_allowed"> &
   Nullable<Omit<ShopEditFields, "shop_name" | "listing_status" | "photo_use_allowed">> & {
     id: string;
+    /** 店番（店を識別する四桁。お店の登録で決まり、変えられない） */
+    public_shop_id: number | null;
     category_name: string | null;
     owner_name: string | null;
     store_number: number | null;

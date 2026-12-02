@@ -78,7 +78,10 @@ describe("FieldShopEditor", () => {
         if (url.includes("/api/admin/market-schedule")) return json({ places: [], memberships: [], periods: [], vendors: [], rules: [], overrides: [] });
         if (url.endsWith("/field-memo")) return json({ memo: "", maxLength: 2000 });
         if (url.endsWith("/location") && method === "PUT") return json({ ok: true });
-        if (url.endsWith("/location")) return json({ locations: [], current: { storeNumber: 12, lat: 33.5, lng: 133.5, sharedPlace }, legacyPlacement });
+        if (url.endsWith("/location")) {
+          const marker = { markerId: "m-12", markerNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null };
+          return json({ locations: [marker], current: { ...marker, markerNumber: 12, sharedPlace }, legacyPlacement });
+        }
         if (url.includes("/categories")) return json({ categories: [] });
         if (method === "PATCH") return json({ ok: true, updated_at: "2026-10-06T00:00:00.000Z" });
         return json({ shop: currentShop });
@@ -100,7 +103,7 @@ describe("FieldShopEditor", () => {
   it("共通の出店場所がある場合は個別の位置を書き換えない", async () => {
     sharedPlace = true;
     render(<FieldShopEditor shopId={baseShop.id} />);
-    expect(await screen.findByText("店番 12 の区画を使用しています。")).toBeInTheDocument();
+    expect(await screen.findByText("出店位置 12 の区画を使用しています。")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "いまの場所を記録する" })).not.toBeInTheDocument();
     expect(screen.getByText("丁目は出店場所の共通区画に従います。マップ編集で変更できます。")).toBeInTheDocument();
   });
@@ -277,13 +280,13 @@ describe("FieldShopEditor", () => {
   it("位置の保存に成功しても、未保存のフォーム入力は消えない", async () => {
     render(<FieldShopEditor shopId={baseShop.id} />);
     const nameInput = (await screen.findByDisplayValue("はなや")) as HTMLInputElement;
-    await waitFor(() => expect(screen.getByDisplayValue("12")).toBeTruthy());
+    await waitFor(() => expect(screen.getByDisplayValue("出店位置 12")).toBeTruthy());
 
     fireEvent.change(nameInput, { target: { value: "はなや本店" } });
     fireEvent.click(screen.getByRole("button", { name: "地図で位置を直す（任意）" }));
     fireEvent.click(screen.getByRole("button", { name: "この位置を記録" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
-    await waitFor(() => expect(screen.getByText(/記録済み: 店番 12/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/記録済み: 出店位置 12/)).toBeTruthy());
 
     expect((screen.getByDisplayValue("はなや本店") as HTMLInputElement).value).toBe("はなや本店");
     expect(screen.getByRole("button", { name: "内容を保存" })).toBeTruthy();

@@ -27,7 +27,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     adminClient.from("market_locations").select("id, store_number, latitude, longitude, district"),
     adminClient.from("location_assignments").select("location_id, vendor_id"),
     adminClient.from("vendors").select("id, shop_name"),
-    adminClient.from("field_shop_locations").select("store_number, latitude, longitude, accuracy_m, source").eq("vendor_id", id).maybeSingle(),
+    adminClient.from("field_shop_locations").select("store_number, latitude, longitude, accuracy_m, source, marker_id").eq("vendor_id", id).maybeSingle(),
     adminClient.from("location_assignments").select("location_id, market_date").eq("vendor_id", id).order("market_date", { ascending: false }).order("created_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (locations.error || assignments.error || vendors.error || legacy.error) {
@@ -43,7 +43,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const rows = ((locations.data ?? []) as LocationRow[]).map((row) => {
     const vendorId = vendorByLocation.get(row.id) ?? null;
     return {
-      storeNumber: row.store_number,
+      markerId: row.id,
+      markerNumber: row.store_number,
       lat: row.latitude,
       lng: row.longitude,
       vendorId,
@@ -52,9 +53,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   });
 
   const record = field.data;
+  // 紐づけ済みなら、店番は紐づけ先のマーカーの現在の店番（保存時の写しより新しい）
+  const linkedMarker = record?.marker_id ? ((locations.data as LocationRow[] | null) ?? []).find((l) => l.id === record.marker_id) : undefined;
   // 現場の観測は確認用。複数の出店場所から勝手に一つを「現在地」にしない。
   const current = record && record.latitude != null && record.longitude != null
-    ? { storeNumber: record.store_number, lat: record.latitude, lng: record.longitude,
+    ? { markerId: linkedMarker ? linkedMarker.id : null, markerNumber: linkedMarker ? linkedMarker.store_number : null, lat: record.latitude, lng: record.longitude,
         vendorId: id, vendorName: nameById.get(id) ?? "", recorded: true,
         accuracyM: record.accuracy_m, source: record.source }
     : null;
@@ -82,17 +85,30 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const parsed = parseShopLocation(guard.body);
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
-    const { storeNumber, lat, lng, source, accuracyM } = parsed.value;
+    // 紐づけ先は出店位置（マーカー）だけ。店番（店の番号）は、お店の登録で決まるので、ここでは書き換えない
+    const { markerId, lat, lng, source, accuracyM } = parsed.value;
 
     const { data: vendor } = await adminClient.from("vendors").select("shop_name").eq("id", id).maybeSingle();
     if (!vendor) return NextResponse.json({ error: "店舗が見つかりません" }, { status: 404 });
+
+    let markerNumber: number | null = null;
+    if (markerId) {
+      const { data: marker, error: markerError } = await adminClient
+        .from("market_locations")
+        .select("id, store_number")
+        .eq("id", markerId)
+        .maybeSingle();
+      if (markerError) return NextResponse.json({ error: "位置を保存できませんでした" }, { status: 500 });
+      if (!marker) return NextResponse.json({ error: "出店位置（マーカー）が見つかりません" }, { status: 404 });
+      markerNumber = marker.store_number;
+    }
 
     const { error } = await adminClient
       .from("field_shop_locations")
       .upsert(
         {
           vendor_id: id,
-          store_number: storeNumber,
+          marker_id: markerId,
           latitude: lat,
           longitude: lng,
           source,
@@ -112,12 +128,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         targetType: "vendor",
         targetId: id,
         targetName: (vendor.shop_name ?? id).slice(0, 500),
-        details: `現場登録: ${storeNumber !== null ? `店番 ${storeNumber}` : "店番なし"} の位置を記録（${source === "gps" ? `現在地${accuracyM != null ? `・誤差約${Math.round(accuracyM)}m` : ""}` : "地図で指定"}: ${lat.toFixed(6)}, ${lng.toFixed(6)}）。地図には反映していない`,
+        details: `現場登録: ${markerNumber !== null ? `出店位置 ${markerNumber}` : "出店位置なし"} の位置を記録（${source === "gps" ? `現在地${accuracyM != null ? `・誤差約${Math.round(accuracyM)}m` : ""}` : "地図で指定"}: ${lat.toFixed(6)}, ${lng.toFixed(6)}）。地図には反映していない`,
         ipAddress: ip,
       },
     );
 
-    return NextResponse.json({ ok: true, storeNumber });
+    return NextResponse.json({ ok: true, markerId, markerNumber });
   } catch {
     return NextResponse.json({ error: "位置を保存できませんでした" }, { status: 500 });
   }

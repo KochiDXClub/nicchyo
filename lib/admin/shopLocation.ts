@@ -14,6 +14,8 @@ export const FIELD_BOUNDS = { minLat: 33.54, maxLat: 33.58, minLng: 133.52, maxL
 export type LocationSource = "gps" | "pin";
 
 export type ShopLocationInput = {
+  /** 紐づけ先のマーカー（market_locations.id）。指定があれば、店番はそのマーカーのものを使う */
+  markerId: string | null;
   storeNumber: number | null;
   lat: number;
   lng: number;
@@ -24,9 +26,16 @@ export type ShopLocationInput = {
 
 export type ShopLocationResult = { ok: true; value: ShopLocationInput } | { ok: false; error: string };
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function parseShopLocation(body: unknown): ShopLocationResult {
   if (typeof body !== "object" || body === null) return { ok: false, error: "リクエストの形が正しくありません" };
-  const { storeNumber, lat, lng, source, accuracyM } = body as Record<string, unknown>;
+  const { storeNumber, markerId, lat, lng, source, accuracyM } = body as Record<string, unknown>;
+
+  const hasMarkerId = markerId !== undefined && markerId !== null;
+  if (hasMarkerId && (typeof markerId !== "string" || !UUID_PATTERN.test(markerId))) {
+    return { ok: false, error: "出店位置（マーカー）が正しくありません" };
+  }
 
   const hasStoreNumber = storeNumber !== undefined && storeNumber !== null;
   if (hasStoreNumber && (!Number.isInteger(storeNumber) || (storeNumber as number) < MIN_SHOP_ID || (storeNumber as number) > MAX_SHOP_ID)) {
@@ -45,6 +54,7 @@ export function parseShopLocation(body: unknown): ShopLocationResult {
   return {
     ok: true,
     value: {
+      markerId: hasMarkerId ? (markerId as string) : null,
       storeNumber: hasStoreNumber ? (storeNumber as number) : null,
       lat,
       lng,
