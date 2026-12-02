@@ -13,6 +13,7 @@ import { Surface, buttonClass } from "@/components/ui";
 import { ListingStatusBadge } from "../ListingStatusBadge";
 import { ShopAccountSection } from "./components/ShopAccountSection";
 import { ShopMarkerSection } from "./components/ShopMarkerSection";
+import { ShopFieldMemoSection } from "./components/ShopFieldMemoSection";
 
 
 const EMPTY = "未入力";
@@ -160,6 +161,8 @@ function AdminShopDetailContent() {
             </Section>
 
             <ShopMarkerSection vendorId={shop.id} />
+            <ShopFieldMemoSection vendorId={shop.id} />
+
             <ShopAccountSection vendorId={shop.id} />
 
             <p className="text-right text-xs text-nicchyo-ink/40">
