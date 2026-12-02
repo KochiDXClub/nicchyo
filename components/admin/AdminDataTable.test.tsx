@@ -60,6 +60,32 @@ describe("AdminDataTable", () => {
   });
 });
 
+describe("AdminDataTable の行のクリック", () => {
+  it("行の余白を押すと、その行で onRowClick を呼ぶ", () => {
+    const onRowClick = vi.fn();
+    render(<AdminDataTable rows={ROWS} getRowId={(r) => r.id} columns={COLUMNS} onRowClick={onRowClick} />);
+    fireEvent.click(screen.getByText("田中商店"));
+    expect(onRowClick).toHaveBeenCalledWith(ROWS[1]);
+  });
+
+  it("行の中のボタンを押したときは、行のクリックとして扱わない", () => {
+    const onRowClick = vi.fn();
+    const onAction = vi.fn();
+    render(
+      <AdminDataTable
+        rows={ROWS}
+        getRowId={(r) => r.id}
+        columns={COLUMNS}
+        onRowClick={onRowClick}
+        actions={(r) => <button type="button" onClick={onAction}>操作 {r.name}</button>}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "操作 山田農園" }));
+    expect(onAction).toHaveBeenCalled();
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+});
+
 describe("useRowSelection", () => {
   const ids = ["a", "b", "c", "d"];
 

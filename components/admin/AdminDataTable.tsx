@@ -39,6 +39,11 @@ interface AdminDataTableProps<T> {
    */
   mobileLayout?: "cards" | "list";
   /**
+   * 付けると、行の余白をタップした時にこの関数を呼ぶ（行の詳細へ移る用途）。
+   * ボタン・リンク・入力などの操作部分を押したときは呼ばない。
+   */
+  onRowClick?: (row: T) => void;
+  /**
    * 親の残りの高さいっぱいに広げ、スクロールは表の本体だけで行う（見出しと表の外枠は動かない）。
    * 親は高さが決まった flex の縦並びであること。maxHeightClass より優先する。
    */
@@ -53,6 +58,11 @@ interface AdminDataTableProps<T> {
 }
 
 const ESTIMATED_ROW_HEIGHT = 64;
+
+/** 行の中の操作部分（ボタン・リンク・入力・ラベル）を押したときは、行の操作にしない */
+function isInteractiveTarget(target: EventTarget): boolean {
+  return target instanceof Element && target.closest("a,button,input,select,textarea,label,[role='button']") !== null;
+}
 
 /**
  * 管理画面の一覧表。店舗管理・ユーザー管理で共通。
@@ -73,6 +83,7 @@ export function AdminDataTable<T>({
   fillHeight = false,
   virtualize = false,
   maxHeightClass = "max-h-[70vh]",
+  onRowClick,
 }: AdminDataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -152,7 +163,14 @@ export function AdminDataTable<T>({
               {visible.map(({ row, index }) => {
                 const id = getRowId(row);
                 return (
-                  <tr key={id} className="hover:bg-nicchyo-base/60">
+                  <tr
+                    key={id}
+                    className={cn("hover:bg-nicchyo-base/60", onRowClick && "cursor-pointer")}
+                    onClick={onRowClick ? (event) => {
+                      if (isInteractiveTarget(event.target)) return;
+                      onRowClick(row);
+                    } : undefined}
+                  >
                     {selection && (
                       <td className="px-4 py-3">
                         <input
@@ -196,7 +214,10 @@ export function AdminDataTable<T>({
         >
           <ul className="divide-y divide-line">
             {rows.map((row, index) => (
-              <li key={getRowId(row)}>{mobileCard(row, index)}</li>
+              <li key={getRowId(row)} onClick={onRowClick ? (event) => {
+                if (isInteractiveTarget(event.target)) return;
+                onRowClick(row);
+              } : undefined}>{mobileCard(row, index)}</li>
             ))}
           </ul>
         </div>
@@ -204,7 +225,10 @@ export function AdminDataTable<T>({
       {mobileCard && mobileLayout === "cards" && (
         <ul className="space-y-3 sm:hidden">
           {rows.map((row, index) => (
-            <li key={getRowId(row)}>{mobileCard(row, index)}</li>
+            <li key={getRowId(row)} onClick={onRowClick ? (event) => {
+              if (isInteractiveTarget(event.target)) return;
+              onRowClick(row);
+            } : undefined}>{mobileCard(row, index)}</li>
           ))}
         </ul>
       )}
