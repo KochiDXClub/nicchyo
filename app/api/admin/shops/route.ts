@@ -204,31 +204,18 @@ export async function POST(request: Request) {
       markerNumber = marker.store_number;
     }
 
-    const vendorId = crypto.randomUUID();
-    const { data: created, error } = await adminClient
-      .from("vendors")
-      .insert({ id: vendorId, shop_name, category_id: category_id ?? null, listing_status: "pending" })
-      .select("id")
-      .single();
-    if (error || !created) return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
-
-    if (markerId) {
-      // 紐づけが保存できないなら店も残さない（店だけ残ると、紐づけ漏れの登録になるため）。例外で落ちた場合も同じ
-      let linkError: unknown = null;
-      try {
-        const result = await adminClient.from("field_shop_locations").upsert(
-          { vendor_id: created.id, marker_id: markerId, updated_by: user.id, updated_at: new Date().toISOString() },
-          { onConflict: "vendor_id" },
-        );
-        linkError = result.error;
-      } catch (e) {
-        linkError = e;
-      }
-      if (linkError) {
-        await adminClient.from("vendors").delete().eq("id", created.id);
-        return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
-      }
+    // 店の作成と紐づけは、DB の関数で1回の取引にする（どちらかが失敗したら全部戻る）
+    const { data: createdId, error } = await adminClient.rpc("create_shop_with_marker", {
+      p_shop_name: shop_name,
+      p_category_id: category_id ?? null,
+      p_marker_id: markerId,
+      p_user_id: user.id,
+    });
+    if (error || !createdId) {
+      if (error?.code === "P0002") return NextResponse.json({ error: "出店位置（マーカー）が見つかりません" }, { status: 404 });
+      return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
     }
+    const created = { id: createdId as string };
 
     await logAdminAudit(
       adminClient,
