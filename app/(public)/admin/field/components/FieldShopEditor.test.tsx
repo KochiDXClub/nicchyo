@@ -106,7 +106,6 @@ describe("FieldShopEditor", () => {
     render(<FieldShopEditor shopId={baseShop.id} />);
     expect(await screen.findByText("出店位置 12 の区画を使用しています。")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "この出店位置で紐づける" })).not.toBeInTheDocument();
-    expect(screen.getByText("丁目は出店場所の共通区画に従います。マップ編集で変更できます。")).toBeInTheDocument();
   });
 
   it("写真を保存したあとの「内容を保存」は、写真保存で進んだ updated_at を送る（409 にならない）", async () => {
@@ -227,28 +226,16 @@ describe("FieldShopEditor", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "トマトの写真を外す" })).toBeNull());
   });
 
-  it("丁目は、位置が未記録でも選べる", async () => {
-    render(<FieldShopEditor shopId={baseShop.id} />);
-    await screen.findByDisplayValue("はなや");
-    expect((screen.getByLabelText("日曜市の丁目") as HTMLSelectElement).disabled).toBe(false);
-  });
-
-  it("丁目は、変えたときだけ保存に送る（開いただけの保存では送らない）", async () => {
+  it("丁目は現場編集では選べない（丁目はマップ編集でだけ変える）", async () => {
     currentShop = { ...baseShop, store_number: 12, chome: 3 };
     render(<FieldShopEditor shopId={baseShop.id} />);
     const nameInput = (await screen.findByDisplayValue("はなや")) as HTMLInputElement;
-    const select = screen.getByLabelText("日曜市の丁目") as HTMLSelectElement;
-    expect(select.value).toBe("3");
+    expect(screen.queryByLabelText("日曜市の丁目")).not.toBeInTheDocument();
 
     fireEvent.change(nameInput, { target: { value: "はなや本店" } });
     fireEvent.click(await screen.findByRole("button", { name: "内容を保存" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
     expect(calls.find((c) => c.method === "PATCH")!.body).not.toHaveProperty("chome");
-
-    fireEvent.change(screen.getByLabelText("日曜市の丁目"), { target: { value: "5" } });
-    fireEvent.click(await screen.findByRole("button", { name: "内容を保存" }));
-    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
-    expect(calls.filter((c) => c.method === "PATCH")[1].body).toMatchObject({ chome: 5 });
   });
 
   it("出店位置を選んで「この出店位置で紐づける」を押すと、紐づけ先の id だけを送る（座標は送らない）", async () => {
