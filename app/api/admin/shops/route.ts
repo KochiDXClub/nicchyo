@@ -96,8 +96,8 @@ export async function GET() {
     }
 
     // 現場登録の記録（地図には反映していない）。店番が決まっていない新しい店舗も、位置を記録していれば「位置あり」
-    const fieldRows = new Map<string, { store_number: number | null; latitude: number | null }>();
-    const fieldResult = await serviceClient.from("field_shop_locations").select("vendor_id, store_number, latitude");
+    const fieldRows = new Map<string, { store_number: number | null; latitude: number | null; marker_id: string | null }>();
+    const fieldResult = await serviceClient.from("field_shop_locations").select("vendor_id, store_number, latitude, marker_id");
     if (fieldResult.error && !isMissingTableError(fieldResult.error)) {
       console.error("[admin/shops] field_shop_locations error:", fieldResult.error);
     }
@@ -155,6 +155,7 @@ export async function GET() {
         hasLocation:
           places.length > 0 ||
           fieldRows.get(vendor.id)?.latitude != null ||
+          fieldRows.get(vendor.id)?.marker_id != null ||
           fieldRows.get(vendor.id)?.store_number != null ||
           storeNumberByVendor.has(vendor.id),
         hasPhoto: !!vendor.shop_image_url,

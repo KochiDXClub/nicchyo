@@ -100,17 +100,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       markerNumber = marker.store_number;
     }
 
-    // 座標は店の記録に残さない（以前の座標があれば、紐づけの保存で消す）
+    // 紐づけの列だけを書く。座標（latitude・longitude・source・accuracy_m）には触れないので、
+    // 以前に現場で記録した座標は、紐づけを保存しても残る（消すのは別の作業で、確かめたうえで行う）
     const { error } = await adminClient
       .from("field_shop_locations")
       .upsert(
         {
           vendor_id: id,
           marker_id: markerId,
-          latitude: null,
-          longitude: null,
-          source: null,
-          accuracy_m: null,
           updated_by: user.id,
           updated_at: new Date().toISOString(),
         },
@@ -126,7 +123,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         targetType: "vendor",
         targetId: id,
         targetName: (vendor.shop_name ?? id).slice(0, 500),
-        details: markerNumber !== null ? `出店位置 ${markerNumber} に紐づけ` : "出店位置の紐づけを外した",
+        details: markerId !== null ? `出店位置${markerNumber !== null ? ` ${markerNumber}` : ""} に紐づけ` : "出店位置の紐づけを外した",
         ipAddress: ip,
       },
     );

@@ -14,8 +14,10 @@ export type ShopMarkerLinkResult = { ok: true; value: { markerId: string | null 
 
 export function parseShopMarkerLink(body: unknown): ShopMarkerLinkResult {
   if (typeof body !== "object" || body === null) return { ok: false, error: "リクエストの形が正しくありません" };
+  // markerId の欄が無いのは、古い画面からの保存。紐づけを外したと読まれないよう、断る
+  if (!("markerId" in body)) return { ok: false, error: "紐づけの指定（markerId）がありません。画面を開き直してください" };
   const { markerId } = body as Record<string, unknown>;
-  if (markerId === undefined || markerId === null || markerId === "") return { ok: true, value: { markerId: null } };
+  if (markerId === null || markerId === "") return { ok: true, value: { markerId: null } };
   if (typeof markerId !== "string" || !UUID_PATTERN.test(markerId)) {
     return { ok: false, error: "出店位置（マーカー）が正しくありません" };
   }

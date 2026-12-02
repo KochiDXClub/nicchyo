@@ -8,10 +8,14 @@ describe("parseShopMarkerLink", () => {
     expect(parseShopMarkerLink({ markerId: id })).toEqual({ ok: true, value: { markerId: id } });
   });
 
-  it("空・未指定は紐づけを外す（null）", () => {
+  it("null と空文字は紐づけを外す", () => {
     expect(parseShopMarkerLink({ markerId: null })).toEqual({ ok: true, value: { markerId: null } });
-    expect(parseShopMarkerLink({})).toEqual({ ok: true, value: { markerId: null } });
     expect(parseShopMarkerLink({ markerId: "" })).toEqual({ ok: true, value: { markerId: null } });
+  });
+
+  it("markerId の欄が無ければ断る（古い画面からの保存で、紐づけを外さない）", () => {
+    expect(parseShopMarkerLink({})).toMatchObject({ ok: false });
+    expect(parseShopMarkerLink({ lat: 33.56, lng: 133.53, source: "pin" })).toMatchObject({ ok: false });
   });
 
   it("UUID でない値は断る（番号や座標は受け取らない）", () => {
