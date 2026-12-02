@@ -18,6 +18,7 @@
  * center/zoom/bearingとの相互変換は mapEditCamera.ts に閉じ込めている。
  */
 
+import { useEditCurrentLocation } from "../useEditCurrentLocation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { ExpressionSpecification } from "maplibre-gl";
@@ -407,6 +408,7 @@ export default function MapEditCanvasMapLibre({
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const currentLocation = useEditCurrentLocation(mapRef);
   const [ready, setReady] = useState(false);
 
   const selectedLocationId = selection?.kind === "slot" ? selection.id : null;
@@ -1129,6 +1131,19 @@ export default function MapEditCanvasMapLibre({
           読み込み中...
         </div>
       )}
+
+      <div style={{ position: "absolute", bottom: 12, left: 12, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, zIndex: 2 }}>
+        <button type="button" onClick={currentLocation.locate} disabled={currentLocation.state.status === "locating"}
+          aria-label="いまの位置を地図に表示"
+          style={{ padding: "9px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", color: EDITOR_COLORS.accent, background: EDITOR_COLORS.surface, border: 0, borderRadius: 11, boxShadow: "0 2px 8px rgba(15,23,42,.18)" }}
+        >
+          {currentLocation.state.status === "locating" ? "取得中…" : "いまの位置"}
+        </button>
+        <div role="status" aria-live="polite" style={{ fontSize: 11.5, color: EDITOR_COLORS.ink, background: EDITOR_COLORS.surface, borderRadius: 8, padding: currentLocation.state.status === "idle" || currentLocation.state.status === "locating" ? 0 : "3px 7px", maxWidth: 240 }}>
+          {currentLocation.state.status === "ok" && `いまの位置（誤差 約${currentLocation.state.accuracyM}m）。印は保存されません`}
+          {currentLocation.state.status === "error" && currentLocation.state.message}
+        </div>
+      </div>
 
       <div className="map-editor-zoom"
         style={{
