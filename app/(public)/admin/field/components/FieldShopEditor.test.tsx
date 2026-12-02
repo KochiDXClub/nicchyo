@@ -78,7 +78,10 @@ describe("FieldShopEditor", () => {
         if (url.includes("/api/admin/market-schedule")) return json({ places: [], memberships: [], periods: [], vendors: [], rules: [], overrides: [] });
         if (url.endsWith("/field-memo")) return json({ memo: "", maxLength: 2000 });
         if (url.endsWith("/location") && method === "PUT") return json({ ok: true });
-        if (url.endsWith("/location")) return json({ locations: [], current: { storeNumber: 12, lat: 33.5, lng: 133.5, sharedPlace }, legacyPlacement });
+        if (url.endsWith("/location")) {
+          const marker = { markerId: "m-12", storeNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null };
+          return json({ locations: [marker], current: { ...marker, markerId: "m-12", sharedPlace }, legacyPlacement });
+        }
         if (url.includes("/categories")) return json({ categories: [] });
         if (method === "PATCH") return json({ ok: true, updated_at: "2026-10-06T00:00:00.000Z" });
         return json({ shop: currentShop });
@@ -277,7 +280,7 @@ describe("FieldShopEditor", () => {
   it("位置の保存に成功しても、未保存のフォーム入力は消えない", async () => {
     render(<FieldShopEditor shopId={baseShop.id} />);
     const nameInput = (await screen.findByDisplayValue("はなや")) as HTMLInputElement;
-    await waitFor(() => expect(screen.getByDisplayValue("12")).toBeTruthy());
+    await waitFor(() => expect(screen.getByDisplayValue("店番 12")).toBeTruthy());
 
     fireEvent.change(nameInput, { target: { value: "はなや本店" } });
     fireEvent.click(screen.getByRole("button", { name: "地図で位置を直す（任意）" }));

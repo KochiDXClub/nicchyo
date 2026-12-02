@@ -27,7 +27,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     adminClient.from("market_locations").select("id, store_number, latitude, longitude, district"),
     adminClient.from("location_assignments").select("location_id, vendor_id"),
     adminClient.from("vendors").select("id, shop_name"),
-    adminClient.from("field_shop_locations").select("store_number, latitude, longitude, accuracy_m, source").eq("vendor_id", id).maybeSingle(),
+    adminClient.from("field_shop_locations").select("store_number, latitude, longitude, accuracy_m, source, marker_id").eq("vendor_id", id).maybeSingle(),
     adminClient.from("location_assignments").select("location_id, market_date").eq("vendor_id", id).order("market_date", { ascending: false }).order("created_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (locations.error || assignments.error || vendors.error || legacy.error) {
@@ -43,6 +43,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const rows = ((locations.data ?? []) as LocationRow[]).map((row) => {
     const vendorId = vendorByLocation.get(row.id) ?? null;
     return {
+      markerId: row.id,
       storeNumber: row.store_number,
       lat: row.latitude,
       lng: row.longitude,
@@ -54,7 +55,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const record = field.data;
   // 現場の観測は確認用。複数の出店場所から勝手に一つを「現在地」にしない。
   const current = record && record.latitude != null && record.longitude != null
-    ? { storeNumber: record.store_number, lat: record.latitude, lng: record.longitude,
+    ? { markerId: record.marker_id ?? null, storeNumber: record.store_number, lat: record.latitude, lng: record.longitude,
         vendorId: id, vendorName: nameById.get(id) ?? "", recorded: true,
         accuracyM: record.accuracy_m, source: record.source }
     : null;
@@ -82,16 +83,30 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const parsed = parseShopLocation(guard.body);
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
-    const { storeNumber, lat, lng, source, accuracyM } = parsed.value;
+    const { markerId, lat, lng, source, accuracyM } = parsed.value;
+    let storeNumber = parsed.value.storeNumber;
 
     const { data: vendor } = await adminClient.from("vendors").select("shop_name").eq("id", id).maybeSingle();
     if (!vendor) return NextResponse.json({ error: "店舗が見つかりません" }, { status: 404 });
+
+    // マーカーを指定したら、店番はそのマーカーのものを写す（店番の直接入力と食い違わないように）
+    if (markerId) {
+      const { data: marker, error: markerError } = await adminClient
+        .from("market_locations")
+        .select("id, store_number")
+        .eq("id", markerId)
+        .maybeSingle();
+      if (markerError) return NextResponse.json({ error: "位置を保存できませんでした" }, { status: 500 });
+      if (!marker) return NextResponse.json({ error: "出店位置（マーカー）が見つかりません" }, { status: 404 });
+      storeNumber = marker.store_number;
+    }
 
     const { error } = await adminClient
       .from("field_shop_locations")
       .upsert(
         {
           vendor_id: id,
+          marker_id: markerId,
           store_number: storeNumber,
           latitude: lat,
           longitude: lng,

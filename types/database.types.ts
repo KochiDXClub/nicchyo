@@ -519,6 +519,7 @@ export type Database = {
           created_at: string
           latitude: number | null
           longitude: number | null
+          marker_id: string | null
           memo: string | null
           source: string | null
           store_number: number | null
@@ -532,6 +533,7 @@ export type Database = {
           created_at?: string
           latitude?: number | null
           longitude?: number | null
+          marker_id?: string | null
           memo?: string | null
           source?: string | null
           store_number?: number | null
@@ -545,6 +547,7 @@ export type Database = {
           created_at?: string
           latitude?: number | null
           longitude?: number | null
+          marker_id?: string | null
           memo?: string | null
           source?: string | null
           store_number?: number | null

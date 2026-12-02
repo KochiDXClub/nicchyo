@@ -6,7 +6,7 @@ describe("parseShopLocation", () => {
   it("店番と座標を受け取る", () => {
     expect(parseShopLocation({ storeNumber: 12, lat: 33.5614, lng: 133.538 })).toEqual({
       ok: true,
-      value: { storeNumber: 12, lat: 33.5614, lng: 133.538, source: "pin", accuracyM: null },
+      value: { markerId: null, storeNumber: 12, lat: 33.5614, lng: 133.538, source: "pin", accuracyM: null },
     });
   });
 
@@ -14,9 +14,15 @@ describe("parseShopLocation", () => {
     for (const storeNumber of [undefined, null]) {
       expect(parseShopLocation({ storeNumber, lat: 33.5614, lng: 133.538 })).toEqual({
         ok: true,
-        value: { storeNumber: null, lat: 33.5614, lng: 133.538, source: "pin", accuracyM: null },
+        value: { markerId: null, storeNumber: null, lat: 33.5614, lng: 133.538, source: "pin", accuracyM: null },
       });
     }
+  });
+
+  it("マーカーの指定は UUID だけ受け取る", () => {
+    const id = "3f2b1c9e-8d4a-4b7e-9c1d-2a5f6e7b8c90";
+    expect(parseShopLocation({ markerId: id, lat: 33.5614, lng: 133.538 })).toMatchObject({ ok: true, value: { markerId: id } });
+    expect(parseShopLocation({ markerId: "su299", lat: 33.5614, lng: 133.538 })).toMatchObject({ ok: false });
   });
 
   it("現在地（GPS）なら誤差を残す。ピンのときは誤差を持たない", () => {
