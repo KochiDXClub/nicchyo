@@ -1,7 +1,8 @@
+import { parseChomeLabelInput } from "@/lib/map/chomeLabel";
 import { parseCsvWithLines } from "@/lib/csv/parseCsv";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import { pointAlongRoad, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
-import { CHOME_ORDER, CHOME_WEST_TO_EAST, NEW_VENDOR_ID_PREFIX, VENDOR_FIELD_LIMITS } from "../../map/types/editableShop";
+import { CHOME_WEST_TO_EAST, NEW_VENDOR_ID_PREFIX, VENDOR_FIELD_LIMITS } from "../../map/types/editableShop";
 import type { EditableRoad, EditableShop, EditableVendor, VendorCategory } from "./types";
 
 /**
@@ -34,20 +35,6 @@ export type StoreCsvRow = {
 
 export type ImportIssue = { line: number | null; message: string };
 
-const toHalfWidth = (value: string) =>
-  value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
-
-const KANJI_DIGITS = ["一", "二", "三", "四", "五", "六", "七"];
-
-/** 「一丁目」「1丁目」「１」「1」などを CHOME_ORDER の値にする */
-export function normalizeChome(value: string): string | null {
-  const v = toHalfWidth(value).replace(/\s/g, "");
-  if ((CHOME_ORDER as readonly string[]).includes(v)) return v;
-  const m = v.match(/^([1-7一二三四五六七])(丁目)?$/);
-  if (!m) return null;
-  const index = /\d/.test(m[1]) ? Number(m[1]) - 1 : KANJI_DIGITS.indexOf(m[1]);
-  return CHOME_ORDER[index] ?? null;
-}
 
 export function normalizeSide(value: string): StoreSide | null {
   const v = value.replace(/\s/g, "");
@@ -56,6 +43,9 @@ export function normalizeSide(value: string): StoreSide | null {
   if (v === "大橋通り" || v === "大橋通") return "ohashi";
   return null;
 }
+
+const toHalfWidth = (value: string) =>
+  value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
 
 function parsePositiveInt(value: string): number | null {
   const v = toHalfWidth(value);
@@ -95,7 +85,7 @@ export function parseStoreCsv(text: string): { rows: StoreCsvRow[]; errors: Impo
     const officialNumber = parsePositiveInt(get("本番号"));
     const branchRaw = get("枝番");
     const branchNumber = branchRaw ? parsePositiveInt(branchRaw) : null;
-    const chome = normalizeChome(get("丁目"));
+    const chome = parseChomeLabelInput(get("丁目"));
     const side = normalizeSide(get("側"));
 
     const problems: string[] = [];

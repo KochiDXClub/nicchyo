@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { latToMeters } from "../../map/utils/mapRouteGeometry";
-import { defaultImportRoads, normalizeChome, parseStoreCsv, planStoreImport, STORE_CSV_HEADERS } from "./storeCsvImport";
+import { parseChomeLabelInput } from "@/lib/map/chomeLabel";
+import { defaultImportRoads, parseStoreCsv, planStoreImport, STORE_CSV_HEADERS } from "./storeCsvImport";
 import type { EditableRoad, EditableShop, EditableVendor } from "./types";
 
 // 西 → 東へ描いた追手筋と、北 → 南へ描いた大橋通り
@@ -53,8 +54,8 @@ describe("parseStoreCsv", () => {
   });
 
   it("丁目の書き方の揺れを受け付ける", () => {
-    expect(["一丁目", "1丁目", "１", "7", "七"].map(normalizeChome)).toEqual(["一丁目", "一丁目", "一丁目", "七丁目", "七丁目"]);
-    expect(normalizeChome("8丁目")).toBeNull();
+    expect(["一丁目", "1丁目", "１", "7", "七"].map(parseChomeLabelInput)).toEqual(["一丁目", "一丁目", "一丁目", "七丁目", "七丁目"]);
+    expect(parseChomeLabelInput("8丁目")).toBeNull();
   });
 
   it("正しくない行と重複した番号は、行番号つきで報告して取り込まない", () => {

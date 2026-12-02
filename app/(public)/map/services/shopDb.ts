@@ -1,3 +1,4 @@
+import { toKnownChomeLabel } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAssignmentRows, fetchLocationRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
@@ -81,22 +82,6 @@ type VisibleShopRow = Shop & {
   assignmentMarketDate: string | null;
 };
 
-const CHOME_VALUES = new Set([
-  "一丁目",
-  "二丁目",
-  "三丁目",
-  "四丁目",
-  "五丁目",
-  "六丁目",
-  "七丁目",
-]);
-
-function normalizeChome(value: string | null): Shop["chome"] {
-  if (value && CHOME_VALUES.has(value)) {
-    return value as Shop["chome"];
-  }
-  return undefined;
-}
 
 /**
  * 店舗の基本データ（投稿以外）。
@@ -475,7 +460,7 @@ export function buildVendorShops(
     const position = Number(location.store_number ?? 0);
     if (!Number.isFinite(position) || position <= 0) continue;
     if (options?.stableIds && (location.latitude == null || location.longitude == null || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude) || Math.abs(location.latitude) > 90 || Math.abs(location.longitude) > 180 || (location.latitude === 0 && location.longitude === 0))) continue;
-    const shop: VisibleShopRow = { ...profile, position, lat: Number(location.latitude ?? 0), lng: Number(location.longitude ?? 0), chome: normalizeChome(location.district), assignmentMarketDate: assignment.market_date ?? null };
+    const shop: VisibleShopRow = { ...profile, position, lat: Number(location.latitude ?? 0), lng: Number(location.longitude ?? 0), chome: toKnownChomeLabel(location.district), assignmentMarketDate: assignment.market_date ?? null };
     if (options?.useStoredRoadSide && location.road_side) {
       shop.roadSide = location.road_side === "left" ? "north" : "south";
     }
