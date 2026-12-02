@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdminApi } from "@/lib/auth/requireAdminApi";
-import { guardAdminWrite } from "@/lib/admin/shopApiGuard";
+import { guardAdminWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { isMissingTableError } from "@/lib/admin/fieldShopLocation";
 import { listAllAuthUsers } from "@/lib/auth/listAllUsers";
 import { loadSharedMarketPlaces } from "@/lib/admin/marketPlaces.server";
 import { loadShopAccountLinks } from "@/lib/admin/shopAccounts.server";
 import { parseShopEdit, type ListingStatus } from "@/lib/admin/shopEdit";
-import { parseShopLocation, type ShopLocationInput } from "@/lib/admin/shopLocation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -170,10 +169,10 @@ export async function GET() {
 }
 
 /**
- * 店舗の新規登録（現場登録）。住所録（2024年版）に無い店舗を、運営が現地で一度に作る。
- * 店名・カテゴリに加えて、出店位置（location: マーカー・座標）を任意で受け、店と位置をまとめて記録する。
- * 作った店舗は掲載許可が「未取得」（pending）なので、許可を取って「許可済み」にするまで来訪者には出ない。
- * 店番は DB が自動で振るので、ここでは決めない（変更不可）。地図（market_locations）には反映しない。
+ * 店舗の新規登録（現場登録）。住所録（2024年版）に無い店舗を、運営が現地で作る。
+ * 店は、出店位置（マーカー）の紐づけ先だけを記録する。位置（座標）はマーカーが持つので、ここでは受け取らない。
+ * 紐づけは任意（無くても店は作れる）。作った店舗は掲載許可が「未取得」（pending）なので、
+ * 許可を取って「許可済み」にするまで来訪者には出ない。店番は DB が自動で振るので、ここでは決めない（変更不可）。
  */
 export async function POST(request: Request) {
   try {
@@ -188,20 +187,17 @@ export async function POST(request: Request) {
     const { shop_name, category_id } = parsed.value.vendor;
     if (!shop_name) return NextResponse.json({ error: "店名を入力してください" }, { status: 400 });
 
-    // 出店位置は任意。あれば、店を作る前に検証する（失敗したら何も作らない）
-    let location: ShopLocationInput | null = null;
-    if (body?.location !== undefined && body.location !== null) {
-      const locationParsed = parseShopLocation(body.location);
-      if (!locationParsed.ok) return NextResponse.json({ error: locationParsed.error }, { status: 400 });
-      location = locationParsed.value;
+    // 紐づけ先の出店位置（任意）。あれば、店を作る前に存在を確かめる（無ければ何も作らない）
+    const markerId = body?.marker_id ?? null;
+    if (markerId !== null && (typeof markerId !== "string" || !UUID_RE.test(markerId))) {
+      return NextResponse.json({ error: "出店位置（マーカー）が正しくありません" }, { status: 400 });
     }
-
     let markerNumber: number | null = null;
-    if (location?.markerId) {
+    if (markerId) {
       const { data: marker, error: markerError } = await adminClient
         .from("market_locations")
         .select("id, store_number")
-        .eq("id", location.markerId)
+        .eq("id", markerId)
         .maybeSingle();
       if (markerError) return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
       if (!marker) return NextResponse.json({ error: "出店位置（マーカー）が見つかりません" }, { status: 404 });
@@ -216,28 +212,19 @@ export async function POST(request: Request) {
       .single();
     if (error || !created) return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
 
-    if (location) {
-      // 例外で落ちた場合も、エラーで返ってきた場合と同じく店を消す（店だけ残ると片方だけの登録になるため）
-      let locationError: unknown = null;
+    if (markerId) {
+      // 紐づけが保存できないなら店も残さない（店だけ残ると、紐づけ漏れの登録になるため）。例外で落ちた場合も同じ
+      let linkError: unknown = null;
       try {
         const result = await adminClient.from("field_shop_locations").upsert(
-          {
-            vendor_id: created.id,
-            marker_id: location.markerId,
-            latitude: location.lat,
-            longitude: location.lng,
-            source: location.source,
-            accuracy_m: location.accuracyM,
-            updated_by: user.id,
-            updated_at: new Date().toISOString(),
-          },
+          { vendor_id: created.id, marker_id: markerId, updated_by: user.id, updated_at: new Date().toISOString() },
           { onConflict: "vendor_id" },
         );
-        locationError = result.error;
+        linkError = result.error;
       } catch (e) {
-        locationError = e;
+        linkError = e;
       }
-      if (locationError) {
+      if (linkError) {
         await adminClient.from("vendors").delete().eq("id", created.id);
         return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
       }
@@ -251,14 +238,14 @@ export async function POST(request: Request) {
         targetType: "vendor",
         targetId: created.id,
         targetName: shop_name.slice(0, 500),
-        details: location
-          ? `現場登録で新規作成（掲載許可は未取得）。${markerNumber !== null ? `出店位置 ${markerNumber} に紐づけ、` : ""}位置を記録（地図には反映していない）`
+        details: markerNumber !== null
+          ? `現場登録で新規作成（掲載許可は未取得）。出店位置 ${markerNumber} に紐づけ`
           : "現場登録で新規作成（掲載許可は未取得）",
         ipAddress: ip,
       },
     );
 
-    return NextResponse.json({ ok: true, id: created.id, markerId: location?.markerId ?? null, markerNumber }, { status: 201 });
+    return NextResponse.json({ ok: true, id: created.id, markerId: markerId ?? null, markerNumber }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "店舗を作れませんでした" }, { status: 500 });
   }

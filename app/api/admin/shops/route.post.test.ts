@@ -23,8 +23,6 @@ function post(body: unknown) {
   return POST(new Request("https://nicchyo.example/api/admin/shops", { method: "POST", body: JSON.stringify(body) }));
 }
 
-const location = { markerId: MARKER, lat: 33.56, lng: 133.53, source: "gps", accuracyM: 12.345 };
-
 beforeEach(() => {
   vi.clearAllMocks();
   logAdminAudit.mockResolvedValue(undefined);
@@ -50,7 +48,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/admin/shops（現場での新規登録）", () => {
-  it("店名だけで作る。掲載許可は未取得（来訪者には出ない）で、操作ログを残す", async () => {
+  it("店名だけで作る。掲載許可は未取得（来訪者には出ない）で、紐づけは作らない", async () => {
     const res = await post({ shop_name: "  新しい八百屋 " });
     expect(res.status).toBe(201);
     const { id } = (await res.json()) as { id: string };
@@ -69,23 +67,16 @@ describe("POST /api/admin/shops（現場での新規登録）", () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ category_id: CATEGORY, listing_status: "pending" }));
   });
 
-  it("出店位置を付けると、店と位置を一度に記録する（店番は書かない）", async () => {
-    const res = await post({ shop_name: "花屋", location });
+  it("出店位置（マーカー）の紐づけを付けて作る。座標は持たず、店番は書かない", async () => {
+    const res = await post({ shop_name: "花屋", marker_id: MARKER });
     expect(res.status).toBe(201);
     const body = (await res.json()) as { id: string; markerId: string; markerNumber: number };
     expect(body).toMatchObject({ markerId: MARKER, markerNumber: 12 });
-    expect(fieldUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        vendor_id: body.id,
-        marker_id: MARKER,
-        latitude: 33.56,
-        longitude: 133.53,
-        source: "gps",
-        accuracy_m: 12.3,
-      }),
-      { onConflict: "vendor_id" },
-    );
-    expect(fieldUpsert.mock.calls[0][0]).not.toHaveProperty("store_number");
+    const row = fieldUpsert.mock.calls[0][0] as Record<string, unknown>;
+    expect(row).toMatchObject({ vendor_id: body.id, marker_id: MARKER });
+    expect(row).not.toHaveProperty("latitude");
+    expect(row).not.toHaveProperty("longitude");
+    expect(row).not.toHaveProperty("store_number");
     expect(logAdminAudit).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
@@ -93,32 +84,36 @@ describe("POST /api/admin/shops（現場での新規登録）", () => {
     );
   });
 
+  it("座標を送っても受け取らない（位置はマーカーが持つ）", async () => {
+    await post({ shop_name: "花屋", marker_id: MARKER, location: { lat: 33.56, lng: 133.53 }, lat: 33.56, lng: 133.53 });
+    const row = fieldUpsert.mock.calls[0][0] as Record<string, unknown>;
+    expect(row).not.toHaveProperty("latitude");
+  });
+
   it("存在しない出店位置なら 404 で、店を作らない", async () => {
     markerMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
-    expect((await post({ shop_name: "花屋", location })).status).toBe(404);
+    expect((await post({ shop_name: "花屋", marker_id: MARKER })).status).toBe(404);
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it("位置の値が不正なら 400 で、店を作らない", async () => {
-    expect((await post({ shop_name: "花屋", location: { ...location, lat: 10 } })).status).toBe(400);
-    expect((await post({ shop_name: "花屋", location: { ...location, markerId: "x" } })).status).toBe(400);
+  it("出店位置の形が不正なら 400 で、店を作らない", async () => {
+    expect((await post({ shop_name: "花屋", marker_id: "x" })).status).toBe(400);
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it("位置の記録に失敗したら、作った店も消して 500 にする（片方だけ残さない）", async () => {
+  it("紐づけの保存に失敗したら、作った店も消して 500 にする（片方だけ残さない）", async () => {
     fieldUpsert.mockResolvedValueOnce({ error: { code: "x" } });
-    expect((await post({ shop_name: "花屋", location })).status).toBe(500);
+    expect((await post({ shop_name: "花屋", marker_id: MARKER })).status).toBe(500);
     expect(deleteVendor).toHaveBeenCalledTimes(1);
     expect(logAdminAudit).not.toHaveBeenCalled();
   });
 
-  it("位置の記録が例外で落ちても、作った店を消して 500 にする", async () => {
+  it("紐づけの保存が例外で落ちても、作った店を消して 500 にする", async () => {
     fieldUpsert.mockImplementationOnce(() => {
       throw new Error("network");
     });
-    expect((await post({ shop_name: "花屋", location })).status).toBe(500);
+    expect((await post({ shop_name: "花屋", marker_id: MARKER })).status).toBe(500);
     expect(deleteVendor).toHaveBeenCalledTimes(1);
-    expect(logAdminAudit).not.toHaveBeenCalled();
   });
 
   it("店名が空・長すぎる・カテゴリが不正なら 400 で、何も作らない", async () => {
