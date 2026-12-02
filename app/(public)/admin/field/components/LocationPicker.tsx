@@ -18,7 +18,7 @@ export type FieldLocation = {
   /** 出店位置（マーカー）の id。現場登録の紐づけ先に使う */
   markerId?: string | null;
   /** 店番。住所録に無い新しい店舗で、まだ決まっていないときは null */
-  storeNumber: number | null;
+  markerNumber: number | null;
   lat: number;
   lng: number;
   vendorId: string | null;
@@ -42,7 +42,7 @@ type Props = {
   value: LatLng | null;
   onChange: (next: LatLng) => void;
   /** 周りの区画の点をタップしたとき */
-  onPickStoreNumber?: (storeNumber: number) => void;
+  onPickMarker?: (markerNumber: number) => void;
 };
 
 function toGeoJson(locations: FieldLocation[]): GeoJSON.FeatureCollection {
@@ -50,23 +50,23 @@ function toGeoJson(locations: FieldLocation[]): GeoJSON.FeatureCollection {
     type: "FeatureCollection",
     features: locations.map((l) => ({
       type: "Feature",
-      properties: { storeNumber: l.storeNumber, assigned: l.vendorId !== null },
+      properties: { markerNumber: l.markerNumber, assigned: l.vendorId !== null },
       geometry: { type: "Point", coordinates: [l.lng, l.lat] },
     })),
   };
 }
 
-export function LocationPicker({ locations, value, onChange, onPickStoreNumber }: Props) {
+export function LocationPicker({ locations, value, onChange, onPickMarker }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const loadedRef = useRef(false);
   // 地図の作成は 1 回だけなので、最新の値・関数は ref 経由で読む
   const onChangeRef = useRef(onChange);
-  const onPickRef = useRef(onPickStoreNumber);
+  const onPickRef = useRef(onPickMarker);
   const locationsRef = useRef(locations);
   onChangeRef.current = onChange;
-  onPickRef.current = onPickStoreNumber;
+  onPickRef.current = onPickMarker;
   locationsRef.current = locations;
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export function LocationPicker({ locations, value, onChange, onPickStoreNumber }
     });
 
     map.on("click", "field-others-circle", (e) => {
-      const n = e.features?.[0]?.properties?.storeNumber;
+      const n = e.features?.[0]?.properties?.markerNumber;
       if (typeof n === "number") onPickRef.current?.(n);
       // 点をタップしたときは、ピンは動かさない
       (e as unknown as { originalEvent: { __fieldHandled?: boolean } }).originalEvent.__fieldHandled = true;

@@ -120,9 +120,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
   /** 紐づけ先の出店位置（マーカー）の id。""は未選択（住所録に無い新しい店など） */
   const [markerId, setMarkerId] = useState("");
   const selectedMarker = locations.find((l) => l.markerId === markerId) ?? null;
-  /** マーカーに紐づいていない、既存の店番（保存済みの値）。保存で消さないために持つ */
-  const [legacyStoreNumber, setLegacyStoreNumber] = useState<number | null>(null);
-  const storeNumber = selectedMarker ? String(selectedMarker.storeNumber ?? "") : legacyStoreNumber != null ? String(legacyStoreNumber) : "";
+
   const [pin, setPin] = useState<LatLng | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
@@ -137,15 +135,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
     setLocations(data.locations ?? []);
     setHasSharedPlace(!!data.current?.sharedPlace);
     if (data.current) {
-      if (data.current.markerId) {
-        setMarkerId(data.current.markerId);
-        setLegacyStoreNumber(null);
-      } else {
-        // 紐づけ前の店番は、同じ店番のマーカーが一つに決まるときだけ選んでおく（同じ店番が複数あれば選ばない）
-        const sameNumber = (data.locations ?? []).filter((l) => l.markerId && l.storeNumber != null && l.storeNumber === data.current?.storeNumber);
-        setMarkerId(sameNumber.length === 1 ? (sameNumber[0].markerId ?? "") : "");
-        setLegacyStoreNumber(data.current.storeNumber ?? null);
-      }
+      setMarkerId(data.current.markerId ?? "");
       setPin({ lat: data.current.lat, lng: data.current.lng });
       if (data.current.recorded) setRecordedInfo({ source: data.current.source ?? null, accuracyM: data.current.accuracyM ?? null });
     }
@@ -258,9 +248,9 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
     }
   };
 
-  /** 地図上の店番を押したとき（マーカーを選ぶ）。ピンはそのマーカーの位置へ */
-  const pickStoreNumber = (n: number) => {
-    const loc = locations.find((l) => l.storeNumber === n);
+  /** 地図上の出店位置の番号を押したとき（マーカーを選ぶ）。ピンはそのマーカーの位置へ */
+  const pickMarkerNumber = (n: number) => {
+    const loc = locations.find((l) => l.markerNumber === n);
     if (!loc) return;
     setMarkerId(loc.markerId ?? "");
     setPin({ lat: loc.lat, lng: loc.lng });
@@ -274,22 +264,20 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
 
   /** 位置を記録として保存する。現在地（gps）でも地図で指した位置（pin）でも、同じ保存 */
   const saveLocation = async (position: LatLng, meta: { source: "gps" | "pin"; accuracyM: number | null }) => {
-    // 紐づけ先は出店位置（マーカー）。マーカーを選んでいなければ、既存の店番をそのまま送る（消さない）
-    const n = selectedMarker ? selectedMarker.storeNumber : legacyStoreNumber;
     setLocationBusy(true);
     try {
       // 記録として保存するだけで、地図のデータは変わらない
       const res = await fetch(`/api/admin/shops/${shopId}/location`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markerId: markerId || null, storeNumber: n, lat: position.lat, lng: position.lng, source: meta.source, accuracyM: meta.accuracyM }),
+        body: JSON.stringify({ markerId: markerId || null, lat: position.lat, lng: position.lng, source: meta.source, accuracyM: meta.accuracyM }),
       });
       if (!res.ok) throw new Error((await readError(res, "位置を保存できませんでした")).message);
       showToast.success("位置を記録しました");
       setPin(position);
       setRecordedInfo(meta);
       // load() はフォームを作り直して未保存の入力を消すので、位置まわりだけ更新する
-      setShop((prev) => (prev ? { ...prev, store_number: n, location_recorded: true } : prev));
+      setShop((prev) => (prev ? { ...prev, location_recorded: true } : prev));
       await refreshLocations();
     } catch (e) {
       showToast.error(e instanceof Error ? e.message : "位置を保存できませんでした");
@@ -529,15 +517,15 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
       </Card>
 
       <Card title="お店の位置" hint={hasSharedPlace ? "出店場所に紐づく区画の位置です。変更はマップ編集で行います。" : "お店の前で現在地を記録できます。記録はマップへ自動反映されません。"}>
+        <p className="text-sm">店番 <strong>{shop.public_shop_id ?? "—"}</strong>（お店の登録で決まり、変えられません）</p>
         {legacyPlacement && <div className="rounded-card border border-line bg-nicchyo-base p-3 text-sm"><strong>旧公開マップの配置記録（最新）</strong><p className="mt-1">店番 {legacyPlacement.storeNumber}{legacyPlacement.district ? `・${legacyPlacement.district}` : ""}（記録日 {legacyPlacement.marketDate}）</p><p className="mt-1 text-nicchyo-ink/70">現場で記録した位置とは別の履歴です。現在の公開状態はマップでも確認してください。</p><a className="mt-2 inline-block underline" href={`/map?shop=${legacyPlacement.storeNumber}`} target="_blank" rel="noopener noreferrer">公開マップを確認（新しいタブ）</a></div>}
-        {hasSharedPlace ? <p className="text-sm">店番 {storeNumber} の区画を使用しています。</p> : <>
+        {hasSharedPlace ? <p className="text-sm">出店位置 {selectedMarker?.markerNumber ?? ""} の区画を使用しています。</p> : <>
         <Field label="紐づける出店位置（マーカー）。住所録に無い新しい店は選ばなくてよい">
           <select value={markerId} onChange={(e) => pickMarker(e.target.value)} className={inputClass}>
             <option value="">（選ばない）</option>
-            {!selectedMarker && legacyStoreNumber != null && <option value="" disabled>店番 {legacyStoreNumber}（マーカー未紐づけ）</option>}
             {locations.filter((l) => l.markerId).map((l) => (
               <option key={l.markerId} value={l.markerId ?? ""}>
-                店番 {l.storeNumber}{l.vendorName && l.vendorId !== shopId ? `（${l.vendorName}）` : ""}
+                出店位置 {l.markerNumber}{l.vendorName && l.vendorId !== shopId ? `（${l.vendorName}）` : ""}
               </option>
             ))}
           </select>
@@ -551,8 +539,8 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
           {gpsBusy ? "現在地を取得中…" : locationBusy ? "記録しています…" : "いまの場所を記録する"}
         </button>
         <p className="text-[13px] text-nicchyo-ink/55">
-          {shop.location_recorded || shop.store_number != null
-            ? `記録済み: ${shop.store_number != null ? `店番 ${shop.store_number}` : "店番なし"}${
+          {shop.location_recorded || selectedMarker
+            ? `記録済み: ${selectedMarker ? `出店位置 ${selectedMarker.markerNumber}` : "出店位置なし"}${
                 recordedInfo?.source === "gps"
                   ? `・現在地${recordedInfo.accuracyM != null ? `（誤差 約${Math.round(recordedInfo.accuracyM)}m）` : ""}`
                   : recordedInfo?.source === "pin"
@@ -575,7 +563,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
             <p className="text-[13px] text-nicchyo-ink/55">
               地図をタップ（またはピンをドラッグ）して位置を決めます。緑の点は地図で配置済み、灰色は空きの区画です。点をタップするとその店番になります。
             </p>
-            <LocationPicker locations={locations} value={pin} onChange={setPin} onPickStoreNumber={pickStoreNumber} />
+            <LocationPicker locations={locations} value={pin} onChange={setPin} onPickMarker={pickMarkerNumber} />
             <button
               type="button"
               onClick={() => pin && void saveLocation(pin, { source: "pin", accuracyM: null })}

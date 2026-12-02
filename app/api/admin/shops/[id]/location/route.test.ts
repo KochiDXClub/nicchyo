@@ -37,7 +37,7 @@ describe("旧配置と現場記録", () => {
     const { client, order } = mockClient(); auth.mockResolvedValue({ adminClient: client });
     const response = await GET(new Request("https://example.test"), params);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ current: { storeNumber: 20, recorded: true }, legacyPlacement: { storeNumber: 183, district: "三丁目", marketDate: "2026-11-01" } });
+    expect(await response.json()).toMatchObject({ current: { recorded: true, markerNumber: null }, legacyPlacement: { storeNumber: 183, district: "三丁目", marketDate: "2026-11-01" } });
     expect(order.mock.calls.map((call) => call[0])).toEqual(["market_date", "created_at", "id"]);
   });
   it("旧配置を取得できないときは未登録と偽らない", async () => {

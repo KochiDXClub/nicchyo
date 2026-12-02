@@ -1675,6 +1675,7 @@ export type Database = {
           main_products: string[] | null
           must_change_password: boolean | null
           payment_methods: string[] | null
+          public_shop_id: number
           rain_policy: string | null
           role: string | null
           schedule: string[] | null
