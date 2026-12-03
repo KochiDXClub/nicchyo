@@ -40,6 +40,8 @@ import type { CanvasHandlers, EditableLandmark, EditableRoad, EditableShop, Sele
 
 type Props = {
   tool: Tool;
+  /** false のとき（読み取り専用の地図）は、点をドラッグしても出店者も出店位置も動かさず、地図のパンを妨げない */
+  editable?: boolean;
   selection: Selection | null;
   /** 保存していない変更がある要素（"shops:<locationId>" / "roads:<id>" / "landmarks:<key>"） */
   unsavedKeys: ReadonlySet<string>;
@@ -203,7 +205,7 @@ function buildShopFeatureCollection(
         // 地図に出す番号。住所録の番号（123-4）があればそれ、無ければ店番
         label: slotLabel(shop),
         opacity: match ? 1 : 0.15,
-        hasVendor: false,
+        hasVendor: !!shop.vendorId,
         // 出店者のいる区画はオレンジのピン、空き区画は赤で、ひと目で空きと分かるようにする
         color: shop.vendorId
           ? isSelected
@@ -386,6 +388,7 @@ function RotationControl({
 
 export default function MapEditCanvasMapLibre({
   tool,
+  editable = true,
   selection,
   unsavedKeys,
   shops,
@@ -418,6 +421,8 @@ export default function MapEditCanvasMapLibre({
   // イベントハンドラは map 初期化時に1回だけ登録するため、最新値は ref 経由で読む
   const toolRef = useRef(tool);
   toolRef.current = tool;
+  const editableRef = useRef(editable);
+  editableRef.current = editable;
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
   const projectionRef = useRef(projection);
@@ -437,6 +442,8 @@ export default function MapEditCanvasMapLibre({
   draftRef.current = draft;
   // 出店者のピンをドラッグしている最中の状態（移動元の区画・今重なっている移動先・動いたか）
   const vendorDragRef = useRef<{ fromId: string; targetId: string | null; moved: boolean } | null>(null);
+  // 出店位置（区画の点）を道の近くへ動かすドラッグ。空いている点、または Shift を押したまま掴んだとき
+  const shopDragRef = useRef<{ locationId: string; moved: boolean } | null>(null);
   // 道・区画レイヤーで選択が起きたクリックかどうか。立っている間は、地図全体の
   // click（空き地クリック＝新規描画の点追加・新規配置用）に流さない
   const consumedClickRef = useRef(false);
@@ -646,17 +653,29 @@ export default function MapEditCanvasMapLibre({
         if (id) map.setFeatureState({ source: SRC_SHOPS, id }, { dropTarget: true });
         drag.targetId = id;
       };
-      const startVendorDrag = (e: maplibregl.MapLayerMouseEvent | maplibregl.MapLayerTouchEvent) => {
-        if (toolRef.current !== "select") return;
+      // 点を掴んだとき: 出店者がいる点は出店者を動かす。空いている点、または Shift を押したままなら出店位置を動かす
+      const startDotDrag = (e: maplibregl.MapLayerMouseEvent | maplibregl.MapLayerTouchEvent) => {
+        if (toolRef.current !== "select" || !editableRef.current) return;
         if ("points" in e && e.points.length !== 1) return;
         const feature = e.features?.[0];
         const locationId = feature?.properties?.locationId;
-        if (!feature?.properties?.hasVendor || typeof locationId !== "string") return;
+        if (typeof locationId !== "string") return;
+        const shiftKey = "originalEvent" in e && !!(e.originalEvent as MouseEvent | undefined)?.shiftKey;
         e.preventDefault(); // 地図のパンを止める
-        vendorDragRef.current = { fromId: locationId, targetId: null, moved: false };
         map.getCanvas().style.cursor = "grabbing";
+        if (feature?.properties?.hasVendor && !shiftKey) {
+          vendorDragRef.current = { fromId: locationId, targetId: null, moved: false };
+        } else {
+          shopDragRef.current = { locationId, moved: false };
+        }
       };
       const moveVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+        const shopDrag = shopDragRef.current;
+        if (shopDrag) {
+          shopDrag.moved = true;
+          handlersRef.current.onMoveShop(shopDrag.locationId, e.lngLat.lat, e.lngLat.lng);
+          return;
+        }
         const drag = vendorDragRef.current;
         if (!drag) return;
         drag.moved = true;
@@ -667,7 +686,15 @@ export default function MapEditCanvasMapLibre({
         const target = slotAt(e.point);
         setDropTarget(target && target !== drag.fromId ? target : null);
       };
-      const endVendorDrag = () => {
+      const endVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+        const shopDrag = shopDragRef.current;
+        if (shopDrag) {
+          shopDragRef.current = null;
+          map.getCanvas().style.cursor = "";
+          // 動かさずに離したときは、普通のクリック（詳細を開く）に任せる
+          if (shopDrag.moved) handlersRef.current.onMoveShopEnd(shopDrag.locationId, e.lngLat.lat, e.lngLat.lng);
+          return;
+        }
         const drag = vendorDragRef.current;
         if (!drag) return;
         const { fromId, targetId, moved } = drag;
@@ -679,7 +706,7 @@ export default function MapEditCanvasMapLibre({
         // マウス操作で click を出さない）ので、ここで消費済みの印を立てる必要はない
         if (moved && targetId) handlersRef.current.onDropVendor(fromId, targetId);
       };
-      map.on("mousedown", LAYER_SHOP_DOTS, startVendorDrag);
+      map.on("mousedown", LAYER_SHOP_DOTS, startDotDrag);
       map.on("mousemove", moveVendorDrag);
       map.on("mouseup", endVendorDrag);
 

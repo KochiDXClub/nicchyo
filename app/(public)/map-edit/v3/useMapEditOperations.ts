@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 import type { MapRouteConfig, MapRoutePoint } from "../../map/types/mapRoute";
-import { roadIdOfSlot, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
+import { projectOntoRoad, roadIdOfSlot, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import {
   recordOperation,
@@ -579,6 +579,64 @@ export function useMapEditOperations(params: Params) {
     [landmarks, commit, setMessage, mapSettingsLimits.maxLandmarks]
   );
 
+  /**
+   * 出店位置（区画）を地図上の点へ動かしたときの、道の上の位置。
+   * 道の近く（snapDistanceMeters 以内）なら、その道の上の位置を返す。道から離れていれば null（動かさない）。
+   */
+  const shopPositionOnRoad = useCallback(
+    (lat: number, lng: number) => {
+      const roadId = roadIdOfSlot({ lat, lng }, roads, routeConfig.snapDistanceMeters);
+      const road = roadId ? roads.find((r) => r.id === roadId) : undefined;
+      if (!road) return null;
+      const projected = projectOntoRoad(road.points, { lat, lng });
+      if (!projected) return null;
+      const point = roadSlotLatLng(road.points, { distanceM: projected.distanceM, side: projected.side, offsetM: projected.offsetM });
+      return {
+        lat: point.lat,
+        lng: point.lng,
+        roadId: road.id,
+        roadDistanceM: projected.distanceM,
+        roadSide: projected.side,
+        roadOffsetM: projected.offsetM,
+      };
+    },
+    [roads, routeConfig.snapDistanceMeters]
+  );
+
+  /** 出店位置をドラッグ中。道の近くにいる間だけ位置を更新し、記録はしない */
+  const moveShopLive = useCallback(
+    (locationId: string, lat: number, lng: number) => {
+      if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
+      const placed = shopPositionOnRoad(lat, lng);
+      if (!placed) return;
+      setShops((prev) => prev.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)));
+    },
+    [currentState, shopPositionOnRoad, setShops]
+  );
+
+  /** 出店位置のドラッグを終える。道から離れた位置で離したら、動かさずに戻す */
+  const moveShopEnd = useCallback(
+    (locationId: string, lat: number, lng: number) => {
+      const before = dragBeforeRef.current ?? currentState();
+      dragBeforeRef.current = null;
+      const shop = before.shops.find((s) => s.locationId === locationId);
+      if (!shop) return;
+      const placed = shopPositionOnRoad(lat, lng);
+      if (!placed) {
+        applyState(before);
+        setMessage("出店位置は道の近くにだけ置けます。道の上に近づけて離してください。");
+        return;
+      }
+      commitTransition(
+        before,
+        { ...before, shops: before.shops.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)) },
+        "出店位置",
+        `${shop.name} の出店位置を移動`
+      );
+    },
+    [currentState, shopPositionOnRoad, applyState, commitTransition, setMessage]
+  );
+
   const moveLandmarkLive = useCallback(
     (key: string, lat: number, lng: number) => {
       if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
@@ -632,5 +690,7 @@ export function useMapEditOperations(params: Params) {
     addLandmark,
     moveLandmarkLive,
     moveLandmarkEnd,
+    moveShopLive,
+    moveShopEnd,
   };
 }
