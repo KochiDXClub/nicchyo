@@ -72,6 +72,7 @@ import {
   normalizeMapViewSettings,
   toLngLatBoundsPair,
 } from "@/lib/map/mapViewSettings";
+import { resolveChomeBadge, type ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 import { OPENFREEMAP_STYLE_URL } from "../../config/basemap";
 import {
   DETAIL_STALL_SCALE,
@@ -350,6 +351,7 @@ function MapViewMapLibre({
   sundayMarketId,
   featureFlags: featureFlagsProp,
   mapViewSettings: mapViewSettingsProp,
+  chomeBadgeSettings,
   searchShopIds,
   aiShopIds,
   commentShopId,
@@ -472,6 +474,8 @@ function MapViewMapLibre({
   }, [initialShops, routePoints]);
   const shopsRef = useRef(shops);
   shopsRef.current = shops;
+  const chomeBadgeSettingsRef = useRef<ChomeBadgeSetting[]>(chomeBadgeSettings ?? []);
+  chomeBadgeSettingsRef.current = chomeBadgeSettings ?? [];
 
   // ---- 店舗の状態（検索 / AI / 選択）→ GeoJSON の state 属性 ----
   const shopStates = useMemo<ShopStateMap>(() => {
@@ -1497,11 +1501,22 @@ function MapViewMapLibre({
         g.lngs.push(s.lng);
         chomeGroups.set(s.chome, g);
       }
+      const chomeSettingByLabel = new Map(chomeBadgeSettingsRef.current.map((item) => [item.label, item]));
       chomeMarkersRef.current = Array.from(chomeGroups.entries()).map(([chome, g]) => {
-        const lat = g.lats.reduce((a, b) => a + b, 0) / g.lats.length;
-        const lng = g.lngs.reduce((a, b) => a + b, 0) / g.lngs.length;
+        const average = {
+          lat: g.lats.reduce((a, b) => a + b, 0) / g.lats.length,
+          lng: g.lngs.reduce((a, b) => a + b, 0) / g.lngs.length,
+        };
+        // 丁目ごとの設定（表示位置・ズーム範囲）があればそれを、無ければ店の平均位置と既定のズーム範囲を使う
+        const { lat, lng, minZoom, maxZoom } = resolveChomeBadge(
+          chomeSettingByLabel.get(chome),
+          average,
+          { min: OVERVIEW_MIN, max: OVERVIEW_MAX }
+        );
         const el = document.createElement("div");
         el.className = "chome-area-badge";
+        el.dataset.minZoom = String(minZoom);
+        el.dataset.maxZoom = String(maxZoom);
         el.innerHTML =
           `<div class="chome-area-kanji">${CHOME_KANJI[chome] ?? chome[0]}</div>` +
           `<div class="chome-area-sublabel">丁目</div>` +
@@ -1513,9 +1528,11 @@ function MapViewMapLibre({
       });
       const updateChomeVisibility = () => {
         const z = map.getZoom();
-        const visible = z >= OVERVIEW_MIN && z < OVERVIEW_MAX;
         for (const m of chomeMarkersRef.current) {
-          m.getElement().style.display = visible ? "" : "none";
+          const el = m.getElement();
+          const minZoom = Number(el.dataset.minZoom);
+          const maxZoom = Number(el.dataset.maxZoom);
+          el.style.display = z >= minZoom && z < maxZoom ? "" : "none";
         }
       };
       updateChomeVisibility();

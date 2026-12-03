@@ -77,6 +77,7 @@ import {
 import { distanceMeters } from "./utils/mapRouteGeometry";
 
 import type { MapViewSettings } from "@/lib/map/mapViewSettings";
+import type { ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 
 // 現在地の state を更新する最小の移動量（m）
 const USER_LOCATION_MIN_MOVE_METERS = 5;
@@ -108,6 +109,7 @@ type MapPageClientProps = {
   featureFlags?: MapFeatureFlags;
   /** 管理画面で保存したマップの可動範囲（未指定なら既定値） */
   mapViewSettings?: MapViewSettings;
+  chomeBadgeSettings?: ChomeBadgeSetting[];
 };
 
 /** 「このへん」パネル由来の光（AI のおすすめ・ジャンル絞り込み）か。パネルを閉じたら消す */
@@ -127,6 +129,7 @@ export default function MapPageClient({
   marketRequested,
   featureFlags,
   mapViewSettings,
+  chomeBadgeSettings,
 }: MapPageClientProps) {
   const shops = useCategorizedShops(sourceShops);
   const categories = useCategories();
@@ -1040,6 +1043,7 @@ export default function MapPageClient({
               mapRoute={mapRoute}
               featureFlags={featureFlags}
               mapViewSettings={mapViewSettings}
+              chomeBadgeSettings={chomeBadgeSettings}
               initialShopId={initialShopId}
               openInitialShopBanner={!isAiFocusMode && !navigateParam}
               searchShopIds={searchMarkerPayload?.ids ?? mapSearchShopIds}
