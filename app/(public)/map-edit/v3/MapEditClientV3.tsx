@@ -317,6 +317,8 @@ export default function MapEditClientV3() {
     onSelectLandmark: (key) => { data.setIsHistoryOpen(false); setSelection({ kind: "landmark", id: key }); setSheetOpen(true); },
     onMoveLandmark: ops.moveLandmarkLive,
     onMoveLandmarkEnd: ops.moveLandmarkEnd,
+    onMoveShop: ops.moveShopLive,
+    onMoveShopEnd: ops.moveShopEnd,
     // 地図の空白部分クリック時の挙動は、今の道具によって変わる
     onMapClick: (lat, lng) => {
       if (tool === "drawRoad") {

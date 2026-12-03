@@ -44,6 +44,10 @@ export type CanvasHandlers = {
   onDropVendor: (fromLocationId: string, toLocationId: string) => void;
   onSelectRoad: (roadId: string) => void;
   onSelectLandmark: (key: string) => void;
+  /** 出店位置（空いている点、または Shift を押したまま）を道の近くへドラッグ中（記録しない） */
+  onMoveShop: (locationId: string, lat: number, lng: number) => void;
+  /** 出店位置のドラッグを終えた（道から離れていれば動かさない） */
+  onMoveShopEnd: (locationId: string, lat: number, lng: number) => void;
   /** ドラッグ中の位置（記録しない） */
   onMoveLandmark: (key: string, lat: number, lng: number) => void;
   /** ドラッグを終えた位置（ここで1件の操作として記録する） */

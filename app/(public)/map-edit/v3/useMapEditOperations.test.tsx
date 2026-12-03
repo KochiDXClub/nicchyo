@@ -289,3 +289,45 @@ describe("useMapEditOperations.addShopAt", () => {
     expect(hook.result.current.shops).toHaveLength(0);
   });
 });
+
+describe("useMapEditOperations.moveShopEnd（出店位置を地図上でドラッグ）", () => {
+  // 道は緯度 33.56141 の東西の線（経度 133.53〜133.533）。1度あたり約 111km なので、0.00003 度 ≒ 3m
+  const ROAD_LAT = 33.56141;
+
+  it("道の近くで離すと、その道の上の位置に置き直し、取り消しで元に戻せる", () => {
+    const { hook, setMessage } = setup([slot(1, 5)]);
+    act(() => {
+      hook.result.current.ops.moveShopLive("loc-1", ROAD_LAT + 0.00003, 133.531);
+      hook.result.current.ops.moveShopEnd("loc-1", ROAD_LAT + 0.00003, 133.531);
+    });
+    const moved = hook.result.current.shops[0];
+    expect(moved.roadId).toBe("r1");
+    expect(moved.roadDistanceM).toBeGreaterThan(5);
+    expect(moved.roadOffsetM).toBeCloseTo(3, 0);
+    expect(setMessage).not.toHaveBeenCalled();
+
+    act(() => { hook.result.current.ops.undo(); });
+    expect(hook.result.current.shops[0].roadDistanceM).toBe(5);
+  });
+
+  it("道から離れた位置で離したら、動かさずに知らせる", () => {
+    const { hook, setMessage } = setup([slot(1, 5)]);
+    act(() => {
+      hook.result.current.ops.moveShopEnd("loc-1", ROAD_LAT + 0.001, 133.531);
+    });
+    expect(hook.result.current.shops[0].roadDistanceM).toBe(5);
+    expect(setMessage).toHaveBeenCalledWith(expect.stringContaining("道の近く"));
+  });
+
+  it("ドラッグ中に道から離れた位置は無視し、最後に道の近くにいた位置を保つ", () => {
+    const { hook } = setup([slot(1, 5)]);
+    act(() => {
+      hook.result.current.ops.moveShopLive("loc-1", ROAD_LAT + 0.00003, 133.531);
+    });
+    const onRoad = hook.result.current.shops[0].roadDistanceM;
+    act(() => {
+      hook.result.current.ops.moveShopLive("loc-1", ROAD_LAT + 0.001, 133.531);
+    });
+    expect(hook.result.current.shops[0].roadDistanceM).toBe(onRoad);
+  });
+});

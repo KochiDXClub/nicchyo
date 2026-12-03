@@ -35,6 +35,8 @@ export function SchedulePointPicker({ selected, onSelect }: { selected: string; 
     onSelectLandmark: noop,
     onMoveLandmark: noop,
     onMoveLandmarkEnd: noop,
+    onMoveShop: noop,
+    onMoveShopEnd: noop,
     onMapClick: noop,
     onMapDoubleClick: noop,
     onVertexMove: noop,
