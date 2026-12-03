@@ -17,6 +17,7 @@ import {
   type EditableVendor,
 } from "./types";
 import { NEW_VENDOR_ID_PREFIX } from "../../map/types/editableShop";
+import { isInsideSundayMarket } from "../../map/config/roadConfig";
 import type { MapSettingsLimits } from "./useMapEditData";
 
 let operationIdCounter = 0;
@@ -580,16 +581,24 @@ export function useMapEditOperations(params: Params) {
   );
 
   /**
-   * 出店位置（区画）を地図上の点へ動かしたときの、道の上の位置。
-   * 道の近く（snapDistanceMeters 以内）なら、その道の上の位置を返す。道から離れていれば null（動かさない）。
+   * 出店位置を地図上の点へ置いたときの、道の上の位置。
+   * 対応する市（出店位置が今乗っている道の市。道に無ければ既定の市）の道の中で、いちばん近い道の上に置く。
+   * 市の道でなければ null（動かさない）。
    */
   const shopPositionOnRoad = useCallback(
-    (lat: number, lng: number) => {
-      const roadId = roadIdOfSlot({ lat, lng }, roads, routeConfig.snapDistanceMeters);
-      const road = roadId ? roads.find((r) => r.id === roadId) : undefined;
-      if (!road) return null;
-      const projected = projectOntoRoad(road.points, { lat, lng });
-      if (!projected) return null;
+    (lat: number, lng: number, shop: EditableShop | undefined) => {
+      const current = shop?.roadId ? roads.find((r) => r.id === shop.roadId) : undefined;
+      const marketId = current?.marketId;
+      let best: { road: (typeof roads)[number]; projected: NonNullable<ReturnType<typeof projectOntoRoad>> } | null = null;
+      for (const road of roads) {
+        if (road.marketId !== marketId) continue;
+        const projected = projectOntoRoad(road.points, { lat, lng });
+        if (!projected) continue;
+        if (!best || projected.lateralM < best.projected.lateralM) best = { road, projected };
+      }
+      // 道から離れすぎた位置には置かない（道の近く＝ snapDistanceMeters 以内）
+      if (!best || best.projected.lateralM > routeConfig.snapDistanceMeters) return null;
+      const { road, projected } = best;
       const point = roadSlotLatLng(road.points, { distanceM: projected.distanceM, side: projected.side, offsetM: projected.offsetM });
       return {
         lat: point.lat,
@@ -607,11 +616,11 @@ export function useMapEditOperations(params: Params) {
   const moveShopLive = useCallback(
     (locationId: string, lat: number, lng: number) => {
       if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
-      const placed = shopPositionOnRoad(lat, lng);
+      const placed = shopPositionOnRoad(lat, lng, shops.find((s) => s.locationId === locationId));
       if (!placed) return;
       setShops((prev) => prev.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)));
     },
-    [currentState, shopPositionOnRoad, setShops]
+    [currentState, shopPositionOnRoad, shops, setShops]
   );
 
   /** 出店位置のドラッグを終える。道から離れた位置で離したら、動かさずに戻す */
@@ -621,7 +630,7 @@ export function useMapEditOperations(params: Params) {
       dragBeforeRef.current = null;
       const shop = before.shops.find((s) => s.locationId === locationId);
       if (!shop) return;
-      const placed = shopPositionOnRoad(lat, lng);
+      const placed = shopPositionOnRoad(lat, lng, shop);
       if (!placed) {
         applyState(before);
         setMessage("出店位置は道の近くにだけ置けます。道の上に近づけて離してください。");
@@ -635,6 +644,29 @@ export function useMapEditOperations(params: Params) {
       );
     },
     [currentState, shopPositionOnRoad, applyState, commitTransition, setMessage]
+  );
+
+  /**
+   * 座標欄に入力された位置へ出店位置を置く。表示範囲の中で、かつ道の近くでなければ置けない
+   * （ドラッグと同じく、道の上の位置として記録する）。置けなければ false
+   */
+  const setShopCoordinates = useCallback(
+    (locationId: string, lat: number, lng: number): boolean => {
+      const shop = shops.find((s) => s.locationId === locationId);
+      if (!shop) return false;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !isInsideSundayMarket(lat, lng)) {
+        setMessage("座標は日曜市の表示範囲の中で指定してください。");
+        return false;
+      }
+      const placed = shopPositionOnRoad(lat, lng, shop);
+      if (!placed) {
+        setMessage("出店位置は道の上にだけ置けます。道に近い座標を入力してください。");
+        return false;
+      }
+      commit({ shops: shops.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)) }, String(shop.position), "出店位置の座標を入力");
+      return true;
+    },
+    [shops, shopPositionOnRoad, commit, setMessage]
   );
 
   const moveLandmarkLive = useCallback(
@@ -692,5 +724,6 @@ export function useMapEditOperations(params: Params) {
     moveLandmarkEnd,
     moveShopLive,
     moveShopEnd,
+    setShopCoordinates,
   };
 }

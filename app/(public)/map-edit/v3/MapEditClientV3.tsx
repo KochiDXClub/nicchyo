@@ -499,6 +499,7 @@ export default function MapEditClientV3() {
                   onApplyFieldObservation={() => ops.applyFieldObservation(selectedShop.locationId)}
                   onAddressChange={(address) => { ops.setSlotAddress(selectedShop.locationId, address); }}
                   onChomeChange={(value) => ops.setSlotChome(selectedShop.locationId, value)}
+                  onCoordinateChange={(lat, lng) => ops.setShopCoordinates(selectedShop.locationId, lat, lng)}
                   chomeLabels={data.marketAreas.filter((area) => area.marketId === selectedShopMarket?.id).map((area) => area.label)}
                   marketName={selectedShopMarket?.name}
                   onDelete={() => {
