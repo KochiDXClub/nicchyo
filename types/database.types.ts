@@ -610,6 +610,10 @@ export type Database = {
       }
       market_areas: {
         Row: {
+          badge_lat: number | null
+          badge_lng: number | null
+          badge_max_zoom: number | null
+          badge_min_zoom: number | null
           created_at: string
           id: string
           label: string
@@ -618,6 +622,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          badge_lat?: number | null
+          badge_lng?: number | null
+          badge_max_zoom?: number | null
+          badge_min_zoom?: number | null
           created_at?: string
           id?: string
           label: string
@@ -626,6 +634,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          badge_lat?: number | null
+          badge_lng?: number | null
+          badge_max_zoom?: number | null
+          badge_min_zoom?: number | null
           created_at?: string
           id?: string
           label?: string
