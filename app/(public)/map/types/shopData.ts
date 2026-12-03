@@ -197,6 +197,12 @@ export interface ShopSystemData {
   /** 丁目セクション（日曜市の区画、変更不可） */
   chome?: '一丁目' | '二丁目' | '三丁目' | '四丁目' | '五丁目' | '六丁目' | '七丁目';
 
+  /** 住所番号の本番号（「123-2」の 123）。運営管理。店舗詳細の住所表示に使う */
+  officialNumber?: number;
+
+  /** 住所番号の枝番（「123-2」の 2）。無ければ本番号だけを表示する */
+  branchNumber?: number;
+
   /** 表示優先度（運営管理、将来の実装用） */
   priority?: number;
 
@@ -348,6 +354,8 @@ export const SYSTEM_FIELDS: (keyof ShopSystemData)[] = [
   'lat',
   'lng',
   'chome',
+  'officialNumber',
+  'branchNumber',
   'priority',
   'approvalStatus',
   'createdAt',
