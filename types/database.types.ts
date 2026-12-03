@@ -1109,6 +1109,7 @@ export type Database = {
       }
       market_locations: {
         Row: {
+          area_id: string | null
           market_id: string
           branch_number: number | null
           chome_id: number | null
@@ -1127,6 +1128,7 @@ export type Database = {
           store_number: number
         }
         Insert: {
+          area_id?: string | null
           market_id?: string
           branch_number?: number | null
           chome_id?: number | null
@@ -1145,6 +1147,7 @@ export type Database = {
           store_number: number
         }
         Update: {
+          area_id?: string | null
           market_id?: string
           branch_number?: number | null
           chome_id?: number | null
@@ -1163,6 +1166,13 @@ export type Database = {
           store_number?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "market_locations_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "market_areas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "market_locations_market_id_fkey"
             columns: ["market_id"]
