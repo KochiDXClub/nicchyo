@@ -7,6 +7,18 @@
 -- 使い方（CI の Migrations Check で実行している）:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
 
+-- 一意制約と形式の制約が付いていることを確かめる（PR-10）。
+do $uniq$
+begin
+  if not exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'market_locations_market_marker_code_key') then
+    raise exception 'marker_code の一意インデックスがありません';
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'market_locations_marker_code_format') then
+    raise exception 'marker_code の形式の制約がありません';
+  end if;
+end
+$uniq$;
+
 do $check$
 declare
   v_bad integer;
