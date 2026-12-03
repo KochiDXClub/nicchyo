@@ -25,7 +25,7 @@ import { isEndAfterStart } from "@/lib/vendor/businessHours";
 import { CHOMES, type ChomeId } from "@/lib/map/chomes";
 import { FieldMarketPlaceCard } from "./FieldMarketPlaceCard";
 import { FieldMemoCard } from "./FieldMemoCard";
-import { LocationPicker, type FieldLocation, type LatLng } from "./LocationPicker";
+import type { FieldLocation } from "./LocationPicker";
 import { CONSOLE_SIDEBAR_PANEL_LEFT_CLASS } from "@/components/navigation/ConsoleSidebar";
 
 type Category = { id: string; name: string };
@@ -119,14 +119,11 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
   const [locations, setLocations] = useState<FieldLocation[]>([]);
   /** 紐づけ先の出店位置（マーカー）の id。""は未選択（住所録に無い新しい店など） */
   const [markerId, setMarkerId] = useState("");
+  // 保存済みの紐づけ。今の選択と同じなら、保存ボタンを押せないようにする
+  const [savedMarkerId, setSavedMarkerId] = useState("");
   const selectedMarker = locations.find((l) => l.markerId === markerId) ?? null;
 
-  const [pin, setPin] = useState<LatLng | null>(null);
   const [locationBusy, setLocationBusy] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
-  // 記録した位置の取り方（現在地か、地図で指したか）と、現在地の誤差。地図は直したいときだけ開く
-  const [recordedInfo, setRecordedInfo] = useState<{ source: "gps" | "pin" | null; accuracyM: number | null } | null>(null);
-  const [showMap, setShowMap] = useState(false);
   const [legacyPlacement, setLegacyPlacement] = useState<{ storeNumber: number; lat: number; lng: number; district: string | null; marketDate: string } | null>(null);
   const [hasSharedPlace, setHasSharedPlace] = useState(false);
 
@@ -136,8 +133,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
     setHasSharedPlace(!!data.current?.sharedPlace);
     if (data.current) {
       setMarkerId(data.current.markerId ?? "");
-      setPin({ lat: data.current.lat, lng: data.current.lng });
-      if (data.current.recorded) setRecordedInfo({ source: data.current.source ?? null, accuracyM: data.current.accuracyM ?? null });
+      setSavedMarkerId(data.current.markerId ?? "");
     }
   }, []);
 
@@ -248,65 +244,25 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
     }
   };
 
-  /** 地図上の出店位置の番号を押したとき（マーカーを選ぶ）。ピンはそのマーカーの位置へ */
-  const pickMarkerNumber = (n: number) => {
-    const loc = locations.find((l) => l.markerNumber === n);
-    if (!loc) return;
-    setMarkerId(loc.markerId ?? "");
-    setPin({ lat: loc.lat, lng: loc.lng });
-  };
-
-  const pickMarker = (id: string) => {
-    setMarkerId(id);
-    const loc = locations.find((l) => l.markerId === id);
-    if (loc) setPin({ lat: loc.lat, lng: loc.lng });
-  };
-
-  /** 位置を記録として保存する。現在地（gps）でも地図で指した位置（pin）でも、同じ保存 */
-  const saveLocation = async (position: LatLng, meta: { source: "gps" | "pin"; accuracyM: number | null }) => {
+  /** 店を出店位置（マーカー）に紐づけて保存する。座標は店が持たない（位置はマーカーが持つ） */
+  const saveMarkerLink = async () => {
     setLocationBusy(true);
     try {
-      // 記録として保存するだけで、地図のデータは変わらない
       const res = await fetch(`/api/admin/shops/${shopId}/location`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markerId: markerId || null, lat: position.lat, lng: position.lng, source: meta.source, accuracyM: meta.accuracyM }),
+        body: JSON.stringify({ markerId: markerId || null }),
       });
-      if (!res.ok) throw new Error((await readError(res, "位置を保存できませんでした")).message);
-      showToast.success("位置を記録しました");
-      setPin(position);
-      setRecordedInfo(meta);
-      // load() はフォームを作り直して未保存の入力を消すので、位置まわりだけ更新する
-      setShop((prev) => (prev ? { ...prev, location_recorded: true } : prev));
+      if (!res.ok) throw new Error((await readError(res, "紐づけを保存できませんでした")).message);
+      showToast.success(markerId ? "出店位置に紐づけました" : "紐づけを外しました");
+      setSavedMarkerId(markerId);
+      setShop((prev) => (prev ? { ...prev, location_recorded: !!markerId } : prev));
       await refreshLocations();
     } catch (e) {
-      showToast.error(e instanceof Error ? e.message : "位置を保存できませんでした");
+      showToast.error(e instanceof Error ? e.message : "紐づけを保存できませんでした");
     } finally {
       setLocationBusy(false);
     }
-  };
-
-  /** いまいる場所（スマホの現在地）をそのまま記録する。この画面のメインの操作 */
-  const recordCurrentPosition = () => {
-    if (!navigator.geolocation) {
-      showToast.error("この端末では現在地を取得できません。「地図で位置を直す」から指してください");
-      return;
-    }
-    setGpsBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsBusy(false);
-        const accuracyM = Math.round(pos.coords.accuracy);
-        // 誤差が大きいとき（屋内・電波が悪いとき）は、そのまま記録してよいか確かめる
-        if (accuracyM > 30 && !window.confirm(`現在地の誤差が約${accuracyM}mあります。この位置で記録しますか？（電波の良いところでもう一度取る方が正確です）`)) return;
-        void saveLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }, { source: "gps", accuracyM });
-      },
-      () => {
-        setGpsBusy(false);
-        showToast.error("現在地を取得できませんでした。位置情報の許可を確かめるか、「地図で位置を直す」から指してください");
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
   };
 
   if (loadError) {
@@ -521,7 +477,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
         {legacyPlacement && <div className="rounded-card border border-line bg-nicchyo-base p-3 text-sm"><strong>旧公開マップの配置記録（最新）</strong><p className="mt-1">店番 {legacyPlacement.storeNumber}{legacyPlacement.district ? `・${legacyPlacement.district}` : ""}（記録日 {legacyPlacement.marketDate}）</p><p className="mt-1 text-nicchyo-ink/70">現場で記録した位置とは別の履歴です。現在の公開状態はマップでも確認してください。</p><a className="mt-2 inline-block underline" href={`/map?shop=${legacyPlacement.storeNumber}`} target="_blank" rel="noopener noreferrer">公開マップを確認（新しいタブ）</a></div>}
         {hasSharedPlace ? <p className="text-sm">出店位置 {selectedMarker?.markerNumber ?? ""} の区画を使用しています。</p> : <>
         <Field label="紐づける出店位置（マーカー）。住所録に無い新しい店は選ばなくてよい">
-          <select value={markerId} onChange={(e) => pickMarker(e.target.value)} className={inputClass}>
+          <select value={markerId} onChange={(e) => setMarkerId(e.target.value)} className={inputClass}>
             <option value="">（選ばない）</option>
             {locations.filter((l) => l.markerId).map((l) => (
               <option key={l.markerId} value={l.markerId ?? ""}>
@@ -532,48 +488,15 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
         </Field>
         <button
           type="button"
-          onClick={recordCurrentPosition}
-          disabled={gpsBusy || locationBusy}
+          onClick={() => void saveMarkerLink()}
+          disabled={locationBusy || markerId === savedMarkerId}
           className={`${buttonClass} w-full bg-nicchyo-ink text-white`}
         >
-          {gpsBusy ? "現在地を取得中…" : locationBusy ? "記録しています…" : "いまの場所を記録する"}
+          {locationBusy ? "保存しています…" : "この出店位置で紐づける"}
         </button>
         <p className="text-[13px] text-nicchyo-ink/55">
-          {shop.location_recorded || selectedMarker
-            ? `記録済み: ${selectedMarker ? `出店位置 ${selectedMarker.markerNumber}` : "出店位置なし"}${
-                recordedInfo?.source === "gps"
-                  ? `・現在地${recordedInfo.accuracyM != null ? `（誤差 約${Math.round(recordedInfo.accuracyM)}m）` : ""}`
-                  : recordedInfo?.source === "pin"
-                    ? "・地図で指定"
-                    : ""
-              }`
-            : "位置は未記録です"}
-          。地図への反映は、地図編集で確かめてから行います。
+          {selectedMarker ? `紐づけ: 出店位置 ${selectedMarker.markerNumber}` : "出店位置は紐づけていません"}。位置（座標）は出店位置が持ちます。地図の位置は、地図編集で直します。
         </p>
-        <button
-          type="button"
-          onClick={() => setShowMap((v) => !v)}
-          aria-expanded={showMap}
-          className={`${buttonClass} w-full border border-line bg-white text-nicchyo-ink/80`}
-        >
-          {showMap ? "地図を閉じる" : "地図で位置を直す（任意）"}
-        </button>
-        {showMap ? (
-          <>
-            <p className="text-[13px] text-nicchyo-ink/55">
-              地図をタップ（またはピンをドラッグ）して位置を決めます。緑の点は地図で配置済み、灰色は空きの区画です。点をタップするとその店番になります。
-            </p>
-            <LocationPicker locations={locations} value={pin} onChange={setPin} onPickMarker={pickMarkerNumber} />
-            <button
-              type="button"
-              onClick={() => pin && void saveLocation(pin, { source: "pin", accuracyM: null })}
-              disabled={locationBusy || !pin}
-              className={`${buttonClass} w-full border border-nicchyo-ink bg-white text-nicchyo-ink`}
-            >
-              {locationBusy ? "記録しています…" : "この位置を記録"}
-            </button>
-          </>
-        ) : null}
         </>}
       </Card>
 

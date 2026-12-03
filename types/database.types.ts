@@ -1866,6 +1866,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_shop_with_marker: {
+        Args: {
+          p_category_id: string | null
+          p_marker_id: string | null
+          p_shop_name: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       rename_market_area: {
         Args: { p_id: string; p_label: string }
         Returns: undefined
