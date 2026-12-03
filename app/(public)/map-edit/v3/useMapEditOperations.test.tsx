@@ -11,6 +11,7 @@ const road: EditableRoad = {
   name: "テスト通り",
   kind: "market",
   widthMeters: 36,
+  marketId: "m1",
   points: [
     { id: "p0", lat: 33.56141, lng: 133.53, order: 0, roadId: "r1" },
     { id: "p1", lat: 33.56141, lng: 133.533, order: 1, roadId: "r1" },
@@ -317,6 +318,25 @@ describe("useMapEditOperations.moveShopEnd（出店位置を地図上でドラ�
     });
     expect(hook.result.current.shops[0].roadDistanceM).toBe(5);
     expect(setMessage).toHaveBeenCalledWith(expect.stringContaining("道の近く"));
+  });
+
+  it("道に乗っていない空きの点も、市の道の上へ自由に動かせる（市の判定で弾かない）", () => {
+    const { hook, setMessage } = setup([slot(1, 5, { roadId: undefined, roadDistanceM: undefined, roadSide: undefined, roadOffsetM: undefined, lat: ROAD_LAT + 0.001, lng: 133.531 })]);
+    act(() => {
+      hook.result.current.ops.moveShopLive("loc-1", ROAD_LAT + 0.00003, 133.531);
+      hook.result.current.ops.moveShopEnd("loc-1", ROAD_LAT + 0.00003, 133.531);
+    });
+    expect(hook.result.current.shops[0].roadId).toBe("r1");
+    expect(setMessage).not.toHaveBeenCalled();
+  });
+
+  it("道の半幅の内側（道の上）なら、18m を超えていても距離の判定をかけずに置ける", () => {
+    // 道の中心線から約 12m（半幅 11m の外、18m の内）の点は吸着、道の半幅内の点はそのまま置く
+    const { hook } = setup([slot(1, 5)]);
+    act(() => {
+      hook.result.current.ops.moveShopEnd("loc-1", ROAD_LAT + 0.00010, 133.531);
+    });
+    expect(hook.result.current.shops[0].roadId).toBe("r1");
   });
 
   it("ドラッグ中に道から離れた位置は無視し、最後に道の近くにいた位置を保つ", () => {

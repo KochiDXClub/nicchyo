@@ -19,11 +19,11 @@ export const EDITOR_COLORS = {
   /** 保存していない変更がある要素の印 */
   unsaved: "#2563EB",
   /**
-   * 地図上の区画: 空き（赤）と出店者あり（ピン）。
-   * 出店者を割り当て忘れた区画を地図の上でひと目で探せるよう、空きは目立つ赤にする。
+   * 地図上の区画: 空き（灰色）と出店者あり（ピン）。
+   * 空きは出店者ありのピンより目立たない灰色にして、出店者ありを前に出す。
    */
-  vacantSlot: "#E11D48",
-  vacantSlotStroke: "#9F1239",
+  vacantSlot: "#9CA3AF",
+  vacantSlotStroke: "#6B7280",
   /** 日曜市の区画の色（市のマーカー色の日曜市の値と同じ。定義は lib/market/markerColor.ts） */
   occupiedSlot: SUNDAY_MARKET_MARKER_COLOR,
   selectedSlot: "#B45309",
