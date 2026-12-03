@@ -12,7 +12,7 @@ vi.mock("@/lib/image/clientCompression", () => ({
   imageUploadInfo: (blob: Blob) => ({ contentType: blob.type, ext: "webp" }),
 }));
 
-import { deleteAccountAvatars, discardAvatar, keepOnlyAvatar, uploadAccountAvatar } from "./accountProfileService";
+import { deleteAccountAvatars, discardAvatar, keepOnlyAvatar, uploadAccountAvatar } from "./accountAvatar";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(1700000000000);
 });
 
-describe("accountProfileService", () => {
+describe("accountAvatar", () => {
   it("本人のフォルダに、毎回ちがう名前で上げ、公開 URL と保存先を返す。前の写真はここでは消さない", async () => {
     const result = await uploadAccountAvatar("u-1", new File(["x"], "me.png", { type: "image/png" }));
 
