@@ -578,6 +578,7 @@ export type Database = {
           id: string
           is_public: boolean
           marker_color: string
+          marker_prefix: string | null
           name: string
           slug: string
           updated_at: string
@@ -588,6 +589,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           marker_color?: string
+          marker_prefix?: string | null
           name: string
           slug: string
           updated_at?: string
@@ -598,6 +600,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           marker_color?: string
+          marker_prefix?: string | null
           name?: string
           slug?: string
           updated_at?: string
@@ -1115,6 +1118,7 @@ export type Database = {
           id: string
           latitude: number
           longitude: number
+          marker_code: string | null
           official_number: number | null
           road_distance_m: number | null
           road_id: string | null
@@ -1132,6 +1136,7 @@ export type Database = {
           id?: string
           latitude: number
           longitude: number
+          marker_code?: string | null
           official_number?: number | null
           road_distance_m?: number | null
           road_id?: string | null
@@ -1149,6 +1154,7 @@ export type Database = {
           id?: string
           latitude?: number
           longitude?: number
+          marker_code?: string | null
           official_number?: number | null
           road_distance_m?: number | null
           road_id?: string | null
