@@ -276,6 +276,8 @@ export async function proxy(request: NextRequest) {
     `connect-src 'self' https:${process.env.NODE_ENV === "development" ? " http://127.0.0.1:* ws://127.0.0.1:*" : ""}`,
     // MapLibre GL JS はタイルのデコードを blob: URL の Web Worker で行う
     "worker-src 'self' blob:",
+    // 新規登録の Cloudflare Turnstile は iframe で認証枠を出す（無いと default-src で塞がれる）
+    "frame-src 'self' https://challenges.cloudflare.com",
     isPerfFramedMap ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
