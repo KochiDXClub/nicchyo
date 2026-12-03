@@ -15,6 +15,7 @@ import {
   Gem,
   Globe,
   Heart,
+  MapPin,
   Instagram,
   Palette,
   ShoppingBasket,
@@ -35,6 +36,7 @@ import type { ShopProfile as Shop } from "../types/shopData";
 import { useT } from "@/lib/i18n/LocaleContext";
 import { RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import { toIsoDate } from "@/lib/market/calendar";
+import { formatMarketAddress } from "@/lib/market-schedule/address";
 
 /**
  * 今日この店が出ているかを、割り当てられた出店日で判定する。
@@ -175,6 +177,11 @@ function InfoRow({ icon: Icon, label, children }: { icon: LucideIcon; label: str
 /** 最初から出す行の数。残りは「もっと見る」で開く */
 const PRIMARY_ROW_COUNT = 2;
 
+function formatShopAddressNumber(shop: Shop): string | null {
+  if (shop.officialNumber == null) return null;
+  return formatMarketAddress({ main: shop.officialNumber, branch: shop.branchNumber ?? null });
+}
+
 export function ShopInfoList({ shop }: { shop: Shop }) {
   const t = useT();
   // 最初は2行だけを出し、ほかは「もっと見る」で開く。下の商品や AI相談まで指が届きやすいように
@@ -230,6 +237,9 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
   }
   if (styles.length > 0) rows.push({ key: "style", node: <InfoRow icon={Tag} label={t("スタイル")}>{styles.join("・")}</InfoRow> });
   if (ownerName) rows.push({ key: "owner", node: <InfoRow icon={UserRound} label={t("出店者")}>{ownerName}</InfoRow> });
+  // 住所番号は地図の番号と合わせて控えめに出す。主な項目の後ろ（「もっと見る」側）に置く
+  const addressLabel = formatShopAddressNumber(shop);
+  if (addressLabel) rows.push({ key: "address", node: <InfoRow icon={MapPin} label={t("住所")}>{addressLabel}</InfoRow> });
 
   const primaryRows = rows.slice(0, PRIMARY_ROW_COUNT);
   const detailRows = rows.slice(PRIMARY_ROW_COUNT);
