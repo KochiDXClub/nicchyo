@@ -22,7 +22,6 @@ import { useProductPhotos } from "./useProductPhotos";
 import { LISTING_STATUS_LABELS, LISTING_STATUSES, type AdminShopDetail, type ListingStatus } from "@/lib/admin/shopEdit";
 import { PAYMENT_OPTIONS, RAIN_OPTIONS, TIME_OPTIONS } from "@/lib/vendor/storeOptions";
 import { isEndAfterStart } from "@/lib/vendor/businessHours";
-import { CHOMES, type ChomeId } from "@/lib/map/chomes";
 import { FieldMarketPlaceCard } from "./FieldMarketPlaceCard";
 import { FieldMemoCard } from "./FieldMemoCard";
 import type { FieldLocation } from "./LocationPicker";
@@ -48,8 +47,6 @@ type FormState = {
   photo_use_allowed: boolean;
   listing_consented_on: string;
   listing_consent_note: string;
-  /** 日曜市の丁目（"" は選んでいない）。区画に保存する */
-  chome: string;
 };
 
 function toForm(shop: AdminShopDetail): FormState {
@@ -72,7 +69,6 @@ function toForm(shop: AdminShopDetail): FormState {
     photo_use_allowed: shop.photo_use_allowed,
     listing_consented_on: shop.listing_consented_on ?? "",
     listing_consent_note: shop.listing_consent_note ?? "",
-    chome: shop.chome != null ? String(shop.chome) : "",
   };
 }
 
@@ -217,8 +213,6 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
         // 開いたあとにほかの人が更新していたら、サーバーが断る（上書きしない）
         body: JSON.stringify({
           ...toPayload(form),
-          // 丁目は変えたときだけ送る（送ると手で設定した扱いになるため、開いただけの保存では送らない）
-          ...(!hasSharedPlace && form.chome !== "" && Number(form.chome) !== shop.chome ? { chome: Number(form.chome) as ChomeId } : {}),
           updated_at: shop?.updated_at ?? null,
         }),
       });
@@ -342,25 +336,6 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
             ))}
           </select>
         </Field>
-        {hasSharedPlace ? <p className="text-sm text-nicchyo-ink/70">丁目は出店場所の共通区画に従います。マップ編集で変更できます。</p> : <>
-        <Field label="日曜市の丁目">
-          <select
-            value={form.chome}
-            onChange={(e) => update("chome", e.target.value)}
-            className={inputClass}
-          >
-            <option value="">未設定</option>
-            {CHOMES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <p className="text-[13px] text-nicchyo-ink/55">
-          現場で聞いた丁目として記録します。地図の区画の丁目は変わりません。
-        </p>
-        </>}
         <Field label="店主のお名前">
           <input value={form.owner_name} onChange={(e) => update("owner_name", e.target.value)} maxLength={100} className={inputClass} />
         </Field>
