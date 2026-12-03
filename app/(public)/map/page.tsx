@@ -23,6 +23,7 @@ import { SUNDAY_MARKET_JSON_LD } from '@/lib/seo/sundayMarketJsonLd';
 import { fetchMapFeatureFlags } from '@/lib/mapFeatureFlags.server';
 import { scopePublicMapRoute } from "@/lib/map/marketMapGeometry";
 import { fetchMapViewSettings } from '@/lib/map/mapViewSettings.server';
+import { fetchChomeBadgeSettings } from '@/lib/map/chomeBadge.server';
 import { isPathVisibleToCurrentUser } from '@/lib/pageVisibility/server';
 
 export const metadata: Metadata = {
@@ -50,6 +51,7 @@ export default async function MapPage({ searchParams }: {
   // 店舗・建物・道の取得と独立しているので、先に開始して並列に待つ
   const featureFlagsPromise = fetchMapFeatureFlags();
   const mapViewSettingsPromise = fetchMapViewSettings();
+  const chomeBadgePromise = fetchChomeBadgeSettings();
   const marketsPromise = fetchPublicMarkets();
   // 開催ステータスの帯は初回の HTML に含めたいので、取得をサーバーで済ませて渡す（失敗時は null でクライアント取得に戻す）
   const calendarPromise = loadPublicMarketCalendar().catch(() => null);
@@ -118,9 +120,10 @@ export default async function MapPage({ searchParams }: {
     }
   }
 
-  const [featureFlags, mapViewSettings, selection, people, marketCalendar] = await Promise.all([
+  const [featureFlags, mapViewSettings, chomeBadgeSettings, selection, people, marketCalendar] = await Promise.all([
     featureFlagsPromise,
     mapViewSettingsPromise,
+    chomeBadgePromise,
     selectionPromise,
     peoplePromise,
     calendarPromise,
@@ -148,6 +151,7 @@ export default async function MapPage({ searchParams }: {
         marketRequested={!!selection.requested}
         featureFlags={featureFlags}
         mapViewSettings={mapViewSettings}
+        chomeBadgeSettings={chomeBadgeSettings}
         />
       </Suspense>
     </>

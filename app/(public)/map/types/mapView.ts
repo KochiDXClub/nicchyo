@@ -12,6 +12,7 @@ import type { MapRoute } from "./mapRoute";
 import type { MapCamera } from "./mapCamera";
 import type { MapFeatureFlags } from "@/lib/mapFeatureFlags";
 import type { MapViewSettings } from "@/lib/map/mapViewSettings";
+import type { ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 import type { MapSpot } from "@/lib/spots";
 
 export type MapViewProps = {
@@ -44,6 +45,8 @@ export type MapViewProps = {
    * 狭い枠のままにしてある（既定の描画の操作感まで黙って変えないため）。
    */
   mapViewSettings?: MapViewSettings;
+  /** 丁目バッジの表示位置・ズーム範囲（市の丁目ごと）。無い丁目は既定の位置・ズームを使う */
+  chomeBadgeSettings?: ChomeBadgeSetting[];
   onShopSelect?: (shop: Shop) => void;
   /**
    * 電停・駅・建物などのランドマークがタップされたときに呼ばれる。
