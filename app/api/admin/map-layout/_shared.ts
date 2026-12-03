@@ -24,6 +24,7 @@ import {
   type RoadKind,
 } from "@/app/(public)/map/types/mapRoute";
 import { projectOntoRoad, roadIdOfSlot, type RoadSide } from "@/lib/map/roadSlotPosition";
+import { formatMarkerCode } from "@/lib/market/markerCode";
 import { DEFAULT_MAX_LANDMARKS, DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS } from "@/lib/map/mapSettingsDefaults";
 
 export type { EditableShop, EditableVendor, VendorCategory };
@@ -104,6 +105,8 @@ export async function prepareMapLayoutWrite(
 type MarketLocationRow = {
   id: string | null;
   store_number: number | null;
+  marker_no?: number | null;
+  market_id?: string | null;
   latitude: number | null;
   longitude: number | null;
   district: string | null;
@@ -122,7 +125,7 @@ type MarketLocationRow = {
  */
 async function loadMarketLocationRows(supabase: ReturnType<typeof createServerClient>) {
   const baseColumns =
-    "id, store_number, latitude, longitude, district, road_id, road_distance_m, road_side, road_offset_m, official_number, branch_number";
+    "id, market_id, store_number, marker_no, latitude, longitude, district, road_id, road_distance_m, road_side, road_offset_m, official_number, branch_number";
   const withLock = await supabase.from("market_locations").select(`${baseColumns}, chome_locked`);
   if (withLock.error?.code !== UNDEFINED_COLUMN) return withLock as { data: MarketLocationRow[] | null; error: typeof withLock.error };
   const withRoad = await supabase.from("market_locations").select(baseColumns);
@@ -133,11 +136,13 @@ async function loadMarketLocationRows(supabase: ReturnType<typeof createServerCl
 }
 
 export async function loadEditableShops(supabase: ReturnType<typeof createServerClient>): Promise<EditableShop[]> {
-  const [assignmentsResult, locationsResult, vendorsResult] = await Promise.all([
+  const [assignmentsResult, locationsResult, vendorsResult, marketsResult] = await Promise.all([
     supabase.from("location_assignments").select("vendor_id, location_id, market_date"),
     loadMarketLocationRows(supabase),
     supabase.from("vendors").select("id, shop_name"),
+    supabase.from("markets").select("id, marker_prefix"),
   ]);
+  const prefixByMarket = new Map((marketsResult.data ?? []).map((m) => [m.id as string, (m.marker_prefix as string | null) ?? null]));
 
   if (assignmentsResult.error || locationsResult.error || vendorsResult.error) {
     throw new Error("Failed to load shop location mappings");
@@ -191,6 +196,7 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
       const hasRoadPosition =
         !!row.road_id && row.road_distance_m != null && !!roadSide && row.road_offset_m != null;
 
+      const markerCode = formatMarkerCode(prefixByMarket.get(row.market_id ?? "") ?? null, row.marker_no ?? null);
       const latestAssignment = latestAssignmentByLocation.get(locationId);
       const vendorId = latestAssignment?.vendor_id ?? undefined;
       const vendorName = vendorId ? vendorNameById.get(vendorId) ?? "" : "";
@@ -204,6 +210,7 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
           lat,
           lng,
           position: storeNumber,
+          ...(markerCode ? { markerCode } : {}),
           chome: toKnownChomeLabel((row.district as string | null) ?? null),
           ...(row.chome_locked ? { chomeLocked: true } : {}),
           ...(row.official_number != null ? { officialNumber: Number(row.official_number) } : {}),

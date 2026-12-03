@@ -68,7 +68,7 @@ export default function SlotVendorPanel({
       <p style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 900 }}>
         区画 {slotLabel(shop)}
         {shop.officialNumber != null && (
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: EDITOR_COLORS.muted }}>（店番 {shop.position}）</span>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: EDITOR_COLORS.muted }}>（{shop.markerCode ? `番号 ${shop.markerCode}` : `店番 ${shop.position}`}）</span>
         )}
       </p>
       <p style={{ ...noteStyle, marginBottom: 12 }}>

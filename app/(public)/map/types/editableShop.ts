@@ -9,6 +9,8 @@ import type { RoadSide } from "@/lib/map/roadSlotPosition";
 export type EditableShop = {
   locationId: string;
   id: number;
+  /** 出店位置の番号の表示（例: su005）。接頭語が無い市などでは無い */
+  markerCode?: string;
   vendorId?: string;
   /** 区画の共通出店場所名と、そこを登録した店舗（公開配置とは別） */
   placeName?: string;
