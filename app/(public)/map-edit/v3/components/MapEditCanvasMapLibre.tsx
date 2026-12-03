@@ -705,6 +705,9 @@ export default function MapEditCanvasMapLibre({
         // 動かしたときは地図の click は起きない（MapLibre はクリックとみなす移動量を超えた
         // マウス操作で click を出さない）ので、ここで消費済みの印を立てる必要はない
         if (moved && targetId) handlersRef.current.onDropVendor(fromId, targetId);
+        // 別の区画の上に落とさなかったら、出店者ありの区画も道の上の位置へ動かす（空きの区画と同じ判定。
+        // 道から離れていれば動かさず案内を出す）
+        else if (moved) handlersRef.current.onMoveShopEnd(fromId, e.lngLat.lat, e.lngLat.lng);
       };
       map.on("mousedown", LAYER_SHOP_DOTS, startDotDrag);
       map.on("mousemove", moveVendorDrag);

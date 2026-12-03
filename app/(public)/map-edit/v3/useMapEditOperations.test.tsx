@@ -339,6 +339,17 @@ describe("useMapEditOperations.moveShopEnd（出店位置を地図上でドラ�
     expect(hook.result.current.shops[0].roadId).toBe("r1");
   });
 
+  it("出店者ありの区画も、道の上へ動かせる（取り消しで元に戻せる）", () => {
+    const { hook, setMessage } = setup([slot(1, 5, { vendorId: "va", name: "店A" })], 300, [vendor("va", "店A")]);
+    act(() => {
+      hook.result.current.ops.moveShopEnd("loc-1", ROAD_LAT + 0.00003, 133.531);
+    });
+    expect(hook.result.current.shops[0].roadDistanceM).toBeGreaterThan(5);
+    expect(setMessage).not.toHaveBeenCalled();
+    act(() => { hook.result.current.ops.undo(); });
+    expect(hook.result.current.shops[0].roadDistanceM).toBe(5);
+  });
+
   it("ドラッグ中に道から離れた位置は無視し、最後に道の近くにいた位置を保つ", () => {
     const { hook } = setup([slot(1, 5)]);
     act(() => {
