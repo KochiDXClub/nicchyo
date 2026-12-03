@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ShopPreview } from "@/components/admin/ShopPreview";
 import { formatMarketAddress, parseMarketAddress } from "@/lib/market-schedule/address";
 import { slotLabel } from "../../../map/types/editableShop";
+import { isInsideSundayMarket } from "../../../map/config/roadConfig";
 import { EDITOR_COLORS } from "../editorTheme";
 import type { EditableShop, EditableVendor } from "../types";
 import {
@@ -28,6 +29,7 @@ export default function SlotVendorPanel({
   onApplyFieldObservation,
   onAddressChange,
   onChomeChange,
+  onCoordinateChange,
   chomeLabels = [],
   marketName,
   onDelete,
@@ -43,6 +45,8 @@ export default function SlotVendorPanel({
   onAddressChange?: (address: { main: number; branch: number | null } | null) => void;
   /** 丁目を選ぶ（空欄は未設定） */
   onChomeChange: (value: string) => void;
+  /** 座標欄から直接入力した位置を設定する（日曜市の表示範囲の外は設定しない） */
+  onCoordinateChange?: (lat: number, lng: number) => void;
   /** この区画の市の丁目の名前（市の管理画面で登録したもの）。選択肢になる */
   chomeLabels?: readonly string[];
   /** この区画の市の名前（丁目の見出しに使う） */
@@ -58,6 +62,29 @@ export default function SlotVendorPanel({
   const hasMultipleVendors = (shop.placeVendors?.length ?? 0) > 1;
   const [addressText, setAddressText] = useState("");
   const [addressError, setAddressError] = useState("");
+  // 座標欄。ドラッグ中は shop.lat / shop.lng が毎回変わるので、数字もその場で追う
+  const [latText, setLatText] = useState("");
+  const [lngText, setLngText] = useState("");
+  const [coordError, setCoordError] = useState("");
+  useEffect(() => {
+    setLatText(shop.lat.toFixed(6));
+    setLngText(shop.lng.toFixed(6));
+    setCoordError("");
+  }, [shop.lat, shop.lng]);
+  const commitCoordinates = () => {
+    const lat = Number(latText);
+    const lng = Number(lngText);
+    if (latText.trim() === "" || lngText.trim() === "" || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      setCoordError("緯度と経度は数字で入力してください。");
+      return;
+    }
+    if (!isInsideSundayMarket(lat, lng)) {
+      setCoordError("日曜市の表示範囲の中の座標を入力してください。");
+      return;
+    }
+    setCoordError("");
+    onCoordinateChange?.(lat, lng);
+  };
   useEffect(() => {
     setAddressText(shop.officialNumber == null ? "" : formatMarketAddress({ main: shop.officialNumber, branch: shop.branchNumber ?? null }));
     setAddressError("");
@@ -76,6 +103,37 @@ export default function SlotVendorPanel({
           ? `${roadName ?? "道"} の${shop.roadSide === "left" ? "左" : "右"}側・始点から ${Math.round(shop.roadDistanceM)}m`
           : "道の上の位置はまだありません（移行前の区画）"}
       </p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+        <label style={{ fontSize: 12, fontWeight: 700, color: EDITOR_COLORS.muted }}>
+          緯度
+          <input
+            type="number"
+            step="0.000001"
+            value={latText}
+            onChange={(event) => setLatText(event.target.value)}
+            onBlur={commitCoordinates}
+            onKeyDown={(event) => { if (event.key === "Enter") commitCoordinates(); }}
+            disabled={!onCoordinateChange}
+            aria-label="緯度"
+            style={{ display: "block", width: "100%", marginTop: 2, fontVariantNumeric: "tabular-nums" }}
+          />
+        </label>
+        <label style={{ fontSize: 12, fontWeight: 700, color: EDITOR_COLORS.muted }}>
+          経度
+          <input
+            type="number"
+            step="0.000001"
+            value={lngText}
+            onChange={(event) => setLngText(event.target.value)}
+            onBlur={commitCoordinates}
+            onKeyDown={(event) => { if (event.key === "Enter") commitCoordinates(); }}
+            disabled={!onCoordinateChange}
+            aria-label="経度"
+            style={{ display: "block", width: "100%", marginTop: 2, fontVariantNumeric: "tabular-nums" }}
+          />
+        </label>
+      </div>
+      {coordError && <p role="alert" style={{ ...errorNoteStyle, marginTop: -6, marginBottom: 12 }}>{coordError}</p>}
       {market && (
         <p style={{ ...noteStyle, marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
           <span aria-hidden style={{ width: 12, height: 12, borderRadius: "50%", background: market.color, display: "inline-block" }} />
