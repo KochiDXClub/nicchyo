@@ -25,6 +25,7 @@ vi.mock("../_services/postsService", () => ({
   fetchPostIdentity: async () => ({ shopName: "山田農園", shopImageUrl: null }),
   fetchVendorPosts: (...args: unknown[]) => fetchVendorPostsMock(...args),
   repostContent: (...args: unknown[]) => repostContentMock(...args),
+  REPOST_NO_IMAGE_MESSAGE: "画像のない投稿は再投稿できません。画像を追加して新規投稿してください",
 }));
 
 async function flush() {
@@ -149,6 +150,35 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
 
     expect(screen.getByRole("button", { name: "撮る" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /すべて\s*2/ })).toBeInTheDocument();
+  });
+
+  it("「そのまま再投稿」を続けて押しても、再投稿は1回だけ送る", async () => {
+    let resolveRepost!: (post: unknown) => void;
+    repostContentMock.mockReturnValue(new Promise((resolve) => (resolveRepost = resolve)));
+    render(<VendorPostsPage />);
+    await flush();
+
+    const button = screen.getByRole("button", { name: /そのまま再投稿/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(repostContentMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /再投稿しています/ })).toBeDisabled();
+
+    await act(async () => resolveRepost({ ...OLD_POST, id: "new", status: "active" }));
+    expect(screen.getAllByRole("button", { name: /そのまま再投稿/ })[0]).toBeEnabled();
+  });
+
+  it("画像のない投稿の再投稿は、その理由を出す", async () => {
+    repostContentMock.mockRejectedValue(new Error("画像のない投稿は再投稿できません。画像を追加して新規投稿してください"));
+    render(<VendorPostsPage />);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /そのまま再投稿/ }));
+    });
+
+    expect(screen.getByText(/画像のない投稿は再投稿できません/)).toBeInTheDocument();
   });
 
   it("「編集して再投稿」で、前の写真とひとことが入った書く画面が開く", async () => {
