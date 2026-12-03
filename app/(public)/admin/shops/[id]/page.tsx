@@ -12,6 +12,7 @@ import type { AdminShopDetail } from "@/lib/admin/shopEdit";
 import { Surface, buttonClass } from "@/components/ui";
 import { ListingStatusBadge } from "../ListingStatusBadge";
 import { ShopAccountSection } from "./components/ShopAccountSection";
+import { ShopMarkerSection } from "./components/ShopMarkerSection";
 import { ShopFieldMemoSection } from "./components/ShopFieldMemoSection";
 
 
@@ -159,6 +160,7 @@ function AdminShopDetailContent() {
               <Row label="ホームページ">{orEmpty(shop.sns_hp)}</Row>
             </Section>
 
+            <ShopMarkerSection vendorId={shop.id} />
             <ShopFieldMemoSection vendorId={shop.id} />
 
             <ShopAccountSection vendorId={shop.id} />

@@ -73,4 +73,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           STRICT_FLAG: ${{ !contains(github.event.pull_request.labels.*.name, 'code-health-ok') && '--strict' || '' }}
-        run: node scripts/code-health/cli.mjs --base "origin/$BASE_REF" --summary-file "$GITHUB_STEP_SUMMARY" $STRICT_FLAG
+        run: |
+          # 比較相手（PR の基点ブランチ）を、必ず取得してから比べる。取得できていないと、比較が「見つからない」で止まる
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          node scripts/code-health/cli.mjs --base "origin/$BASE_REF" --summary-file "$GITHUB_STEP_SUMMARY" $STRICT_FLAG
