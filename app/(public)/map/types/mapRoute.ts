@@ -14,7 +14,10 @@ export type MapRoad = {
   name: string;
   kind: RoadKind;
   widthMeters: number;
+  /** 主の市（map_roads.market_id）。道の表示・店舗の色に使う */
   marketId?: string;
+  /** この道を使う市の一覧（map_road_markets）。主の市を必ず含む */
+  marketIds?: string[];
 };
 
 export type MapRouteConfig = {
