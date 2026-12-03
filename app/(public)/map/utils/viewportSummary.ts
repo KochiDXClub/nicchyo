@@ -1,3 +1,4 @@
+import { chomeNumberOf } from "@/lib/map/chomeLabel";
 /**
  * viewportSummary
  *
@@ -14,17 +15,19 @@
  *   渡せば「空間で答える」並び順になる。
  */
 
-const CHOME_ORDER = [
-  '一丁目',
-  '二丁目',
-  '三丁目',
-  '四丁目',
-  '五丁目',
-  '六丁目',
-  '七丁目',
-] as const;
+// 丁目の並びは、丁目の名前の数字（一丁目→七丁目）で決める。固定の一覧は持たない
 
 const FALLBACK_CATEGORY = 'その他';
+
+/** 丁目の名前を、数字の順（一丁目→七丁目）に並べる。数字の読めない名前は最後に、名前順 */
+function compareChomeLabels(a: string, b: string): number {
+  const na = chomeNumberOf(a);
+  const nb = chomeNumberOf(b);
+  if (na !== null && nb !== null && na !== nb) return na - nb;
+  if (na !== null && nb === null) return -1;
+  if (na === null && nb !== null) return 1;
+  return a.localeCompare(b);
+}
 
 export type NearbyShopLike = {
   id: number;
@@ -156,7 +159,7 @@ export function summarizeNearbyShops(
 
   return {
     totalCount: inRange.length,
-    chomeLabels: CHOME_ORDER.filter((chome) => chomeSet.has(chome)),
+    chomeLabels: [...chomeSet].sort(compareChomeLabels),
     genres,
     shopIds,
   };

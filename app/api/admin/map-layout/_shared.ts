@@ -1,4 +1,4 @@
-import { toKnownChomeLabel } from "@/lib/map/chomeLabel";
+import { toChomeLabel } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -212,7 +212,7 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
           lng,
           position: storeNumber,
           ...(markerCode ? { markerCode } : {}),
-          chome: toKnownChomeLabel((row.district as string | null) ?? null),
+          chome: toChomeLabel((row.district as string | null) ?? null),
           ...(row.chome_locked ? { chomeLocked: true } : {}),
           ...(row.official_number != null ? { officialNumber: Number(row.official_number) } : {}),
           ...(row.branch_number != null ? { branchNumber: Number(row.branch_number) } : {}),

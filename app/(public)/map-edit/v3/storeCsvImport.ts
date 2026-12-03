@@ -1,8 +1,8 @@
-import { parseChomeLabelInput } from "@/lib/map/chomeLabel";
+import { matchChomeLabel } from "@/lib/map/chomeLabel";
 import { parseCsvWithLines } from "@/lib/csv/parseCsv";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import { pointAlongRoad, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
-import { CHOME_WEST_TO_EAST, NEW_VENDOR_ID_PREFIX, VENDOR_FIELD_LIMITS } from "../../map/types/editableShop";
+import { NEW_VENDOR_ID_PREFIX, VENDOR_FIELD_LIMITS } from "../../map/types/editableShop";
 import type { EditableRoad, EditableShop, EditableVendor, VendorCategory } from "./types";
 
 /**
@@ -63,7 +63,11 @@ function splitProducts(value: string): string[] {
 }
 
 /** CSV の文字列を行にする。行ごとの問題（番号が数字でない等）は errors に入れ、その行は取り込まない */
-export function parseStoreCsv(text: string): { rows: StoreCsvRow[]; errors: ImportIssue[] } {
+/** 丁目の名前は市の丁目（chomeLabels）に合わせる。合わない丁目は行の問題として返す */
+export function parseStoreCsv(
+  text: string,
+  chomeLabels: readonly string[]
+): { rows: StoreCsvRow[]; errors: ImportIssue[] } {
   const { rows: table, lines: tableLines } = parseCsvWithLines(text);
   const errors: ImportIssue[] = [];
   if (table.length === 0) return { rows: [], errors: [{ line: null, message: "CSV が空です。" }] };
@@ -85,7 +89,7 @@ export function parseStoreCsv(text: string): { rows: StoreCsvRow[]; errors: Impo
     const officialNumber = parsePositiveInt(get("本番号"));
     const branchRaw = get("枝番");
     const branchNumber = branchRaw ? parsePositiveInt(branchRaw) : null;
-    const chome = parseChomeLabelInput(get("丁目"));
+    const chome = matchChomeLabel(get("丁目"), chomeLabels);
     const side = normalizeSide(get("側"));
 
     const problems: string[] = [];
@@ -168,6 +172,8 @@ function median(values: number[]): number | null {
  */
 export function planStoreImport(input: {
   rows: StoreCsvRow[];
+  /** 丁目の並び（西→東）。市の丁目の並び順から作る */
+  chomeOrder: readonly string[];
   parseErrors: ImportIssue[];
   shops: EditableShop[];
   vendors: EditableVendor[];
@@ -254,7 +260,7 @@ export function planStoreImport(input: {
     for (const side of ["north", "south"] as const) {
       const list = newRows
         .filter((row) => row.side === side)
-        .sort((a, b) => CHOME_WEST_TO_EAST.indexOf(a.chome as never) - CHOME_WEST_TO_EAST.indexOf(b.chome as never) || byNumber(b, a));
+        .sort((a, b) => input.chomeOrder.indexOf(a.chome) - input.chomeOrder.indexOf(b.chome) || byNumber(b, a));
       const placedSide: RoadSide = side === "north" ? northSide : northSide === "left" ? "right" : "left";
       // 北・南の区画は、西から東へ道全体に等間隔で並べる（丁目の区間は使わない。丁目は区画ごとに手で設定する）
       list.forEach((row, i) => {

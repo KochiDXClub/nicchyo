@@ -14,7 +14,7 @@ import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { getRole } from "@/lib/auth/permissions";
 import { NEW_VENDOR_ID_PREFIX } from "@/app/(public)/map/types/editableShop";
-import { isKnownChomeLabel } from "@/lib/map/chomeLabel";
+import { toChomeLabel } from "@/lib/map/chomeLabel";
 import { loadMarketAreas } from "./chomeSettings";
 import { diffRoadMarkets, withPrimaryMarket } from "./roadMarkets";
 import {
@@ -87,7 +87,7 @@ function validateShopAssignments(shops: EditableShop[]) {
 const MAX_ROAD_DISTANCE_M = 10_000;
 
 /** 区画の店番・位置・丁目が正しい形か（DB の制約に当たる前に、分かる言葉で返すため） */
-function validateShopFields(shops: EditableShop[]) {
+function validateShopFields(shops: EditableShop[], knownChomeLabels: ReadonlySet<string>) {
   for (const shop of shops) {
     if (!Number.isInteger(shop.position) || shop.position < MIN_SHOP_ID || shop.position > MAX_SHOP_ID) {
       return `店番は ${MIN_SHOP_ID}〜${MAX_SHOP_ID} の整数にしてください（${shop.position}）`;
@@ -100,7 +100,8 @@ function validateShopFields(shops: EditableShop[]) {
     ) {
       return `店番 ${shop.position} の位置（緯度経度）が正しくありません`;
     }
-    if (shop.chome !== undefined && shop.chome !== null && !isKnownChomeLabel(shop.chome)) {
+    const chome = toChomeLabel(shop.chome);
+    if (chome !== undefined && !knownChomeLabels.has(chome)) {
       return `店番 ${shop.position} の丁目が正しくありません`;
     }
     if (shop.chomeLocked !== undefined && shop.chomeLocked !== null && typeof shop.chomeLocked !== "boolean") {
@@ -243,7 +244,11 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
 
-    const shopFieldError = validateShopFields(body.shops.updated);
+    // 丁目の名前は市の丁目（market_areas）にあるものだけ受ける。固定の一覧は持たない
+    const { data: areaRows, error: areaRowsError } = await adminWriteClient.from("market_areas").select("label");
+    if (areaRowsError) return NextResponse.json({ error: "Failed to load market areas" }, { status: 500 });
+    const knownChomeLabels = new Set((areaRows ?? []).map((row) => row.label as string));
+    const shopFieldError = validateShopFields(body.shops.updated, knownChomeLabels);
     if (shopFieldError) {
       return NextResponse.json({ error: shopFieldError }, { status: 400 });
     }
@@ -569,7 +574,7 @@ export async function PUT(request: NextRequest) {
         position: shop.position,
         lat: shop.lat,
         lng: shop.lng,
-        chome: shop.chome ?? null,
+        chome: toChomeLabel(shop.chome) ?? null,
         // 送られてきたときだけ DB を上書きする（無ければ今の値を残す）。画面は手動設定を外すとき false を送る
         chomeLocked: shop.chomeLocked ?? null,
         vendorId: shop.vendorId?.trim() || null,

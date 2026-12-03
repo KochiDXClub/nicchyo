@@ -53,7 +53,10 @@ export default function StoreImportPanel({
   categories,
   onApply,
   onClose,
+  chomeLabels,
 }: {
+  /** 市の丁目の名前を、並び順どおりに（orderedChomeLabels） */
+  chomeLabels: readonly string[];
   roads: EditableRoad[];
   shops: EditableShop[];
   vendors: EditableVendor[];
@@ -74,6 +77,7 @@ export default function StoreImportPanel({
     () =>
       parsed
         ? planStoreImport({
+            chomeOrder: chomeLabels,
             rows: parsed.rows,
             parseErrors: parsed.errors,
             shops,
@@ -84,12 +88,12 @@ export default function StoreImportPanel({
             deleteVendors,
           })
         : null,
-    [parsed, shops, vendors, categories, defaults, replace, deleteVendors]
+    [parsed, shops, vendors, categories, defaults, replace, deleteVendors, chomeLabels]
   );
 
   const readFile = async (file: File) => {
     setFileName(file.name);
-    setParsed(parseStoreCsv(decodeCsvBuffer(await file.arrayBuffer())));
+    setParsed(parseStoreCsv(decodeCsvBuffer(await file.arrayBuffer()), chomeLabels));
   };
 
 
