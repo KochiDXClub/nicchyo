@@ -101,6 +101,11 @@ jobs:
       - name: Check visitor_key is not readable by anon / authenticated
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/visitor_key_not_readable.sql
 
+      # 出店位置の番号 marker_code が、接頭語と店番から正しく決まり、トリガーが追従することを確かめる。
+      # 詳しくは supabase/checks/market_location_marker_code.sql
+      - name: Check market location marker_code follows prefix and store number
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
+
       # 運営向け通知テーブル（admin_notifications）が全適用後に存在し、運営だけが読めることを確かめる。
       # 詳しくは supabase/checks/admin_notifications_restored.sql
       - name: Check admin_notifications exists with expected columns and RLS

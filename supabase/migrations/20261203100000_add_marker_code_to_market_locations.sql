@@ -3,6 +3,8 @@
 -- 市ごとの接頭語 markets.marker_prefix を持ち、接頭語 ＋ store_number を marker_code にする。
 -- 接頭語がない市（木曜市など）の marker_code は null のまま。接頭語は市の初期値だけ入れる（日曜市 = su）。
 -- 一意制約と番号の範囲は次の段階（PR-10）で付ける。
+-- 注意: 市の marker_prefix を後から変えても、既存の marker_code は自動では直らない（トリガーは店番・市の変更時だけ動く）。
+-- 接頭語を変えるときは、この migration の埋め戻しの update を同じ形で流し直す。
 
 alter table public.markets
   add column if not exists marker_prefix text
