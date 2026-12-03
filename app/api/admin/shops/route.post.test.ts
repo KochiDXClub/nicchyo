@@ -4,6 +4,8 @@ const guard = vi.fn();
 const logAdminAudit = vi.fn();
 const rpc = vi.fn();
 const markerMaybeSingle = vi.fn();
+let existingVendors: { id: string; shop_name: string | null }[] = [];
+let vendorsError: { message: string } | null = null;
 
 vi.mock("@/lib/admin/shopApiGuard", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/admin/shopApiGuard")>()),
@@ -27,10 +29,22 @@ beforeEach(() => {
   logAdminAudit.mockResolvedValue(undefined);
   markerMaybeSingle.mockResolvedValue({ data: { id: MARKER, store_number: 12 }, error: null });
   rpc.mockResolvedValue({ data: NEW_ID, error: null });
+  existingVendors = [{ id: "v-existing", shop_name: "はなや" }];
+  vendorsError = null;
   const adminClient = {
     from: (table: string) => {
       if (table === "market_locations") {
         return { select: () => ({ eq: () => ({ maybeSingle: () => markerMaybeSingle() }) }) };
+      }
+      if (table === "vendors") {
+        return {
+          select: () => ({
+            order: () => ({
+              range: async (from: number, to: number) =>
+                vendorsError ? { data: null, error: vendorsError } : { data: existingVendors.slice(from, to + 1), error: null },
+            }),
+          }),
+        };
       }
       throw new Error(`unexpected table ${table}`);
     },
@@ -114,6 +128,33 @@ describe("POST /api/admin/shops（現場での新規登録）", () => {
     for (const body of [{}, { shop_name: "" }, { shop_name: "   " }, { shop_name: "あ".repeat(101) }, { shop_name: "花屋", category_id: "x" }]) {
       expect((await post(body)).status, JSON.stringify(body)).toBe(400);
     }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("同じ名前の店が既にあれば 409 で、作らない（空白・全角半角・大文字小文字の違いも同じ名前）", async () => {
+    existingVendors = [{ id: "v-existing", shop_name: "はな や" }, { id: "v-abc", shop_name: "ＡＢＣ商店" }];
+    const dup = await post({ shop_name: "はなや" });
+    expect(dup.status).toBe(409);
+    expect(await dup.json()).toMatchObject({ duplicates: [{ id: "v-existing", name: "はな や" }] });
+    expect((await post({ shop_name: "abc商店" })).status).toBe(409);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(logAdminAudit).not.toHaveBeenCalled();
+  });
+
+  it("同じ名前がなければ作れる", async () => {
+    expect((await post({ shop_name: "まったく別の店" })).status).toBe(201);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("別の店だと確かめた（confirm_duplicate: true）なら、同じ名前でも作る", async () => {
+    const res = await post({ shop_name: "はなや", confirm_duplicate: true });
+    expect(res.status).toBe(201);
+    expect(rpc).toHaveBeenCalledWith("create_shop_with_marker", expect.objectContaining({ p_shop_name: "はなや" }));
+  });
+
+  it("店名の確認が取れなければ 500 で、作らない", async () => {
+    vendorsError = { message: "boom" };
+    expect((await post({ shop_name: "花屋" })).status).toBe(500);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

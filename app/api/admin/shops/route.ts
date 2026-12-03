@@ -8,6 +8,8 @@ import { listAllAuthUsers } from "@/lib/auth/listAllUsers";
 import { loadSharedMarketPlaces } from "@/lib/admin/marketPlaces.server";
 import { loadShopAccountLinks } from "@/lib/admin/shopAccounts.server";
 import { parseShopEdit, type ListingStatus } from "@/lib/admin/shopEdit";
+import { findSameNameShops } from "@/lib/admin/shopName";
+import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -187,6 +189,36 @@ export async function POST(request: Request) {
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
     const { shop_name, category_id } = parsed.value.vendor;
     if (!shop_name) return NextResponse.json({ error: "店名を入力してください" }, { status: 400 });
+
+    // 同じ名前の店が既にあれば、作らずに知らせる。別の店だと確かめた場合（confirm_duplicate）だけ作る
+    if (body?.confirm_duplicate !== true) {
+      const { data: existing, error: existingError } = await fetchAllRows<{ id: string; shop_name: string | null }>(
+        (from, to) =>
+          adminClient
+            .from("vendors")
+            .select("id, shop_name")
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{
+            data: { id: string; shop_name: string | null }[] | null;
+            error: { message: string } | null;
+          }>,
+        { label: "vendors(duplicate check)" }
+      );
+      if (existingError) return NextResponse.json({ error: "店名の確認ができませんでした" }, { status: 500 });
+      const duplicates = findSameNameShops(
+        shop_name,
+        existing.map((v) => ({ id: v.id, name: v.shop_name ?? "" }))
+      );
+      if (duplicates.length > 0) {
+        return NextResponse.json(
+          {
+            error: "同じ名前の店舗があります。確かめてから作ってください",
+            duplicates: duplicates.map((d) => ({ id: d.id, name: d.name })),
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     // 紐づけ先の出店位置（任意）。あれば、店を作る前に存在を確かめる（無ければ何も作らない）
     const markerId = body?.marker_id ?? null;
