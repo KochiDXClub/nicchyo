@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ScheduleAdminData } from "./adminTypes";
+import { formatMarkerCode } from "@/lib/market/markerCode";
 
 /** 管理者用データ。PostgRESTの上限を超えても後半を黙って欠落させない。 */
 export async function readScheduleRows(client: SupabaseClient, table: string, fields: string, order: string[], vendorId?: string) {
@@ -41,8 +42,8 @@ function scopeSchedule(
 
 export async function readScheduleData(db: SupabaseClient, vendorId?: string): Promise<ScheduleAdminData> {
   const [markets, places0, vendors, memberships0, periods0, rules0, overrides0, marketDays, legacyAssignments] = await Promise.all([
-    readScheduleRows(db, "markets", "id,slug", ["id"]),
-    readScheduleRows(db, "market_locations", "id,market_id,store_number,marker_code,official_number,branch_number,district,place_name,latitude,longitude", ["id"]),
+    readScheduleRows(db, "markets", "id,slug,marker_prefix", ["id"]),
+    readScheduleRows(db, "market_locations", "id,market_id,store_number,marker_no,official_number,branch_number,district,place_name,latitude,longitude", ["id"]),
     readScheduleRows(db, "vendors", "id,shop_name,market_place_id", ["id"]),
     readScheduleRows(db, "market_place_memberships", "id,location_id,vendor_id,vendor_number", ["id"]),
     readScheduleRows(db, "market_place_membership_periods", "id,membership_id,starts_on,ends_on", ["id"]),
@@ -52,8 +53,11 @@ export async function readScheduleData(db: SupabaseClient, vendorId?: string): P
     readScheduleRows(db, "location_assignments", "id,vendor_id,location_id,market_date", ["id"], vendorId),
   ]);
   const sundayId = markets.find((market) => market.slug === "nichiyo")?.id as string | undefined;
+  const sundayPrefix = (markets.find((market) => market.slug === "nichiyo")?.marker_prefix as string | null | undefined) ?? null;
   const scoped = scopeSchedule(sundayId, places0 as never[], memberships0 as never[], periods0 as never[], rules0 as never[], overrides0 as never[]);
-  return { ...scoped, vendors, marketDays: marketDays.filter((day) => day.market_id === sundayId), legacyAssignments } as unknown as ScheduleAdminData;
+  // 表示用の番号（su005）を、市の接頭語と marker_no から組み立てる
+  const places = scoped.places.map((place) => ({ ...place, marker_code: formatMarkerCode(sundayPrefix, (place as { marker_no?: number | null }).marker_no) }));
+  return { ...scoped, places, vendors, marketDays: marketDays.filter((day) => day.market_id === sundayId), legacyAssignments } as unknown as ScheduleAdminData;
 }
 
 /** 公開判定に必要な予定だけ。店舗名・旧配置の全履歴は取得しない。 */
