@@ -891,6 +891,21 @@ export type Database = {
         }
         Relationships: []
       }
+      map_road_markets: {
+        Row: {
+          market_id: string
+          road_id: string
+        }
+        Insert: {
+          market_id: string
+          road_id: string
+        }
+        Update: {
+          market_id?: string
+          road_id?: string
+        }
+        Relationships: []
+      }
       map_roads: {
         Row: {
           created_at: string
