@@ -106,6 +106,11 @@ jobs:
       - name: Check market location marker_code follows prefix and store number
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
 
+      # 道は複数の市に属せる。区画は、その道が対応している市にだけ置けることを確かめる。
+      # 詳しくは supabase/checks/road_market_membership.sql
+      - name: Check road market membership
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/road_market_membership.sql
+
       # 運営向け通知テーブル（admin_notifications）が全適用後に存在し、運営だけが読めることを確かめる。
       # 詳しくは supabase/checks/admin_notifications_restored.sql
       - name: Check admin_notifications exists with expected columns and RLS
