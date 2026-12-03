@@ -42,7 +42,7 @@ function scopeSchedule(
 export async function readScheduleData(db: SupabaseClient, vendorId?: string): Promise<ScheduleAdminData> {
   const [markets, places0, vendors, memberships0, periods0, rules0, overrides0, marketDays, legacyAssignments] = await Promise.all([
     readScheduleRows(db, "markets", "id,slug", ["id"]),
-    readScheduleRows(db, "market_locations", "id,market_id,store_number,official_number,branch_number,district,place_name,latitude,longitude", ["id"]),
+    readScheduleRows(db, "market_locations", "id,market_id,store_number,marker_code,official_number,branch_number,district,place_name,latitude,longitude", ["id"]),
     readScheduleRows(db, "vendors", "id,shop_name,market_place_id", ["id"]),
     readScheduleRows(db, "market_place_memberships", "id,location_id,vendor_id,vendor_number", ["id"]),
     readScheduleRows(db, "market_place_membership_periods", "id,membership_id,starts_on,ends_on", ["id"]),

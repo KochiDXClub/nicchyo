@@ -15,7 +15,7 @@ import type { ScheduleAdminData } from "@/lib/market-schedule/adminTypes";
 const control = "w-full rounded-lg border border-nicchyo-ink/20 bg-white px-3 py-2 text-base text-nicchyo-ink";
 const button = "rounded-lg bg-nicchyo-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
 function placeLabel(place: ScheduleAdminData["places"][number]) {
-  const address = place.official_number == null ? `住所未設定（区画 ${place.store_number}）` : `住所 ${formatMarketAddress({ main: place.official_number, branch: place.branch_number })}`;
+  const address = place.official_number == null ? `住所未設定（区画 ${place.marker_code ?? place.store_number}）` : `住所 ${formatMarketAddress({ main: place.official_number, branch: place.branch_number })}`;
   return [place.district, place.place_name, address].filter(Boolean).join(" / ");
 }
 

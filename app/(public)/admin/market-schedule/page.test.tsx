@@ -31,6 +31,13 @@ describe("出店予定管理", () => {
     expect(screen.getByRole("button", { name: "地図から場所を選ぶ p" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "店舗1：店A" })).toBeTruthy();
   });
+  it("住所のない場所は、出店位置の番号（su001 形式）で区画を示す", async () => {
+    const places = [{ id: "p", store_number: 1, marker_code: "su001", official_number: null, branch_number: null, district: null, place_name: null }];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...payload, places }), { status: 200 })));
+    render(<MarketSchedulePage />);
+    fireEvent.focus(await screen.findByLabelText("場所を選ぶ"));
+    expect(await screen.findByRole("option", { name: /区画 su001/ })).toBeTruthy();
+  });
   it("同じ場所の別店舗登録は確認を取り、確認後の件数を送る", async () => {
     const calls: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
