@@ -4,11 +4,12 @@ import { guardAdminShopWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { parseShopMarkerLink } from "@/lib/admin/shopLocation";
 import { isMissingTableError } from "@/lib/admin/fieldShopLocation";
+import { formatMarkerCode } from "@/lib/market/markerCode";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type LocationRow = { id: string; store_number: number; latitude: number; longitude: number; district: string | null };
+type LocationRow = { id: string; market_id: string; store_number: number; marker_no: number | null; latitude: number; longitude: number; district: string | null };
 
 /**
  * 現地で位置を決めるための、全店番の位置（地図のデータ）と、この店舗の現在の位置。
@@ -23,14 +24,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
-  const [locations, assignments, vendors, field, legacy] = await Promise.all([
-    adminClient.from("market_locations").select("id, store_number, latitude, longitude, district"),
+  const [locations, assignments, vendors, field, legacy, markets] = await Promise.all([
+    adminClient.from("market_locations").select("id, market_id, store_number, marker_no, latitude, longitude, district"),
     adminClient.from("location_assignments").select("location_id, vendor_id"),
     adminClient.from("vendors").select("id, shop_name"),
     adminClient.from("field_shop_locations").select("marker_id").eq("vendor_id", id).maybeSingle(),
     adminClient.from("location_assignments").select("location_id, market_date").eq("vendor_id", id).order("market_date", { ascending: false }).order("created_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
+    adminClient.from("markets").select("id, marker_prefix")
   ]);
-  if (locations.error || assignments.error || vendors.error || legacy.error) {
+  if (locations.error || assignments.error || vendors.error || legacy.error || markets.error) {
     return NextResponse.json({ error: "位置を取得できませんでした" }, { status: 500 });
   }
   if (field.error && !isMissingTableError(field.error)) {
@@ -55,8 +57,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const record = field.data;
   // 店の紐づけは、紐づけ先のマーカーの現在の番号を読む（マーカーが消えていたら紐づけなし）
   const linkedMarker = record?.marker_id ? ((locations.data as LocationRow[] | null) ?? []).find((l) => l.id === record.marker_id) : undefined;
+  // 表示用の番号（su005）は、マーカーの市の接頭語と marker_no から組み立てる
+  const prefixByMarket = new Map((markets.data ?? []).map((m) => [m.id, m.marker_prefix as string | null]));
   const current = record
     ? { markerId: linkedMarker ? linkedMarker.id : null, markerNumber: linkedMarker ? linkedMarker.store_number : null,
+        markerCode: linkedMarker ? formatMarkerCode(prefixByMarket.get(linkedMarker.market_id) ?? null, linkedMarker.marker_no) : null, district: linkedMarker ? linkedMarker.district : null,
         vendorId: id, vendorName: nameById.get(id) ?? "", recorded: true }
     : null;
 
