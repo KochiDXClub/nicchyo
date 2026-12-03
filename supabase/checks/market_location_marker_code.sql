@@ -1,6 +1,6 @@
 -- 出店位置の番号 marker_code（例: su299）が、市の接頭語と店番から正しく決まることを確かめる。
 --
--- 1. 既存の行は、接頭語のある市なら marker_code = 接頭語 ＋ store_number になっている。
+-- 1. 既存の行は、接頭語のある市なら marker_code = 接頭語 ＋ 店番（3 桁ゼロ埋め）になっている。
 -- 2. 新規・店番の変更・市の変更で、トリガーが marker_code を合わせる（接頭語のない市は null）。
 --    テストは1つのトランザクションの中で行い、最後に取り消す。
 --
@@ -18,8 +18,8 @@ begin
   from public.market_locations ml
   join public.markets m on m.id = ml.market_id
   where m.marker_prefix is not null
-    and ml.store_number is not null
-    and ml.marker_code is distinct from (m.marker_prefix || ml.store_number::text);
+    and ml.store_number between 1 and 999
+    and ml.marker_code is distinct from (m.marker_prefix || lpad(ml.store_number::text, 3, '0'));
   if v_bad > 0 then
     raise exception 'marker_code が接頭語と店番に合っていない行が % 件あります', v_bad;
   end if;
