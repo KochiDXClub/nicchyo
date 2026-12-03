@@ -582,22 +582,25 @@ export function useMapEditOperations(params: Params) {
 
   /**
    * 出店位置を地図上の点へ置いたときの、道の上の位置。
-   * 対応する市（出店位置が今乗っている道の市。道に無ければ既定の市）の道の中で、いちばん近い道の上に置く。
-   * 市の道でなければ null（動かさない）。
+   * 出店位置が今乗っている道の市の道の中で、いちばん近い道の上に置く。道に乗っていない区画（空きの点）は
+   * 全市の道から選ぶ（市の判定ができないため。点が乗った道の市が、そのまま区画の市になる）。
+   * 道の上（中心線から道の半幅以内）の点は距離の制限をかけずに置く。道の外に落としたときだけ
+   * snapDistanceMeters（既定 18m）以内なら道へ吸着させ、それより離れていれば null（動かさない）。
    */
   const shopPositionOnRoad = useCallback(
     (lat: number, lng: number, shop: EditableShop | undefined) => {
       const current = shop?.roadId ? roads.find((r) => r.id === shop.roadId) : undefined;
       const marketId = current?.marketId;
+      const candidates = current ? roads.filter((r) => r.marketId === marketId) : roads;
       let best: { road: (typeof roads)[number]; projected: NonNullable<ReturnType<typeof projectOntoRoad>> } | null = null;
-      for (const road of roads) {
-        if (road.marketId !== marketId) continue;
+      for (const road of candidates) {
         const projected = projectOntoRoad(road.points, { lat, lng });
         if (!projected) continue;
         if (!best || projected.lateralM < best.projected.lateralM) best = { road, projected };
       }
-      // 道から離れすぎた位置には置かない（道の近く＝ snapDistanceMeters 以内）
-      if (!best || best.projected.lateralM > routeConfig.snapDistanceMeters) return null;
+      // 道の上（半幅以内）なら距離の制限をかけない。道の外は snapDistanceMeters 以内だけ吸着する
+      const onRoad = !!best && best.projected.lateralM <= routeConfig.roadHalfWidthMeters;
+      if (!best || (!onRoad && best.projected.lateralM > routeConfig.snapDistanceMeters)) return null;
       const { road, projected } = best;
       const point = roadSlotLatLng(road.points, { distanceM: projected.distanceM, side: projected.side, offsetM: projected.offsetM });
       return {
@@ -609,7 +612,7 @@ export function useMapEditOperations(params: Params) {
         roadOffsetM: projected.offsetM,
       };
     },
-    [roads, routeConfig.snapDistanceMeters]
+    [roads, routeConfig.snapDistanceMeters, routeConfig.roadHalfWidthMeters]
   );
 
   /** 出店位置をドラッグ中。道の近くにいる間だけ位置を更新し、記録はしない */
