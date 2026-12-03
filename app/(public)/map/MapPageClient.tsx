@@ -162,7 +162,7 @@ export default function MapPageClient({
   const requestedShopId = initialShopIdParam ? Number(initialShopIdParam) : undefined;
   // 001 形式の旧番号は店舗を指さないので、開く店としては使わない
   const initialShopId = requestedShopId && requestedShopId >= 1000 ? requestedShopId : undefined;
-  // /map?shop=001&navigate=1: 店舗ページの「ここへ案内」から来た。着いたらその店への道案内を始める
+  // /map?shop=1000&navigate=1: 店舗ページの「ここへ案内」から来た。着いたらその店への道案内を始める
   const navigateParam = searchParams?.get("navigate") === "1";
   // おでかけサポート: ?guide=<プリセット|menu> または旧 ?facility=<カテゴリ> で開く
   // URL から読んだ状態。初回表示や /facilities からのリンク、共有リンクで使う

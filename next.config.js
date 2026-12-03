@@ -38,15 +38,6 @@ const nextConfig = {
   // パフォーマンス最適化
   poweredByHeader: false, // X-Powered-By ヘッダーを無効化（セキュリティ向上）
 
-  // /shops001 -> /shops/001 へ内部リライト
-  async rewrites() {
-    return [
-      {
-        source: '/shops:shopCode(\\d{3})',
-        destination: '/shops/:shopCode',
-      },
-    ];
-  },
 
   // /news は「お知らせ」一覧ページ。以前の /news → /calendar の恒久転送は外した（#1014）
   async redirects() {
