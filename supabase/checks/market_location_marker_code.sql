@@ -1,5 +1,9 @@
--- 出店位置の番号 marker_no が店番と合い、トリガーで追従することを確かめる。
--- 表示の「su005」は画面側で組み立てる（市の marker_prefix ＋ 3 桁）。
+-- 出店位置の番号 marker_no が、店番から切り離されて動くことを確かめる。
+--
+-- 1. 新規の行は、その市で空いている番号（1〜999）が振られる。
+-- 2. 店番を変えても marker_no は変わらない。
+-- 3. 番号は市の中で一意（インデックスで守る）。
+--    テストは1つのトランザクションの中で行い、最後に取り消す。
 --
 -- 使い方（CI の Migrations Check で実行している）:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
@@ -14,39 +18,26 @@ $uniq$;
 
 do $check$
 declare
-  v_bad integer;
   v_nichiyo uuid;
+  v_before integer;
   v_no integer;
 begin
-  select count(*) into v_bad
-  from public.market_locations
-  where store_number between 1 and 999
-    and marker_no is distinct from store_number;
-  if v_bad > 0 then
-    raise exception 'marker_no が店番と合っていない行が % 件あります', v_bad;
-  end if;
-
   select id into v_nichiyo from public.markets where slug = 'nichiyo';
 
-  -- 新規・店番の変更に追従する（テストは最後に取り消す）
+  -- 新規: 空いている番号が振られる
   insert into public.market_locations (store_number, latitude, longitude, district, market_id)
-  values (995, 33.56, 133.53, '一丁目', v_nichiyo);
-  select marker_no into v_no from public.market_locations where store_number = 995;
-  if v_no is distinct from 995 then
-    raise exception '新規の marker_no が 995 になりません: %', v_no;
+  values (995, 33.56, 133.53, '一丁目', v_nichiyo)
+  returning marker_no into v_no;
+  if v_no is null or v_no < 1 or v_no > 999 then
+    raise exception '新規の marker_no が範囲外です: %', v_no;
   end if;
 
+  -- 店番の変更では番号が動かない
+  select marker_no into v_before from public.market_locations where store_number = 995;
   update public.market_locations set store_number = 994 where store_number = 995;
   select marker_no into v_no from public.market_locations where store_number = 994;
-  if v_no is distinct from 994 then
-    raise exception '店番の変更後の marker_no が 994 になりません: %', v_no;
-  end if;
-
-  -- 範囲外の店番は null
-  update public.market_locations set store_number = 1000 where store_number = 994;
-  select marker_no into v_no from public.market_locations where store_number = 1000;
-  if v_no is not null then
-    raise exception '範囲外の店番の marker_no は null のはずです: %', v_no;
+  if v_no is distinct from v_before then
+    raise exception '店番の変更で marker_no が動きました: % → %', v_before, v_no;
   end if;
 
   raise exception 'check_rollback';
