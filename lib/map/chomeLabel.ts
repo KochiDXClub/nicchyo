@@ -23,6 +23,21 @@ export function toKnownChomeLabel(value: string | null | undefined): ChomeLabel 
   return isKnownChomeLabel(value) ? value : undefined;
 }
 
+/**
+ * 出店位置の丁目。正本は area_id が指す市の丁目（market_areas.label）。
+ * area_id が無い（まだ紐づいていない）・指す先が無いときは、既存の district の表記を使う。
+ */
+export function chomeLabelOfLocation(
+  location: { area_id?: string | null; district?: string | null },
+  areaLabels: ReadonlyMap<string, string>
+): ChomeLabel | undefined {
+  if (location.area_id) {
+    const label = areaLabels.get(location.area_id);
+    if (label !== undefined) return toKnownChomeLabel(label);
+  }
+  return toKnownChomeLabel(location.district);
+}
+
 const toHalfWidth = (value: string) =>
   value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
 

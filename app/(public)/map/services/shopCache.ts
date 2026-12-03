@@ -68,7 +68,7 @@ const getCachedShopBaseRows = unstable_cache(
     return { rows, snapshotAt };
   },
   // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻、v5: 住所番号の列）
-  ["map-shop-base-rows-v5"],
+  ["map-shop-base-rows-v6"],
   { revalidate: SHOP_BASE_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
 );
 

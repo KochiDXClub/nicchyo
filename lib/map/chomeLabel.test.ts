@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isKnownChomeLabel, parseChomeLabelInput, toKnownChomeLabel } from "./chomeLabel";
+import { chomeLabelOfLocation, isKnownChomeLabel, parseChomeLabelInput, toKnownChomeLabel } from "./chomeLabel";
 
 describe("toKnownChomeLabel", () => {
   it("保存されている表記はそのまま返す", () => {
@@ -30,5 +30,25 @@ describe("parseChomeLabelInput", () => {
   it("読めない入力は null", () => {
     expect(parseChomeLabelInput("8丁目")).toBeNull();
     expect(parseChomeLabelInput("")).toBeNull();
+  });
+});
+
+describe("chomeLabelOfLocation", () => {
+  const labels = new Map([["area-1", "二丁目"], ["area-x", "くわしくない丁目"]]);
+
+  it("area_id が指す丁目の表記を使う（district より優先）", () => {
+    expect(chomeLabelOfLocation({ area_id: "area-1", district: "三丁目" }, labels)).toBe("二丁目");
+  });
+
+  it("area_id が無ければ district の表記を使う", () => {
+    expect(chomeLabelOfLocation({ area_id: null, district: "三丁目" }, labels)).toBe("三丁目");
+  });
+
+  it("area_id の指す先が無いときは district を使う", () => {
+    expect(chomeLabelOfLocation({ area_id: "missing", district: "四丁目" }, labels)).toBe("四丁目");
+  });
+
+  it("市の丁目が丁目の表記でないときは丁目なし（既存の方針どおり）", () => {
+    expect(chomeLabelOfLocation({ area_id: "area-x", district: "一丁目" }, labels)).toBeUndefined();
   });
 });
