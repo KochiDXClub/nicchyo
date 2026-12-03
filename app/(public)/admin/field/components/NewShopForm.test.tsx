@@ -19,7 +19,19 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       calls.push({ url, method, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
       if (url.includes("/categories")) return new Response(JSON.stringify({ categories: [{ id: "c1", name: "食べ物" }] }));
-      if (url.includes("/field-markers")) return new Response(JSON.stringify({ markers: [{ markerId: "m-12", markerNumber: 12 }] }));
+      if (url.includes("/field-markers"))
+        return new Response(
+          JSON.stringify({
+            markets: [
+              { id: "mk-sunday", name: "日曜市" },
+              { id: "mk-other", name: "別の市" },
+            ],
+            markers: [
+              { markerId: "m-12", marketId: "mk-sunday", markerNumber: 12 },
+              { markerId: "m-40", marketId: "mk-other", markerNumber: 40 },
+            ],
+          }),
+        );
       return new Response(JSON.stringify({ ok: true, id: "new-id" }), { status: 201 });
     }),
   );
@@ -43,8 +55,30 @@ describe("NewShopForm", () => {
     });
   });
 
+  it("市を選ぶまで出店位置は選べず、選んだ市の出店位置だけが並ぶ", async () => {
+    render(<NewShopForm shops={shops} onClose={() => {}} />);
+    await screen.findByRole("option", { name: "日曜市" });
+    const markerSelect = screen.getByLabelText("出店位置（あとで選んでもよい）") as HTMLSelectElement;
+    expect(markerSelect.disabled).toBe(true);
+    expect(screen.queryByRole("option", { name: "出店位置 40" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("市"), { target: { value: "mk-sunday" } });
+    expect(markerSelect.disabled).toBe(false);
+    expect(screen.getByRole("option", { name: "出店位置 12" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "出店位置 40" })).toBeNull();
+  });
+
+  it("市を変えると、前の市で選んだ出店位置は外れる", async () => {
+    render(<NewShopForm shops={shops} onClose={() => {}} />);
+    fireEvent.change(await screen.findByLabelText("市"), { target: { value: "mk-sunday" } });
+    fireEvent.change(screen.getByLabelText("出店位置（あとで選んでもよい）"), { target: { value: "m-12" } });
+    fireEvent.change(screen.getByLabelText("市"), { target: { value: "mk-other" } });
+    expect((screen.getByLabelText("出店位置（あとで選んでもよい）") as HTMLSelectElement).value).toBe("");
+  });
+
   it("出店位置を選んで作ると、その id を紐づけとして送る（座標は送らない）", async () => {
     render(<NewShopForm shops={shops} onClose={() => {}} />);
+    fireEvent.change(await screen.findByLabelText("市"), { target: { value: "mk-sunday" } });
     await screen.findByRole("option", { name: "出店位置 12" });
     fireEvent.change(screen.getByLabelText("店名"), { target: { value: "新しい八百屋" } });
     fireEvent.change(screen.getByLabelText("出店位置（あとで選んでもよい）"), { target: { value: "m-12" } });
