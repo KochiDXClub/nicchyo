@@ -19,6 +19,7 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       calls.push({ url, method, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
       if (url.includes("/categories")) return new Response(JSON.stringify({ categories: [{ id: "c1", name: "食べ物" }] }));
+      if (url.includes("/field-markers")) return new Response(JSON.stringify({ markers: [{ markerId: "m-12", markerNumber: 12 }] }));
       return new Response(JSON.stringify({ ok: true, id: "new-id" }), { status: 201 });
     }),
   );
@@ -41,7 +42,19 @@ describe("NewShopForm", () => {
     fireEvent.change(screen.getByLabelText("店名"), { target: { value: "新しい八百屋" } });
     fireEvent.click(button);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/field/new-id"));
-    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ shop_name: "新しい八百屋", category_id: null });
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ shop_name: "新しい八百屋", category_id: null, marker_id: null });
+  });
+
+  it("出店位置を選んで作ると、その id を紐づけとして送る（座標は送らない）", async () => {
+    render(<NewShopForm shops={shops} onClose={() => {}} />);
+    await screen.findByRole("option", { name: "出店位置 12" });
+    fireEvent.change(screen.getByLabelText("店名"), { target: { value: "新しい八百屋" } });
+    fireEvent.change(screen.getByLabelText("出店位置（あとで選んでもよい）"), { target: { value: "m-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "この店舗を作る" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/field/new-id"));
+    const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ shop_name: "新しい八百屋", marker_id: "m-12" });
+    expect(body).not.toHaveProperty("lat");
   });
 
   it("同じ名前の店舗があるときは、その店舗を見せ、確かめるまで作れない", async () => {
