@@ -41,7 +41,10 @@ export type Selection =
 export type CanvasHandlers = {
   onSelectShop: (locationId: string) => void;
   /** 出店者のピンを別の区画へドラッグしたとき（移動先に出店者がいれば入れ替え） */
-  onDropVendor: (fromLocationId: string, toLocationId: string) => void;
+  /** 店のマーカーを地図上で動かしている間（座標をその場で更新する） */
+  onMoveShop: (locationId: string, lat: number, lng: number) => void;
+  /** 店のマーカーを離した位置で確定する */
+  onMoveShopEnd: (locationId: string, lat: number, lng: number) => void;
   onSelectRoad: (roadId: string) => void;
   onSelectLandmark: (key: string) => void;
   /** ドラッグ中の位置（記録しない） */

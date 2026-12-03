@@ -436,7 +436,7 @@ export default function MapEditCanvasMapLibre({
   const draftRef = useRef(draft);
   draftRef.current = draft;
   // 出店者のピンをドラッグしている最中の状態（移動元の区画・今重なっている移動先・動いたか）
-  const vendorDragRef = useRef<{ fromId: string; targetId: string | null; moved: boolean } | null>(null);
+  const vendorDragRef = useRef<{ fromId: string; moved: boolean } | null>(null);
   // 道・区画レイヤーで選択が起きたクリックかどうか。立っている間は、地図全体の
   // click（空き地クリック＝新規描画の点追加・新規配置用）に流さない
   const consumedClickRef = useRef(false);
@@ -639,13 +639,6 @@ export default function MapEditCanvasMapLibre({
         const id = features[0]?.properties?.locationId;
         return typeof id === "string" ? id : null;
       };
-      const setDropTarget = (id: string | null) => {
-        const drag = vendorDragRef.current;
-        if (!drag || drag.targetId === id) return;
-        if (drag.targetId) map.setFeatureState({ source: SRC_SHOPS, id: drag.targetId }, { dropTarget: false });
-        if (id) map.setFeatureState({ source: SRC_SHOPS, id }, { dropTarget: true });
-        drag.targetId = id;
-      };
       const startVendorDrag = (e: maplibregl.MapLayerMouseEvent | maplibregl.MapLayerTouchEvent) => {
         if (toolRef.current !== "select") return;
         if ("points" in e && e.points.length !== 1) return;
@@ -653,31 +646,23 @@ export default function MapEditCanvasMapLibre({
         const locationId = feature?.properties?.locationId;
         if (!feature?.properties?.hasVendor || typeof locationId !== "string") return;
         e.preventDefault(); // 地図のパンを止める
-        vendorDragRef.current = { fromId: locationId, targetId: null, moved: false };
+        vendorDragRef.current = { fromId: locationId, moved: false };
         map.getCanvas().style.cursor = "grabbing";
       };
+      // ドラッグは店の移動。動かしている間は座標をその場で更新し、離した位置で確定する（入れ替えはしない）
       const moveVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
         const drag = vendorDragRef.current;
         if (!drag) return;
         drag.moved = true;
-        (map.getSource(SRC_VENDOR_DRAG) as maplibregl.GeoJSONSource).setData({
-          type: "FeatureCollection",
-          features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [e.lngLat.lng, e.lngLat.lat] } }],
-        });
-        const target = slotAt(e.point);
-        setDropTarget(target && target !== drag.fromId ? target : null);
+        handlersRef.current.onMoveShop(drag.fromId, e.lngLat.lat, e.lngLat.lng);
       };
-      const endVendorDrag = () => {
+      const endVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
         const drag = vendorDragRef.current;
         if (!drag) return;
-        const { fromId, targetId, moved } = drag;
-        setDropTarget(null);
+        const { fromId, moved } = drag;
         vendorDragRef.current = null;
-        (map.getSource(SRC_VENDOR_DRAG) as maplibregl.GeoJSONSource).setData(emptyFC());
         map.getCanvas().style.cursor = "";
-        // 動かしたときは地図の click は起きない（MapLibre はクリックとみなす移動量を超えた
-        // マウス操作で click を出さない）ので、ここで消費済みの印を立てる必要はない
-        if (moved && targetId) handlersRef.current.onDropVendor(fromId, targetId);
+        if (moved) handlersRef.current.onMoveShopEnd(fromId, e.lngLat.lat, e.lngLat.lng);
       };
       map.on("mousedown", LAYER_SHOP_DOTS, startVendorDrag);
       map.on("mousemove", moveVendorDrag);

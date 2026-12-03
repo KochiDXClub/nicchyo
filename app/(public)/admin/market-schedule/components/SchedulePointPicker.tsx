@@ -30,7 +30,8 @@ export function SchedulePointPicker({ selected, onSelect }: { selected: string; 
 
   const handlers: CanvasHandlers = {
     onSelectShop: onSelect,
-    onDropVendor: noop,
+    onMoveShop: noop,
+    onMoveShopEnd: noop,
     onSelectRoad: noop,
     onSelectLandmark: noop,
     onMoveLandmark: noop,

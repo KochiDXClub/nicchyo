@@ -157,7 +157,6 @@ export default function MapEditClientV3() {
   }, [setIsHistoryOpen]);
 
   // 日付のない店舗移動は行わない。配置は開催日ごとの予定で管理する。
-  const dropVendor = useCallback(() => {}, []);
 
   // 下部の区画レーンで店舗名をタップした時・キーボードで移動した時は、選択に加えて
   // 地図側もその区画の位置へ移動する
@@ -312,7 +311,8 @@ export default function MapEditClientV3() {
   // ── 地図からの操作 ──────────────────────────────
   const canvasHandlers: CanvasHandlers = {
     onSelectShop: selectShop,
-    onDropVendor: dropVendor,
+    onMoveShop: ops.moveShopLive,
+    onMoveShopEnd: ops.moveShopEnd,
     onSelectRoad: selectRoad,
     onSelectLandmark: (key) => { data.setIsHistoryOpen(false); setSelection({ kind: "landmark", id: key }); setSheetOpen(true); },
     onMoveLandmark: ops.moveLandmarkLive,
@@ -497,6 +497,7 @@ export default function MapEditClientV3() {
                   onApplyFieldObservation={() => ops.applyFieldObservation(selectedShop.locationId)}
                   onAddressChange={(address) => { ops.setSlotAddress(selectedShop.locationId, address); }}
                   onChomeChange={(value) => ops.setSlotChome(selectedShop.locationId, value)}
+                  onCoordinateChange={(lat, lng) => ops.setShopCoordinates(selectedShop.locationId, lat, lng)}
                   chomeLabels={data.marketAreas.filter((area) => area.marketId === selectedShopMarket?.id).map((area) => area.label)}
                   marketName={selectedShopMarket?.name}
                   onDelete={() => {

@@ -2,6 +2,7 @@ import { useCallback, useRef } from "react";
 import type { MapRouteConfig, MapRoutePoint } from "../../map/types/mapRoute";
 import { roadIdOfSlot, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
+import { useShopMoveOps } from "./useShopMoveOps";
 import {
   recordOperation,
   redoOperation,
@@ -603,12 +604,15 @@ export function useMapEditOperations(params: Params) {
     [currentState, commitTransition]
   );
 
+  const shopMoveOps = useShopMoveOps({ shops, setShops, currentState, commit, commitTransition, setMessage });
+
   return {
     undo,
     redo,
     roadIdOf,
     shopCountOnRoad,
     moveVendor,
+    ...shopMoveOps,
     assignVendor,
     applyFieldObservation,
     registerVendor,
