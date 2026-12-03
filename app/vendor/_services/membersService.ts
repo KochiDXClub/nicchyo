@@ -2,6 +2,7 @@
 // 権限の規則は API 側が決める。ここは通信と型だけを持つ。
 
 import { apiRequest } from "@/lib/utils/apiRequest";
+import { activityLogCursorQuery, type ActivityLogPageCursor } from "@/lib/vendor/activityLogCursor";
 import type { ShopMemberRole, ShopPermission } from "@/lib/vendor/shopPermissions";
 
 export type ShopMemberView = {
@@ -75,7 +76,8 @@ export async function revokeInvite(id: string): Promise<void> {
   await apiRequest(`/api/vendor/invites/${id}`, { method: "DELETE" }, "招待リンクを取り消せませんでした");
 }
 
-export async function fetchActivityLogs(before?: string): Promise<{ logs: ActivityLogView[]; hasMore: boolean }> {
-  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+/** 続きを読むときは、前のページの最後の行（createdAt と id）を渡す */
+export async function fetchActivityLogs(last?: ActivityLogPageCursor): Promise<{ logs: ActivityLogView[]; hasMore: boolean }> {
+  const query = last ? `?${activityLogCursorQuery(last)}` : "";
   return apiRequest(`/api/vendor/activity-logs${query}`, {}, "操作ログを読み込めませんでした");
 }
