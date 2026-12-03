@@ -1,8 +1,5 @@
--- 出店位置の番号 marker_code（例: su299）が、市の接頭語と店番から正しく決まることを確かめる。
---
--- 1. 既存の行は、接頭語のある市なら marker_code = 接頭語 ＋ 店番（3 桁ゼロ埋め）になっている。
--- 2. 新規・店番の変更・市の変更で、トリガーが marker_code を合わせる（接頭語のない市は null）。
---    テストは1つのトランザクションの中で行い、最後に取り消す。
+-- 出店位置の番号 marker_no が店番と合い、トリガーで追従することを確かめる。
+-- 表示の「su005」は画面側で組み立てる（市の marker_prefix ＋ 3 桁）。
 --
 -- 使い方（CI の Migrations Check で実行している）:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
@@ -23,45 +20,39 @@ do $check$
 declare
   v_bad integer;
   v_nichiyo uuid;
-  v_mokuyo uuid;
-  v_code text;
+  v_no integer;
 begin
   select count(*) into v_bad
-  from public.market_locations ml
-  join public.markets m on m.id = ml.market_id
-  where m.marker_prefix is not null
-    and ml.store_number between 1 and 999
-    and ml.marker_code is distinct from (m.marker_prefix || lpad(ml.store_number::text, 3, '0'));
+  from public.market_locations
+  where store_number between 1 and 999
+    and marker_no is distinct from store_number;
   if v_bad > 0 then
-    raise exception 'marker_code が接頭語と店番に合っていない行が % 件あります', v_bad;
+    raise exception 'marker_no が店番と合っていない行が % 件あります', v_bad;
   end if;
 
   select id into v_nichiyo from public.markets where slug = 'nichiyo';
-  select id into v_mokuyo from public.markets where slug = 'mokuyo';
 
-  -- 新規（日曜市）
+  -- 新規・店番の変更に追従する（テストは最後に取り消す）
   insert into public.market_locations (store_number, latitude, longitude, district, market_id)
   values (995, 33.56, 133.53, '一丁目', v_nichiyo);
-  select marker_code into v_code from public.market_locations where store_number = 995 and market_id = v_nichiyo;
-  if v_code is distinct from 'su995' then
-    raise exception '新規の marker_code が su995 になりません: %', v_code;
+  select marker_no into v_no from public.market_locations where store_number = 995;
+  if v_no is distinct from 995 then
+    raise exception '新規の marker_no が 995 になりません: %', v_no;
   end if;
 
-  -- 店番の変更に追従する
-  update public.market_locations set store_number = 994 where store_number = 995 and market_id = v_nichiyo;
-  select marker_code into v_code from public.market_locations where store_number = 994 and market_id = v_nichiyo;
-  if v_code is distinct from 'su994' then
-    raise exception '店番の変更後の marker_code が su994 になりません: %', v_code;
+  update public.market_locations set store_number = 994 where store_number = 995;
+  select marker_no into v_no from public.market_locations where store_number = 994;
+  if v_no is distinct from 994 then
+    raise exception '店番の変更後の marker_no が 994 になりません: %', v_no;
   end if;
 
-  -- 接頭語のない市へ移すと null
-  update public.market_locations set market_id = v_mokuyo where store_number = 994 and market_id = v_nichiyo;
-  select marker_code into v_code from public.market_locations where store_number = 994 and market_id = v_mokuyo;
-  if v_code is not null then
-    raise exception '接頭語のない市の marker_code は null のはずです: %', v_code;
+  -- 範囲外の店番は null
+  update public.market_locations set store_number = 1000 where store_number = 994;
+  select marker_no into v_no from public.market_locations where store_number = 1000;
+  if v_no is not null then
+    raise exception '範囲外の店番の marker_no は null のはずです: %', v_no;
   end if;
 
-  -- 取り消して、テストの行を残さない
   raise exception 'check_rollback';
 exception
   when others then
