@@ -644,7 +644,8 @@ export default function MapEditCanvasMapLibre({
         if ("points" in e && e.points.length !== 1) return;
         const feature = e.features?.[0];
         const locationId = feature?.properties?.locationId;
-        if (!feature?.properties?.hasVendor || typeof locationId !== "string") return;
+        // 店の有無に関係なく、区画は掴んで動かせる（出店者の情報は読み取りのまま）
+        if (typeof locationId !== "string") return;
         e.preventDefault(); // 地図のパンを止める
         vendorDragRef.current = { fromId: locationId, moved: false };
         map.getCanvas().style.cursor = "grabbing";

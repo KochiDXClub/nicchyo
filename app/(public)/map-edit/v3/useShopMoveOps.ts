@@ -41,10 +41,15 @@ export function useShopMoveOps(deps: {
 
   const moveShopEnd = useCallback(
     (locationId: string, lat: number, lng: number) => {
-      const before = dragBeforeRef.current ?? currentState();
+      // 動かしている間は表示だけ先に変えているので、範囲外で離したら元の位置へ戻す（取り消せない移動を残さない）
+      const snapshot = dragBeforeRef.current;
       dragBeforeRef.current = null;
+      const before = snapshot ?? currentState();
       const shop = before.shops.find((s) => s.locationId === locationId);
-      if (!shop || !isInsideSundayMarket(lat, lng)) return;
+      if (!shop || !isInsideSundayMarket(lat, lng)) {
+        if (snapshot) setShops(snapshot.shops);
+        return;
+      }
       commitTransition(
         before,
         { ...before, shops: before.shops.map((s) => (s.locationId === locationId ? freeShop(s, lat, lng) : s)) },
@@ -52,7 +57,7 @@ export function useShopMoveOps(deps: {
         `${shop.position} の場所を移動`
       );
     },
-    [currentState, commitTransition]
+    [currentState, commitTransition, setShops]
   );
 
   /** 座標欄から直接入力された位置を設定する。表示範囲の外なら設定せず false を返す */
