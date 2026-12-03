@@ -8,7 +8,7 @@ import { isMissingTableError } from "@/lib/admin/fieldShopLocation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type LocationRow = { id: string; store_number: number; latitude: number; longitude: number; district: string | null };
+type LocationRow = { id: string; store_number: number; marker_code: string | null; latitude: number; longitude: number; district: string | null };
 
 /**
  * 現地で位置を決めるための、全店番の位置（地図のデータ）と、この店舗の現在の位置。
@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
   const [locations, assignments, vendors, field, legacy] = await Promise.all([
-    adminClient.from("market_locations").select("id, store_number, latitude, longitude, district"),
+    adminClient.from("market_locations").select("id, store_number, marker_code, latitude, longitude, district"),
     adminClient.from("location_assignments").select("location_id, vendor_id"),
     adminClient.from("vendors").select("id, shop_name"),
     adminClient.from("field_shop_locations").select("marker_id").eq("vendor_id", id).maybeSingle(),
@@ -57,6 +57,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const linkedMarker = record?.marker_id ? ((locations.data as LocationRow[] | null) ?? []).find((l) => l.id === record.marker_id) : undefined;
   const current = record
     ? { markerId: linkedMarker ? linkedMarker.id : null, markerNumber: linkedMarker ? linkedMarker.store_number : null,
+        markerCode: linkedMarker ? linkedMarker.marker_code : null, district: linkedMarker ? linkedMarker.district : null,
         vendorId: id, vendorName: nameById.get(id) ?? "", recorded: true }
     : null;
 

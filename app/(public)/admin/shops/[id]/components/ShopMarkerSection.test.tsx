@@ -16,6 +16,12 @@ describe("ShopMarkerSection", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
+  it("出店位置の番号（su005 形式）と紐づいた丁目を表示する", async () => {
+    stub({ current: { markerId: "m-1", markerNumber: 5, markerCode: "su005", district: "三丁目", recorded: true } });
+    render(<ShopMarkerSection vendorId="11111111-1111-4111-8111-111111111111" />);
+    expect(await screen.findByText("出店位置 su005（三丁目） に紐づいています。")).toBeInTheDocument();
+  });
+
   it("紐づけが無いときは、その旨を表示する", async () => {
     stub({ current: null });
     render(<ShopMarkerSection vendorId="11111111-1111-4111-8111-111111111111" />);

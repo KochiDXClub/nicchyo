@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Surface } from "@/components/ui";
 
-type MarkerView = { markerId: string | null; markerNumber: number | null; recorded: boolean };
+type MarkerView = { markerId: string | null; markerNumber: number | null; markerCode: string | null; district: string | null; recorded: boolean };
 
 /**
  * 店舗の出店位置（マーカー）の紐づけを表示する（読み取りのみ）。
@@ -17,12 +17,14 @@ export function ShopMarkerSection({ vendorId }: { vendorId: string }) {
     void fetch(`/api/admin/shops/${vendorId}/location`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("紐づけを取得できませんでした");
-        const data = (await res.json()) as { current?: { markerId?: string | null; markerNumber?: number | null; recorded?: boolean } | null };
+        const data = (await res.json()) as { current?: { markerId?: string | null; markerNumber?: number | null; markerCode?: string | null; district?: string | null; recorded?: boolean } | null };
         if (!active) return;
         const current = data.current;
         setView({
           markerId: current?.markerId ?? null,
           markerNumber: current?.markerNumber ?? null,
+          markerCode: current?.markerCode ?? null,
+          district: current?.district ?? null,
           recorded: !!current?.recorded,
         });
       })
@@ -36,7 +38,7 @@ export function ShopMarkerSection({ vendorId }: { vendorId: string }) {
       {error && <p className="text-sm text-nicchyo-ink/70">{error}</p>}
       {!error && view === null && <p className="text-sm text-nicchyo-ink/50">読み込み中…</p>}
       {!error && view !== null && (view.markerId ? (
-        <p className="text-sm text-nicchyo-ink">出店位置 {view.markerNumber ?? "（番号なし）"} に紐づいています。</p>
+        <p className="text-sm text-nicchyo-ink">出店位置 {view.markerCode ?? view.markerNumber ?? "（番号なし）"}{view.district ? `（${view.district}）` : ""} に紐づいています。</p>
       ) : (
         <p className="text-sm text-nicchyo-ink/50">{view.recorded ? "出店位置に紐づいていません。" : "出店位置は未登録です。"}</p>
       ))}
