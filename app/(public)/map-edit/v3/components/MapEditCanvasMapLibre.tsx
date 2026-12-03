@@ -40,6 +40,8 @@ import type { CanvasHandlers, EditableLandmark, EditableRoad, EditableShop, Sele
 
 type Props = {
   tool: Tool;
+  /** false のとき（読み取り専用の地図）は、点をドラッグしても出店者も出店位置も動かさず、地図のパンを妨げない */
+  editable?: boolean;
   selection: Selection | null;
   /** 保存していない変更がある要素（"shops:<locationId>" / "roads:<id>" / "landmarks:<key>"） */
   unsavedKeys: ReadonlySet<string>;
@@ -203,7 +205,7 @@ function buildShopFeatureCollection(
         // 地図に出す番号。住所録の番号（123-4）があればそれ、無ければ店番
         label: slotLabel(shop),
         opacity: match ? 1 : 0.15,
-        hasVendor: false,
+        hasVendor: !!shop.vendorId,
         // 出店者のいる区画はオレンジのピン、空き区画は赤で、ひと目で空きと分かるようにする
         color: shop.vendorId
           ? isSelected
@@ -386,6 +388,7 @@ function RotationControl({
 
 export default function MapEditCanvasMapLibre({
   tool,
+  editable = true,
   selection,
   unsavedKeys,
   shops,
@@ -418,6 +421,8 @@ export default function MapEditCanvasMapLibre({
   // イベントハンドラは map 初期化時に1回だけ登録するため、最新値は ref 経由で読む
   const toolRef = useRef(tool);
   toolRef.current = tool;
+  const editableRef = useRef(editable);
+  editableRef.current = editable;
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
   const projectionRef = useRef(projection);
@@ -650,7 +655,7 @@ export default function MapEditCanvasMapLibre({
       };
       // 点を掴んだとき: 出店者がいる点は出店者を動かす。空いている点、または Shift を押したままなら出店位置を動かす
       const startDotDrag = (e: maplibregl.MapLayerMouseEvent | maplibregl.MapLayerTouchEvent) => {
-        if (toolRef.current !== "select") return;
+        if (toolRef.current !== "select" || !editableRef.current) return;
         if ("points" in e && e.points.length !== 1) return;
         const feature = e.features?.[0];
         const locationId = feature?.properties?.locationId;

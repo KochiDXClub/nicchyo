@@ -48,6 +48,7 @@ export function SchedulePointPicker({ selected, onSelect }: { selected: string; 
   return <div className="flex h-56 w-full overflow-hidden rounded-lg md:mx-auto md:w-3/5">
     <MapEditCanvasMapLibre
       tool="select"
+      editable={false}
       selection={selected ? { kind: "slot", id: selected } : null}
       unsavedKeys={NO_KEYS}
       shops={shops}
