@@ -1118,7 +1118,7 @@ export type Database = {
           id: string
           latitude: number
           longitude: number
-          marker_code: string | null
+          marker_no: number | null
           official_number: number | null
           road_distance_m: number | null
           road_id: string | null
@@ -1136,7 +1136,7 @@ export type Database = {
           id?: string
           latitude: number
           longitude: number
-          marker_code?: string | null
+          marker_no?: number | null
           official_number?: number | null
           road_distance_m?: number | null
           road_id?: string | null
@@ -1154,7 +1154,7 @@ export type Database = {
           id?: string
           latitude?: number
           longitude?: number
-          marker_code?: string | null
+          marker_no?: number | null
           official_number?: number | null
           road_distance_m?: number | null
           road_id?: string | null
