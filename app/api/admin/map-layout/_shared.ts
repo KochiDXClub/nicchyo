@@ -25,7 +25,6 @@ import {
 } from "@/app/(public)/map/types/mapRoute";
 import { projectOntoRoad, roadIdOfSlot, type RoadSide } from "@/lib/map/roadSlotPosition";
 import { formatMarkerCode } from "@/lib/market/markerCode";
-import { withPrimaryMarket } from "./roadMarkets";
 import { DEFAULT_MAX_LANDMARKS, DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS } from "@/lib/map/mapSettingsDefaults";
 
 export type { EditableShop, EditableVendor, VendorCategory };
@@ -416,29 +415,17 @@ export async function loadAllRoutePoints(supabase: ReturnType<typeof createServe
 }
 
 export function isRoadMarketConflict(message: string): boolean {
-  return (
-    message.includes("market_locations_road_membership_fkey") ||
-    message.includes("market_locations_road_market_fkey") ||
-    message.includes("market_location_market_has_history")
-  );
+  return message.includes("market_locations_road_market_fkey") || message.includes("market_location_market_has_history");
 }
 
 export async function loadEditableRoads(supabase: ReturnType<typeof createServerClient>): Promise<EditableRoad[]> {
-  const [roadsResult, membershipResult, allPoints] = await Promise.all([
+  const [roadsResult, allPoints] = await Promise.all([
     supabase.from("map_roads").select("id, name, kind, width_meters, market_id").order("created_at", { ascending: true }),
-    supabase.from("map_road_markets").select("road_id, market_id"),
     loadAllRoutePoints(supabase),
   ]);
 
-  if (roadsResult.error || membershipResult.error) {
+  if (roadsResult.error) {
     throw new Error("Failed to load roads");
-  }
-
-  const marketIdsByRoadId = new Map<string, string[]>();
-  for (const row of membershipResult.data ?? []) {
-    const list = marketIdsByRoadId.get(row.road_id as string) ?? [];
-    list.push(row.market_id as string);
-    marketIdsByRoadId.set(row.road_id as string, list);
   }
 
   // road_id が未設定の点（古いスナップショットの復元直後など）を黙って読み捨てると、
@@ -464,7 +451,6 @@ export async function loadEditableRoads(supabase: ReturnType<typeof createServer
     kind: (row.kind as RoadKind | null) ?? "street",
     widthMeters: Number(row.width_meters ?? 26),
     marketId: row.market_id,
-    marketIds: withPrimaryMarket(row.market_id as string | null, marketIdsByRoadId.get(row.id as string) ?? []),
     points: pointsByRoadId.get(row.id as string) ?? [],
   }));
 }

@@ -16,7 +16,6 @@ import { getRole } from "@/lib/auth/permissions";
 import { NEW_VENDOR_ID_PREFIX } from "@/app/(public)/map/types/editableShop";
 import { isKnownChomeLabel } from "@/lib/map/chomeLabel";
 import { loadMarketAreas } from "./chomeSettings";
-import { diffRoadMarkets, withPrimaryMarket } from "./roadMarkets";
 import {
   createMapLayoutSnapshot,
   findRoadIdsWithShops,
@@ -450,7 +449,7 @@ export async function PUT(request: NextRequest) {
     // 異なるかどうかで判定する（route.points/roadsは常に全件送られてくるため、
     // 単に「配列が空でない」を条件にすると保存の度に必ずtrueになってしまう）
     const normalizeRoadForCompare = (r: MapRoad) =>
-      JSON.stringify([r.id, r.name, r.kind, r.widthMeters, r.marketId, [...(r.marketIds ?? [])].sort()]);
+      JSON.stringify([r.id, r.name, r.kind, r.widthMeters, r.marketId]);
     const roadsChanged = body.roads
       ? JSON.stringify(currentRoads.map(({ points: _points, ...r }) => normalizeRoadForCompare(r)).sort()) !==
         JSON.stringify(body.roads.map(normalizeRoadForCompare).sort())
@@ -506,45 +505,6 @@ export async function PUT(request: NextRequest) {
     // 道・道の点は、どちらも変わっていないとき（例: 店舗の担当者変更のみの保存）は書き込まない。
     // 道の点は全削除→全再挿入になるため、変更がない保存で毎回書き込むと無駄なDB書き込みになる
     const saveRoads = routePointsChanged || roadsChanged;
-
-    // 道と市の対応（map_road_markets）。marketIds を送った道だけ対応を更新する（送らない古い保存では触らない）。
-    // 主の市は対応に必ず入っている必要があるため、追加は RPC より前に行い、外すのは RPC の後に行う。
-    // 外す対応に店舗が乗っていれば、保存を始める前に止める（外部キーでも守られる）。
-    const desiredRoadMarkets = (body.roads ?? [])
-      .filter((road) => Array.isArray(road.marketIds))
-      .map((road) => ({ roadId: road.id, marketIds: withPrimaryMarket(road.marketId, road.marketIds ?? []) }));
-    const currentRoadMarketPairs = currentRoads.flatMap((road) =>
-      (road.marketIds ?? []).map((marketId) => ({ road_id: road.id, market_id: marketId }))
-    );
-    const existingRoadIds = new Set(currentRoads.map((road) => road.id));
-    const preDiff = diffRoadMarkets(
-      currentRoadMarketPairs,
-      desiredRoadMarkets.filter((desired) => existingRoadIds.has(desired.roadId))
-    );
-    if (preDiff.toRemove.length > 0) {
-      const removeRoadIds = [...new Set(preDiff.toRemove.map((pair) => pair.road_id))];
-      const { data: shopRows, error: shopRowsError } = await adminWriteClient
-        .from("market_locations")
-        .select("road_id, market_id")
-        .in("road_id", removeRoadIds);
-      if (shopRowsError) {
-        return NextResponse.json({ error: "Failed to load road markets" }, { status: 500 });
-      }
-      const blocked = (shopRows ?? []).some((row) =>
-        preDiff.toRemove.some((pair) => pair.road_id === row.road_id && pair.market_id === row.market_id)
-      );
-      if (blocked) {
-        return NextResponse.json({ error: "店舗が置かれている道は、その市の対応を外せません。先に店舗の場所を移してください。" }, { status: 409 });
-      }
-    }
-    if (preDiff.toAdd.length > 0) {
-      const { error: addError } = await adminWriteClient.from("map_road_markets").insert(preDiff.toAdd);
-      if (addError) {
-        console.error("[admin/map-layout] add road markets failed:", addError.message);
-        return NextResponse.json({ error: "Failed to save road markets" }, { status: 500 });
-      }
-    }
-
     shopWritesStarted = true;
     const { data: saveResult, error: saveError } = await adminWriteClient.rpc("save_map_layout", {
       p_save_roads: saveRoads,
@@ -605,26 +565,6 @@ export async function PUT(request: NextRequest) {
       if (saveError.message.includes("vendors_market_place_id_fkey") || saveError.message.includes("market_place_has_vendors")) return NextResponse.json({ error: "名前付きの出店場所は削除できません。出店場所と公開配置を確認してください。" }, { status: 409 });
       console.error("[admin/map-layout] save_map_layout failed:", saveError.message);
       return NextResponse.json({ error: "Failed to save map layout" }, { status: 500 });
-    }
-
-    // RPC の後に、外す対応を消し、新しい道（RPC で作られた道）の対応を入れる
-    const postDiff = diffRoadMarkets(
-      [...currentRoadMarketPairs, ...preDiff.toAdd],
-      desiredRoadMarkets
-    );
-    for (const pair of postDiff.toRemove) {
-      const { error: removeError } = await adminWriteClient
-        .from("map_road_markets")
-        .delete()
-        .eq("road_id", pair.road_id)
-        .eq("market_id", pair.market_id);
-      if (removeError) console.error("[admin/map-layout] remove road market failed:", removeError.message);
-    }
-    if (postDiff.toAdd.length > 0) {
-      const { error: postAddError } = await adminWriteClient
-        .from("map_road_markets")
-        .upsert(postDiff.toAdd, { onConflict: "road_id,market_id", ignoreDuplicates: true });
-      if (postAddError) console.error("[admin/map-layout] add new road markets failed:", postAddError.message);
     }
 
     // 出店者の登録・更新は、配置（スナップショットで戻せる）と違って戻せないため監査ログに残す。
