@@ -37,7 +37,7 @@ function makeStory(overrides: Partial<StoryItem>): StoryItem {
 
 const STORIES = [
   makeStory({ id: "a", vendor: { id: "v1", shop_name: "八百屋A", shop_image_url: null, store_number: 1 } }),
-  makeStory({ id: "b", vendor: { id: "v2", shop_name: "八百屋B", shop_image_url: null, store_number: 2 } }),
+  makeStory({ id: "b", vendor: { id: "v2", shop_name: "八百屋B", shop_image_url: null, store_number: 1002 } }),
 ];
 
 function mockViewport({ desktop }: { desktop: boolean }) {
@@ -94,7 +94,7 @@ describe("StoryGridClient", () => {
     expect(screen.queryByTestId("story-peek-sheet")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "八百屋Aの近況を再生" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "八百屋Bの投稿を見る" }));
-    expect(await screen.findByRole("link", { name: "八百屋Bをマップで見る" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "八百屋Bの店舗情報を見る" })).toBeInTheDocument();
   });
 
   it("?content= 付きで開いたときは、シートを出さずにその投稿を全画面で開く", async () => {
@@ -104,7 +104,7 @@ describe("StoryGridClient", () => {
 
     expect(screen.queryByTestId("story-peek-sheet")).not.toBeInTheDocument();
     expect(await screen.findByLabelText("ハートを送る")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "八百屋Bをマップで見る" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "八百屋Bの店舗情報を見る" })).toBeInTheDocument();
   });
 
   it("投稿を閉じたら一覧のハート数を更新する", async () => {

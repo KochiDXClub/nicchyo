@@ -123,13 +123,13 @@ export default function StoryDetailSheet({ open, story, onClose }: Props) {
                 </div>
               )}
 
-              {storeNumber != null && (
+              {storeNumber != null && storeNumber >= 1000 && (
                 <Link
-                  href={storeNumber >= 1000 ? `/shops/${storeNumber}` : `/map?shop=${storeNumber}`}
+                  href={`/shops/${storeNumber}`}
                   className={buttonClass({ variant: "secondary", className: "mt-6 w-full gap-2" })}
                 >
                   <MapPin className="h-4 w-4" aria-hidden />
-                  {storeNumber >= 1000 ? "店舗情報を見る" : "マップでお店を見る"}
+                  店舗情報を見る
                 </Link>
               )}
             </div>
