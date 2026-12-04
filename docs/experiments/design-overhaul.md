@@ -1,13 +1,13 @@
 # デザイン試作（design overhaul）
 
-> 状態: 試作・マージしない。`develop` / `main` へのマージ、PR 作成、マイグレーション、本番 DB 接続、デプロイは行っていない。
+> 状態: 試作・マージしない。スクリーンショットはリポジトリに入れず、project-files（`/mnt/project-files/design-overhaul/`）に置いている。`develop` / `main` へのマージ、PR 作成、マイグレーション、本番 DB 接続、デプロイは行っていない。
 > 試作ブランチはいずれもこのコンテナ内のローカルにのみ存在する（リモートには push していない）。
 
 ## 1. 今の画面の問題点（design-base で撮影）
 
 撮影条件: 390×844（iPhone 相当）、DPR 2。ローカルには Supabase を接続していないため、店舗データ・開催状況は空の状態（「開催状況を取得できませんでした」）で写っている。店舗が並んだ実画面はまだ確認していない。
 
-スクリーンショット: `experiment/design-base` の `docs/experiments/screenshots/base/`（top / map / shop / calendar / favorites）
+スクリーンショット: `/mnt/project-files/design-overhaul/base/`（top / map / shop / calendar / favorites）
 
 | 画面 | 問題点 |
 |---|---|
@@ -34,7 +34,7 @@
 検証の範囲: 3案とも 390×844 の5画面を撮り直し、自分で画像を確認した。店舗データが空のため、店舗詳細・お気に入りの店カード・カレンダーの月表示は未確認。
 
 ### A 写真中心 — `experiment/design-a`（5コミット・42ファイル）
-- スクリーンショット: `experiment/design-a` の `docs/experiments/screenshots/design-a/`
+- スクリーンショット: `/mnt/project-files/design-overhaul/a/`
 - 良かった点
   - トップは全面写真と大きな黄色の「地図をひらく」1つで、迷わない。写真が市場の空気を伝える
   - 下部ナビ（深緑）、黄の円形メニュー、白抜きの検索バーが写真・地図の上でも読める
@@ -45,7 +45,7 @@
   - トップより下の各セクションと地図の細部は文字サイズを直しただけで、作り直していない
 
 ### B イラスト中心 — `experiment/design-b`（5コミット・52ファイル）
-- スクリーンショット: `experiment/design-b` の `docs/experiments/screenshots/design-b/`
+- スクリーンショット: `/mnt/project-files/design-overhaul/b/`（修正後: `design-b-v2/`）
 - 良かった点
   - トップは通りと屋台の絵が主役で、3つの操作（地図・開催日・お気に入り）を絵のタイルで示す。何ができるかが一目で分かる
   - 地図のカテゴリチップが絵付きになり、野菜・食べ物・道具の区別が直感的
@@ -58,7 +58,7 @@
   - SVGを手で保守する負担が大きい（絵の差し替えはデザイナーでも扱いやすい形になっていない）
 
 ### C 情報を極限まで絞る — `experiment/design-c`（5コミット・36ファイル）
-- スクリーンショット: `experiment/design-c` の `docs/experiments/screenshots/design-c/`
+- スクリーンショット: `/mnt/project-files/design-overhaul/c/`
 - 良かった点
   - トップは「屋台の絵・見出し・主ボタン・検索」の1画面。読むところがほぼ無い
   - 数字で伝える（1.3km・300店・毎週）方式は、外国語の来訪者にも伝わりやすい
