@@ -5,6 +5,7 @@
  */
 
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/adminClient";
 import {
   DEFAULT_MAP_FEATURE_FLAGS,
@@ -15,7 +16,7 @@ import {
 export const MAP_FLAGS_SETTINGS_KEY = "map_flags";
 
 // layout と page の両方から呼ぶので、1 リクエスト内では 1 回だけ問い合わせる
-export const fetchMapFeatureFlags = cache(async (): Promise<MapFeatureFlags> => {
+export const fetchMapFeatureFlags = cache(unstable_cache(async (): Promise<MapFeatureFlags> => {
   try {
     const client = createAdminClient();
     if (!client) return DEFAULT_MAP_FEATURE_FLAGS;
@@ -28,4 +29,4 @@ export const fetchMapFeatureFlags = cache(async (): Promise<MapFeatureFlags> => 
   } catch {
     return DEFAULT_MAP_FEATURE_FLAGS;
   }
-});
+}, ["map-feature-flags-v1"], { revalidate: 60 }));

@@ -6,12 +6,13 @@
  */
 
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { createAnonClient } from "@/lib/supabase/anonClient";
 import { toChomeBadgeSettings, type ChomeBadgeSetting } from "./chomeBadge";
 
 export const CHOME_BADGE_MARKET_SLUG = "nichiyo";
 
-export const fetchChomeBadgeSettings = cache(async (): Promise<ChomeBadgeSetting[]> => {
+export const fetchChomeBadgeSettings = cache(unstable_cache(async (): Promise<ChomeBadgeSetting[]> => {
   try {
     const client = createAnonClient();
     if (!client) return [];
@@ -24,4 +25,4 @@ export const fetchChomeBadgeSettings = cache(async (): Promise<ChomeBadgeSetting
   } catch {
     return [];
   }
-});
+}, ["chome-badge-settings-v1"], { revalidate: 60 }));

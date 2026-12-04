@@ -9,6 +9,7 @@
  */
 
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { createAnonClient } from "@/lib/supabase/anonClient";
 import {
   DEFAULT_MAP_VIEW_SETTINGS,
@@ -18,7 +19,7 @@ import {
 
 export const MAP_VIEW_SETTINGS_KEY = "default";
 
-export const fetchMapViewSettings = cache(async (): Promise<MapViewSettings> => {
+export const fetchMapViewSettings = cache(unstable_cache(async (): Promise<MapViewSettings> => {
   try {
     const client = createAnonClient();
     if (!client) return DEFAULT_MAP_VIEW_SETTINGS;
@@ -31,4 +32,4 @@ export const fetchMapViewSettings = cache(async (): Promise<MapViewSettings> => 
   } catch {
     return DEFAULT_MAP_VIEW_SETTINGS;
   }
-});
+}, ["map-view-settings-v1"], { revalidate: 60 }));
