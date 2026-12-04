@@ -42,10 +42,11 @@ function requestInboxCounts(): Promise<InboxCounts | null> {
 
 /**
  * 受信トレイの新着の件数（未読の通知・未対応の通報・未対応の問い合わせ・未対応の出店者からの連絡）。
- * 60秒ごと、と refreshKey（開いているページなど）が変わったときに取り直す。
+ * 180秒ごとに取り直す（裏のタブでは取らず、表示に戻ったときに取り直す）。
+ * 対応したときは notifyInboxChanged() で即時に取り直す。
  * 取れなかったときは前の値のまま（バッジが急に消えたり出たりしない）。
  */
-export function useAdminInboxCounts(enabled: boolean, refreshKey?: string | null) {
+export function useAdminInboxCounts(enabled: boolean) {
   const [counts, setCounts] = useState<InboxCounts>(EMPTY);
 
   const load = useCallback(async () => {
@@ -57,14 +58,21 @@ export function useAdminInboxCounts(enabled: boolean, refreshKey?: string | null
 
   useEffect(() => {
     void load();
-    const interval = setInterval(load, 60_000);
+    // 180秒ごとに取り直す。タブが裏にある間は取らず、表示に戻ったときに取り直す
+    const interval = setInterval(() => {
+      if (document.visibilityState !== "hidden") void load();
+    }, 180_000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void load();
+    };
     window.addEventListener(CHANGED_EVENT, load);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       clearInterval(interval);
       window.removeEventListener(CHANGED_EVENT, load);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-    // refreshKey が変わったら取り直す
-  }, [load, refreshKey]);
+  }, [load]);
 
   const total = counts.notifications + counts.reports + counts.inquiries + counts.vendorInquiries;
   return { counts, total, refresh: load };
