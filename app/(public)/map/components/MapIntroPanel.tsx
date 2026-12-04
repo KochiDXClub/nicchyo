@@ -46,7 +46,6 @@ import IntroConsultDemo from './intro/IntroConsultDemo';
 import IntroOdekakeDemo from './intro/IntroOdekakeDemo';
 import { useIntroOdekakeGuide } from './intro/useIntroOdekakeGuide';
 import IntroShopSheet from './intro/IntroShopSheet';
-import IntroPhotoCarousel from './intro/IntroPhotoCarousel';
 import IntroGrandmaRail, {
   RAIL_STOP_HEIGHT,
   RAIL_STOP_HEIGHT_DESKTOP,
@@ -60,6 +59,7 @@ import {
 import { useIsDesktop, useViewportHeight } from './intro/useIntroViewport';
 import { useIntroSheetGestures } from './intro/useIntroSheetGestures';
 import IntroProgress from './intro/IntroProgress';
+import { HeroIllustration } from '@/components/ui';
 import IntroSection from './intro/IntroSection';
 
 type MapIntroPanelProps = {
@@ -96,7 +96,7 @@ const PEEK_RATIO = 0.67;
 const ACTIVATE_LINE_RATIO = 0.55;
 
 /** ナビゲーションバー（h-14）の分。下の操作列が隠れないようにする */
-const NAV_SPACE = 'calc(3.5rem + var(--safe-bottom, 0px))';
+const NAV_SPACE = 'calc(var(--nav-bar-height) + 3px + var(--safe-bottom, 0px))';
 
 
 type IntroStopKey = 'welcome' | 'map' | 'search' | 'consult' | 'odekake' | 'end';
@@ -388,11 +388,9 @@ export default function MapIntroPanel({
         type="button"
         onClick={onClose}
         aria-label={t('閉じる')}
-        className="absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full text-nicchyo-ink/45 transition hover:bg-nicchyo-ink/5 hover:text-nicchyo-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-primary md:right-3 md:top-3"
+        className="sticker absolute right-3 top-3 z-20 flex h-tap w-tap items-center justify-center rounded-full bg-white text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep md:right-3 md:top-3"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-base/80 backdrop-blur-sm">
-          <X className="h-4 w-4" />
-        </span>
+        <X className="h-5 w-5" strokeWidth={3} />
       </button>
 
       {/*
@@ -433,14 +431,15 @@ export default function MapIntroPanel({
               いちばん上には日曜市の写真を回して見せ、どんな場所かを先に目で伝える */}
           <div data-intro-stop={0} className="snap-start snap-always">
             <div className="relative z-[1] px-4 pt-3 md:px-6 md:pt-0">
-              <IntroPhotoCarousel>
+              <div className="sticker overflow-hidden rounded-tile bg-sky">
+                <HeroIllustration className="block h-auto w-full" title={siteText('mapIntro.title')} />
                 <h2
                   id="map-intro-title"
-                  className="text-[26px] font-extrabold leading-[1.15] tracking-tight text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.55)] md:text-[32px]"
+                  className="border-t-3 border-nicchyo-ink bg-sun px-4 py-3 text-2xl font-black leading-tight text-nicchyo-ink"
                 >
                   {siteText('mapIntro.title')}
                 </h2>
-              </IntroPhotoCarousel>
+              </div>
             </div>
 
             {/* にちよさんの最初の停留点 */}
@@ -454,7 +453,7 @@ export default function MapIntroPanel({
 
             <div className="relative z-[1] pl-[var(--intro-rail)] pr-5 md:pr-8">
               {/* 日曜市の大きさは文章のまま、数字だけ少し立てる。札や枠に切り出さない */}
-              <p className="text-[15px] leading-[1.9] text-nicchyo-ink/75 md:text-[16px]">
+              <p className="text-base font-medium leading-[1.8] text-nicchyo-ink">
                 {siteTextWithEmphasis('mapIntro.lead', 'font-bold text-nicchyo-ink')}
               </p>
 
@@ -545,7 +544,7 @@ export default function MapIntroPanel({
           >
             <div className="my-auto">
               <div className="pl-[var(--intro-rail)] pr-5 md:pr-8">
-                <h3 className="text-[24px] font-extrabold leading-tight tracking-tight text-nicchyo-ink md:text-[28px]">
+                <h3 className="text-2xl font-black leading-tight text-nicchyo-ink">
                   {siteText('mapIntro.endTitle')}
                 </h3>
               </div>
@@ -559,7 +558,7 @@ export default function MapIntroPanel({
               <div className="pl-[var(--intro-rail)] pr-5 md:pr-8">
                 <Link
                   href="/about"
-                  className="mt-5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-nicchyo-ink/50 underline-offset-4 transition hover:text-nicchyo-ink/80 hover:underline"
+                  className="mt-5 inline-flex min-h-tap items-center gap-1 text-sm font-bold text-nicchyo-ink underline underline-offset-4"
                 >
                   {siteText('mapIntro.aboutLink')}
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
@@ -580,7 +579,7 @@ export default function MapIntroPanel({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-2xl bg-nicchyo-primary py-3.5 text-[15px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(126,217,87,0.9)] transition active:scale-[0.98] hover:brightness-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-primary focus-visible:ring-offset-2 md:w-[240px] md:flex-none"
+            className="sticker flex min-h-[3.5rem] flex-1 items-center justify-center gap-2 rounded-chip bg-leaf py-3 text-lg font-black text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep focus-visible:ring-offset-2 md:w-[240px] md:flex-none"
           >
             {siteText('mapIntro.close')}
           </button>

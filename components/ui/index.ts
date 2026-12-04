@@ -17,3 +17,5 @@ export { PanoramaThumbPicker } from "./panorama-thumb-picker";
 
 export { VersionDate } from "./version-date";
 export * from "./illustrations";
+export * from "./symbols";
+export { CategoryArt } from "./category-art";

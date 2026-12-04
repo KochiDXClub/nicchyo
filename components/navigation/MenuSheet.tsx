@@ -22,7 +22,8 @@ import {
   useReducedMotion,
   type PanInfo,
 } from "framer-motion";
-import { ArrowLeft, LayoutGrid, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, X, type LucideIcon } from "lucide-react";
+import { SymbolGrid } from "@/components/ui/symbols";
 import LanguageSwitcher from "@/components/navigation/LanguageSwitcher";
 
 /** iOS のシートに近い、最後にすっと止まる曲線 */
@@ -286,15 +287,15 @@ export function MenuUserRow({
           className="h-10 w-10 shrink-0 rounded-full object-cover"
         />
       ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-nicchyo-primary text-[15px] font-bold text-white">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-nicchyo-primary text-sm font-bold text-white">
           {name.charAt(0).toUpperCase()}
         </span>
       )}
-      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-nicchyo-ink">
+      <span className="min-w-0 flex-1 truncate text-sm font-bold text-nicchyo-ink">
         {name}
       </span>
       {roleLabel && (
-        <span className="shrink-0 text-[12px] font-medium text-nicchyo-ink/45">{roleLabel}</span>
+        <span className="shrink-0 text-xs font-medium text-nicchyo-ink/70">{roleLabel}</span>
       )}
     </button>
   );
@@ -320,24 +321,22 @@ export function MenuRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3.5 rounded-2xl px-3 text-left transition active:bg-nicchyo-ink/[0.05]"
+      className="flex min-h-tap w-full items-center gap-3 rounded-btn px-3 text-left transition active:bg-sun-soft"
     >
-      <Icon
-        className={`shrink-0 ${muted ? "h-[19px] w-[19px] text-nicchyo-ink/35" : "h-[21px] w-[21px] text-nicchyo-ink/55"}`}
-        strokeWidth={1.7}
-        aria-hidden
-      />
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${muted ? "bg-nicchyo-ink/[0.06]" : "bg-sun"}`}>
+        <Icon className="h-5 w-5 text-nicchyo-ink" strokeWidth={2} aria-hidden />
+      </span>
       <span
         className={
           muted
-            ? "flex-1 py-2.5 text-[14px] font-medium text-nicchyo-ink/70"
-            : "flex-1 py-3 text-[15px] font-semibold text-nicchyo-ink"
+            ? "flex-1 py-2.5 text-sm font-medium text-nicchyo-ink/80"
+            : "flex-1 py-3 text-base font-bold text-nicchyo-ink"
         }
       >
         {label}
       </span>
       {badge ? (
-        <span className="shrink-0 rounded-full border border-dashed border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+        <span className="shrink-0 rounded-full border border-dashed border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">
           {badge}
         </span>
       ) : null}
@@ -349,7 +348,7 @@ export function MenuRow({
 export function MenuDivider({ label }: { label?: string }) {
   if (label) {
     return (
-      <p className="mb-1 mt-4 px-3 text-[11px] font-semibold tracking-wide text-nicchyo-ink/40">{label}</p>
+      <p className="mb-1 mt-4 px-3 text-xs font-bold tracking-wide text-nicchyo-ink/70">{label}</p>
     );
   }
   return <div className="my-2 h-px bg-nicchyo-ink/[0.08]" />;
@@ -382,7 +381,7 @@ export function MenuToggleButton({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={open ? t("メニューを閉じる") : t("メニューを開く")}
-        className={`flex flex-col items-center gap-1 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
+        className={`flex min-h-tap min-w-tap flex-col items-center gap-0.5 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
       >
         <motion.span
           animate={{ scale: open ? 1.06 : 1 }}
@@ -392,7 +391,7 @@ export function MenuToggleButton({
               ? { duration: 0 }
               : { type: "spring", damping: 24, stiffness: 420 }
           }
-          className={`relative flex h-11 w-11 items-center justify-center rounded-full bg-nicchyo-ink text-white shadow-[0_6px_16px_-4px_rgba(15,23,42,0.5)] ${inlineOnLg ? "lg:h-9 lg:w-9" : ""}`}
+          className={`sticker relative flex h-12 w-12 items-center justify-center rounded-full bg-citrus text-nicchyo-ink ${inlineOnLg ? "lg:h-11 lg:w-11" : ""}`}
         >
           {/* 回転だけだと格子も×も見た目が変わらないので、重ねて入れ替える */}
           <motion.span
@@ -400,7 +399,7 @@ export function MenuToggleButton({
             animate={{ opacity: open ? 0 : 1, scale: open ? 0.7 : 1 }}
             transition={fadeTransition}
           >
-            <LayoutGrid className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden />
+            <SymbolGrid className="h-7 w-7" />
           </motion.span>
           <motion.span
             className="absolute inset-0 flex items-center justify-center"
@@ -411,7 +410,7 @@ export function MenuToggleButton({
           </motion.span>
         </motion.span>
         <span
-          className={`text-[10px] font-medium leading-none tracking-tight text-nicchyo-ink/70 ${
+          className={`text-xs font-bold leading-none text-nicchyo-ink ${
             inlineOnLg ? "lg:text-sm lg:font-semibold lg:text-nicchyo-ink" : ""
           }`}
         >
@@ -424,8 +423,8 @@ export function MenuToggleButton({
 
 /** 下部バー左右のタブの外枠のクラス。リンクのタブと、押すとメニューが開くタブ（近況の選択など）で共通 */
 export function bottomNavItemClass(isActive: boolean, inlineOnLg = false): string {
-  return `group flex h-full flex-1 flex-col items-center justify-center gap-1 transition-colors duration-200 ${
-    isActive ? "text-amber-600" : "text-nicchyo-ink/55 hover:text-nicchyo-ink/70"
+  return `group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 transition-colors duration-200 ${
+    isActive ? "text-nicchyo-ink" : "text-nicchyo-ink/70 hover:text-nicchyo-ink"
   } ${inlineOnLg ? "lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5" : ""}`;
 }
 
@@ -445,14 +444,14 @@ export function BottomNavItemContent({
   return (
     <>
       <Icon
-        className={`h-[22px] w-[22px] transition-transform duration-200 group-active:scale-95 ${
-          isActive ? "scale-105" : "group-hover:scale-105"
+        className={`h-8 w-8 transition-transform duration-200 group-active:scale-95 ${
+          isActive ? "scale-110" : "group-hover:scale-105"
         }`}
         strokeWidth={isActive ? 2 : 1.7}
         aria-hidden
       />
       <span
-        className={`text-[10px] font-medium leading-none tracking-tight ${
+        className={`text-xs font-bold leading-none ${
           inlineOnLg ? "lg:text-sm lg:font-semibold" : ""
         }`}
       >
@@ -497,13 +496,13 @@ export function BottomNavBackBar({
   return (
     <div
       className={`mx-auto flex max-w-lg items-center px-4 ${
-        compact ? "h-14 lg:h-12 lg:px-2" : "h-14"
+        compact ? "h-16 lg:h-14 lg:px-2" : "h-16"
       }`}
     >
       <button
         type="button"
         onClick={onClick}
-        className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-nicchyo-ink/70 transition active:scale-95 hover:bg-nicchyo-ink/5"
+        className="sticker flex min-h-tap items-center gap-2 rounded-full bg-sun px-5 py-2 text-sm font-bold text-nicchyo-ink"
       >
         <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
         {label}
