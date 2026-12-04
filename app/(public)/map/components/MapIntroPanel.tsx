@@ -59,7 +59,7 @@ import {
 import { useIsDesktop, useViewportHeight } from './intro/useIntroViewport';
 import { useIntroSheetGestures } from './intro/useIntroSheetGestures';
 import IntroProgress from './intro/IntroProgress';
-import { HeroIllustration } from '@/components/ui';
+import IntroPhotoCarousel from './intro/IntroPhotoCarousel';
 import IntroSection from './intro/IntroSection';
 
 type MapIntroPanelProps = {
@@ -432,7 +432,7 @@ export default function MapIntroPanel({
           <div data-intro-stop={0} className="snap-start snap-always">
             <div className="relative z-[1] px-4 pt-3 md:px-6 md:pt-0">
               <div className="sticker overflow-hidden rounded-tile bg-sky">
-                <HeroIllustration className="block h-auto w-full" title={siteText('mapIntro.title')} />
+                <IntroPhotoCarousel />
                 <h2
                   id="map-intro-title"
                   className="border-t-3 border-nicchyo-ink bg-sun px-4 py-3 text-2xl font-black leading-tight text-nicchyo-ink"

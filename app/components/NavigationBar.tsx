@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAppPathname } from "@/lib/i18n/useAppPathname";
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useCallback, useId, useRef, useState, Suspense } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -30,7 +31,12 @@ import {
   type LucideIcon,
   Github,
 } from "lucide-react";
-import { GrandmaFace, SymbolNews } from "@/components/ui";
+import { SymbolNews } from "@/components/ui";
+
+/** 相談（にちよさん）のナビ用アイコン。描いた絵ではなく、にちよさんの画像を使う */
+function GrandmaNavIcon({ className }: { className?: string }) {
+  return <Image src="/images/obaasan_transparent.webp" alt="" aria-hidden width={64} height={64} className={className} />;
+}
 import { useAuth } from "@/lib/auth/AuthContext";
 import { GITHUB_REPO_URL } from "@/lib/siteLinks";
 import { useMenu } from "@/lib/ui/MenuContext";
@@ -65,7 +71,7 @@ type NavItem = {
 
 const baseNavItems: NavItem[] = [
   // 相談ボタンはマップ上では onConsultClick 経由で /consult へ遷移する
-  { name: "相談", href: "/map", target: "/consult", icon: GrandmaFace },
+  { name: "相談", href: "/map", target: "/consult", icon: GrandmaNavIcon },
   { name: "近況", href: "/story", icon: SymbolNews },
 ];
 

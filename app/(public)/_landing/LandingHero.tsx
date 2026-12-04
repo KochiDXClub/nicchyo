@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
-import { buttonClass, HeroIllustration, SymbolCalendar, SymbolHeart, SymbolMap, SymbolSearch } from "@/components/ui";
+import { buttonClass, SymbolCalendar, SymbolHeart, SymbolMap, SymbolSearch } from "@/components/ui";
+import { PHOTOS } from "./content";
 import { getLocale, getSiteText, getT } from "@/lib/i18n/server";
 import LanguageSwitcher from "@/components/navigation/LanguageSwitcher";
 import NextSundayCalendar, { nextSundayCalendarText } from "./NextSundayCalendar";
@@ -36,9 +37,9 @@ export default async function LandingHero({ marketDays, showOutingSupport = fals
         </header>
 
         <div className="px-4 pb-[calc(6rem+var(--safe-bottom,0px))] pt-4">
-          {/* 絵が主役。高知城から追手筋へ続く通りと屋台 */}
-          <div className="sticker overflow-hidden rounded-tile bg-sky">
-            <HeroIllustration className="block h-auto w-full" title={s("landing.hero.photoAlt")} />
+          {/* 写真：日曜市の実際の通り（市場らしさを写真で伝える） */}
+          <div className="sticker relative aspect-[4/3] overflow-hidden rounded-tile bg-sky">
+            <Image src={PHOTOS.overview.src} alt={s("landing.hero.photoAlt")} fill sizes="100vw" priority className="object-cover" />
           </div>
 
           <h1 id="landing-title" className="mt-4">
