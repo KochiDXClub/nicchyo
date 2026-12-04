@@ -7,7 +7,10 @@
 --    anon は運営になりえないので、anon からは明示的に剥奪する。
 --
 --    影響の確認（このマイグレーションを書いた時点）:
---      - この2関数を使うポリシーはすべて `to authenticated`（20261007120000・20260904090000・20261104100000 の storage）。
+--      - この2関数を使うポリシーはすべて `to authenticated`:
+--        20260904090000（vendor_inquiries・replies）・20261001150000（vendor_owner_profiles）・
+--        20261004120000（vendors の運営向け）・20261007120000・20261007130000（admin_notifications）・
+--        20261104100000（storage の連絡添付）・20261118150352（map_route_points）・20261125100000（market_areas_select_admin）。
 --        anon のリクエストではポリシー自体が評価されないので、権限が無くても失敗しない。
 --      - トリガー guard_vendor_contents_moderation は `current_user = 'authenticated'` のときだけ is_operator() を呼ぶ。
 --        anon は vendor_contents に書けない。
