@@ -3,7 +3,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAppPathname } from "@/lib/i18n/useAppPathname";
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useCallback, useId, useRef, useState, Suspense } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -31,11 +30,11 @@ import {
   type LucideIcon,
   Github,
 } from "lucide-react";
-import { SymbolNews } from "@/components/ui";
+import { GrandmaPortrait, SymbolNews } from "@/components/ui";
 
-/** 相談（にちよさん）のナビ用アイコン。描いた絵ではなく、にちよさんの画像を使う */
+/** 相談（にちよさん）のナビ用アイコン。上半身のアップ */
 function GrandmaNavIcon({ className }: { className?: string }) {
-  return <Image src="/images/obaasan_transparent.webp" alt="" aria-hidden width={64} height={64} className={className} />;
+  return <GrandmaPortrait className={className} />;
 }
 import { useAuth } from "@/lib/auth/AuthContext";
 import { GITHUB_REPO_URL } from "@/lib/siteLinks";

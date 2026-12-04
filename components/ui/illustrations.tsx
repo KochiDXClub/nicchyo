@@ -92,17 +92,3 @@ export function EmptyStall({ className, title }: IllustrationProps) {
     </svg>
   );
 }
-export function GrandmaFace({ className, title }: IllustrationProps) {
-  return (
-    <svg viewBox="0 0 120 120" className={className} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true} focusable="false">
-      <circle cx="60" cy="60" r="56" fill="#FFE9B5"/><circle cx="60" cy="18" r="13" fill="#E9E6E0" stroke="#3A3A3A" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M26 66 Q22 22 60 24 Q98 22 94 66 Q92 40 60 40 Q28 40 26 66 Z" fill="#E9E6E0" stroke="#3A3A3A" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <ellipse cx="60" cy="68" rx="32" ry="34" fill="#F7D4B0" stroke="#3A3A3A" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M28 58 Q30 30 60 28 Q90 30 92 58 Q80 42 60 42 Q40 42 28 58 Z" fill="#E9E6E0" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="47" cy="66" r="3.5" fill="#3A3A3A"/><circle cx="73" cy="66" r="3.5" fill="#3A3A3A"/>
-      <circle cx="40" cy="78" r="6" fill="#F4A28C" opacity=".7"/><circle cx="80" cy="78" r="6" fill="#F4A28C" opacity=".7"/>
-      <path d="M50 84 Q60 94 70 84" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
-      <path d="M30 100 Q60 120 90 100 L96 118 L24 118 Z" fill="#8E6BC1" stroke="#3A3A3A" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-    </svg>
-  );
-}

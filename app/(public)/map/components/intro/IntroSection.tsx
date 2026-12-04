@@ -1,12 +1,12 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { GrandmaFace, SymbolMap, SymbolPin, SymbolSearch } from '@/components/ui';
+import { GrandmaPortrait, SymbolMap, SymbolPin, SymbolSearch } from '@/components/ui';
 
 const STEP_ART: Record<string, React.ReactNode> = {
   "01": <SymbolMap className="h-8 w-8" />,
   "02": <SymbolSearch className="h-8 w-8" />,
-  "03": <GrandmaFace className="h-9 w-9" />,
+  "03": <GrandmaPortrait className="h-9 w-9" />,
   "04": <SymbolPin className="h-8 w-8" />,
 };
 

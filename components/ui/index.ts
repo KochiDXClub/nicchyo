@@ -16,6 +16,7 @@ export { ShopImageKindField, PANORAMA_RATIO_MESSAGE } from "./shop-image-kind-fi
 export { PanoramaThumbPicker } from "./panorama-thumb-picker";
 
 export { VersionDate } from "./version-date";
+export { GrandmaPortrait } from "./grandma-portrait";
 export * from "./illustrations";
 export * from "./symbols";
 export { CategoryArt } from "./category-art";

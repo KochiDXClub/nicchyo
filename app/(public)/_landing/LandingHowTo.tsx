@@ -1,4 +1,4 @@
-import { PageContainer, GrandmaFace, SymbolMap, SymbolSearch } from "@/components/ui";
+import { GrandmaPortrait, PageContainer, SymbolMap, SymbolSearch } from "@/components/ui";
 import { getSiteText, getT } from "@/lib/i18n/server";
 import SectionHeading from "./SectionHeading";
 import HowToStep from "./HowToStep";
@@ -15,7 +15,7 @@ export default async function LandingHowTo() {
   const steps = [
     { no: "1", title: s("landing.howTo.1.title"), art: <SymbolMap aria-hidden className="h-16 w-16 shrink-0" />, bg: "bg-sun-soft", demo: <InView className="landing-phone landing-demo"><MapScreen t={t} s={s} /></InView> },
     { no: "2", title: s("landing.howTo.2.title"), art: <SymbolSearch aria-hidden className="h-16 w-16 shrink-0" />, bg: "bg-leaf-soft", demo: <InView className="landing-phone landing-demo"><BannerScreen t={t} s={s} /></InView> },
-    { no: "3", title: s("landing.howTo.3.title"), art: <GrandmaFace aria-hidden className="h-16 w-16 shrink-0" />, bg: "bg-tomato-soft", demo: <InView className="landing-phone landing-demo"><ConsultScreen t={t} s={s} /></InView> },
+    { no: "3", title: s("landing.howTo.3.title"), art: <GrandmaPortrait className="h-16 w-16" />, bg: "bg-tomato-soft", demo: <InView className="landing-phone landing-demo"><ConsultScreen t={t} s={s} /></InView> },
   ];
   return (
     <section aria-labelledby="landing-howto" className="mt-section md:mt-20">
