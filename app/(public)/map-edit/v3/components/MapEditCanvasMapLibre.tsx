@@ -444,6 +444,8 @@ export default function MapEditCanvasMapLibre({
   const vendorDragRef = useRef<{ fromId: string; targetId: string | null; moved: boolean } | null>(null);
   // 出店位置（区画の点）を道の近くへ動かすドラッグ。空いている点、または Shift を押したまま掴んだとき
   const shopDragRef = useRef<{ locationId: string; moved: boolean } | null>(null);
+  // ドラッグ中に最後に通った地点。地図の外で離したときに、そこを終点として扱う
+  const lastDragLngLatRef = useRef<{ lat: number; lng: number } | null>(null);
   // 道・区画レイヤーで選択が起きたクリックかどうか。立っている間は、地図全体の
   // click（空き地クリック＝新規描画の点追加・新規配置用）に流さない
   const consumedClickRef = useRef(false);
@@ -668,8 +670,12 @@ export default function MapEditCanvasMapLibre({
         } else {
           shopDragRef.current = { locationId, moved: false };
         }
+        // 地図の外で離すと地図の mouseup が届かないため、ウィンドウで離したときも同じ終わり方にする
+        lastDragLngLatRef.current = null;
+        window.addEventListener("mouseup", finishDragOutsideMap, { once: true });
       };
       const moveVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+        if (shopDragRef.current || vendorDragRef.current) lastDragLngLatRef.current = { lat: e.lngLat.lat, lng: e.lngLat.lng };
         const shopDrag = shopDragRef.current;
         if (shopDrag) {
           shopDrag.moved = true;
@@ -686,13 +692,13 @@ export default function MapEditCanvasMapLibre({
         const target = slotAt(e.point);
         setDropTarget(target && target !== drag.fromId ? target : null);
       };
-      const endVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+      const finishDrag = (lat: number, lng: number) => {
         const shopDrag = shopDragRef.current;
         if (shopDrag) {
           shopDragRef.current = null;
           map.getCanvas().style.cursor = "";
           // 動かさずに離したときは、普通のクリック（詳細を開く）に任せる
-          if (shopDrag.moved) handlersRef.current.onMoveShopEnd(shopDrag.locationId, e.lngLat.lat, e.lngLat.lng);
+          if (shopDrag.moved) handlersRef.current.onMoveShopEnd(shopDrag.locationId, lat, lng);
           return;
         }
         const drag = vendorDragRef.current;
@@ -707,7 +713,22 @@ export default function MapEditCanvasMapLibre({
         if (moved && targetId) handlersRef.current.onDropVendor(fromId, targetId);
         // 別の区画の上に落とさなかったら、出店者ありの区画も道の上の位置へ動かす（空きの区画と同じ判定。
         // 道から離れていれば動かさず案内を出す）
-        else if (moved) handlersRef.current.onMoveShopEnd(fromId, e.lngLat.lat, e.lngLat.lng);
+        else if (moved) handlersRef.current.onMoveShopEnd(fromId, lat, lng);
+      };
+      const endVendorDrag = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => finishDrag(e.lngLat.lat, e.lngLat.lng);
+      const finishDragOutsideMap = () => {
+        if (!shopDragRef.current && !vendorDragRef.current) return;
+        const last = lastDragLngLatRef.current;
+        lastDragLngLatRef.current = null;
+        if (last) {
+          finishDrag(last.lat, last.lng);
+          return;
+        }
+        // 一度も動かさずに地図の外で離したときは、何もせず片付ける
+        shopDragRef.current = null;
+        vendorDragRef.current = null;
+        setDropTarget(null);
+        map.getCanvas().style.cursor = "";
       };
       map.on("mousedown", LAYER_SHOP_DOTS, startDotDrag);
       map.on("mousemove", moveVendorDrag);
