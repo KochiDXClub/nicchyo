@@ -829,13 +829,15 @@ export async function handleConsultAsk(
       (isForeign && isSeasonalQuestionEn(question));
     const currentSeason = getCurrentSeasonInfo();
 
-    let targetShop: Shop | null = null;
-    if (targetShopId) {
-      targetShop = await fetchShopByStoreNumber(supabase, targetShopId);
-    }
-    if (!targetShop && targetShopName) {
-      targetShop = await fetchShopByName(supabase, targetShopName);
-    }
+    // 相談の対象のお店の取得と、質問の埋め込みは互いに待たないので並べて走らせる（#390）
+    const targetShopPromise = (async (): Promise<Shop | null> => {
+      let shop: Shop | null = null;
+      if (targetShopId) shop = await fetchShopByStoreNumber(supabase, targetShopId);
+      if (!shop && targetShopName) shop = await fetchShopByName(supabase, targetShopName);
+      return shop;
+    })();
+    // 埋め込みの失敗で先に返すときも、未処理の reject にしない（成功時は下で await して、失敗は外側の catch へ）
+    targetShopPromise.catch(() => undefined);
 
     // タイムアウト・通信断は例外で来る。外側の catch に任せると memorySummary が
     // 返らないので、失敗レスポンスと同じ返し方にそろえる
@@ -872,6 +874,7 @@ export async function handleConsultAsk(
       data?: { embedding: number[] }[];
     };
     const embedding = embeddingPayload.data?.[0]?.embedding;
+    const targetShop = await targetShopPromise;
     if (!embedding) {
       return NextResponse.json(
         buildErrorResponse(
@@ -888,6 +891,17 @@ export async function handleConsultAsk(
         { status: 500 },
       );
     }
+
+    // 知識の検索は埋め込みだけで引けるので、候補のお店を探すのと並べて走らせる（#390）。
+    // Supabase の問い合わせは then されるまで送られないため、Promise.resolve で今すぐ送る
+    const knowledgePromise = Promise.resolve(
+      supabase.rpc("match_knowledge_context", {
+        query_embedding: embedding as unknown as string,
+        match_count: 3,
+        match_threshold: 0.55,
+      }),
+    );
+    knowledgePromise.catch(() => undefined);
 
     const seasonalProducts = seasonalQuestion
       ? await fetchSeasonalProductContext(supabase, currentSeason.seasonId)
@@ -942,11 +956,7 @@ export async function handleConsultAsk(
       );
     }
 
-    const { data: knowledgeRows } = await supabase.rpc("match_knowledge_context", {
-      query_embedding: embedding as unknown as string,
-      match_count: 3,
-      match_threshold: 0.55,
-    });
+    const { data: knowledgeRows } = await knowledgePromise;
 
     let storeKnowledgeContext = "";
     const ragVendorIds = Array.from(
