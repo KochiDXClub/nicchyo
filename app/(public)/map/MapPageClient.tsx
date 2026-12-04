@@ -946,14 +946,14 @@ export default function MapPageClient({
                     hideWhilePanningClass(isPanning)
                   )}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-accent text-nicchyo-ink" aria-hidden="true">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sun text-nicchyo-ink" aria-hidden="true">
                     <Navigation size={15} />
                   </span>
-                  <p className="flex-1 text-[14px] font-bold text-nicchyo-ink">おでかけサポート</p>
+                  <p className="flex-1 text-base font-bold text-forest">おでかけサポート</p>
                   <button
                     type="button"
                     onClick={closeGuide}
-                    className="rounded-chip bg-nicchyo-ink/[0.06] px-3 py-1.5 text-[12px] font-semibold text-nicchyo-ink/70 active:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    className="min-h-tap rounded-chip bg-forest-soft px-4 py-2 text-base font-bold text-forest active:bg-forest/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sun"
                   >
                     とじる
                   </button>
@@ -977,27 +977,27 @@ export default function MapPageClient({
                 <AnnouncementBanner />
 
                 {/* 開催ステータス（例外時のみ表示。平常時は null を返すので検索バーは動かない） */}
-                {marketCalendarError ? <p role="status" className="rounded-full bg-white px-4 py-2 text-sm">開催状況を取得できませんでした。</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
+                {marketCalendarError ? <p role="status" className="rounded-full bg-cream-raised px-4 py-2 text-base font-medium text-forest">開催状況を取得できませんでした。</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
 
                 {/* 検索バー */}
-                <div className={`flex items-center gap-2 rounded-full px-4 py-2.5 shadow-lg ring-1 backdrop-blur-sm transition-all duration-200 lg:rounded-btn lg:shadow-none ${
+                <div className={`flex items-center gap-2 min-h-[3.5rem] rounded-full px-5 py-2 shadow-photo ring-2 transition-all duration-200 lg:rounded-btn lg:shadow-none ${
                   hasMapFilter
-                    ? 'bg-gradient-to-r from-amber-100/95 to-orange-50/95 ring-amber-400/50'
-                    : 'bg-white ring-line lg:bg-nicchyo-base'
+                    ? 'bg-sun/90 ring-forest'
+                    : 'bg-cream-raised ring-forest lg:bg-cream'
                 }`}>
-                  <svg className="w-4 h-4 shrink-0 text-nicchyo-ink/40" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
+                  <svg className="h-6 w-6 shrink-0 text-forest" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24" aria-hidden>
                     <circle cx="11" cy="11" r="6.5" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 16.5 20 20" />
                   </svg>
                   <input
                     type="text"
-                    placeholder="お店を検索…"
+                    placeholder="お店をさがす"
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink lg:text-sm outline-none placeholder:text-nicchyo-ink/40"
+                    className="min-w-0 flex-1 bg-transparent text-base font-medium text-nicchyo-ink outline-none placeholder:text-nicchyo-ink/60"
                   />
                   {hasMapFilter && (
-                    <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                    <span className="shrink-0 rounded-full bg-forest px-2.5 py-0.5 text-sm font-bold text-cream-raised">
                       {mapResultCount + unplacedResults.length}件
                     </span>
                   )}
@@ -1010,10 +1010,10 @@ export default function MapPageClient({
                         setFavoritesOnly(false);
                       }}
                       // 指で押せるよう 28px の円にする（以前は 21px で押し損ねやすかった）
-                      className="-my-1 -mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink/55 transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      className="-my-1 -mr-3 flex h-tap w-tap shrink-0 items-center justify-center rounded-chip text-forest transition-colors hover:bg-forest/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sun"
                       aria-label="検索をクリア"
                     >
-                      <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 12 12" fill="none">
                         <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
                       </svg>
                     </button>

@@ -382,7 +382,7 @@ export function MenuToggleButton({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={open ? t("メニューを閉じる") : t("メニューを開く")}
-        className={`flex flex-col items-center gap-1 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
+        className={`flex h-full flex-col items-center justify-center gap-1 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
       >
         <motion.span
           animate={{ scale: open ? 1.06 : 1 }}
@@ -392,7 +392,7 @@ export function MenuToggleButton({
               ? { duration: 0 }
               : { type: "spring", damping: 24, stiffness: 420 }
           }
-          className={`relative flex -mt-5 h-16 w-16 items-center justify-center rounded-full bg-sun text-forest-deep shadow-photo ring-4 ring-forest-deep ${inlineOnLg ? "lg:h-9 lg:w-9" : ""}`}
+          className={`relative flex h-10 w-10 items-center justify-center rounded-full bg-sun text-forest-deep shadow-photo ${inlineOnLg ? "lg:h-9 lg:w-9" : ""}`}
         >
           {/* 回転だけだと格子も×も見た目が変わらないので、重ねて入れ替える */}
           <motion.span
@@ -400,7 +400,7 @@ export function MenuToggleButton({
             animate={{ opacity: open ? 0 : 1, scale: open ? 0.7 : 1 }}
             transition={fadeTransition}
           >
-            <LayoutGrid className="h-7 w-7" strokeWidth={2.2} aria-hidden />
+            <LayoutGrid className="h-6 w-6" strokeWidth={2.4} aria-hidden />
           </motion.span>
           <motion.span
             className="absolute inset-0 flex items-center justify-center"

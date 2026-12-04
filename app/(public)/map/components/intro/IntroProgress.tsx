@@ -18,7 +18,7 @@ export default function IntroProgress({
 }) {
   const t = useT();
   return (
-    <nav aria-label={t('案内の進み具合')} className="-ml-2 flex items-center">
+    <nav aria-label={t('案内の進み具合')} className="flex items-center justify-center">
       {labels.map((label, i) => {
         const state = i === active ? 'current' : i < active ? 'done' : 'todo';
         return (
@@ -28,15 +28,15 @@ export default function IntroProgress({
             aria-current={i === active ? 'step' : undefined}
             aria-label={label}
             onClick={() => onSelect(i)}
-            className="flex h-11 w-7 items-center justify-center focus-visible:outline-none"
+            className="flex h-tap w-tap items-center justify-center focus-visible:outline-none"
           >
             <span
-              className={`block h-1.5 rounded-full transition-all duration-300 ${
+              className={`block h-2.5 rounded-full transition-all duration-300 ${
                 state === 'current'
-                  ? 'w-6 bg-nicchyo-primary'
+                  ? 'w-8 bg-forest'
                   : state === 'done'
-                    ? 'w-1.5 bg-nicchyo-primary/45'
-                    : 'w-1.5 bg-nicchyo-ink/15'
+                    ? 'w-2.5 bg-forest/50'
+                    : 'w-2.5 bg-forest/20'
               }`}
             />
           </button>

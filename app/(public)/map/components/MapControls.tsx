@@ -144,7 +144,7 @@ function ZoomStepButton({
         e.stopPropagation();
         onClick();
       }}
-      className="flex h-10 w-11 items-center justify-center text-amber-700 transition-colors hover:bg-amber-50 active:bg-amber-100 disabled:text-nicchyo-ink/25 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
+      className="flex h-tap w-tap items-center justify-center text-forest transition-colors hover:bg-forest-soft active:bg-forest-soft disabled:text-nicchyo-ink/25 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
     >
       {children}
     </button>
@@ -232,7 +232,7 @@ export function MapControls({
         onTouchStart={(e) => { e.stopPropagation(); onZoomSliderInteract(); }}
       >
         <ZoomStepButton label="拡大" hidden={!sliderShown} disabled={currentZoom >= maxZoom - 0.01} onClick={() => handleZoomStep(1)}>
-          <Plus className="h-4 w-4" strokeWidth={2.6} aria-hidden />
+          <Plus className="h-6 w-6" strokeWidth={2.6} aria-hidden />
         </ZoomStepButton>
         <VerticalZoomSlider
           value={currentZoom}
@@ -241,7 +241,7 @@ export function MapControls({
           onValueChange={handleZoomValueChange}
         />
         <ZoomStepButton label="縮小" hidden={!sliderShown} disabled={currentZoom <= minZoom + 0.01} onClick={() => handleZoomStep(-1)}>
-          <Minus className="h-4 w-4" strokeWidth={2.6} aria-hidden />
+          <Minus className="h-6 w-6" strokeWidth={2.6} aria-hidden />
         </ZoomStepButton>
       </div>
 
@@ -265,15 +265,15 @@ export function MapControls({
               onToggleTracking();
             }}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-chip transition-all active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
+              "flex h-14 w-14 items-center justify-center rounded-chip transition-all active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
               isTracking
-                ? "bg-amber-500 text-white shadow-pop hover:bg-amber-600"
-                : "bg-white text-nicchyo-ink/70 shadow-float ring-1 ring-line hover:bg-amber-50"
+                ? "bg-forest text-cream-raised shadow-photo"
+                : "bg-cream-raised text-forest shadow-photo ring-2 ring-forest"
             )}
             aria-label="現在地に追従する"
             aria-pressed={isTracking}
           >
-            <Navigation className={`h-5 w-5 ${isTracking ? "fill-current" : ""}`} />
+            <Navigation className={`h-7 w-7 ${isTracking ? "fill-current" : ""}`} />
           </button>
         </div>
       </div>

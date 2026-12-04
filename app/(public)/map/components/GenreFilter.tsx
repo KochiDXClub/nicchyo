@@ -43,35 +43,35 @@ export function GenreFilter({
   const hiddenCategories = categories.slice(GENRE_PREVIEW_COUNT);
 
   function chipClass(cat: string) {
-    return `shrink-0 whitespace-nowrap rounded-chip border px-[13px] py-[7px] text-[13px] font-bold shadow-chip transition-all duration-[120ms] ${
+    return `inline-flex min-h-tap shrink-0 items-center whitespace-nowrap rounded-chip border-2 px-4 text-base font-bold shadow-photo transition-all duration-[120ms] ${
       selected === cat
-        ? 'border-amber-600 bg-amber-500 text-white'
-        : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50 active:bg-amber-50'
+        ? 'border-forest bg-forest text-cream-raised'
+        : 'border-cream-raised bg-cream-raised text-forest active:bg-forest-soft'
     }`;
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-2">
       {favoriteCount > 0 && (
         <motion.button
           type="button"
           onClick={onToggleFavorites}
           aria-pressed={favoritesActive}
-          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-chip border px-[13px] py-[7px] text-[13px] font-bold shadow-chip transition-all duration-[120ms] ${
+          className={`flex min-h-tap shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border-2 px-4 text-base font-bold shadow-photo transition-all duration-[120ms] ${
             favoritesActive
               ? 'border-favorite-fg bg-favorite-fg text-white'
-              : 'border-favorite-line bg-white text-favorite-fg hover:bg-favorite-bg active:bg-favorite-bg'
+              : 'border-cream-raised bg-cream-raised text-favorite-fg hover:bg-favorite-bg active:bg-favorite-bg'
           }`}
           whileTap={{ scale: 0.88 }}
         >
           <Heart
-            className="h-3.5 w-3.5"
+            className="h-5 w-5"
             fill={favoritesActive ? 'currentColor' : 'none'}
             aria-hidden
           />
           お気に入り
           <span
-            className={`rounded-full px-1.5 text-[11px] font-bold ${
+            className={`rounded-full px-2 text-sm font-bold ${
               favoritesActive ? 'bg-white/25 text-white' : 'bg-favorite-bg text-favorite-fg'
             }`}
           >
@@ -109,12 +109,12 @@ export function GenreFilter({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-label={expanded ? 'ジャンルを閉じる' : 'ジャンルをもっと見る'}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-md active:scale-90"
+          className="flex h-tap w-tap shrink-0 items-center justify-center rounded-full bg-sun text-forest-deep shadow-photo active:scale-90"
           animate={{ rotate: expanded ? 45 : 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           whileTap={{ scale: 0.88 }}
         >
-          <svg width="13" height="13" viewBox="0 0 10 10" fill="none" aria-hidden>
+          <svg width="20" height="20" viewBox="0 0 10 10" fill="none" aria-hidden>
             <path d="M5 1v8M1 5h8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
           </svg>
         </motion.button>

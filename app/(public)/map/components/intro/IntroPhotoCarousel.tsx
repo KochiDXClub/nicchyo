@@ -41,7 +41,7 @@ export default function IntroPhotoCarousel({ children }: { children?: ReactNode 
   }, [reduceMotion]);
 
   return (
-    <div className="relative aspect-[2/1] w-full overflow-hidden rounded-card bg-nicchyo-ink/5">
+    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-card bg-nicchyo-ink/5 shadow-photo">
       {INTRO_PHOTOS.map((photo, i) => (
         <Image
           key={photo.src}
@@ -59,7 +59,7 @@ export default function IntroPhotoCarousel({ children }: { children?: ReactNode 
         />
       ))}
       {children && (
-        <div className="absolute inset-0 flex items-end bg-nicchyo-ink/25 p-4 md:p-6">{children}</div>
+        <div className="absolute inset-0 flex items-end bg-gradient-to-t from-forest-deep/80 via-forest-deep/10 to-transparent p-5 md:p-6">{children}</div>
       )}
     </div>
   );

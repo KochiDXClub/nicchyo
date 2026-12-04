@@ -35,10 +35,10 @@ export default function OdekakeLaunchButton({
           onClick();
         }}
         aria-label="おでかけサポートを開く"
-        className="flex items-center gap-2 rounded-full bg-nicchyo-accent py-2.5 pl-3 pr-4 text-nicchyo-ink shadow-[0_6px_18px_rgba(58,58,58,0.22)] transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+        className="flex items-center gap-2 min-h-tap rounded-full bg-forest py-2 pl-4 pr-5 text-cream-raised shadow-photo transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sun focus-visible:ring-offset-2"
       >
-        <Navigation size={16} aria-hidden />
-        <span className="text-[13px] font-black leading-none">おでかけ</span>
+        <Navigation size={22} aria-hidden />
+        <span className="text-base font-black leading-none">おでかけ</span>
       </button>
     </div>
   );
