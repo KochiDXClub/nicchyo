@@ -31,6 +31,7 @@ export {
   type ShopChatNote,
   type ShopChatPromptInput,
 } from "./shopChatPrompt";
+export { untrustedDataBlock } from "./dataBlock";
 export {
   ITINERARY_SYSTEM_PROMPT,
   ITINERARY_FORMAT_RULES,

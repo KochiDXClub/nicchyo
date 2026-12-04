@@ -123,6 +123,10 @@ describe("sanitizeLikeKeyword", () => {
   it("SQLワイルドカード文字を除去する", () => {
     expect(sanitizeLikeKeyword("野菜%_,テスト")).toBe("野菜テスト");
   });
+
+  it(".or() の式を壊す括弧・引用符・バックスラッシュも除去する", () => {
+    expect(sanitizeLikeKeyword('トマト),id.gt.(0"\\')).toBe("トマトid.gt.0");
+  });
 });
 
 describe("isShopRelatedQuestion", () => {
