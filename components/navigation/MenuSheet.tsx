@@ -22,8 +22,7 @@ import {
   useReducedMotion,
   type PanInfo,
 } from "framer-motion";
-import { ArrowLeft, X } from "lucide-react";
-import { SymbolGrid } from "@/components/ui/symbols";
+import { ArrowLeft } from "lucide-react";
 import LanguageSwitcher from "@/components/navigation/LanguageSwitcher";
 
 /** iOS のシートに近い、最後にすっと止まる曲線 */
@@ -398,22 +397,22 @@ export function MenuToggleButton({
               ? { duration: 0 }
               : { type: "spring", damping: 24, stiffness: 420 }
           }
-          className={`sticker relative flex h-12 w-12 items-center justify-center rounded-full bg-citrus text-nicchyo-ink ${inlineOnLg ? "lg:h-11 lg:w-11" : ""}`}
+          className={`relative flex h-14 w-14 items-center justify-center ${inlineOnLg ? "lg:h-12 lg:w-12" : ""}`}
         >
-          {/* 回転だけだと格子も×も見た目が変わらないので、重ねて入れ替える */}
+          {/* 閉じているとき：切る前のゆず。開くと、切ったゆずに替わる */}
           <motion.span
             className="absolute inset-0 flex items-center justify-center"
             animate={{ opacity: open ? 0 : 1, scale: open ? 0.7 : 1 }}
             transition={fadeTransition}
           >
-            <SymbolGrid className="h-7 w-7" />
+            <Image src="/images/menu/yuzu-whole.webp" alt="" aria-hidden width={384} height={384} sizes="56px" className="h-full w-full object-contain" />
           </motion.span>
           <motion.span
             className="absolute inset-0 flex items-center justify-center"
             animate={{ opacity: open ? 1 : 0, scale: open ? 1 : 0.7 }}
             transition={fadeTransition}
           >
-            <X className="h-[21px] w-[21px]" strokeWidth={2.2} aria-hidden />
+            <Image src="/images/menu/yuzu-cut.webp" alt="" aria-hidden width={384} height={384} sizes="56px" className="h-full w-full object-contain" />
           </motion.span>
         </motion.span>
         <span
