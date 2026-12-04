@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   signInWithPassword: vi.fn(),
   refresh: vi.fn(),
+  membership: vi.fn(),
+  authListener: null as null | ((event: string, session: unknown) => void),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
@@ -20,9 +22,12 @@ function fakeClient() {
       getUser: mocks.getUser,
       signOut: mocks.signOut,
       signInWithPassword: mocks.signInWithPassword,
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      onAuthStateChange: (listener: (event: string, session: unknown) => void) => {
+        mocks.authListener = listener;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
     },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => mocks.membership() }) }) }),
   };
 }
 
@@ -36,6 +41,8 @@ describe("AuthProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.createClient.mockImplementation(fakeClient);
+    mocks.authListener = null;
+    mocks.membership.mockResolvedValue({ data: null, error: null });
   });
 
   it("Supabase を読み込んでからログイン状態を反映する", async () => {
@@ -78,5 +85,63 @@ describe("AuthProvider", () => {
     expect(screen.getByText("out")).toBeTruthy();
     expect(mocks.refresh).toHaveBeenCalled();
     expect(mocks.createClient.mock.calls.length).toBe(created);
+  });
+
+  const VENDOR = {
+    id: "v1",
+    email: "shop@example.com",
+    app_metadata: { role: "vendor" },
+    user_metadata: { name: "山田" },
+  };
+
+  it("タブに戻ったときの SIGNED_IN では、所属店舗を読み直さず、User も差し替えない", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: VENDOR }, error: null });
+    mocks.membership.mockResolvedValue({ data: { vendor_id: "shop-1", role: "owner", permissions: [], created_at: null }, error: null });
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText("in:山田")).toBeTruthy());
+    const before = auth.user;
+    expect(before?.vendorId).toBe("shop-1");
+
+    // 次に読み直すと失敗する状態でも、前の所属店舗が残る
+    mocks.membership.mockResolvedValue({ data: null, error: { message: "offline" } });
+    await act(async () => {
+      mocks.authListener?.("SIGNED_IN", { user: VENDOR });
+      await Promise.resolve();
+    });
+
+    expect(mocks.membership).toHaveBeenCalledTimes(1);
+    expect(auth.user).toBe(before);
+    expect(auth.user?.shopMembershipLookupFailed).toBeUndefined();
+  });
+
+  it("SIGNED_IN の処理中に SIGNED_OUT が来たら、遅れて終わった処理でログイン状態に戻さない", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText("out")).toBeTruthy());
+
+    let resolveMembership!: (value: unknown) => void;
+    mocks.membership.mockReturnValue(new Promise((resolve) => (resolveMembership = resolve)));
+    act(() => mocks.authListener?.("SIGNED_IN", { user: VENDOR }));
+    act(() => mocks.authListener?.("SIGNED_OUT", null));
+    await act(async () => {
+      resolveMembership({ data: null, error: null });
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("out")).toBeTruthy();
+  });
+
+  it("最初の確認で例外が起きても、ログイン状態の変化は購読する", async () => {
+    mocks.getUser.mockRejectedValue(new Error("network"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText("out")).toBeTruthy());
+    expect(mocks.authListener).not.toBeNull();
+
+    await act(async () => {
+      mocks.authListener?.("SIGNED_IN", { user: { id: "u3", email: "jiro@example.com", app_metadata: {}, user_metadata: { name: "次郎" } } });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.getByText("in:次郎")).toBeTruthy());
   });
 });

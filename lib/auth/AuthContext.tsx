@@ -50,7 +50,12 @@ function normalizeRole(value?: string | null): UserRole {
   return "general_user";
 }
 
-async function mapSupabaseUserWithVendorId(user: SupabaseUser, supabase: BrowserSupabase): Promise<User> {
+/**
+ * Supabase のユーザーを画面用の User にする。出店者なら所属店舗（shop_members）も読む。
+ * previous に同じアカウントの前の User を渡すと、所属店舗は取り直さずに使い回す
+ * （タブに戻るたびの SIGNED_IN や、プロフィールの保存で、毎回読み直さない。読み直しが失敗して出店者画面がエラーになるのも防ぐ）。
+ */
+async function mapSupabaseUserWithVendorId(user: SupabaseUser, supabase: BrowserSupabase, previous?: User | null): Promise<User> {
   const appMeta = user.app_metadata as { role?: string; provider?: string } | undefined;
   const userMeta = user.user_metadata as {
     role?: string;
@@ -68,7 +73,12 @@ async function mapSupabaseUserWithVendorId(user: SupabaseUser, supabase: Browser
   let vendorId: string | undefined = undefined;
   let shopMembership: ShopMembership | undefined = undefined;
   let shopMembershipLookupFailed = false;
-  if (role === "vendor" && user.id) {
+  const reusable =
+    previous && previous.id === user.id && previous.role === "vendor" && previous.shopMembership && !previous.shopMembershipLookupFailed;
+  if (role === "vendor" && reusable) {
+    vendorId = previous.vendorId;
+    shopMembership = previous.shopMembership;
+  } else if (role === "vendor" && user.id) {
     try {
       const membership = await fetchShopMembership(supabase as unknown as SupabaseClient, user.id);
       if (membership) {
@@ -96,12 +106,40 @@ async function mapSupabaseUserWithVendorId(user: SupabaseUser, supabase: Browser
   };
 }
 
+/** 画面に関わる中身が同じか。同じなら前の User をそのまま使い、フォームの初期化などを起こさない */
+function isSameUser(a: User | null, b: User | null): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.email === b.email &&
+    a.phone === b.phone &&
+    a.avatarUrl === b.avatarUrl &&
+    a.role === b.role &&
+    a.vendorId === b.vendorId &&
+    a.provider === b.provider &&
+    !!a.shopMembershipLookupFailed === !!b.shopMembershipLookupFailed &&
+    a.shopMembership?.role === b.shopMembership?.role &&
+    (a.shopMembership?.permissions ?? []).join(",") === (b.shopMembership?.permissions ?? []).join(",")
+  );
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const supabaseRef = useRef<BrowserSupabase | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUserState] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // いまの User（非同期の処理の中から、前の値を見るため）
+  const userRef = useRef<User | null>(null);
+  // ログイン状態の変化の通し番号。遅れて終わった古い処理が、新しい状態（ログアウトなど）を上書きしないようにする
+  const authSeqRef = useRef(0);
+
+  const setUser = (next: User | null) => {
+    const kept = isSameUser(userRef.current, next) ? userRef.current : next;
+    userRef.current = kept;
+    setUserState(kept);
+  };
 
   useEffect(() => {
     let active = true;
@@ -120,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const supabase = supabaseRef.current;
       if (!supabase) return;
 
+      const seq = ++authSeqRef.current;
       try {
         // getSession() はサーバー検証なし。getUser() でサーバーサイド検証を行う
         const { data, error } = await supabase.auth.getUser();
@@ -130,27 +169,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         if (data.user) {
           const mapped = await mapSupabaseUserWithVendorId(data.user, supabase);
-          if (!active) return;
+          // 待っている間に、購読側でログアウトなどが反映されていたら上書きしない
+          if (!active || seq !== authSeqRef.current) return;
           setUser(mapped);
           setIsLoggedIn(true);
-        } else {
+        } else if (seq === authSeqRef.current) {
           setUser(null);
           setIsLoggedIn(false);
         }
-        setIsLoading(false);
       } catch (err) {
+        // 最初の確認に失敗しても、下の購読は行う（他のタブでのログイン・ログアウトを反映するため）
         console.error("[AuthContext] init failed:", err);
+      } finally {
         if (active) setIsLoading(false);
-        return;
       }
+      if (!active) return;
 
       const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
         if (!active) return;
         // INITIAL_SESSION は getUser() で処理済みのためスキップ（未検証ローカルトークンによる上書きを防ぐ）
         if (event === "INITIAL_SESSION") return;
+        const eventSeq = ++authSeqRef.current;
         if (session?.user) {
-          mapSupabaseUserWithVendorId(session.user, supabase).then((mapped) => {
-            if (!active) return;
+          // タブに戻るたびに SIGNED_IN が来る。同じアカウントなら所属店舗は読み直さず、中身が同じなら User も差し替えない
+          mapSupabaseUserWithVendorId(session.user, supabase, userRef.current).then((mapped) => {
+            if (!active || eventSeq !== authSeqRef.current) return;
             setUser(mapped);
             setIsLoggedIn(true);
           }).catch((err) => {
@@ -207,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       options: captchaToken ? { captchaToken } : undefined,
     });
     if (error || !data.user) return null;
+    authSeqRef.current++;
     const mapped = await mapSupabaseUserWithVendorId(data.user, supabase);
     setUser(mapped);
     setIsLoggedIn(true);
@@ -229,13 +273,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = supabaseRef.current ?? (await loadSupabase());
     const { data, error } = await supabase.auth.updateUser(payload);
     if (error || !data.user) return false;
-    setUser(await mapSupabaseUserWithVendorId(data.user, supabase));
+    // 所属店舗はプロフィールの保存では変わらないので、取り直さない
+    setUser(await mapSupabaseUserWithVendorId(data.user, supabase, userRef.current));
     return true;
   };
 
   const logout = async () => {
     const supabase = supabaseRef.current ?? (await loadSupabase());
     await supabase.auth.signOut();
+    authSeqRef.current++;
     setUser(null);
     setIsLoggedIn(false);
     // クライアントに残っているページ内容（next.config.js の staleTimes）を捨てる。
