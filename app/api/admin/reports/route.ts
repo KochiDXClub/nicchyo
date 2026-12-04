@@ -46,7 +46,9 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const targetType = searchParams.get("target_type");
-  const limit = Math.min(Number(searchParams.get("limit") ?? "100"), 200);
+  // abc・0・負数をそのまま .limit() に渡さない（1〜200 に丸める。数でなければ既定の100）
+  const requestedLimit = Number(searchParams.get("limit") ?? "100");
+  const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.trunc(requestedLimit), 1), 200) : 100;
 
   let query = dc.from("reports").select("*").order("created_at", { ascending: false }).limit(limit);
 
@@ -95,6 +97,10 @@ export async function PATCH(req: Request) {
     updates.resolved_by = user.id;
     updates.resolved_at = new Date().toISOString();
     if (resolution_notes) updates.resolution_notes = resolution_notes.slice(0, 500);
+  } else {
+    // 対応中・未対応に戻したら、対応済みの印を外す（残すと「対応済み」と食い違う）
+    updates.resolved_by = null;
+    updates.resolved_at = null;
   }
 
   const { error: dbError } = await dc.from("reports").update(updates).eq("id", id);

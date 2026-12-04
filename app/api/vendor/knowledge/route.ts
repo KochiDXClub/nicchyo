@@ -86,24 +86,26 @@ export async function POST(request: Request) {
     const serviceClient = createAdminClientOrThrow();
 
     // 既存レコードがあれば更新、なければ挿入
-    const { data: existing } = await serviceClient
+    // 見つからないときは null（.single() だと「0件」がエラーになり、取得の失敗と見分けられない）
+    const { data: existing, error: lookupError } = await serviceClient
       .from("store_knowledge")
       .select("id")
       .eq("store_id", vendorId)
       .eq("title", LEGACY_MEMO_TITLE)
       .limit(1)
-      .single();
+      .maybeSingle();
+    if (lookupError) throw lookupError;
 
-    if (existing?.id) {
-      await serviceClient
-        .from("store_knowledge")
-        .update({ content: content.trim(), embedding, updated_at: new Date().toISOString() })
-        .eq("id", existing.id);
-    } else {
-      await serviceClient
-        .from("store_knowledge")
-        .insert({ store_id: vendorId, title: LEGACY_MEMO_TITLE, content: content.trim(), embedding });
-    }
+    const { error: saveError } = existing?.id
+      ? await serviceClient
+          .from("store_knowledge")
+          .update({ content: content.trim(), embedding, updated_at: new Date().toISOString() })
+          .eq("id", existing.id)
+      : await serviceClient
+          .from("store_knowledge")
+          .insert({ store_id: vendorId, title: LEGACY_MEMO_TITLE, content: content.trim(), embedding });
+    // 保存できていないのに ok を返さない
+    if (saveError) throw saveError;
 
     return NextResponse.json({ ok: true, hasEmbedding: embedding !== null });
   } catch {

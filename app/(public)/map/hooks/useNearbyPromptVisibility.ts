@@ -65,10 +65,13 @@ export function useNearbyPromptVisibility({
     suppressed,
   });
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevSuppressedRef = useRef(suppressed);
 
   useEffect(() => {
     const state = stateRef.current;
     state.suppressed = suppressed;
+    const wasSuppressed = prevSuppressedRef.current;
+    prevSuppressedRef.current = suppressed;
     if (suppressed) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
@@ -77,8 +80,15 @@ export function useNearbyPromptVisibility({
       state.burstActive = false;
       state.burstHadZoom = false;
       setVisible(false);
+      return;
     }
-  }, [suppressed]);
+    // パネルなどを閉じた直後は地図が動かないので、移動の静止を待っていると出てこない。
+    // 対象のズーム帯にいれば、そのまま出し直す
+    if (wasSuppressed && map) {
+      const zoom = map.getZoom();
+      if (zoom >= minZoom && zoom < maxZoom) setVisible(true);
+    }
+  }, [suppressed, map, minZoom, maxZoom]);
 
   useEffect(() => {
     if (!map) return;

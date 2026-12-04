@@ -16,6 +16,7 @@ const base: VendorShopBaseRows = {
   products: [],
   ownerProfiles: [],
   categories: [],
+  areas: [],
   locations: [sundaySlot, thursdaySlot],
   assignments: [{ vendor_id: vendor.id, location_id: sundaySlot.id, market_date: "2026-11-15" }],
 };

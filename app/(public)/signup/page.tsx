@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getSmartNamePlaceholder, signUpErrorMessage } from "./signup-logic";
 import TurnstileWidget from "../../components/TurnstileWidget";
 import { createClient } from "@/utils/supabase/client";
@@ -13,11 +13,11 @@ import NavigationBar from "../../components/NavigationBar";
 export default function SignupPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [namePlaceholder] = useState(() =>
-    typeof navigator === "undefined"
-      ? "日曜 太郎"
-      : getSmartNamePlaceholder(new Date(), navigator.language)
-  );
+  // サーバーとクライアントで同じ値から描き（ハイドレーションをずらさない）、時間帯に合わせた例はマウント後に入れる
+  const [namePlaceholder, setNamePlaceholder] = useState("日曜 太郎");
+  useEffect(() => {
+    setNamePlaceholder(getSmartNamePlaceholder(new Date(), navigator.language));
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");

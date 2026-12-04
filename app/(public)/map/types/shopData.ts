@@ -195,7 +195,8 @@ export interface ShopSystemData {
   lng: number;
 
   /** 丁目セクション（日曜市の区画、変更不可） */
-  chome?: '一丁目' | '二丁目' | '三丁目' | '四丁目' | '五丁目' | '六丁目' | '七丁目';
+  /** 丁目の名前（市の丁目 market_areas.label をそのまま使う）。市ごとに決まり、固定の一覧は持たない */
+  chome?: string;
 
   /** 住所番号の本番号（「123-2」の 123）。運営管理。店舗詳細の住所表示に使う */
   officialNumber?: number;

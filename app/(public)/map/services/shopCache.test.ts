@@ -47,6 +47,7 @@ const baseRows = {
   categories: [],
   products: [],
   locations: [],
+  areas: [],
   assignments: [],
 };
 

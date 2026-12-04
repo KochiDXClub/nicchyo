@@ -1,5 +1,5 @@
 import { projectOntoRoad } from "@/lib/map/roadSlotPosition";
-import { CHOME_WEST_TO_EAST, type EditableRoad, type EditableShop } from "./types";
+import type { EditableRoad, EditableShop } from "./types";
 
 export type Side = "north" | "south";
 
@@ -39,7 +39,9 @@ export function sideOfShop(shop: EditableShop, road: EditableRoad): { side: Side
 export function buildLaneRoadGroups(
   shops: EditableShop[],
   roads: EditableRoad[],
-  roadIdOf: (shop: EditableShop) => string | null
+  roadIdOf: (shop: EditableShop) => string | null,
+  /** 丁目の並び（西→東）。市の丁目の並び順から作る（orderedChomeLabels） */
+  chomeOrder: readonly string[]
 ): LaneRoadGroup[] {
   const marketRoads = roads.filter((r) => r.kind === "market" && r.points.length >= 2);
 
@@ -54,7 +56,13 @@ export function buildLaneRoadGroups(
         byChome.set(key, list);
       }
 
-      const orderedChomeKeys = [...CHOME_WEST_TO_EAST, "その他"].filter((key) => byChome.has(key));
+      // 並び順に無い丁目（後から増えた名前など）は、並び順の後ろに出す。「その他」は最後
+      const keys = [...byChome.keys()].filter((key) => key !== "その他");
+      const orderedChomeKeys = [
+        ...chomeOrder.filter((key) => byChome.has(key)),
+        ...keys.filter((key) => !chomeOrder.includes(key)),
+        ...(byChome.has("その他") ? ["その他"] : []),
+      ];
       const sections: LaneSection[] = orderedChomeKeys.map((chome) => {
         const withSide = byChome.get(chome)!.map((shop) => ({ shop, ...sideOfShop(shop, road) }));
         const north = withSide.filter((m) => m.side === "north").sort((a, b) => a.order - b.order);

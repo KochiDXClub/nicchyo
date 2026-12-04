@@ -53,7 +53,7 @@ UI                  地図の外側（MapContainer の外）。ShopDetailBanner�
 
 - 店舗が重なるのは、店舗間隔（道に沿って約 67px、zoom 20.5 での実測）より屋台が大きいため。表示の段階（`dot` / `stall` / `photo` / `nameplate`）を絞ることで、そのズームで必要な情報だけを出す（[MAP_MARKER_DESIGN.md](./MAP_MARKER_DESIGN.md)）
 - 木札は北側の店は北、南側の店は南へ逃がす（`getRoadSide`）
-- 店舗間隔の目安は `SPACING_CONFIG.minPixelsPerShop`（80px。`config/displayConfig.ts`）。`utils/zoomCalculator.ts` はこれを使って初期ズームなどを計算する関数群（`calculateOptimalInitialZoom` ほか）を持つが、`filterShopsByZoom`（同ファイル）による店舗の間引きは現在の地図では使っていない
+- 店舗間隔の目安は `SPACING_CONFIG.minPixelsPerShop`（80px。`config/displayConfig.ts`）。ズームに応じて店舗を間引く処理は今の地図には無い（使われていなかった `utils/zoomCalculator.ts` は削除した）
 
 ## 背景オーバーレイを変えるとき
 

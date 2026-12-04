@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_HISTORY,
   COALESCE_WINDOW_MS,
+  MAX_HISTORY_OPERATIONS,
   diffStates,
   focusOfOperation,
   netChanges,
@@ -196,5 +197,23 @@ describe("focusOfOperation", () => {
     const roadRenamed = { ...base, roads: [{ ...base.roads[0], name: "改名" }, base.roads[1]] };
     const focus = focusOfOperation(record(EMPTY_HISTORY, base, roadRenamed).past[0]);
     expect(focus?.lat).toBeCloseTo(33.56);
+  });
+});
+
+describe("履歴の上限", () => {
+  it("取り消せる操作は上限までに収め、新しいほうを残す", () => {
+    const empty: EditState = { shops: [], roads: [], landmarks: [], vendors: [] };
+    let history: EditHistory = EMPTY_HISTORY;
+    const total = MAX_HISTORY_OPERATIONS + 5;
+    for (let i = 0; i < total; i += 1) {
+      const after: EditState = {
+        ...empty,
+        landmarks: [{ key: `landmark-${i}`, name: "建物", description: "", url: "", lat: 0, lng: 0, widthPx: 1, heightPx: 1, showAtMinZoom: false }],
+      };
+      history = recordOperation(history, { id: i + 1, label: "建物", text: `${i}`, recordedAt: i * 10_000, before: empty, after });
+    }
+    expect(history.past).toHaveLength(MAX_HISTORY_OPERATIONS);
+    expect(history.past[history.past.length - 1].id).toBe(total);
+    expect(history.past[0].id).toBe(total - MAX_HISTORY_OPERATIONS + 1);
   });
 });
