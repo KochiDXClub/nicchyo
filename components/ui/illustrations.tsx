@@ -6,51 +6,6 @@
 
 export type IllustrationProps = { className?: string; title?: string };
 
-export function HeroIllustration({ className, title }: IllustrationProps) {
-  return (
-    <svg viewBox="0 0 360 220" className={className} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true} focusable="false">
-      <rect width="360" height="220" fill="#BFE6F5"/><circle cx="300" cy="44" r="22" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="327" y1="44" x2="334" y2="44" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="319.09188309203677" y1="63.09188309203678" x2="324.04163056034264" y2="68.04163056034261" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="300" y1="71" x2="300" y2="78" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="280.90811690796323" y1="63.09188309203678" x2="275.95836943965736" y2="68.04163056034261" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="273" y1="44" x2="266" y2="44.00000000000001" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="280.90811690796323" y1="24.90811690796322" x2="275.95836943965736" y2="19.958369439657385" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="300" y1="17" x2="300" y2="10" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><line x1="319.09188309203677" y1="24.908116907963212" x2="324.0416305603426" y2="19.95836943965738" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><path transform="translate(30 30) scale(1)" d="M0 14 q-10 0 -10 -9 q0 -9 10 -9 q4 -10 16 -6 q10 -6 18 2 q12 0 12 11 q0 11 -12 11 Z" fill="#fff" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/><path transform="translate(200 56) scale(0.8)" d="M0 14 q-10 0 -10 -9 q0 -9 10 -9 q4 -10 16 -6 q10 -6 18 2 q12 0 12 11 q0 11 -12 11 Z" fill="#fff" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M0 118 L360 118 L360 220 L0 220 Z" fill="#CFE9A8"/>
-      <g transform="translate(180 78) scale(1.1)">
-      <path d="M-34 30 L-28 6 L28 6 L34 30 Z" fill="#B9B3A6" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <rect x="-22" y="-8" width="44" height="14" fill="#fff" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -8 L0 -22 L30 -8 Z" fill="#5A5A5A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <rect x="-13" y="-30" width="26" height="12" fill="#fff" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-20 -30 L0 -46 L20 -30 Z" fill="#5A5A5A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-5 -46 L0 -56 L5 -46" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <rect x="-4" y="-26" width="8" height="6" fill="#3A3A3A"/><rect x="-14" y="-4" width="7" height="7" fill="#3A3A3A"/><rect x="7" y="-4" width="7" height="7" fill="#3A3A3A"/>
-      </g><g transform="translate(40 98) scale(1)"><rect x="-4" y="0" width="8" height="22" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-8" r="20" fill="#3E9B3A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="-10" cy="-2" r="9" fill="#7ED957" opacity=".7"/></g><g transform="translate(322 98) scale(1)"><rect x="-4" y="0" width="8" height="22" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-8" r="20" fill="#3E9B3A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="-10" cy="-2" r="9" fill="#7ED957" opacity=".7"/></g><g transform="translate(92 104) scale(0.7)"><rect x="-4" y="0" width="8" height="22" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-8" r="20" fill="#3E9B3A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="-10" cy="-2" r="9" fill="#7ED957" opacity=".7"/></g><g transform="translate(270 104) scale(0.7)"><rect x="-4" y="0" width="8" height="22" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-8" r="20" fill="#3E9B3A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><circle cx="-10" cy="-2" r="9" fill="#7ED957" opacity=".7"/></g>
-      <path d="M168 112 L192 112 L350 220 L10 220 Z" fill="#EBDDB8" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M180 116 L180 124 M180 134 L180 148 M180 160 L180 182 M180 196 L180 220" stroke="#FFDE59" strokeWidth="5" strokeLinecap="round"/>
-      <g transform="translate(98 150) scale(0.62)">
-      <rect x="-24" y="-12" width="48" height="24" rx="2" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="-12" cy="-14" r="6" fill="#E8553D" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-15" r="6" fill="#7ED957" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="-14" r="6" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 L30 -22 L25 -44 L-25 -44 Z" fill="#E8553D" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-20 -22 L-17 -44 L-6 -44 L-9 -22 Z M6 -22 L5 -44 L16 -44 L19 -22 Z" fill="#fff" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0" fill="#E8553D" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </g><g transform="translate(262 150) scale(0.62)">
-      <rect x="-24" y="-12" width="48" height="24" rx="2" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="-12" cy="-14" r="6" fill="#E8553D" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-15" r="6" fill="#7ED957" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="-14" r="6" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 L30 -22 L25 -44 L-25 -44 Z" fill="#3E9B3A" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-20 -22 L-17 -44 L-6 -44 L-9 -22 Z M6 -22 L5 -44 L16 -44 L19 -22 Z" fill="#fff" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0" fill="#3E9B3A" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </g><g transform="translate(70 196) scale(0.9)">
-      <rect x="-24" y="-12" width="48" height="24" rx="2" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="-12" cy="-14" r="6" fill="#E8553D" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-15" r="6" fill="#7ED957" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="-14" r="6" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 L30 -22 L25 -44 L-25 -44 Z" fill="#F59A23" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-20 -22 L-17 -44 L-6 -44 L-9 -22 Z M6 -22 L5 -44 L16 -44 L19 -22 Z" fill="#fff" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0" fill="#F59A23" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </g><g transform="translate(292 196) scale(0.9)">
-      <rect x="-24" y="-12" width="48" height="24" rx="2" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="-12" cy="-14" r="6" fill="#E8553D" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="0" cy="-15" r="6" fill="#7ED957" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="-14" r="6" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 L30 -22 L25 -44 L-25 -44 Z" fill="#3F8FD2" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-20 -22 L-17 -44 L-6 -44 L-9 -22 Z M6 -22 L5 -44 L16 -44 L19 -22 Z" fill="#fff" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M-30 -22 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0 q5 8 10 0" fill="#3F8FD2" stroke="#3A3A3A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </g>
-      <g transform="translate(150 168)"><circle cx="0" cy="-12" r="5" fill="#F2C9A0" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M-6 8 q0 -16 6 -16 q6 0 6 16 Z" fill="#8E6BC1" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></g><g transform="translate(214 176)"><circle cx="0" cy="-12" r="5" fill="#F2C9A0" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M-6 8 q0 -16 6 -16 q6 0 6 16 Z" fill="#E8553D" stroke="#3A3A3A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></g>
-    </svg>
-  );
-}
 export function TileVegetables({ className, title }: IllustrationProps) {
   return (
     <svg viewBox="0 0 96 96" className={className} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true} focusable="false">

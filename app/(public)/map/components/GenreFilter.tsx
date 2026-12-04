@@ -100,22 +100,25 @@ export function GenreFilter({
         </span>
       )}
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={dialogId}
-        className="sticker flex min-h-[3rem] items-center gap-1.5 whitespace-nowrap rounded-chip bg-white px-4 text-base font-bold text-nicchyo-ink"
-      >
-        カテゴリーで絞る
-        <span aria-hidden className="text-sm">
-          {open ? "▴" : "▾"}
-        </span>
-      </button>
+      {/* 絞り込み中は出さない（カテゴリー名と ✕ だけを見せる） */}
+      {selected === null && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={dialogId}
+          className="sticker flex min-h-[3rem] items-center gap-1.5 whitespace-nowrap rounded-chip bg-white px-4 text-base font-bold text-nicchyo-ink"
+        >
+          カテゴリーで絞る
+          <span aria-hidden className="text-sm">
+            {open ? "▴" : "▾"}
+          </span>
+        </button>
+      )}
 
       {/* 選択肢は縦に開く（ボタンの下へ押し出して出す。重なりを作らない） */}
-      {open && (
+      {open && selected === null && (
         <div
           id={dialogId}
           role="dialog"
