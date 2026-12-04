@@ -87,7 +87,6 @@ export const PAGE_REGISTRY: readonly PageRegistryEntry[] = [
     group: "来訪者向け",
     description: "架空の店の見本投稿と、店のAIキャラのひとことを見せるデモ。近況を公開でなくしたときは、ナビの「近況」がここへ向く",
   },
-  { path: "/posts", label: "投稿一覧", group: "来訪者向け" },
   { path: "/events", label: "イベント", group: "来訪者向け" },
   { path: "/news", label: "お知らせ", group: "来訪者向け", description: "運営からのサイト内のお知らせ" },
   { path: "/calendar", label: "日曜市カレンダー", group: "来訪者向け" },
