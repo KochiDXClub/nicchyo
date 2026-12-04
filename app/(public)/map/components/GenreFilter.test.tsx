@@ -12,6 +12,7 @@ const baseProps = {
 describe("GenreFilter", () => {
   test("labelFor を渡さなければ、チップは値（日本語の名前）をそのまま出す", () => {
     render(<GenreFilter {...baseProps} categories={["野菜・果物", "食べ物"]} onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "カテゴリーで絞る" }));
     expect(screen.getByRole("button", { name: "野菜・果物" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "食べ物" })).toBeTruthy();
   });
@@ -27,6 +28,7 @@ describe("GenreFilter", () => {
         onSelect={onSelect}
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "カテゴリーで絞る" }));
     fireEvent.click(screen.getByRole("button", { name: "Vegetables and fruit" }));
     expect(onSelect).toHaveBeenCalledWith("野菜・果物");
   });
