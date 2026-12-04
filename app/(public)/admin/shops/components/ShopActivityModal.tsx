@@ -1,47 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { Modal } from "@/components/admin";
-import { fetchShopActivityLogs, type AdminActivityLog } from "@/lib/admin/shopClaimsClient";
+import { fetchShopActivityLogs } from "@/lib/admin/shopClaimsClient";
+import type { ActivityLogPageCursor } from "@/lib/vendor/activityLogCursor";
+import { useActivityLogPages } from "@/lib/vendor/useActivityLogPages";
 import { formatJaDateTime } from "@/lib/utils/date";
 
 /** 店舗の操作ログ（運営向け）。メンバーの参加・権限の変更・招待・QR の発行と解除などの履歴。新しい順で、続きは「もっと見る」 */
 export default function ShopActivityModal({ shop, onClose }: { shop: { vendorId: string; shopName: string } | null; onClose: () => void }) {
-  const [logs, setLogs] = useState<AdminActivityLog[] | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
   const vendorId = shop?.vendorId;
-
-  const load = useCallback(
-    async (before?: string) => {
-      if (!vendorId) return;
-      try {
-        const page = await fetchShopActivityLogs(vendorId, before);
-        setLogs((prev) => (before && prev ? [...prev, ...page.logs] : page.logs));
-        setHasMore(page.hasMore);
-        setError(null);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "操作ログを読み込めませんでした");
-      }
-    },
+  const fetchPage = useCallback(
+    (last?: ActivityLogPageCursor) => fetchShopActivityLogs(vendorId!, last),
     [vendorId],
   );
-
-  useEffect(() => {
-    setLogs(null);
-    setHasMore(false);
-    setError(null);
-    void load();
-  }, [load]);
-
-  const handleMore = async () => {
-    const last = logs?.[logs.length - 1];
-    if (!last) return;
-    setLoadingMore(true);
-    await load(last.createdAt);
-    setLoadingMore(false);
-  };
+  const { logs, hasMore, error, loadingMore, loadMore: handleMore } = useActivityLogPages(vendorId ? fetchPage : null);
 
   return (
     <Modal open={shop !== null} onClose={onClose} title={`${shop?.shopName ?? ""}の操作ログ`} widthClassName="max-w-xl">

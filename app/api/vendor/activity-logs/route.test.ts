@@ -17,6 +17,7 @@ vi.mock("@/lib/supabase/adminClient", () => ({
     chain.order = () => chain;
     chain.limit = () => chain;
     chain.lt = () => chain;
+    chain.or = () => chain;
     chain.then = (resolve: (value: unknown) => void) => resolve({ data: rows, error: null });
     return { from: () => chain };
   },
@@ -59,5 +60,11 @@ describe("GET /api/vendor/activity-logs", () => {
 
   it("日時の形が正しくなければ 400", async () => {
     expect((await get("?before=yesterday")).status).toBe(400);
+  });
+
+  it("「もっと見る」で送る、PostgREST が返したままの日時（+00:00 付き）と id を受け付ける", async () => {
+    const qs = new URLSearchParams({ before: "2026-10-08T01:23:45.123456+00:00", beforeId: "31" });
+
+    expect((await get(`?${qs}`)).status).toBe(200);
   });
 });
