@@ -1,4 +1,4 @@
-import { toChomeLabel } from "@/lib/map/chomeLabel";
+import { chomeLabelOfLocation } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -105,6 +105,7 @@ export async function prepareMapLayoutWrite(
 
 type MarketLocationRow = {
   id: string | null;
+  area_id?: string | null;
   store_number: number | null;
   marker_no?: number | null;
   market_id?: string | null;
@@ -126,7 +127,7 @@ type MarketLocationRow = {
  */
 async function loadMarketLocationRows(supabase: ReturnType<typeof createServerClient>) {
   const baseColumns =
-    "id, market_id, store_number, marker_no, latitude, longitude, district, road_id, road_distance_m, road_side, road_offset_m, official_number, branch_number";
+    "id, market_id, store_number, marker_no, latitude, longitude, district, area_id, road_id, road_distance_m, road_side, road_offset_m, official_number, branch_number";
   const withLock = await supabase.from("market_locations").select(`${baseColumns}, chome_locked`);
   if (withLock.error?.code !== UNDEFINED_COLUMN) return withLock as { data: MarketLocationRow[] | null; error: typeof withLock.error };
   const withRoad = await supabase.from("market_locations").select(baseColumns);
@@ -137,12 +138,15 @@ async function loadMarketLocationRows(supabase: ReturnType<typeof createServerCl
 }
 
 export async function loadEditableShops(supabase: ReturnType<typeof createServerClient>): Promise<EditableShop[]> {
-  const [assignmentsResult, locationsResult, vendorsResult, marketsResult] = await Promise.all([
+  const [assignmentsResult, locationsResult, vendorsResult, marketsResult, areasResult] = await Promise.all([
     supabase.from("location_assignments").select("vendor_id, location_id, market_date"),
     loadMarketLocationRows(supabase),
     supabase.from("vendors").select("id, shop_name"),
     supabase.from("markets").select("id, marker_prefix"),
+    supabase.from("market_areas").select("id, label"),
   ]);
+  // 丁目の名前は市の丁目（area_id の指す先）が正本。名前を変えても、出店位置の area_id は変わらない
+  const areaLabels = new Map((areasResult.data ?? []).map((area) => [area.id as string, area.label as string]));
   const prefixByMarket = new Map((marketsResult.data ?? []).map((m) => [m.id as string, (m.marker_prefix as string | null) ?? null]));
 
   if (assignmentsResult.error || locationsResult.error || vendorsResult.error) {
@@ -212,7 +216,7 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
           lng,
           position: storeNumber,
           ...(markerCode ? { markerCode } : {}),
-          chome: toChomeLabel((row.district as string | null) ?? null),
+          chome: chomeLabelOfLocation(row, areaLabels),
           ...(row.chome_locked ? { chomeLocked: true } : {}),
           ...(row.official_number != null ? { officialNumber: Number(row.official_number) } : {}),
           ...(row.branch_number != null ? { branchNumber: Number(row.branch_number) } : {}),
