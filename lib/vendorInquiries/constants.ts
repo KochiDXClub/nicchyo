@@ -88,7 +88,15 @@ export function isAllowedVendorInquiryImageUrl(
   if (!allowedStorageHost) return false;
   try {
     const url = new URL(trimmed);
-    return url.protocol === "https:" && url.host === allowedStorageHost;
+    // ホストが合っていても、Storage 以外のパス（/auth/v1/... など）や、ユーザー情報付きの URL は通さない。
+    // 公開 URL（/object/public/）と署名 URL（/object/sign/）のどちらも /storage/v1/object/ の下にある
+    return (
+      url.protocol === "https:" &&
+      url.host === allowedStorageHost &&
+      url.pathname.startsWith("/storage/v1/object/") &&
+      !url.username &&
+      !url.password
+    );
   } catch {
     return false;
   }
