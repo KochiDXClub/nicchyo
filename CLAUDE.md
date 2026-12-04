@@ -113,7 +113,7 @@ Layer 0: MapLibreベースマップ
 ```
 
 - **座標の基準**: `config/roadConfig.ts` がすべての基準（高知城前〜追手筋東端）
-- **店舗表示の間引き**: ズームレベルに応じて `utils/zoomCalculator.ts` が密度調整
+- **店舗表示の段階**: ズームに応じて屋台の見せ方（`dot` / `stall` / `photo` / `nameplate`）を切り替える（`docs/LAYER_ARCHITECTURE.md`・`docs/MAP_MARKER_DESIGN.md`）。店舗を間引く処理は無い
 - **データ取得**: `page.tsx` + `services/shopCache.ts` でサーバーサイド取得 → `MapPageClient.tsx` に渡す
 - **店舗DBアクセス**: `services/shopDb.ts`, `services/shopDataService.ts`
 

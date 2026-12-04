@@ -7,6 +7,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { Navigation } from "lucide-react";
 import type { MapCamera } from "./types/mapCamera";
+import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { clearSearchMapPayload, loadAiMapPayload, loadSearchMapPayload } from "../../../lib/searchMapStorage";
 import { getShopPreviewImage } from "../../../lib/shopImages";
 import { useAuth } from "../../../lib/auth/AuthContext";
@@ -162,7 +163,8 @@ export default function MapPageClient({
   const initialShopIdParam = searchParams?.get("shop");
   const isAiFocusMode = searchParams?.get("ai") === "1";
   const searchParamsKey = searchParams?.toString() ?? "";
-  const requestedShopId = initialShopIdParam ? Number(initialShopIdParam) : undefined;
+  // 数字だけを受け付ける（Number() だと 1e3・0x3E8 なども 1000 番として開いてしまう）
+  const requestedShopId = initialShopIdParam ? normalizeShopCodeToId(initialShopIdParam) ?? undefined : undefined;
   // 001 形式の旧番号は店舗を指さないので、開く店としては使わない
   const initialShopId = requestedShopId && requestedShopId >= 1000 ? requestedShopId : undefined;
   // /map?shop=1000&navigate=1: 店舗ページの「ここへ案内」から来た。着いたらその店への道案内を始める
