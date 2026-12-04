@@ -1,4 +1,5 @@
 ▼ nicchyo マップ・相談まわり 実装仕様書（app/(public)/map, consult, story, facilities, calendar 一式）
+<!-- doc-path-base: app/(public)/map/ -->
 
 あなたは「nicchyo研究プロジェクト」のフロントエンドエンジニア兼UXデザイナーです。
 このプロジェクトの目的は、高知の日曜市をデジタルの力で「未来につなぐ」ことです。
@@ -27,7 +28,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 
 ※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）はモックデータのみでバックエンド接続がなく、ナビゲーション上の導線も無い事実上の未使用ページです。ただしルート自体は公開されているため、URL 直打ちでは到達します。新規開発でこのページを起点にしないでください。削除するかどうかは本ドキュメントでなく [#509](https://github.com/KochiDXClub/nicchyo/issues/509) で判断します。
 ※ 旧仕様にあった「開いてる/完売」の出店状況投票・ステータス表示（`VendorStatus`型・`StatusBadge`）は **実装されていません**。同種の役割は「近況」の匿名ハートリアクションが担っています。
-※ レシピ機能（食材店舗ショップバナー内のおすすめレシピ表示、`lib/recipes.ts`、`/recipes` 相当の導線）は削除済みです。今後の設計でも前提にしないでください。
+※ レシピ機能（食材店舗ショップバナー内のおすすめレシピ表示、`lib/recipes.ts`、`/recipes` 相当の導線）は削除済みです。今後の設計でも前提にしないでください。<!-- doc-path-ignore -->
 
 🛠 技術スタック（プロジェクト全体）
 
@@ -52,7 +53,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   AI相談の起点は画面下部 `NavigationBar` の「相談」ボタン（`onConsultClick`）のみ。押すと `/consult` に遷移する。マップ上に相談UIを重ねる形式は廃止した（`MapAgentAssistant` と `/api/map-agent` は [#509](https://github.com/KochiDXClub/nicchyo/issues/509)、到達不能だった `MapCharacterConsult` は [#635](https://github.com/KochiDXClub/nicchyo/issues/635) で削除）。相談は `/consult` に一本化している。
 
 *   **`app/(public)/consult/`（AI案内役「にちよさん」の独立ページ）**
-    *   `ConsultClient.tsx` がロジックのハブ、相談UIは `components/ConsultStage.tsx` が担う。以前のチャットUI `GrandmaChatter.tsx` は使われなくなったため削除した（[#635](https://github.com/KochiDXClub/nicchyo/issues/635)）。
+    *   `ConsultClient.tsx` がロジックのハブ、相談UIは `app/(public)/consult/components/ConsultStage.tsx` が担う。以前のチャットUI `GrandmaChatter.tsx` は使われなくなったため削除した（[#635](https://github.com/KochiDXClub/nicchyo/issues/635)）。
     *   複数AIキャラクター（`app/(public)/consult/data/consultCharacters.ts`）: にちよさん（土佐弁ベテラン）／よういちさん／みらいくん／よさこちゃん。会話パターンに応じて複数人格が掛け合い形式（`turns`）で返答する。
     *   バックエンドは `app/api/grandma/ask`：質問を OpenAI Embeddings でベクトル化し、Supabase RPC（`match_knowledge_embeddings` / `match_store_knowledge`）で共通ナレッジ・出店者ナレッジを検索するRAG構成。チャットモデル（`lib/ai/models.ts`）で構造化出力またはストリーミング応答を生成し、おすすめ店舗ID・フォローアップ質問・会話要約を返す。会話ログは `ai_consult_logs` に記録。
     *   マップ側で実際にこのAPIを叩くのは「このへんパネルの追い質問」と「ショップバナーの店舗単位相談（`AiConsultPanel`）」の2箇所（検索バー横には相談導線は無い）。いずれも同じ `/api/grandma/*` を利用する。

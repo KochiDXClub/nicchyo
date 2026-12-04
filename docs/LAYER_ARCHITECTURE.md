@@ -1,4 +1,5 @@
 # マップのレイヤー構造と座標系
+<!-- doc-path-base: app/(public)/map/ -->
 
 マップの重なり順と、座標の基準をまとめる。マーカーの中身は [ARCHITECTURE_SHOP_MARKERS.md](./ARCHITECTURE_SHOP_MARKERS.md)、見せ方の方針は [MAP_MARKER_DESIGN.md](./MAP_MARKER_DESIGN.md)。
 
