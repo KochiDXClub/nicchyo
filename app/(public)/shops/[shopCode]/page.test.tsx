@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 const profiles = vi.hoisted(() => vi.fn());
 const redirect = vi.hoisted(() => vi.fn(() => { throw new Error("redirected"); }));
 vi.mock("next/navigation", () => ({ redirect, notFound: () => { throw new Error("not found"); } }));
-vi.mock("../../map/services/shopCache", () => ({ fetchPublicShopProfiles: profiles }));
+vi.mock("../../map/services/shopCache", () => ({ fetchPublicShopProfilesShared: profiles }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: vi.fn().mockResolvedValue("ja") }));
 vi.mock("./ShopPageBanner", () => ({ default: ({ shop }: { shop: { name: string; hasMapLocation: boolean } }) => <div>{shop.name}・{shop.hasMapLocation ? "地図あり" : "地図なし"}</div> }));
 vi.mock("./ReportButton", () => ({ default: () => null }));

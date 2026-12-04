@@ -274,6 +274,24 @@ export async function fetchPublicShopProfiles(locale: Locale = DEFAULT_LOCALE, i
   return (await fetchPublicShopData(locale, selection)).profiles;
 }
 
+// 店舗ページは1ページ1店舗だけ要るが、プロフィールは全店分を組み立てる。
+// クローラーが店舗ページを読むたびに全店の組み立てが走らないよう、結果を地図と同じ短い間隔（30秒）で共有する。
+// 店が空のときは例外にして、空の結果をキャッシュさせない。
+const getCachedShopProfiles = unstable_cache(
+  async (locale: Locale, includeAllMarkets: boolean): Promise<ShopProfile[]> => {
+    const profiles = await fetchPublicShopProfiles(locale, includeAllMarkets);
+    if (profiles.length === 0) throw new Error("公開店舗プロフィールが空です");
+    return profiles;
+  },
+  ["public-shop-profiles-v1"],
+  { revalidate: SHOP_DELTA_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
+);
+
+/** 店舗ページ用。公開店舗プロフィールを短い間隔で共有する（全店の組み立てを1ページごとに繰り返さない） */
+export function fetchPublicShopProfilesShared(locale: Locale = DEFAULT_LOCALE, includeAllMarkets = false): Promise<ShopProfile[]> {
+  return getCachedShopProfiles(locale, includeAllMarkets);
+}
+
 /** 管理画面の API で店舗・区画・カテゴリーを書き換えたあとに呼ぶ */
 export function revalidatePublicShops() {
   revalidateTag(SHOP_BASE_CACHE_TAG, { expire: 0 });
