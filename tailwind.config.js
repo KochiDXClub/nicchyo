@@ -1,5 +1,11 @@
 /**
- * nicchyo のデザイントークン。
+ * nicchyo のデザイントークン（実験 C「情報を極限まで絞る」版）。
+ *
+ * 方針: ほぼ白とほぼ黒の地に、アクセントはブランドの緑ひとつだけ（1画面に1回）。
+ * 影・グラデ・カードの縁取りは外す。本文は16px以上、押せるものは44px以上。
+ * 数字（時間・距離・店数）は text-fig-* で大きく見せる。
+ *
+ * 以下は元の説明:
  *
  * ここに書いてあるのは「こうしたい」ではなく「いま実際にそうなっている」。
  * 値はプロダクトの画面（とくに privacy / support / analysis のように
@@ -16,44 +22,63 @@ module.exports = {
     "./lib/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    // 文字の段階。xs と sm も 14/16px 以上にして、小さい字が画面に出ないようにする
+    fontSize: {
+      xs:   ['0.875rem', { lineHeight: '1.4' }],   // 14px ラベル・注記だけ
+      sm:   ['1rem',     { lineHeight: '1.6' }],   // 16px 本文の下限
+      base: ['1rem',     { lineHeight: '1.6' }],   // 16px 本文
+      lg:   ['1.125rem', { lineHeight: '1.5' }],   // 18px
+      xl:   ['1.375rem', { lineHeight: '1.35' }],  // 22px 見出し
+      '2xl': ['1.75rem', { lineHeight: '1.25' }],  // 28px
+      '3xl': ['2.25rem', { lineHeight: '1.15' }],  // 36px
+      '4xl': ['2.75rem', { lineHeight: '1.1' }],   // 44px
+      '5xl': ['3.5rem',  { lineHeight: '1.05' }],  // 56px
+      // 大きな数字。時間・距離・店数に使う（font-display と組にする）
+      'fig-md': ['2.5rem', { lineHeight: '1', letterSpacing: '-0.02em' }],
+      'fig-lg': ['4rem',   { lineHeight: '1', letterSpacing: '-0.03em' }],
+      'fig-xl': ['6rem',   { lineHeight: '0.95', letterSpacing: '-0.04em' }],
+    },
     extend: {
+      // 押せる大きさの下限（44px）。ふだんは tap、主ボタンは tap-lg
+      minHeight: { tap: '44px', 'tap-lg': '56px' },
+      minWidth:  { tap: '44px' },
       colors: {
         // ===== ブランド =====
         // base はページの地。html/body にも同じ値が入っている（globals.css）
-        'nicchyo-base':       '#FFFAF0',
+        'nicchyo-base':       '#FFFFFF',
         // ink は文字の基準色。濃淡は色を足さずに不透明度で作る（/70 /55 /40）
-        'nicchyo-ink':        '#3A3A3A',
+        'nicchyo-ink':        '#111111',
         // primary（緑）は面ではなく「しるし」に使う色。引用線・箇条書きの点・選択中の印
         'nicchyo-primary':    '#7ED957',
         'nicchyo-accent':     '#FFDE59',
-        'nicchyo-soft-green': '#A0D7A7',
+        'nicchyo-soft-green': '#E3F5DA',
 
         // ===== 主色（amber） =====
         // 面と主ボタンはこちら。ブランドの緑とは役割が違う
         amber: {
-          50:  '#fffbeb',
-          100: '#fef3c7',
-          200: '#fde68a',
-          300: '#fcd34d',
-          400: '#fbbf24',
-          500: '#f59e0b',
-          600: '#d97706',
-          700: '#b45309',
-          800: '#92400e',
-          900: '#78350f',
+          50:  '#F7F7F5',
+          100: '#EFEFEC',
+          200: '#E2E2DE',
+          300: '#C9C9C4',
+          400: '#8E8E89',
+          500: '#555552',
+          600: '#111111',
+          700: '#111111',
+          800: '#111111',
+          900: '#000000',
         },
         orange: {
-          300: '#fdba74',
-          400: '#fb923c',
-          500: '#f97316',
-          600: '#ea580c',
+          300: '#C9C9C4',
+          400: '#8E8E89',
+          500: '#555552',
+          600: '#111111',
         },
 
         // ===== 罫 =====
         // 白い面の上と、クリーム地の上とで罫の色が違う。混ぜると濁る
         line: {
-          DEFAULT: 'rgba(58,58,58,0.07)', // 白い面の上（カードの縁・区切り）
-          warm:    '#EADFCB',             // クリーム地の上（ヘッダーの下端など）
+          DEFAULT: 'rgba(17,17,17,0.12)', // 白い面の上（カードの縁・区切り）
+          warm:    '#E6E6E2',             // クリーム地の上（ヘッダーの下端など）
         },
 
         // ===== セマンティック =====
@@ -127,18 +152,21 @@ module.exports = {
           'placeholder': '#94a3b8',
         },
         surface: {
-          'parchment': '#eadfc6',
-          'paper': '#ece5d6',
-          'paper-line': '#f1ebdd',
+          'parchment': '#EFEFEC',
+          'paper': '#F7F7F5',
+          'paper-line': '#E6E6E2',
 
           // 地より一段明るい面。カードが白のとき、その下に敷く帯に使う
-          warmwhite: '#FEFCE8',
+          warmwhite: '#F7F7F5',
         },
       },
 
       // 端末の切り欠き・ホームインジケータ。globals.css の :root が実際の値を入れる。
       // これが無いと pt-safe-top / pb-safe-bottom はクラス名だけあって CSS が出ない
       spacing: {
+        // 余白の段階（画面の左右は gutter、ブロックの間は block）
+        gutter: '20px',
+        block: '40px',
         'safe-top':    'var(--safe-top, 0px)',
         'safe-bottom': 'var(--safe-bottom, 0px)',
       },
@@ -157,23 +185,19 @@ module.exports = {
 
       borderRadius: {
         chip:  '9999px', // チップ・主ボタン
-        btn:   '12px',   // フォームの中など、丸くしすぎたくないボタン
-        card:  '22px',   // カード（support の実測値）
-        panel: '20px',   // 画面に固定されるパネル
+        btn:   '16px',   // 角のあるボタン
+        card:  '16px',   // 面（縁も影も無いので、角丸は控えめ）
+        panel: '16px',   // 画面に固定されるパネル
         sheet: '28px',   // 下から出るシートの上端
       },
 
+      // 影は使わない。固定パネルだけ、地図の上で読めるように細い輪郭を付ける
       boxShadow: {
-        // 触れる小物（チップ・小さいボタン）
-        chip: '0 1px 2px rgba(58,58,58,0.06)',
-        // 面。地の上にカードを置くときの既定
-        card: '0 2px 8px rgba(58,58,58,0.06), 0 1px 2px rgba(58,58,58,0.04)',
-        // そのページで主役の面をひとつだけ持ち上げる。多用すると効かなくなる
-        lift: '0 1px 2px rgba(58,58,58,0.04), 0 18px 40px -28px rgba(146,64,14,0.5)',
-        // 地から浮いているもの（固定パネル・ポップオーバー）
-        float: '0 18px 48px rgba(102,58,20,0.08)',
-        // 押せることを主張するボタン
-        pop: '0 4px 10px rgba(146,64,14,0.12), 0 2px 4px rgba(146,64,14,0.08)',
+        chip: 'none',
+        card: 'none',
+        lift: 'none',
+        float: '0 0 0 1px rgba(17,17,17,0.14)',
+        pop: 'none',
       },
 
       transitionTimingFunction: {
