@@ -132,7 +132,7 @@ export default async function LandingHero({
             <Link
               href="/calendar"
               aria-label={s("landing.hero.calendarLink")}
-              className="mt-6 flex justify-center rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"
+              className="mt-10 flex justify-center rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"
             >
               <NextSundayCalendar marketDay={marketDays[0]} text={nextText} />
             </Link>

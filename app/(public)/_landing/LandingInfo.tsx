@@ -22,7 +22,7 @@ export default async function LandingInfo({ marketDays, showSundayDetails }: { m
   const nextText = nextSundayCalendarText(next, t, locale);
 
   return (
-    <section aria-labelledby="landing-info" className="mt-20 md:mt-28">
+    <section aria-labelledby="landing-info" className="mt-24 md:mt-28">
       <PageContainer width="wide">
         <SectionHeading id="landing-info">{next.marketName ? t("これからの開催日") : s("landing.info.title")}</SectionHeading>
 
