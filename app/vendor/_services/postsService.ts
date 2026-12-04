@@ -127,13 +127,16 @@ export function postTitle(text: string): string {
   return text.trim().slice(0, 50) || PHOTO_ONLY_TITLE;
 }
 
+/** 画像のない過去の投稿を再投稿しようとしたとき（画面にそのまま出す） */
+export const REPOST_NO_IMAGE_MESSAGE = "画像のない投稿は再投稿できません。画像を追加して新規投稿してください";
+
 export async function repostContent(
   vendorId: string,
   originalPost: Post
 ): Promise<Post> {
   // 画像必須化前の過去投稿（画像なし）をそのまま再投稿できてしまわないようガード
   if (!originalPost.image_url) {
-    throw new Error("画像のない投稿は再投稿できません。画像を追加して新規投稿してください");
+    throw new Error(REPOST_NO_IMAGE_MESSAGE);
   }
 
   const eod = getNextSundayExpiry();

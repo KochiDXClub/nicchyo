@@ -8,7 +8,7 @@ import { CenteredLoading, EmptyMessage, PageContainer, PageShell, PageTitle, Sur
 import { sumPostStats } from "@/lib/story/postStats";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { canDecodeImage, imageErrorMessage, IMAGE_DECODE_ERROR_MESSAGE } from "@/lib/image/clientCompression";
-import { createPost, fetchPostIdentity, fetchVendorPosts, repostContent } from "../_services/postsService";
+import { createPost, fetchPostIdentity, fetchVendorPosts, repostContent, REPOST_NO_IMAGE_MESSAGE } from "../_services/postsService";
 import type { ExpirationPreset, Post, PostStatus } from "../_types";
 import {
   RotateCcw, Pencil, Clock, CheckCircle2,
@@ -47,7 +47,21 @@ function StatusBadge({ status }: { status: PostStatus }) {
   );
 }
 
-function PostCard({ post, onRepost, onEditRepost }: { post: Post; onRepost: (post: Post) => void; onEditRepost: (post: Post) => void }) {
+function PostCard({
+  post,
+  onRepost,
+  onEditRepost,
+  reposting,
+  repostDisabled,
+}: {
+  post: Post;
+  onRepost: (post: Post) => void;
+  onEditRepost: (post: Post) => void;
+  /** この投稿を再投稿している最中 */
+  reposting: boolean;
+  /** どれかの投稿を再投稿している最中（二重の投稿を防ぐため、すべての「そのまま再投稿」を押せなくする） */
+  repostDisabled: boolean;
+}) {
   return (
     <div className={`rounded-3xl border bg-white p-4 shadow-sm transition ${post.status === "active" ? "border-amber-100" : "border-line"}`}>
       <div className="flex items-start gap-3">
@@ -73,10 +87,10 @@ function PostCard({ post, onRepost, onEditRepost }: { post: Post; onRepost: (pos
         </div>
       </div>
       <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3 sm:flex-row">
-        <button type="button" onClick={() => onRepost(post)}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-3 text-sm font-semibold text-amber-700 transition hover:bg-amber-100"
+        <button type="button" onClick={() => onRepost(post)} disabled={repostDisabled}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-3 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <RotateCcw size={13} />そのまま再投稿
+          <RotateCcw size={13} />{reposting ? "再投稿しています…" : "そのまま再投稿"}
         </button>
         <button type="button" onClick={() => onEditRepost(post)}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-line bg-nicchyo-ink/5 py-3 text-sm font-semibold text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/5"
@@ -171,6 +185,8 @@ export default function VendorPostsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [showToast, setShowToast] = useState(false);
   const [error, setError]         = useState<string | null>(null);
+  const [repostingId, setRepostingId] = useState<string | null>(null);
+  const repostingRef = useRef(false);
 
   // ── 近況を出す ──
   const [identity, setIdentity] = useState<{ shopName: string | null; shopImageUrl: string | null }>({
@@ -287,15 +303,22 @@ export default function VendorPostsPage() {
   }
 
   async function handleRepost(post: Post) {
-    if (!vendorId) return;
+    // 回線が遅いときに2回押されても、同じ近況を二重に公開しない（state の反映を待たずに止めるため ref で見る）
+    if (!vendorId || repostingRef.current) return;
+    repostingRef.current = true;
+    setRepostingId(post.id);
+    setError(null);
     try {
       const newPost = await repostContent(vendorId, post);
       setPosts((prev) => [newPost, ...prev]);
       setShowToast(true);
       if (toastTimer.current) clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setShowToast(false), 3000);
-    } catch {
-      setError("再投稿に失敗しました");
+    } catch (err) {
+      setError(err instanceof Error && err.message === REPOST_NO_IMAGE_MESSAGE ? REPOST_NO_IMAGE_MESSAGE : "再投稿に失敗しました");
+    } finally {
+      repostingRef.current = false;
+      setRepostingId(null);
     }
   }
 
@@ -382,7 +405,14 @@ export default function VendorPostsPage() {
             ) : (
               <div className="space-y-3">
                 {filtered.map((post) => (
-                  <PostCard key={post.id} post={post} onRepost={handleRepost} onEditRepost={handleEditRepost} />
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    onRepost={handleRepost}
+                    onEditRepost={handleEditRepost}
+                    reposting={repostingId === post.id}
+                    repostDisabled={repostingId !== null}
+                  />
                 ))}
               </div>
             )}
