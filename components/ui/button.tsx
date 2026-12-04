@@ -25,18 +25,18 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClass: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  primary:   "bg-amber-600 text-white shadow-sm hover:bg-amber-500 active:bg-amber-600",
-  ink:       "bg-nicchyo-ink text-white hover:bg-black",
-  secondary: "border border-amber-200 bg-white text-amber-800 shadow-sm hover:bg-amber-50",
-  quiet:     "border border-line bg-white text-nicchyo-ink/70 shadow-sm hover:bg-nicchyo-base",
-  ghost:     "text-nicchyo-ink/70 hover:bg-nicchyo-ink/[0.06]",
+  primary:   "bg-forest text-cream-raised shadow-photo hover:bg-forest-mid active:bg-forest-deep",
+  ink:       "bg-forest-deep text-cream-raised hover:bg-forest",
+  secondary: "border-2 border-forest bg-cream-raised text-forest hover:bg-forest-soft",
+  quiet:     "border border-cream-line bg-cream-raised text-forest shadow-chip hover:bg-forest-soft",
+  ghost:     "text-forest hover:bg-forest/[0.08]",
 };
 
 const sizeClass: Record<NonNullable<ButtonProps["size"]>, string> = {
-  sm:   "h-9 gap-1.5 px-4 text-xs",
-  md:   "h-11 gap-2 px-6 text-sm",
-  lg:   "h-12 gap-2 px-8 text-base",
-  icon: "h-10 w-10",
+  sm:   "h-tap gap-1.5 px-4 text-sm",
+  md:   "h-12 gap-2 px-6 text-base",
+  lg:   "h-16 gap-3 px-8 text-lg font-bold",
+  icon: "h-tap w-tap",
 };
 
 /**
@@ -55,7 +55,7 @@ export function buttonClass({
     "transition duration-200 ease-out-soft",
     // 押した感触。reduced motion のときは動かさない
     "active:scale-95 motion-reduce:active:scale-100 motion-reduce:transition-none",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 focus-visible:ring-offset-2",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sun focus-visible:ring-offset-2",
     "disabled:pointer-events-none disabled:opacity-45",
     shape === "pill" ? "rounded-chip" : "rounded-btn",
     variantClass[variant],

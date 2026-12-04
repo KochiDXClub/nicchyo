@@ -391,7 +391,7 @@ function NavigationBarInner({
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold tracking-wide text-nicchyo-ink/40 transition hover:text-nicchyo-ink/70"
+          className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold tracking-wide text-nicchyo-ink/60 transition hover:text-nicchyo-ink/70"
         >
           <Github className="h-3.5 w-3.5" aria-hidden />
           {t("オープンソースで開発しています（GitHub）")}
@@ -404,7 +404,7 @@ function NavigationBarInner({
         className={`navigation-bar ${position} bottom-0 border-t left-0 right-0 z-[9997] text-sm leading-none shadow-sm transition-colors duration-300 ${
           isCloseUxActive
             ? "cursor-pointer border-green-500 bg-green-500"
-            : "border-line bg-white/90 backdrop-blur-md"
+            : "border-forest-deep bg-forest-deep"
         } ${
           isMapNav || topBackBar
             ? "lg:bottom-auto lg:left-auto lg:right-4 lg:top-4 lg:w-auto lg:rounded-full lg:border lg:shadow-float"
@@ -414,7 +414,7 @@ function NavigationBarInner({
       >
         {isHome ? (
           /* ── マップ：フルナビ ── */
-          <div className="mx-auto flex h-14 max-w-lg items-center lg:h-12 lg:gap-1 lg:px-2">
+          <div className="mx-auto flex h-16 max-w-lg items-center lg:h-12 lg:gap-1 lg:px-2">
             {/* 左：相談（ページ公開設定で非表示のときはレイアウト維持のため空枠にする） */}
             {!isConsultVisible ? (
               <div className="flex-1" aria-hidden />
@@ -422,14 +422,14 @@ function NavigationBarInner({
               <button
                 type="button"
                 onClick={onConsultClick}
-                className="group flex h-full flex-1 flex-col items-center justify-center gap-1 text-nicchyo-ink/55 transition-colors duration-200 hover:text-nicchyo-ink/70 lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5"
+                className="group flex h-full flex-1 flex-col items-center justify-center gap-1 text-cream/80 transition-colors duration-200 hover:text-cream lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5"
               >
                 <consultItem.icon
-                  className="h-[22px] w-[22px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+                  className="h-7 w-7 transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
                   strokeWidth={1.7}
                   aria-hidden
                 />
-                <span className="text-[10px] font-medium leading-none tracking-tight lg:text-sm lg:font-semibold">
+                <span className="text-sm font-bold leading-none lg:text-sm lg:font-semibold">
                   {t(consultItem.name)}
                 </span>
               </button>
@@ -459,7 +459,7 @@ function NavigationBarInner({
           </div>
         ) : isCloseUxActive ? (
           /* ── パネル表示中：緑バー × ── */
-          <div className="mx-auto flex h-14 max-w-lg items-center justify-center lg:h-12 lg:px-5">
+          <div className="mx-auto flex h-16 max-w-lg items-center justify-center lg:h-12 lg:px-5">
             <div className="flex flex-col items-center gap-1 lg:flex-row lg:gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 lg:h-8 lg:w-8">
                 <X className="h-5 w-5 text-white" strokeWidth={2.4} aria-hidden />
@@ -530,8 +530,8 @@ function StoryNavChooser({ item, isActive }: { item: NavItem; isActive: boolean 
                 onClick={() => setOpen(false)}
                 className="block rounded-btn px-3 py-2.5 text-left transition hover:bg-nicchyo-ink/5 active:bg-nicchyo-ink/10"
               >
-                <span className="block text-sm font-bold leading-tight text-nicchyo-ink">{t(choice.label)}</span>
-                <span className="mt-0.5 block text-[11px] leading-tight text-nicchyo-ink/55">
+                <span className="block text-base font-bold leading-tight text-nicchyo-ink">{t(choice.label)}</span>
+                <span className="mt-0.5 block text-sm leading-tight text-nicchyo-ink/70">
                   {t(choice.description)}
                 </span>
               </Link>

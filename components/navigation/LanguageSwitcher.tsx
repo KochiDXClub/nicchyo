@@ -48,14 +48,14 @@ export default function LanguageSwitcher({ tone = 'page', className, reopenMenu 
           onClick={() => select(locale)}
           aria-pressed={locale === current}
           className={cn(
-            'rounded-chip px-3 py-1 text-xs transition',
+            'inline-flex h-tap min-w-tap items-center justify-center rounded-chip px-4 text-sm transition',
             tone === 'photo'
               ? locale === current
                 ? 'bg-white/90 font-semibold text-nicchyo-ink'
                 : `border border-white/70 text-white ${PHOTO_TEXT_SHADOW} hover:bg-white/15`
               : locale === current
-                ? 'bg-nicchyo-primary font-semibold text-nicchyo-ink'
-                : 'border border-nicchyo-ink/20 text-nicchyo-ink/70 hover:bg-nicchyo-ink/5'
+                ? 'bg-forest font-semibold text-cream-raised'
+                : 'border border-forest/30 text-forest hover:bg-forest/5'
           )}
         >
           {LOCALE_LABELS[locale]}
