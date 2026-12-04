@@ -54,6 +54,12 @@ const nextConfig = {
         destination: '/vendor/posts',
         permanent: true,
       },
+      // 旧ことづて投稿ページ（/posts、モックデータのみで導線も無かった）は削除した。近況（/story）へ転送する
+      {
+        source: '/posts',
+        destination: '/story',
+        permanent: true,
+      },
       // 旧店舗検索ページ（/search）は、地図の検索（/map?q= ・ /map?category=）に一本化した。
       // 保存済みのリンクや検索エンジンに残る古いURLを、検索語（?q=）ごと地図へ転送する
       {
