@@ -88,16 +88,35 @@ function normalizeEntries(value: unknown): FavoriteEntry[] {
 
 export function loadFavoriteEntries(): FavoriteEntry[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(FAVORITE_SHOPS_KEY);
+  // Safari のプライベートブラウズや保存の無効化では localStorage が例外を投げる。画面を落とさず「なし」にする
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(FAVORITE_SHOPS_KEY);
+  } catch {
+    return [];
+  }
   return normalizeEntries(safeJsonParse<unknown>(raw, []));
 }
 
-export function saveFavoriteEntries(entries: FavoriteEntry[]): FavoriteEntry[] {
+/**
+ * 保存して、購読している画面へ知らせる。localStorage が使えないとき（容量超過・保存の無効化）は投げる。
+ * ハートのタップなど画面から呼ぶときは saveFavoriteEntries（投げない）を使う
+ */
+function writeFavoriteEntries(entries: FavoriteEntry[]): FavoriteEntry[] {
   if (typeof window === "undefined") return [];
   const normalized = normalizeEntries(entries);
   localStorage.setItem(FAVORITE_SHOPS_KEY, JSON.stringify(normalized));
   window.dispatchEvent(new CustomEvent(FAVORITE_SHOPS_UPDATED_EVENT, { detail: normalized }));
   return normalized;
+}
+
+export function saveFavoriteEntries(entries: FavoriteEntry[]): FavoriteEntry[] {
+  try {
+    return writeFavoriteEntries(entries);
+  } catch {
+    // 保存できなくても画面は落とさない（次に開いたときには残っていない）
+    return normalizeEntries(entries);
+  }
 }
 
 /**
@@ -246,7 +265,8 @@ export function migrateBagItemsToFavorites(): BagMigrationResult | null {
   // 印は保存が通ってから立てる。先に立てると、保存に失敗した（容量超過や
   // プライベートブラウズなど）ときに、バッグの中身が移らないまま二度と
   // 移行が走らなくなる
-  if (added.length > 0) saveFavoriteEntries([...current, ...added]);
+  // 保存できなかったら投げて、移し終えた印を立てない（次の起動でやり直す）
+  if (added.length > 0) writeFavoriteEntries([...current, ...added]);
   localStorage.setItem(BAG_MIGRATION_FLAG_KEY, "1");
   return { migrated: added.length, skipped };
 }

@@ -44,8 +44,9 @@ export default function ReportButton({ shopCode, shopName }: Props) {
         }),
       });
       if (!res.ok) {
-        const data = await res.json() as { error?: string };
-        throw new Error(data.error ?? "failed");
+        // 本文が JSON でない（プロキシのエラーページなど）ときも、既定の文言を出す
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "通報の送信に失敗しました");
       }
       setDone(true);
     } catch (e) {

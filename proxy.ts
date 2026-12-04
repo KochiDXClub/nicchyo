@@ -210,7 +210,9 @@ export async function proxy(request: NextRequest) {
 
   if (pathname.startsWith("/my-shop") || pathname.startsWith("/vendor")) {
     if (!user || appRole !== "vendor") {
-      const redirectRes = NextResponse.redirect(new URL("/", request.url));
+      // 未ログインならログイン画面へ（トップへ飛ばすと、ログインすれば開けることが分からない）。
+      // ログイン済みで出店者でない人はトップへ
+      const redirectRes = NextResponse.redirect(new URL(user ? "/" : "/login", request.url));
       copyCookies(supabaseResponse, redirectRes);
       return redirectRes;
     }
