@@ -80,7 +80,7 @@ export default async function LandingHero({
             />
           </div>
 
-          <h1 id="landing-title" className="mt-4">
+          <h1 id="landing-title" className="mt-6">
             <span className="sr-only">nicchyo：</span>
             <span className="inline-block rounded-chip bg-leaf-soft px-3 py-0.5 text-xs font-bold text-nicchyo-ink">
               {s("landing.hero.kicker")}
@@ -94,7 +94,7 @@ export default async function LandingHero({
           {/* いちばんしてほしいこと：地図をひらく（この画面を過ぎると、右下の丸いボタンに替わる） */}
           <Link
             href="/map"
-            className={buttonClass({ size: "lg", className: "mt-4 w-full" })}
+            className={buttonClass({ size: "lg", className: "mt-6 w-full" })}
           >
             <SymbolMap aria-hidden className="h-9 w-9" />
             {s("landing.hero.mapButton")}
