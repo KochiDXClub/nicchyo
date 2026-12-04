@@ -16,7 +16,7 @@ export function GrandmaPortrait({
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-full ${className}`}>
       <Image
-        src="/images/obaasan_transparent.webp"
+        src="/images/obaasan_192.webp"
         alt=""
         aria-hidden
         fill
