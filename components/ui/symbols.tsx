@@ -3,6 +3,7 @@
  * lucide のアイコンと同じ props（className）で差し替えられる。輪郭は ink の太め線、面は絵と同じ色。
  */
 import type { SVGProps } from "react";
+import { ill } from "@/components/ui/illustrationPalette";
 
 export type SymbolProps = { className?: string; strokeWidth?: number } & Pick<SVGProps<SVGSVGElement>, "aria-hidden">;
 
@@ -20,9 +21,9 @@ function Base({ className, children }: { className?: string; children: React.Rea
 export function SymbolMap({ className }: SymbolProps) {
   return (
     <Base className={className}>
-      <path d="M5 12 L17 8 L31 12 L43 8 L43 36 L31 40 L17 36 L5 40 Z" fill="#FFF3C4" {...line} />
+      <path d="M5 12 L17 8 L31 12 L43 8 L43 36 L31 40 L17 36 L5 40 Z" fill={ill.creamYellow} {...line} />
       <path d="M17 8 L17 36 M31 12 L31 40" {...line} strokeWidth={2.5} />
-      <path d="M28 30 C20 22 20 14 26 14 C32 14 32 22 28 30 Z" transform="translate(-2 -2)" fill="#E8553D" {...line} strokeWidth={2.5} />
+      <path d="M28 30 C20 22 20 14 26 14 C32 14 32 22 28 30 Z" transform="translate(-2 -2)" fill={ill.vermilion} {...line} strokeWidth={2.5} />
     </Base>
   );
 }
@@ -30,9 +31,9 @@ export function SymbolMap({ className }: SymbolProps) {
 export function SymbolSearch({ className }: SymbolProps) {
   return (
     <Base className={className}>
-      <circle cx="20" cy="20" r="13" fill="#E3F4FB" {...line} />
+      <circle cx="20" cy="20" r="13" fill={ill.skySoft} {...line} />
       <path d="M17 14 Q21 11 26 14" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" />
-      <path d="M30 30 L42 42" stroke="#F59A23" strokeWidth={7} strokeLinecap="round" />
+      <path d="M30 30 L42 42" stroke={ill.orange} strokeWidth={7} strokeLinecap="round" />
       <path d="M30 30 L42 42" {...line} strokeWidth={2} opacity={0} />
     </Base>
   );
@@ -41,7 +42,7 @@ export function SymbolSearch({ className }: SymbolProps) {
 export function SymbolHeart({ className }: SymbolProps) {
   return (
     <Base className={className}>
-      <path d="M24 41 C6 28 6 10 17 10 Q24 10 24 17 Q24 10 31 10 C42 10 42 28 24 41 Z" fill="#E8553D" {...line} />
+      <path d="M24 41 C6 28 6 10 17 10 Q24 10 24 17 Q24 10 31 10 C42 10 42 28 24 41 Z" fill={ill.vermilion} {...line} />
       <path d="M14 18 q2 -4 6 -4" stroke="#fff" strokeWidth={3} strokeLinecap="round" fill="none" />
     </Base>
   );
@@ -61,7 +62,7 @@ export function SymbolCalendar({ className }: SymbolProps) {
   return (
     <Base className={className}>
       <rect x="6" y="9" width="36" height="32" rx="6" fill="#fff" {...line} />
-      <path d="M6 20 L42 20 L42 15 Q42 9 36 9 L12 9 Q6 9 6 15 Z" fill="#E8553D" {...line} />
+      <path d="M6 20 L42 20 L42 15 Q42 9 36 9 L12 9 Q6 9 6 15 Z" fill={ill.vermilion} {...line} />
       <path d="M15 5 L15 12 M33 5 L33 12" {...line} />
       <circle cx="24" cy="31" r="6" fill="#FFDE59" stroke={K} strokeWidth={2.5} />
     </Base>
@@ -73,7 +74,7 @@ export function SymbolGrid({ className }: SymbolProps) {
     <Base className={className}>
       <rect x="7" y="7" width="15" height="15" rx="4" fill="#FFDE59" {...line} strokeWidth={2.5} />
       <rect x="26" y="7" width="15" height="15" rx="4" fill="#7ED957" {...line} strokeWidth={2.5} />
-      <rect x="7" y="26" width="15" height="15" rx="4" fill="#F59A23" {...line} strokeWidth={2.5} />
+      <rect x="7" y="26" width="15" height="15" rx="4" fill={ill.orange} {...line} strokeWidth={2.5} />
       <rect x="26" y="26" width="15" height="15" rx="4" fill="#fff" {...line} strokeWidth={2.5} />
     </Base>
   );
@@ -82,8 +83,8 @@ export function SymbolGrid({ className }: SymbolProps) {
 export function SymbolPin({ className }: SymbolProps) {
   return (
     <Base className={className}>
-      <ellipse cx="24" cy="41" rx="12" ry="3.5" fill="#EBDDB8" />
-      <path d="M24 39 C10 26 10 8 24 8 C38 8 38 26 24 39 Z" fill="#E8553D" {...line} />
+      <ellipse cx="24" cy="41" rx="12" ry="3.5" fill={ill.sand} />
+      <path d="M24 39 C10 26 10 8 24 8 C38 8 38 26 24 39 Z" fill={ill.vermilion} {...line} />
       <circle cx="24" cy="21" r="6" fill="#fff" stroke={K} strokeWidth={2.5} />
     </Base>
   );
