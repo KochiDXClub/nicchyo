@@ -645,12 +645,6 @@ export default function MapPageClient({
     localStorage.setItem(key, "dismissed");
   }, [permissions.isVendor, vendorShopId, vendorShop]);
 
-  const handleOpenVendorBanner = () => {
-    if (!vendorShop) return;
-    router.push(buildCurrentMapUrl({ shop: String(vendorShop.id) }));
-    setShowVendorPrompt(false);
-  };
-
   const _handleGrandmaDrop = useCallback(
     (position: { x: number; y: number }) => {
       if (!showGrandma) return;
@@ -735,6 +729,13 @@ export default function MapPageClient({
     },
     [handleCommentShopFocus]
   );
+
+  // 出店者向けの案内の「開く」。URL に ?shop= を足すと、地図は最初の表示でしかこの値を読まないためバナーが開かない
+  const handleOpenVendorBanner = () => {
+    if (!vendorShop) return;
+    handleCommentShopOpen(vendorShop.id);
+    setShowVendorPrompt(false);
+  };
   const _handleAiImageClick = useCallback(
     (imageUrl: string) => {
       const target = aiImageTargets.find((entry) => entry.image === imageUrl);
@@ -1233,6 +1234,7 @@ export default function MapPageClient({
                     profiles={searchProfiles}
                     landmarks={mapLandmarks}
                     embedded
+                    onOpenShopOnMap={handleCommentShopOpen}
                     initialQuery={mapSearchQuery}
                     initialCategory={mapSearchCategory}
                     onQueryChange={(q, cat) => {
