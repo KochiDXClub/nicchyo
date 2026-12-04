@@ -600,7 +600,7 @@ export async function PUT(request: NextRequest) {
     });
 
     if (saveError) {
-      if (saveError.code === "23505" && saveError.message.includes("market_locations_official_number_uidx")) return NextResponse.json({ error: "同じ住所の場所が別の画面で登録されました。再読み込みして確認してください。" }, { status: 409 });
+      if (saveError.code === "23505" && /market_locations_(market_)?official_number_uidx/.test(saveError.message)) return NextResponse.json({ error: "同じ住所の場所が別の画面で登録されました。再読み込みして確認してください。" }, { status: 409 });
       if (isRoadMarketConflict(saveError.message)) return NextResponse.json({ error: "区画や出店履歴がある道の所属市は変更できません。区画を作る前に市を選んでください。" }, { status: 409 });
       if (saveError.message.includes("market_place_has_assignment_history")) return NextResponse.json({ error: "出店履歴のある場所は削除できません。履歴を保護するため保存を中止しました。" }, { status: 409 });
       if (saveError.message.includes("market_place_memberships_location_id_fkey") || saveError.message.includes("market_place_schedule_overrides_location_id_fkey")) return NextResponse.json({ error: "店舗や予定が登録された場所は削除できません。" }, { status: 409 });
