@@ -246,7 +246,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
   if (rows.length === 0 && links.length === 0) return null;
 
   return (
-    <div className="rounded-card bg-white px-4 ring-1 ring-line">
+    <div className="rounded-card bg-white px-4 border-3 border-nicchyo-ink">
       {primaryRows.length > 0 && (
         <dl className="divide-y divide-line">
           {primaryRows.map((row) => <Fragment key={row.key}>{row.node}</Fragment>)}
@@ -283,7 +283,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-chip bg-white px-3.5 text-sm font-semibold text-nicchyo-ink shadow-chip ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03] active:scale-95 motion-reduce:active:scale-100"
+              className="inline-flex h-9 items-center gap-1.5 rounded-chip bg-white px-3.5 text-sm font-semibold text-nicchyo-ink  border-3 border-nicchyo-ink transition hover:bg-nicchyo-ink/[0.03] active:scale-95 motion-reduce:active:scale-100"
             >
               {link.icon}
               {link.label}
@@ -325,7 +325,7 @@ export function ShopBannerHero({
   if (mode === "compact") {
     return (
       <div className="flex items-center gap-3">
-        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-tile border border-nicchyo-ink bg-nicchyo-base">
           {heroImageError ? (
             <CategoryPlaceholder category={shop.categoryKey ?? shop.category} theme={theme} iconClassName="h-7 w-7" />
           ) : (
@@ -358,16 +358,16 @@ export function ShopBannerHero({
               {shop.category || "ショップ"}
             </span>
             {isOpenToday(shop) && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+              <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
                 今日出店中
               </span>
             )}
           </div>
-          <h2 className="mt-1 line-clamp-2 text-xl font-extrabold leading-tight text-slate-900">
+          <h2 className="mt-1 line-clamp-2 text-xl font-extrabold leading-tight text-nicchyo-ink">
             {shop.name}
           </h2>
           {shop.catchphrase && (
-            <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{shop.catchphrase}</p>
+            <p className="mt-0.5 line-clamp-1 text-xs text-nicchyo-ink/70">{shop.catchphrase}</p>
           )}
         </div>
       </div>
@@ -383,7 +383,7 @@ export function ShopBannerHero({
       className={
         photoOnly
           ? "relative h-full w-full overflow-hidden bg-nicchyo-ink/[0.06]"
-          : "relative h-72 overflow-hidden rounded-sheet bg-nicchyo-ink/[0.06] shadow-card md:h-80 md:rounded-none md:shadow-none"
+          : "relative h-72 overflow-hidden rounded-tile bg-nicchyo-ink/[0.06] sticker md:h-80 md:rounded-none md:shadow-none"
       }
     >
       {heroImageError ? (
@@ -445,7 +445,7 @@ export function ShopBannerHero({
               {shop.category || "ショップ"}
             </span>
             {isOpenToday(shop) && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+              <span className="rounded-full bg-leaf-soft px-2.5 py-1 text-xs font-bold text-nicchyo-ink">
                 今日出店中
               </span>
             )}
@@ -512,13 +512,13 @@ export function ShopSubviewHeader({
         <button
           type="button"
           onClick={onBack}
-          className="pointer-events-auto flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 active:scale-95"
+          className="pointer-events-auto flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-nicchyo-ink/80 transition hover:bg-nicchyo-base active:scale-95"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           戻る
         </button>
 
-        <div className="flex flex-1 items-center justify-center gap-1.5 text-sm font-bold text-slate-900">
+        <div className="flex flex-1 items-center justify-center gap-1.5 text-sm font-bold text-nicchyo-ink">
           {titleIcon}
           <span>{title}</span>
         </div>
@@ -530,7 +530,7 @@ export function ShopSubviewHeader({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
                 aria-label="閉じる"
               >
                 <XIcon className="h-4 w-4" />
@@ -542,9 +542,9 @@ export function ShopSubviewHeader({
         )}
       </div>
 
-      <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+      <div className="mt-3 rounded-tile border border-nicchyo-ink bg-nicchyo-base px-3 py-2.5">
         <div className="flex items-center gap-3">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-tile border border-nicchyo-ink bg-nicchyo-base">
             {heroImageError ? (
               <CategoryPlaceholder category={shop.categoryKey ?? shop.category} theme={theme} iconClassName="h-6 w-6" />
             ) : (
@@ -567,14 +567,14 @@ export function ShopSubviewHeader({
                 {shop.category || "ショップ"}
               </span>
               {isOpenToday(shop) && (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+                <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
                   今日出店中
                 </span>
               )}
             </div>
-            <p className="mt-1 line-clamp-1 text-sm font-bold text-slate-900">{shop.name}</p>
+            <p className="mt-1 line-clamp-1 text-sm font-bold text-nicchyo-ink">{shop.name}</p>
             {shop.catchphrase && (
-              <p className="line-clamp-1 text-xs text-slate-500">{shop.catchphrase}</p>
+              <p className="line-clamp-1 text-xs text-nicchyo-ink/70">{shop.catchphrase}</p>
             )}
           </div>
         </div>
