@@ -1060,8 +1060,9 @@ export default function MapPageClient({
               spotlightShopId={spotlightShopId ?? undefined}
               onClearSearch={handleClearSearch}
               // おでかけサポート表示中は施設に合わせた画角を優先し、
-              // 現在地取得時の自動ズームで上書きされないようにする
-              suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive}
+              // 現在地取得時の自動ズームで上書きされないようにする。
+              // ?shop= で店を指定して開いたときも、その店の表示を現在地への移動で上書きしない
+              suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive || initialShopId !== undefined}
               hideMapUI={!!nearbyState}
               // おでかけサポート案内中は GuideLayer 側のマーカーだけを見せる
               suppressLandmarks={guideActive}
