@@ -714,7 +714,9 @@ export async function PUT(request: NextRequest) {
     }
 
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    // 想定外の失敗の原因を残す（画面には理由を出さないが、ログで追えるようにする）
+    console.error("[admin/map-layout] PUT failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "Failed to save map layout" }, { status: 500 });
   } finally {
     if (shopWritesStarted) revalidatePublicShops();
