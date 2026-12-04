@@ -172,7 +172,7 @@ function SheetPanel({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -8, transition: sheetExitTransition }}
         transition={sheetTransition}
-        className="fixed right-4 top-[4.75rem] z-[9996] flex w-[24rem] flex-col rounded-card bg-nicchyo-base shadow-float ring-1 ring-nicchyo-ink/[0.07] outline-none"
+        className="fixed right-4 top-[4.75rem] z-[9996] flex w-[24rem] flex-col rounded-card bg-nicchyo-base shadow-float outline-none"
       >
         <div className="max-h-[calc(100dvh-6.5rem)] overflow-y-auto overscroll-contain px-3 pb-3 pt-3">
           {children}
@@ -200,9 +200,9 @@ function SheetPanel({
         dragElastic={{ top: 0, bottom: 0.55 }}
         dragMomentum={false}
         onDragEnd={handleDragEnd}
-        className="pointer-events-auto fixed bottom-0 left-0 right-0 mx-auto flex w-full max-w-lg flex-col rounded-t-[28px] bg-nicchyo-base shadow-[0_-16px_48px_-12px_rgba(58,58,58,0.3)] ring-1 ring-nicchyo-ink/[0.07] outline-none"
+        className="pointer-events-auto fixed bottom-0 left-0 right-0 mx-auto flex w-full max-w-lg flex-col rounded-t-sheet border-t border-nicchyo-ink bg-nicchyo-base outline-none"
         style={{
-          paddingBottom: "calc(var(--safe-bottom, 0px) + 5.5rem)",
+          paddingBottom: "calc(var(--safe-bottom, 0px) + 5rem)",
           // ヘッダーを出すときは、シート全体がヘッダーの下に収まるようにする
           ...(topBar ? { maxHeight: "calc(100dvh - 3.5rem - var(--safe-top, 0px))" } : null),
         }}
@@ -275,7 +275,7 @@ export function MenuUserRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition active:bg-nicchyo-ink/[0.05]"
+      className="flex w-full items-center gap-3.5 rounded-btn px-3 py-3 text-left transition active:bg-nicchyo-ink/[0.05]"
     >
       {avatarUrl ? (
         <Image
@@ -286,15 +286,15 @@ export function MenuUserRow({
           className="h-10 w-10 shrink-0 rounded-full object-cover"
         />
       ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-nicchyo-primary text-[15px] font-bold text-white">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-nicchyo-primary text-base font-bold text-nicchyo-ink">
           {name.charAt(0).toUpperCase()}
         </span>
       )}
-      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-nicchyo-ink">
+      <span className="min-w-0 flex-1 truncate text-lg font-bold text-nicchyo-ink">
         {name}
       </span>
       {roleLabel && (
-        <span className="shrink-0 text-[12px] font-medium text-nicchyo-ink/45">{roleLabel}</span>
+        <span className="shrink-0 text-xs font-medium text-nicchyo-ink/55">{roleLabel}</span>
       )}
     </button>
   );
@@ -320,24 +320,24 @@ export function MenuRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3.5 rounded-2xl px-3 text-left transition active:bg-nicchyo-ink/[0.05]"
+      className="flex w-full items-center min-h-tap gap-4 rounded-btn px-3 text-left transition active:bg-nicchyo-ink/[0.05]"
     >
       <Icon
-        className={`shrink-0 ${muted ? "h-[19px] w-[19px] text-nicchyo-ink/35" : "h-[21px] w-[21px] text-nicchyo-ink/55"}`}
+        className={`shrink-0 ${muted ? "h-6 w-6 text-nicchyo-ink/45" : "h-7 w-7 text-nicchyo-ink"}`}
         strokeWidth={1.7}
         aria-hidden
       />
       <span
         className={
           muted
-            ? "flex-1 py-2.5 text-[14px] font-medium text-nicchyo-ink/70"
-            : "flex-1 py-3 text-[15px] font-semibold text-nicchyo-ink"
+            ? "flex-1 py-3 text-base font-medium text-nicchyo-ink/70"
+            : "flex-1 py-3.5 text-xl font-bold text-nicchyo-ink"
         }
       >
         {label}
       </span>
       {badge ? (
-        <span className="shrink-0 rounded-full border border-dashed border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+        <span className="shrink-0 rounded-full bg-nicchyo-accent px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
           {badge}
         </span>
       ) : null}
@@ -349,7 +349,7 @@ export function MenuRow({
 export function MenuDivider({ label }: { label?: string }) {
   if (label) {
     return (
-      <p className="mb-1 mt-4 px-3 text-[11px] font-semibold tracking-wide text-nicchyo-ink/40">{label}</p>
+      <p className="mb-1 mt-4 px-3 text-xs font-semibold tracking-wide text-nicchyo-ink/55">{label}</p>
     );
   }
   return <div className="my-2 h-px bg-nicchyo-ink/[0.08]" />;
@@ -392,7 +392,7 @@ export function MenuToggleButton({
               ? { duration: 0 }
               : { type: "spring", damping: 24, stiffness: 420 }
           }
-          className={`relative flex h-11 w-11 items-center justify-center rounded-full bg-nicchyo-ink text-white shadow-[0_6px_16px_-4px_rgba(15,23,42,0.5)] ${inlineOnLg ? "lg:h-9 lg:w-9" : ""}`}
+          className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-nicchyo-ink text-white ${inlineOnLg ? "lg:h-11 lg:w-11" : ""}`}
         >
           {/* 回転だけだと格子も×も見た目が変わらないので、重ねて入れ替える */}
           <motion.span
@@ -400,18 +400,18 @@ export function MenuToggleButton({
             animate={{ opacity: open ? 0 : 1, scale: open ? 0.7 : 1 }}
             transition={fadeTransition}
           >
-            <LayoutGrid className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden />
+            <LayoutGrid className="h-6 w-6" strokeWidth={2} aria-hidden />
           </motion.span>
           <motion.span
             className="absolute inset-0 flex items-center justify-center"
             animate={{ opacity: open ? 1 : 0, scale: open ? 1 : 0.7 }}
             transition={fadeTransition}
           >
-            <X className="h-[21px] w-[21px]" strokeWidth={2.2} aria-hidden />
+            <X className="h-6 w-6" strokeWidth={2.2} aria-hidden />
           </motion.span>
         </motion.span>
         <span
-          className={`text-[10px] font-medium leading-none tracking-tight text-nicchyo-ink/70 ${
+          className={`text-xs font-bold leading-none text-nicchyo-ink ${
             inlineOnLg ? "lg:text-sm lg:font-semibold lg:text-nicchyo-ink" : ""
           }`}
         >
@@ -425,7 +425,7 @@ export function MenuToggleButton({
 /** 下部バー左右のタブの外枠のクラス。リンクのタブと、押すとメニューが開くタブ（近況の選択など）で共通 */
 export function bottomNavItemClass(isActive: boolean, inlineOnLg = false): string {
   return `group flex h-full flex-1 flex-col items-center justify-center gap-1 transition-colors duration-200 ${
-    isActive ? "text-amber-600" : "text-nicchyo-ink/55 hover:text-nicchyo-ink/70"
+    isActive ? "text-nicchyo-ink" : "text-nicchyo-ink/55 hover:text-nicchyo-ink"
   } ${inlineOnLg ? "lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5" : ""}`;
 }
 
@@ -445,14 +445,14 @@ export function BottomNavItemContent({
   return (
     <>
       <Icon
-        className={`h-[22px] w-[22px] transition-transform duration-200 group-active:scale-95 ${
+        className={`h-7 w-7 transition-transform duration-200 group-active:scale-95 ${
           isActive ? "scale-105" : "group-hover:scale-105"
         }`}
         strokeWidth={isActive ? 2 : 1.7}
         aria-hidden
       />
       <span
-        className={`text-[10px] font-medium leading-none tracking-tight ${
+        className={`text-xs font-bold leading-none ${
           inlineOnLg ? "lg:text-sm lg:font-semibold" : ""
         }`}
       >
@@ -497,15 +497,15 @@ export function BottomNavBackBar({
   return (
     <div
       className={`mx-auto flex max-w-lg items-center px-4 ${
-        compact ? "h-14 lg:h-12 lg:px-2" : "h-14"
+        compact ? "h-16 lg:h-12 lg:px-2" : "h-16"
       }`}
     >
       <button
         type="button"
         onClick={onClick}
-        className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-nicchyo-ink/70 transition active:scale-95 hover:bg-nicchyo-ink/5"
+        className="flex items-center gap-2 rounded-full min-h-tap px-4 py-2 text-base font-bold text-nicchyo-ink transition active:scale-95 hover:bg-nicchyo-ink/5"
       >
-        <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
+        <ArrowLeft className="h-6 w-6" strokeWidth={2} aria-hidden />
         {label}
       </button>
     </div>
@@ -523,7 +523,7 @@ function MenuTopBar({ transition, onClose }: { transition: { duration: number };
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={transition}
-      className="pointer-events-auto fixed inset-x-0 top-0 border-b border-line-warm bg-nicchyo-base px-5 pt-[var(--safe-top,0px)] shadow-chip"
+      className="pointer-events-auto fixed inset-x-0 top-0 border-b border-line-warm bg-nicchyo-base px-5 pt-[var(--safe-top,0px)]"
     >
       <div className="mx-auto flex h-14 max-w-[64rem] items-center justify-between">
         {/* ロゴを押すとトップページへ。すでにトップにいるときもメニューは閉じる */}

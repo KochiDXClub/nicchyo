@@ -111,7 +111,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-10 border-b border-line-warm bg-nicchyo-base/90 pb-4 backdrop-blur",
+        "sticky top-0 z-10 border-b border-line-warm bg-nicchyo-base pb-4",
         className
       )}
       // 上端に貼りつくので、切り欠きぶんは自分で避ける
@@ -120,7 +120,7 @@ export function PageHeader({
     >
       <PageContainer width={width} className="flex items-center gap-3">
         {label ? (
-          <p className="min-w-0 truncate text-sm font-medium text-nicchyo-ink/60">{label}</p>
+          <p className="min-w-0 truncate text-base font-medium text-nicchyo-ink/60">{label}</p>
         ) : null}
         {children}
         {action ? <div className="ml-auto shrink-0">{action}</div> : null}
@@ -149,10 +149,10 @@ type PageTitleProps = {
  */
 export function PageTitle({ title, action, width = "reading", className, children }: PageTitleProps) {
   return (
-    <div className={cn("bg-gradient-to-b from-amber-100/50 to-transparent pb-6 pt-safe-top", className)}>
+    <div className={cn("pb-4 pt-safe-top", className)}>
       <PageContainer width={width} className="pt-6">
         <div className="flex items-center gap-3 pr-[var(--page-title-end-gap,0px)]">
-          <h1 className="min-w-0 flex-1 text-2xl font-bold tracking-tight">{title}</h1>
+          <h1 className="min-w-0 flex-1 text-3xl font-black tracking-tight">{title}</h1>
           {action ? <div className="shrink-0">{action}</div> : null}
         </div>
         {children}

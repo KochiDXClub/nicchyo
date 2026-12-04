@@ -25,18 +25,19 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClass: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  primary:   "bg-amber-600 text-white shadow-sm hover:bg-amber-500 active:bg-amber-600",
+  // 実験C: アクセントの緑は primary だけ。1画面に1つ。文字は黒
+  primary:   "bg-nicchyo-primary text-nicchyo-ink hover:brightness-95 active:brightness-90",
   ink:       "bg-nicchyo-ink text-white hover:bg-black",
-  secondary: "border border-amber-200 bg-white text-amber-800 shadow-sm hover:bg-amber-50",
-  quiet:     "border border-line bg-white text-nicchyo-ink/70 shadow-sm hover:bg-nicchyo-base",
-  ghost:     "text-nicchyo-ink/70 hover:bg-nicchyo-ink/[0.06]",
+  secondary: "border-2 border-nicchyo-ink bg-white text-nicchyo-ink hover:bg-amber-50",
+  quiet:     "border border-line bg-white text-nicchyo-ink hover:bg-amber-50",
+  ghost:     "text-nicchyo-ink hover:bg-nicchyo-ink/[0.06]",
 };
 
 const sizeClass: Record<NonNullable<ButtonProps["size"]>, string> = {
-  sm:   "h-9 gap-1.5 px-4 text-xs",
-  md:   "h-11 gap-2 px-6 text-sm",
-  lg:   "h-12 gap-2 px-8 text-base",
-  icon: "h-10 w-10",
+  sm:   "h-11 min-w-tap gap-1.5 px-4 text-sm",
+  md:   "h-12 min-w-tap gap-2 px-6 text-base",
+  lg:   "h-14 min-w-tap gap-2 px-8 text-lg",
+  icon: "h-11 w-11",
 };
 
 /**
@@ -51,7 +52,7 @@ export function buttonClass({
   className,
 }: Pick<ButtonProps, "variant" | "size" | "shape"> & { className?: string } = {}) {
   return cn(
-    "inline-flex select-none items-center justify-center font-semibold",
+    "inline-flex select-none items-center justify-center font-bold",
     "transition duration-200 ease-out-soft",
     // 押した感触。reduced motion のときは動かさない
     "active:scale-95 motion-reduce:active:scale-100 motion-reduce:transition-none",

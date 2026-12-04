@@ -1,17 +1,15 @@
 import Link from "next/link";
-import Image, { getImageProps } from "next/image";
-import { MapPin } from "lucide-react";
+import Image from "next/image";
+import { MapPin, Search } from "lucide-react";
+import MarketEmblem from "@/components/MarketEmblem";
 import { buttonClass } from "@/components/ui";
 import { getLocale, getSiteText, getT } from "@/lib/i18n/server";
 import LanguageSwitcher from "@/components/navigation/LanguageSwitcher";
-import NextSundayCalendar, { nextSundayCalendarText } from "./NextSundayCalendar";
-import { PHOTOS } from "./content";
-import { PHOTO_TEXT_SHADOW } from "@/lib/ui/photoText";
+import { nextSundayCalendarText } from "./NextSundayCalendar";
 // 使い方・開催のご案内など、下のセクションの見た目もこのCSSに頼っている（消さない）
 import "./landing.css";
 import LandingHeroPc from "./LandingHeroPc";
 import MapFab from "./MapFab";
-import RevealOnScroll from "./RevealOnScroll";
 import type { LandingMarketDay } from "./upcomingMarketDays";
 
 /**
@@ -28,10 +26,6 @@ import type { LandingMarketDay } from "./upcomingMarketDays";
 export default async function LandingHero({ marketDays, showOutingSupport = false }: { marketDays: LandingMarketDay[]; showOutingSupport?: boolean }) {
   const [locale, t, s] = await Promise.all([getLocale(), getT(), getSiteText()]);
   const nextText = marketDays[0] ? nextSundayCalendarText(marketDays[0], t, locale) : null;
-  const common = { alt: s("landing.hero.photoAlt"), sizes: "100vw", priority: true } as const;
-  const {
-    props: { srcSet: tallSrcSet, ...imgProps },
-  } = getImageProps({ ...common, src: PHOTOS.overview.src, width: PHOTOS.overview.width, height: PHOTOS.overview.height });
 
   return (
     // MapFab は、ここ全体（スマホ・PCどちらの最初の画面）が画面の上へ出たら出す
@@ -39,58 +33,50 @@ export default async function LandingHero({ marketDays, showOutingSupport = fals
       <LandingHeroPc marketDays={marketDays} showOutingSupport={showOutingSupport} />
       <section
         aria-labelledby="landing-title"
-        className="relative flex min-h-[100svh] flex-col overflow-hidden bg-nicchyo-ink md:hidden"
+        className="relative flex min-h-[100svh] flex-col bg-nicchyo-base md:hidden"
       >
-      <picture>
-        <source media="(min-width: 768px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" />
-        <source srcSet={tallSrcSet} />
-        {/* getImageProps で最適化済みの <img>（art direction のため next/image ではなく <picture> で組む） */}
-        <img {...imgProps} alt={common.alt} className="absolute inset-0 h-full w-full object-cover brightness-105" />
-      </picture>
-      {/* 白い文字が読めるよう、見出しのある上側だけ、ほんの少し暗くする（写真の下側は元の明るさのまま） */}
-      <div aria-hidden className="absolute inset-x-0 top-0 h-[22rem] bg-gradient-to-b from-black/45 via-black/20 to-transparent md:h-[26rem]" />
+        {/* ヘッダー：ロゴと言語だけ */}
+        <header className="relative z-20 px-gutter pt-[var(--safe-top,0px)]">
+          <div className="mx-auto flex h-16 max-w-[64rem] items-center justify-between">
+            <Link href="/" aria-label="nicchyo" className="flex min-h-tap items-center">
+              <Image src="/images/nicchyo-logo.webp" alt="nicchyo" width={516} height={240} priority className="h-11 w-auto" />
+            </Link>
+            <LanguageSwitcher tone="page" />
+          </div>
+        </header>
 
-      {/* ヘッダー：メニューのヘッダーと同じ背景色。左にロゴ、右に言語 */}
-      <header className="relative z-20 border-b border-line-warm bg-nicchyo-base px-5 pt-[var(--safe-top,0px)] shadow-chip md:px-10">
-        <div className="mx-auto flex h-14 max-w-[64rem] items-center justify-between md:h-16">
-          <Link href="/" aria-label="nicchyo">
-            <Image
-              src="/images/nicchyo-logo.webp"
-              alt="nicchyo"
-              width={516}
-              height={240}
-              priority
-              className="h-11 w-auto md:h-12"
-            />
-          </Link>
-          <LanguageSwitcher tone="page" />
-        </div>
-      </header>
+        {/* ひとつの画面、ひとつの言葉、ひとつの操作 */}
+        <div className="flex flex-1 flex-col items-center justify-center px-gutter pb-[calc(2rem+var(--safe-bottom,0px))] text-center">
+          <MarketEmblem className="h-auto w-52 text-nicchyo-ink" />
+          <h1 id="landing-title" className="mt-6 text-nicchyo-ink">
+            <span className="sr-only">nicchyo：</span>
+            <span className="block text-4xl font-black leading-[1.15]">
+              {s("landing.hero.title1")}
+              <br />
+              {s("landing.hero.title2")}
+            </span>
+          </h1>
 
-      {/* 見出しは上、開催予定と検索は下（親指の届く側）に分けて置く。間は写真を見せる */}
-      <div className="relative z-10 flex flex-1 flex-col px-5 pb-[calc(7rem+var(--safe-bottom,0px))] pt-10 md:px-10 md:pb-16 md:pt-16">
-        <div className="mx-auto flex w-full max-w-[64rem] flex-1 flex-col justify-between gap-10">
-          <RevealOnScroll when="enter" className="max-w-[28rem] md:max-w-[34rem]">
-            <h1 id="landing-title" className={`text-white ${PHOTO_TEXT_SHADOW}`}>
-              <span className="sr-only">nicchyo：</span>
-              <span className="block text-sm font-bold tracking-wide text-white">{s("landing.hero.kicker")}</span>
-              <span className="mt-2 block text-[2.5rem] font-black leading-[1.2] tracking-wide sm:text-5xl md:text-6xl">
-                {s("landing.hero.title1")}
-                <br />
-                {s("landing.hero.title2")}
+          {/* 大きな数字：次の日曜はいつ */}
+          {marketDays[0] && nextText && (
+            <Link
+              href="/calendar"
+              aria-label={s("landing.hero.calendarLink")}
+              className="mt-6 flex min-h-tap items-baseline gap-3 text-nicchyo-ink"
+            >
+              <span className="font-display text-fig-lg">
+                {marketDays[0].month}/{marketDays[0].day}
               </span>
-            </h1>
-          </RevealOnScroll>
+              <span className="text-lg font-bold">
+                {nextText.weekdayText}・{nextText.statusText}
+              </span>
+            </Link>
+          )}
 
-          <RevealOnScroll when="enter" delayMs={150} className="max-w-[28rem] md:max-w-[34rem]">
-            {marketDays[0] && (
-              <Link href="/calendar" aria-label={s("landing.hero.calendarLink")} className="relative mx-auto mb-6 block h-[10.2rem] w-[9.4rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500">
-                {nextText && <NextSundayCalendar marketDay={marketDays[0]} text={nextText} className="origin-top-left scale-[0.65]" />}
-              </Link>
-            )}
-            {/* いちばんしてほしいこと：地図をひらく（この画面を過ぎると、右下の丸いボタンに替わる） */}
-            <Link href="/map" className={buttonClass({ size: "lg", className: "h-14 w-full text-lg shadow-float" })}>
-              <MapPin aria-hidden className="h-5 w-5" />
+          <div className="mt-8 w-full max-w-[24rem]">
+            {/* いちばんしてほしいこと：地図をひらく */}
+            <Link href="/map" className={buttonClass({ size: "lg", className: "h-16 w-full text-xl" })}>
+              <MapPin aria-hidden className="h-6 w-6" />
               {s("landing.hero.mapButton")}
             </Link>
 
@@ -99,7 +85,7 @@ export default async function LandingHero({ marketDays, showOutingSupport = fals
               action="/map"
               method="get"
               role="search"
-              className="mt-4 flex min-w-0 items-center gap-1.5 rounded-chip bg-white py-1.5 pl-5 pr-1.5 shadow-float"
+              className="mt-3 flex min-w-0 items-center gap-1 rounded-chip border-2 border-nicchyo-ink bg-white pl-5 pr-1"
             >
               <label htmlFor="landing-search" className="sr-only">
                 {s("landing.hero.searchLabel")}
@@ -110,16 +96,14 @@ export default async function LandingHero({ marketDays, showOutingSupport = fals
                 type="search"
                 enterKeyHint="search"
                 placeholder={s("landing.hero.searchPlaceholder")}
-                className="h-10 min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink outline-none placeholder:text-nicchyo-ink/40"
+                className="h-12 min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink outline-none placeholder:text-nicchyo-ink/45"
               />
-              <button type="submit" className={buttonClass({ variant: "ink", size: "sm", className: "h-10" })}>
-                {s("landing.hero.searchButton")}
+              <button type="submit" aria-label={s("landing.hero.searchButton")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-nicchyo-ink text-white">
+                <Search aria-hidden className="h-5 w-5" />
               </button>
             </form>
-          </RevealOnScroll>
+          </div>
         </div>
-      </div>
-
       </section>
       <MapFab afterId="landing-hero" />
     </div>

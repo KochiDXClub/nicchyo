@@ -7,6 +7,7 @@ import { safeJsonLd } from "@/lib/utils/jsonLd";
 import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
 import { fetchPublicShops } from "./map/services/shopCache";
 import { isPathVisibleToCurrentUser } from "@/lib/pageVisibility/server";
+import { ChevronDown } from "lucide-react";
 import PreparingNotice from "../components/PreparingNotice";
 import LandingHero from "./_landing/LandingHero";
 import LandingGenres from "./_landing/LandingGenres";
@@ -14,6 +15,7 @@ import LandingHowTo from "./_landing/LandingHowTo";
 import LandingInfo from "./_landing/LandingInfo";
 import LandingHighlights from "./_landing/LandingHighlights";
 import LandingAbout from "./_landing/LandingAbout";
+import LandingFigures from "./_landing/LandingFigures";
 import LandingFooter from "./_landing/LandingFooter";
 import { buildLandingMarketDays } from "./_landing/upcomingMarketDays";
 import { pickLandingShopPhotos } from "./_landing/pickLandingShops";
@@ -86,11 +88,19 @@ export default async function HomePage() {
         <LandingHero marketDays={marketDays} showOutingSupport={showOutingSupport} />
         <PublicMarketChoice markets={markets} />
         {!calendar && <p role="status" className="mx-auto max-w-4xl px-5 py-4">開催状況を取得できませんでした。時間をおいて再度ご確認ください。</p>}
+        <LandingFigures />
         <LandingGenres />
-        <LandingHowTo />
-        <LandingInfo marketDays={marketDays} showSundayDetails={showSundayDetails} />
-        <LandingHighlights shopPhotos={photos} />
-        <LandingAbout />
+        {/* 長い説明は、押したときだけ */}
+        <details className="group border-t border-nicchyo-ink">
+          <summary className="mx-auto flex min-h-tap-lg max-w-[64rem] cursor-pointer list-none items-center justify-between px-gutter text-lg font-bold [&::-webkit-details-marker]:hidden">
+            くわしく
+            <ChevronDown aria-hidden className="h-6 w-6 transition group-open:rotate-180" />
+          </summary>
+          <LandingHowTo />
+          <LandingInfo marketDays={marketDays} showSundayDetails={showSundayDetails} />
+          <LandingHighlights shopPhotos={photos} />
+          <LandingAbout />
+        </details>
       </main>
       <LandingFooter />
     </PageShell>
