@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui";
 import { fetchClosedDates, saveClosedDates } from "@/app/vendor/_services/closedDatesService";
 
 // ─── 日付ユーティリティ（ローカル基準・UTCずれを避ける） ───────────────
@@ -57,7 +58,10 @@ export default function ClosedDaysCalendar({
 }) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [notice, setNotice] = useState(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -84,37 +88,65 @@ export default function ClosedDaysCalendar({
     closedRef.current = closed;
   }, [closed]);
 
+  // サーバーに保存できたことが分かっている内容（保存に失敗したら、画面をここへ戻す）
+  const savedRef = useRef<Set<string>>(new Set());
+  // 保存は1件ずつ送る。送っている間のタップは、終わってから最新の内容でまとめて送る
+  const inFlightRef = useRef(false);
+  const dirtyRef = useRef(false);
+
   useEffect(() => {
     let active = true;
+    setLoaded(false);
+    setLoadFailed(false);
     fetchClosedDates(vendorId)
       .then((dates) => {
         if (!active) return;
-        setClosed(new Set(dates));
+        const set = new Set(dates);
+        savedRef.current = set;
+        closedRef.current = set;
+        setClosed(set);
         setLoaded(true);
       })
       .catch(() => {
-        if (active) setLoaded(true);
+        // 読み込めないまま操作できると、保存で登録済みの休業日を消してしまうので、操作させない
+        if (active) setLoadFailed(true);
       });
     return () => {
       active = false;
     };
-  }, [vendorId]);
+  }, [vendorId, reloadKey]);
+
+  const flush = async () => {
+    inFlightRef.current = true;
+    setSaving(true);
+    while (dirtyRef.current) {
+      dirtyRef.current = false;
+      const sending = new Set(closedRef.current);
+      try {
+        await saveClosedDates(vendorId, [...sending].sort());
+        savedRef.current = sending;
+      } catch {
+        // 失敗したら、最後に保存できた内容へ戻す（その後のタップもまとめて取り消す）
+        dirtyRef.current = false;
+        closedRef.current = savedRef.current;
+        setClosed(savedRef.current);
+        setSaveFailed(true);
+      }
+    }
+    inFlightRef.current = false;
+    setSaving(false);
+  };
 
   const toggle = (iso: string) => {
-    const prev = closedRef.current;
-    const next = new Set(prev);
+    if (!loaded) return;
+    const next = new Set(closedRef.current);
     if (next.has(iso)) next.delete(iso);
     else next.add(iso);
     closedRef.current = next;
     setClosed(next);
-    setSaving(true);
-    saveClosedDates(vendorId, [...next].sort())
-      .catch(() => {
-        // 失敗したら元に戻す
-        closedRef.current = prev;
-        setClosed(prev);
-      })
-      .finally(() => setSaving(false));
+    setSaveFailed(false);
+    dirtyRef.current = true;
+    if (!inFlightRef.current) void flush();
   };
 
   const sundays = useMemo(() => upcomingSundays(variant === "strip" ? 6 : 8), [variant]);
@@ -177,6 +209,20 @@ export default function ClosedDaysCalendar({
         </div>
         {saving && <span className="text-[11px] font-semibold text-amber-500">保存中…</span>}
       </div>
+
+      {loadFailed && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 px-3 py-2">
+          <p className="text-[12px] font-semibold text-rose-700">出店しない日を読み込めませんでした</p>
+          <Button variant="secondary" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+            もう一度読み込む
+          </Button>
+        </div>
+      )}
+      {saveFailed && (
+        <p role="alert" className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700">
+          保存できませんでした。もう一度タップしてください
+        </p>
+      )}
 
       {/* 日曜だけの横帯 */}
       <div className="mb-4">
