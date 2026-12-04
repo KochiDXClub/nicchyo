@@ -693,6 +693,7 @@ export default function MapEditCanvasMapLibre({
         setDropTarget(target && target !== drag.fromId ? target : null);
       };
       const finishDrag = (lat: number, lng: number) => {
+        window.removeEventListener("mouseup", finishDragOutsideMap);
         const shopDrag = shopDragRef.current;
         if (shopDrag) {
           shopDragRef.current = null;
@@ -720,6 +721,8 @@ export default function MapEditCanvasMapLibre({
         if (!shopDragRef.current && !vendorDragRef.current) return;
         const last = lastDragLngLatRef.current;
         lastDragLngLatRef.current = null;
+        // 地図の外で離したときは、直前に強調していた落とし先を使わない（強調を消して、移動として扱う）
+        if (vendorDragRef.current) setDropTarget(null);
         if (last) {
           finishDrag(last.lat, last.lng);
           return;
