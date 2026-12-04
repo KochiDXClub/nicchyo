@@ -9,11 +9,12 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+/** ハートの数と、この人が押しているか。読めなければ null（0 件と取り違えて返さない） */
 async function readReactionState(
   supabase: SupabaseClient,
   contentId: string,
   visitorKey: string
-): Promise<{ count: number; reacted: boolean }> {
+): Promise<{ count: number; reacted: boolean } | null> {
   const [countResult, mineResult] = await Promise.all([
     supabase
       .from("content_reactions")
@@ -26,6 +27,10 @@ async function readReactionState(
       .eq("visitor_key", visitorKey)
       .maybeSingle(),
   ]);
+  if (countResult.error || mineResult.error) {
+    console.error("[stories/reactions] read failed:", (countResult.error ?? mineResult.error)?.message);
+    return null;
+  }
 
   return {
     count: countResult.count ?? 0,
@@ -63,6 +68,7 @@ export async function GET(req: Request, { params }: Params) {
   }
 
   const state = await readReactionState(supabase, id, visitorKey);
+  if (!state) return NextResponse.json({ error: "リアクションを読み込めませんでした" }, { status: 500 });
   return NextResponse.json(state);
 }
 
@@ -93,12 +99,16 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   // 既存判定 → トグル（あれば削除 / なければ挿入）
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from("content_reactions")
     .select("id")
     .eq("vendor_content_id", id)
     .eq("visitor_key", visitorKey)
     .maybeSingle();
+  // 読めなかったのに「押していない」として挿入すると、解除のつもりのタップが効かない
+  if (lookupError) {
+    return NextResponse.json({ error: "リアクションの更新に失敗しました" }, { status: 500 });
+  }
 
   if (existing) {
     const { error } = await supabase
@@ -120,5 +130,6 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const state = await readReactionState(supabase, id, visitorKey);
+  if (!state) return NextResponse.json({ error: "リアクションを読み込めませんでした" }, { status: 500 });
   return NextResponse.json(state);
 }

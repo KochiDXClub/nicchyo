@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requestEmbeddings = vi.fn();
 const insert = vi.fn();
+let insertError: unknown = null;
 
 vi.mock("@/lib/security/requestGuards", () => ({ requireSameOrigin: () => ({ ok: true }) }));
 vi.mock("@/lib/security/rateLimit", () => ({ enforceRateLimit: async () => null }));
@@ -16,8 +17,8 @@ vi.mock("@/lib/ai/openaiFetch", () => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: () => ({
-      select: () => ({ eq: () => ({ eq: () => ({ limit: () => ({ single: async () => ({ data: null }) }) }) }) }),
-      insert: async (row: unknown) => (insert(row), { error: null }),
+      select: () => ({ eq: () => ({ eq: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }),
+      insert: async (row: unknown) => (insert(row), { error: insertError }),
     }),
   }),
 }));
@@ -36,6 +37,7 @@ const post = (body: unknown) =>
 describe("POST /api/vendor/knowledge の埋め込みのタイムアウト", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    insertError = null;
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role");
     vi.stubEnv("OPENAI_API_KEY", "sk-test");
@@ -52,5 +54,14 @@ describe("POST /api/vendor/knowledge の埋め込みのタイムアウト", () =
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, hasEmbedding: false });
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ content: "雨の日も出ています", embedding: null }));
+  });
+
+  it("保存に失敗したら ok を返さず 500 にする", async () => {
+    requestEmbeddings.mockResolvedValue({ ok: false });
+    insertError = { message: "permission denied" };
+
+    const res = await post({ content: "雨の日も出ています" });
+
+    expect(res.status).toBe(500);
   });
 });
