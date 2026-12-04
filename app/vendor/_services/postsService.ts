@@ -89,7 +89,8 @@ export async function createPost(
     const path = `${vendorId}/${Date.now()}.${ext}`;
     const { error: uploadError } = await supabase.storage
       .from("vendor-images")
-      .upload(path, imageBlob, { contentType, upsert: false });
+      // 投稿ごとに新しい名前（時刻）で保存し上書きしないので、長くキャッシュしてよい（#663）
+      .upload(path, imageBlob, { contentType, upsert: false, cacheControl: "31536000" });
 
     if (!uploadError) {
       const { data: urlData } = supabase.storage

@@ -12,7 +12,8 @@ const nextConfig = {
 
   // 画像最適化設定
   images: {
-    formats: ['image/webp', 'image/avif'],
+    // 形式ごとに変換・キャッシュされるため、1形式に絞って変換回数と取得回数を減らす（#663）
+    formats: ['image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 86400, // 店舗写真は出店者の更新時に ?v= 付きの新URLになる（管理者の差し替えは同URL。最大1日古い写真が残りうる）
