@@ -34,7 +34,7 @@ import { GrandmaPortrait, SymbolNews } from "@/components/ui";
 
 /** 相談（にちよさん）のナビ用アイコン。上半身のアップ */
 function GrandmaNavIcon({ className }: { className?: string }) {
-  return <GrandmaPortrait className={className} />;
+  return <GrandmaPortrait className={className} priority />;
 }
 import { useAuth } from "@/lib/auth/AuthContext";
 import { GITHUB_REPO_URL } from "@/lib/siteLinks";

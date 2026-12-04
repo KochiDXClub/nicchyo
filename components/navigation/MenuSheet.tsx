@@ -405,14 +405,14 @@ export function MenuToggleButton({
             animate={{ opacity: open ? 0 : 1, scale: open ? 0.7 : 1 }}
             transition={fadeTransition}
           >
-            <Image src="/images/menu/yuzu-whole.webp" alt="" aria-hidden width={384} height={384} sizes="56px" className="h-full w-full object-contain" />
+            <Image src="/images/menu/yuzu-whole.webp" alt="" aria-hidden width={384} height={384} sizes="56px" priority className="h-full w-full object-contain" />
           </motion.span>
           <motion.span
             className="absolute inset-0 flex items-center justify-center"
             animate={{ opacity: open ? 1 : 0, scale: open ? 1 : 0.7 }}
             transition={fadeTransition}
           >
-            <Image src="/images/menu/yuzu-cut.webp" alt="" aria-hidden width={384} height={384} sizes="56px" className="h-full w-full object-contain" />
+            <Image src="/images/menu/yuzu-cut.webp" alt="" aria-hidden width={384} height={384} sizes="56px" priority className="h-full w-full object-contain" />
           </motion.span>
         </motion.span>
         <span
