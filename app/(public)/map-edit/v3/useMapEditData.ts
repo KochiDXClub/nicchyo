@@ -219,6 +219,9 @@ export function useMapEditData({
         await reloadAfterWrite();
         setMessage("保存しました。");
       } catch {
+        // 保存済みの変更を、まだ未保存のものとして残さない（もう一度保存すると二重に登録されるおそれがあるため）。
+        // 画面の内容は古いままなので、再読み込みを促す
+        clearPending?.();
         setMessage("保存しました。ただし画面の読み直しに失敗しました。ページを再読み込みしてください。");
       }
     } catch {
@@ -226,7 +229,7 @@ export function useMapEditData({
     } finally {
       setIsSaving(false);
     }
-  }, [changes, roads, routeConfig, reloadAfterWrite]);
+  }, [changes, roads, routeConfig, reloadAfterWrite, clearPending]);
 
   // ── スナップショット ──────────────────────────────────────────
   const loadSnapshots = useCallback(async () => {
