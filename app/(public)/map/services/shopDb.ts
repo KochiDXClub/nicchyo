@@ -1,6 +1,6 @@
-import { toKnownChomeLabel } from "@/lib/map/chomeLabel";
+import { chomeLabelOfLocation } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAssignmentRows, fetchLocationRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
+import { fetchAssignmentRows, fetchLocationRows, fetchMarketAreaRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import type { Database } from "@/types/database.types";
 import { normalizeShopImageKind } from "@/lib/shopImages";
@@ -68,6 +68,7 @@ type LocationRow = {
   latitude: number | null;
   longitude: number | null;
   district: string | null;
+  area_id?: string | null;
   market_id?: string;
   road_side?: "left" | "right" | null;
   official_number?: number | null;
@@ -96,8 +97,11 @@ export type VendorShopBaseRows = {
   categories: CategoryRow[];
   products: ProductRow[];
   locations: LocationRow[];
+  areas: MarketAreaRow[];
   assignments: AssignmentRow[];
 };
+
+type MarketAreaRow = { id: string; label: string };
 
 export async function fetchVendorShopBaseRows(
   supabase: SupabaseClient<Database>
@@ -110,6 +114,7 @@ export async function fetchVendorShopBaseRows(
     { data: categoriesData, error: categoriesError },
     { data: productsData, error: productsError },
     { data: locationsData, error: locationsError },
+    { data: areasData, error: areasError },
     { data: assignmentsData, error: assignmentsError },
   ] = await Promise.all([
     fetchAllRows<VendorRow>(
@@ -137,6 +142,7 @@ export async function fetchVendorShopBaseRows(
     ),
     fetchProductRows<ProductRow>(supabase),
     fetchLocationRows<LocationRow>(supabase),
+    fetchMarketAreaRows<MarketAreaRow>(supabase),
     fetchAssignmentRows<AssignmentRow>(supabase),
   ]);
 
@@ -149,6 +155,7 @@ export async function fetchVendorShopBaseRows(
     ["categories", categoriesError],
     ["products", productsError],
     ["market_locations", locationsError],
+    ["market_areas", areasError],
     ["location_assignments", assignmentsError],
   ] as const) {
     if (error) {
@@ -166,6 +173,7 @@ export async function fetchVendorShopBaseRows(
       categories: Array.isArray(categoriesData) ? (categoriesData as CategoryRow[]) : [],
       products: Array.isArray(productsData) ? (productsData as ProductRow[]) : [],
       locations: Array.isArray(locationsData) ? (locationsData as LocationRow[]) : [],
+      areas: Array.isArray(areasData) ? (areasData as MarketAreaRow[]) : [],
       assignments: Array.isArray(assignmentsData) ? (assignmentsData as AssignmentRow[]) : [],
     },
     failedTables,
@@ -439,6 +447,7 @@ export function buildVendorShops(
   options?: { stableIds?: boolean; useStoredRoadSide?: boolean }
 ): Shop[] {
   const locations = new Map(base.locations.map((location) => [location.id, location]));
+  const areaLabels = new Map(base.areas.map((area) => [area.id, area.label]));
   const latest = new Map<string, AssignmentRow>();
   for (const row of base.assignments) {
     if (!row.vendor_id || !row.location_id) continue;
@@ -467,7 +476,7 @@ export function buildVendorShops(
       position,
       lat: Number(location.latitude ?? 0),
       lng: Number(location.longitude ?? 0),
-      chome: toKnownChomeLabel(location.district),
+      chome: chomeLabelOfLocation(location, areaLabels),
       assignmentMarketDate: assignment.market_date ?? null,
       ...(location.official_number != null ? { officialNumber: Number(location.official_number) } : {}),
       ...(location.branch_number != null ? { branchNumber: Number(location.branch_number) } : {}),

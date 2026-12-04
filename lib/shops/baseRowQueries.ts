@@ -26,10 +26,23 @@ export function fetchLocationRows<T>(supabase: SupabaseClient<Database>) {
     (from, to) =>
       supabase
         .from("market_locations")
-        .select("id, store_number, latitude, longitude, district, market_id, road_side, official_number, branch_number")
+        .select("id, store_number, latitude, longitude, district, area_id, market_id, road_side, official_number, branch_number")
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
     { label: "market_locations" }
+  );
+}
+
+/** 市ごとの丁目（market_areas）。出店位置の area_id が指す先で、丁目の表記（label）を持つ */
+export function fetchMarketAreaRows<T>(supabase: SupabaseClient<Database>) {
+  return fetchAllRows<T>(
+    (from, to) =>
+      supabase
+        .from("market_areas")
+        .select("id, label")
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+    { label: "market_areas" }
   );
 }
 
