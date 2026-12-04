@@ -600,6 +600,16 @@ export async function PUT(request: NextRequest) {
     });
 
     if (saveError) {
+      // 道と市の対応は RPC より前に追加している（RPC と同じトランザクションではない）。
+      // 保存が失敗したら、今回追加した対応を消して、保存前の状態に戻す
+      for (const pair of preDiff.toAdd) {
+        const { error: rollbackError } = await adminWriteClient
+          .from("map_road_markets")
+          .delete()
+          .eq("road_id", pair.road_id)
+          .eq("market_id", pair.market_id);
+        if (rollbackError) console.error("[admin/map-layout] roll back road market failed:", rollbackError.message);
+      }
       if (saveError.code === "23505" && saveError.message.includes("market_locations_official_number_uidx")) return NextResponse.json({ error: "同じ住所の場所が別の画面で登録されました。再読み込みして確認してください。" }, { status: 409 });
       if (isRoadMarketConflict(saveError.message)) return NextResponse.json({ error: "区画や出店履歴がある道の所属市は変更できません。区画を作る前に市を選んでください。" }, { status: 409 });
       if (saveError.message.includes("market_place_has_assignment_history")) return NextResponse.json({ error: "出店履歴のある場所は削除できません。履歴を保護するため保存を中止しました。" }, { status: 409 });
