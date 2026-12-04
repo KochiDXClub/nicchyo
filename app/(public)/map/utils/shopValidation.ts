@@ -202,7 +202,6 @@ export function validateShopEditableData(
  *
  * 【制限】
  * - size: 運営承認が必要（large は不可）
- * - customSvg: 運営承認が必要
  * - color: 運営承認が必要
  *
  * @param settings 表示設定
@@ -225,7 +224,7 @@ export function validateShopDisplaySettings(
 
   // イラスト設定は承認が必要
   if (settings.illustration !== undefined) {
-    const { size, color, customSvg } = settings.illustration;
+    const { size, color } = settings.illustration;
 
     // サイズ変更は制限
     if (size !== undefined && requiresApproval) {
@@ -246,15 +245,6 @@ export function validateShopDisplaySettings(
           message: 'カラーコードの形式が不正です（#RRGGBB形式）',
         });
       }
-    }
-
-    // カスタムSVGは承認が必要
-    if (customSvg !== undefined && requiresApproval) {
-      errors.push({
-        field: 'illustration.customSvg',
-        message:
-          'カスタムイラストは運営承認が必要です。申請してください。',
-      });
     }
   }
 
