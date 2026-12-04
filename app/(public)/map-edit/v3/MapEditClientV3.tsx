@@ -20,6 +20,7 @@ import SlotVendorPanel from "./components/SlotVendorPanel";
 import { SUNDAY_MARKET_MARKER_COLOR, markerColorForRoad } from "@/lib/market/markerColor";
 import PendingChangeLog from "./components/PendingChangeLog";
 import { buildLaneRoadGroups, type LaneRoadGroup } from "./laneGroups";
+import { orderedChomeLabels } from "@/lib/map/chomeLabel";
 import ToolPalette from "./components/ToolPalette";
 import ToolHint from "./components/ToolHint";
 import SlotMigrationPanel from "./components/SlotMigrationPanel";
@@ -119,9 +120,10 @@ export default function MapEditClientV3() {
 
   // 区画の並び順（道→丁目→北側/南側）。キーボード/WASDナビゲーションがこの並び順を参照する
   // （並び順と移動の向きが食い違わないようにするため）
+  const chomeOrder = useMemo(() => orderedChomeLabels(data.marketAreas), [data.marketAreas]);
   const laneGroups: LaneRoadGroup[] = useMemo(
-    () => buildLaneRoadGroups(displayShops, roads, ops.roadIdOf),
-    [displayShops, roads, ops.roadIdOf]
+    () => buildLaneRoadGroups(displayShops, roads, ops.roadIdOf, chomeOrder),
+    [displayShops, roads, ops.roadIdOf, chomeOrder]
   );
 
   const unanchoredCount = useMemo(() => shops.filter((s) => !s.roadId).length, [shops]);

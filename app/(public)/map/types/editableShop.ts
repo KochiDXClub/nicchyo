@@ -1,4 +1,3 @@
-import { CHOME_LABELS } from "@/lib/map/chomeLabel";
 import type { RoadSide } from "@/lib/map/roadSlotPosition";
 
 /**
@@ -47,20 +46,6 @@ export function slotLabel(shop: Pick<EditableShop, "position" | "officialNumber"
   if (shop.officialNumber == null) return String(shop.position);
   return shop.branchNumber != null ? `${shop.officialNumber}-${shop.branchNumber}` : String(shop.officialNumber);
 }
-
-/**
- * 丁目の表示順・許容値の一覧。サーバー側（_shared.ts の normalizeChome）と
- * クライアント側（v3/types.ts, v3/laneGroups.ts）の両方が同じ並び・値を
- * 参照できるよう、ここに1本化する（別々に持つと丁目の増減時に片方だけ
- * 更新し忘れ、区画情報が黙って落ちる恐れがあるため）。
- */
-export const CHOME_ORDER = CHOME_LABELS;
-
-/**
- * 西から東へたどる丁目の順（六→七→五→…→一）。六丁目が西（高知城前）、一丁目が東（はりまや橋側）。
- * 七丁目は追手筋ではなく、六丁目と五丁目の間で交差する大橋通り沿いに並ぶ。
- */
-export const CHOME_WEST_TO_EAST = ["六丁目", "七丁目", "五丁目", "四丁目", "三丁目", "二丁目", "一丁目"] as const;
 
 /**
  * マップ編集画面で扱う出店者（vendors の一部の列）。区画とは別に保存し、区画は
