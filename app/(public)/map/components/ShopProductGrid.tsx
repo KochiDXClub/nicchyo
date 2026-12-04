@@ -99,7 +99,7 @@ export function ShopProductGrid({
                 </div>
                 <div className="px-3 py-2.5">
                   <p className="line-clamp-2 text-sm font-semibold leading-snug text-nicchyo-ink">{product}</p>
-                  <p className="mt-0.5 text-xs text-nicchyo-ink/55">{formatProductPrice(shop.productPrices?.[product])}</p>
+                  <p className="mt-0.5 text-sm text-nicchyo-ink/55">{formatProductPrice(shop.productPrices?.[product])}</p>
                 </div>
               </li>
             );
@@ -114,8 +114,8 @@ export function ShopProductGrid({
             return (
               <li key={product} className="flex items-center gap-3 py-2 pl-4 pr-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold text-nicchyo-ink">{product}</p>
-                  <p className="mt-0.5 text-xs text-nicchyo-ink/55">{formatProductPrice(shop.productPrices?.[product])}</p>
+                  <p className="truncate text-base font-semibold text-nicchyo-ink">{product}</p>
+                  <p className="mt-0.5 text-sm text-nicchyo-ink/55">{formatProductPrice(shop.productPrices?.[product])}</p>
                 </div>
                 <ProductFavoriteButton
                   product={product}

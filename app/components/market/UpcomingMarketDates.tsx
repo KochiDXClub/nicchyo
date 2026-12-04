@@ -35,7 +35,7 @@ export default function UpcomingMarketDates({
       {showHeading && (
         <div className="mb-2 flex items-center gap-2">
           <h2 className="text-sm font-bold text-nicchyo-ink">{showMarketNames ? "これからの開催日" : "これからの日曜市"}</h2>
-          <span className="text-[11px] text-nicchyo-ink/55">運営からのお知らせ</span>
+          <span className="text-sm text-nicchyo-ink/55">運営からのお知らせ</span>
         </div>
       )}
 
@@ -54,7 +54,7 @@ export default function UpcomingMarketDates({
         <Link
           href="/calendar"
           prefetch={false}
-          className="mt-3 flex items-center justify-center gap-1 text-xs font-semibold text-nicchyo-primary"
+          className="mt-3 flex items-center justify-center gap-1 text-sm font-semibold text-forest"
         >
           すべて見る
           <ChevronIcon className="h-3.5 w-3.5" />
@@ -89,7 +89,7 @@ function CalendarDateCard({
 
   return (
     <li
-      className={`overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ${
+      className={`overflow-hidden rounded-card bg-cream-raised shadow-photo ring-1 ${
         isThisWeek ? "ring-nicchyo-primary/40" : "ring-black/5"
       }`}
     >
@@ -100,12 +100,12 @@ function CalendarDateCard({
         }`}
       >
         <span className="text-sm font-bold text-nicchyo-ink">{date.dateLabel}</span>
-        <span className="text-[11px] text-nicchyo-ink/55">{date.relativeLabel}</span>
-        {showMarketName && marketName && <span className="text-xs font-bold text-nicchyo-primary">{marketName}</span>}
-        {regularLabel && <span className="ml-auto text-xs text-nicchyo-ink/55">{regularLabel}</span>}
+        <span className="text-sm text-nicchyo-ink/55">{date.relativeLabel}</span>
+        {showMarketName && marketName && <span className="text-sm font-bold text-forest">{marketName}</span>}
+        {regularLabel && <span className="ml-auto text-sm text-nicchyo-ink/55">{regularLabel}</span>}
         {statusPresentation && (
           <span
-            className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`ml-auto rounded-full px-2 py-0.5 text-sm font-bold ${
               statusPresentation.tone === "alert"
                 ? "bg-rose-500 text-white"
                 : statusPresentation.tone === "highlight"
@@ -119,7 +119,7 @@ function CalendarDateCard({
       </div>
 
       {showStatusSource && day && (
-        <p className="px-4 pt-2 text-xs text-nicchyo-ink/75">
+        <p className="px-4 pt-2 text-sm text-nicchyo-ink/75">
           運営が登録
           {updatedAt && Number.isFinite(updatedAt.getTime()) && (
             <> ・更新 <time dateTime={day.updated_at}>{jstUpdatedAt.format(updatedAt)}</time>（日本時間）</>
@@ -140,7 +140,7 @@ function CalendarDateCard({
       )}
 
       {day?.note && (
-        <p className="border-b border-black/5 bg-rose-50/60 px-4 py-2 text-xs leading-relaxed text-rose-700">
+        <p className="border-b border-black/5 bg-rose-50/60 px-4 py-2 text-sm leading-relaxed text-rose-700">
           {day.note}
         </p>
       )}
@@ -189,17 +189,17 @@ function HighlightItem({
       )}
       <div className="px-3 py-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-nicchyo-accent px-2 py-0.5 text-[10px] font-bold text-nicchyo-ink">
+          <span className="rounded-full bg-nicchyo-accent px-2 py-0.5 text-sm font-bold text-nicchyo-ink">
             {emoji} {relativeLabel}の見どころ
           </span>
-          <span className="text-[10px] text-nicchyo-ink/55">{label}</span>
+          <span className="text-sm text-nicchyo-ink/55">{label}</span>
         </div>
-        <p className="mt-1.5 text-[15px] font-bold leading-snug text-nicchyo-ink">
+        <p className="mt-1.5 text-base font-bold leading-snug text-nicchyo-ink">
           {event.title}
         </p>
         <EventMeta event={event} />
         {event.description && (
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-nicchyo-ink/70">
+          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-nicchyo-ink/70">
             {event.description}
           </p>
         )}
@@ -225,14 +225,14 @@ function EventItem({ event }: { event: MarketEvent }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[10px] font-bold text-nicchyo-ink/70">
+          <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-sm font-bold text-nicchyo-ink/70">
             {event.image_url ? `${emoji} ${label}` : label}
           </span>
         </div>
         <p className="mt-1 text-sm font-bold leading-snug text-nicchyo-ink">{event.title}</p>
         <EventMeta event={event} />
         {event.description && (
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-nicchyo-ink/70">
+          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-nicchyo-ink/70">
             {event.description}
           </p>
         )}
@@ -248,7 +248,7 @@ function EventMeta({ event }: { event: MarketEvent }) {
   if (!time && !event.location && !isContinuous) return null;
 
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-nicchyo-ink/55">
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-nicchyo-ink/55">
       {time && <span>{time}</span>}
       {event.location && <span>{event.location}</span>}
       {isContinuous && (

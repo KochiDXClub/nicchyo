@@ -108,7 +108,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 text-center text-xs font-semibold text-nicchyo-ink/60">
+      <div className="grid grid-cols-7 text-center text-sm font-semibold text-nicchyo-ink/60">
         {WEEKDAYS.map((w, i) => (
           <span key={w} className={`py-1 ${i === 0 ? "text-rose-600" : ""}`}>
             {w}
@@ -128,17 +128,17 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
           const isSelected = cell.dateIso === selectedIso;
           const status: MarketDayStatus | null = info ? info.status : null;
           const tone = info ? info.tone : "none";
-          const base = `flex min-h-14 flex-col items-center gap-0.5 px-0.5 py-1 text-[13px] ${
+          const base = `flex min-h-14 flex-col items-center gap-0.5 px-0.5 py-1 text-sm ${
             cell.isMarketDay && known ? TONE_CLASS[tone] : "bg-white text-nicchyo-ink/45"
           }`;
           const content = (
             <>
               <span className={`font-bold ${isToday ? "underline underline-offset-2" : ""}`}>{cell.day}</span>
               {cell.isMarketDay && status && status !== "open" && (
-                <span className="text-[10px] font-semibold leading-tight">{getStatusPresentation(status).label}</span>
+                <span className="text-sm font-semibold leading-tight">{getStatusPresentation(status).label}</span>
               )}
               {count > 0 && (
-                <span className="rounded-full bg-white/90 px-1 text-[10px] font-bold leading-tight text-nicchyo-ink">
+                <span className="rounded-full bg-white/90 px-1 text-sm font-bold leading-tight text-nicchyo-ink">
                   予定{count}
                 </span>
               )}
@@ -176,7 +176,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
         })}
       </div>
 
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-nicchyo-ink/70">
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-nicchyo-ink/70">
         <li className="flex items-center gap-1">
           <span className="inline-block h-3 w-3 rounded-sm bg-nicchyo-soft-green/35 ring-1 ring-line" aria-hidden />
           開催
@@ -198,7 +198,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
             <p className="font-semibold text-nicchyo-ink">
               {formatEventDate(selectedInfo.dateIso)}
               {selectedInfo.status && (
-                <span className="ml-2 text-xs font-semibold text-nicchyo-ink/70">
+                <span className="ml-2 text-sm font-semibold text-nicchyo-ink/70">
                   {getStatusPresentation(selectedInfo.status).label}
                 </span>
               )}
@@ -207,7 +207,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
               <button
                 type="button"
                 onClick={() => onOpenDay(selectedInfo.dateIso)}
-                className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
+                className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-sm font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
               >
                 この日のカードを開く
               </button>
@@ -241,14 +241,14 @@ function MonthDayEventItem<T extends MarketEvent>({
   const period = formatEventPeriod(event);
   return (
     <li className="py-2">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm">
         {renderEventStatus?.(event)}
         <span className="rounded-full bg-nicchyo-ink/5 px-2 py-0.5 font-semibold text-nicchyo-ink/70">
           {emoji} {label}
         </span>
       </div>
       <p className="mt-1 font-semibold text-nicchyo-ink">{event.title}</p>
-      <p className="mt-0.5 text-xs text-nicchyo-ink/60">
+      <p className="mt-0.5 text-sm text-nicchyo-ink/60">
         {[period, time, event.location].filter(Boolean).join(" · ")}
       </p>
     </li>

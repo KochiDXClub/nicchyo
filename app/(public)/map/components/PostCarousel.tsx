@@ -46,7 +46,7 @@ function PostHeartButton({
         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
       </svg>
       <span
-        className={`text-xs tabular-nums ${reacted ? "font-bold text-rose-500" : "text-slate-400"}`}
+        className={`text-sm tabular-nums ${reacted ? "font-bold text-rose-500" : "text-slate-400"}`}
       >
         {state?.count ?? 0}
       </span>
@@ -183,7 +183,7 @@ export function PostCarousel({
               ) : (
                 postBody
               )}
-              <div className="mt-2 flex items-center justify-between px-4 pb-3 text-xs text-slate-400">
+              <div className="mt-2 flex items-center justify-between px-4 pb-3 text-sm text-slate-400">
                 {post.id ? (
                   <PostHeartButton
                     state={reactions[post.id]}

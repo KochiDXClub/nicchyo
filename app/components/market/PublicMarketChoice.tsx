@@ -25,7 +25,7 @@ export default function PublicMarketChoice({ markets }: Props) {
             <Surface as="div" padding="sm" className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-base font-bold text-nicchyo-ink">{market.name}</p>
-                <p className="text-xs text-nicchyo-ink/60">毎週{WEEKDAY_JA[market.weekday]}曜日</p>
+                <p className="text-sm text-nicchyo-ink/60">毎週{WEEKDAY_JA[market.weekday]}曜日</p>
               </div>
               <Link href={`/map?market=${encodeURIComponent(market.slug)}`} className={buttonClass({ size: "sm" })}>
                 地図で見る

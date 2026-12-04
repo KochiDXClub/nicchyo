@@ -16,3 +16,4 @@ export { ShopImageKindField, PANORAMA_RATIO_MESSAGE } from "./shop-image-kind-fi
 export { PanoramaThumbPicker } from "./panorama-thumb-picker";
 
 export { VersionDate } from "./version-date";
+export { MarketStall } from "./market-stall";

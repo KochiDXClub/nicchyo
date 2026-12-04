@@ -11,6 +11,8 @@ import type { ShopProfile } from "../../map/types/shopData";
 import { getLocale } from "@/lib/i18n/server";
 import ReportButton from "./ReportButton";
 import ShopPageBanner from "./ShopPageBanner";
+import { MarketStall } from "@/components/ui";
+import { MapPin } from "lucide-react";
 
 type ShopPageProps = {
   params: Promise<{
@@ -127,27 +129,28 @@ export default async function ShopPage({ params }: ShopPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(localBusinessJsonLd) }}
       />}
-      <main className="mx-auto w-full max-w-2xl bg-nicchyo-base">
+      <main className="mx-auto w-full max-w-2xl bg-cream">
         {shop ? (
           // 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す
           <ShopPageBanner shop={shop} shopCode={normalizedCode} />
         ) : (
-          <section className="mx-4 my-10 rounded-2xl border border-amber-100 bg-white p-6 shadow-card">
-            <p className="text-xs font-semibold tracking-[0.12em] text-amber-700">日曜市の店舗情報</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{shopName}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              このお店の情報はまだ登録されていません。地図で場所を確認できます。
-            </p>
+          <section className="min-h-[calc(100dvh-6rem)] rounded-b-sheet bg-forest px-gutter pb-10 pt-[calc(var(--safe-top,0px)+2.5rem)] text-cream-raised">
+            <div className="mx-auto w-60 rounded-card bg-cream-raised p-5 shadow-photo">
+              <MarketStall />
+            </div>
+            <h1 className="mt-6 text-center text-3xl font-black">{shopName}</h1>
+            <p className="mt-3 text-center text-lg font-medium text-cream-raised/90">準備中です</p>
             <a
               href={`/map?shop=${normalizedCode}`}
-              className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-white px-5 py-3 text-sm font-bold text-amber-800 shadow-chip transition hover:bg-amber-50"
+              className="mt-8 flex h-[4.5rem] items-center justify-center gap-3 rounded-chip bg-sun text-2xl font-black text-forest-deep shadow-photo transition active:scale-95"
             >
-              マップで場所を確認する
+              <MapPin aria-hidden className="h-8 w-8" strokeWidth={2.4} />
+              地図で見る
             </a>
           </section>
         )}
 
-        <div className="flex justify-end px-4 pb-8 pt-2">
+        <div className="flex justify-end px-gutter pb-8 pt-2">
           <ReportButton shopCode={normalizedCode} shopName={shopName} />
         </div>
       </main>

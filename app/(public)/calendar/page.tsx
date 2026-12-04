@@ -5,7 +5,7 @@ import NavigationBar from "../../components/NavigationBar";
 import MarketCalendarView from "./components/MarketCalendarView";
 import { addDaysToIso, getMarketCalendarDates, PUBLIC_CALENDAR_WEEKS } from "@/lib/market/calendar";
 import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
-import { PageShell } from "@/components/ui";
+import { MarketStall, PageShell } from "@/components/ui";
 import { findNextMarketDate } from "./marketFilter";
 
 export const dynamic = "force-dynamic";
@@ -38,36 +38,34 @@ export default async function MarketCalendarPage() {
 
   const heading = (
     <>
-      <SiteGuideLink />
-      <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-nicchyo-primary">Market Calendar</p>
-      <h1 className={`mt-1 font-black leading-none tracking-tight ${next?.marketName ? "text-[1.75rem] sm:text-[2rem]" : "text-[2rem]"}`}>
-        {title}
-      </h1>
-      <p className="mt-2.5 text-sm text-nicchyo-ink/55">各市の開催状況と、これからの予定を確認できます。</p>
+      <div className="flex items-center gap-4">
+        <div className="w-24 shrink-0 rounded-panel bg-cream-raised p-2 shadow-photo">
+          <MarketStall />
+        </div>
+        <h1 className="text-2xl font-black leading-tight tracking-tight">{title}</h1>
+      </div>
     </>
   );
   const notice = !calendar ? (
-    <p role="status" className="mt-5">開催状況を取得できませんでした。時間をおいて再度ご確認ください。</p>
+    <p role="status" className="mt-5 rounded-card bg-cream-raised px-5 py-4 text-lg font-bold text-forest">開催状況を取得できませんでした</p>
   ) : dates.length === 0 ? (
-    <p className="mt-5">公開中の市の予定はありません。</p>
+    <p className="mt-5 rounded-card bg-cream-raised px-5 py-4 text-lg font-bold text-forest">公開中の予定はありません</p>
   ) : null;
 
   // 一覧の下に添える。当日の様子（近況）と、掲載の誤りを知らせる窓口
   const footer = (
-    <div className="mt-6 border-t border-line-warm pt-4">
-      <p className="text-xs leading-relaxed text-nicchyo-ink/55">
-        出店者ごとの当日の様子は、近況で見られます。
-      </p>
-      <div className="mt-1 flex flex-wrap gap-x-5">
-        <Link href="/story" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+    <div className="mt-6 border-t border-cream-line pt-4">
+      <div className="flex flex-col items-start">
+        <Link href="/story" className="inline-flex min-h-tap items-center text-base font-bold text-forest underline underline-offset-4">
           出店者の近況を見る
         </Link>
         <Link
           href="/contact?category=bug#corrections"
-          className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+          className="inline-flex min-h-tap items-center text-base font-bold text-forest underline underline-offset-4"
         >
           掲載情報の訂正を知らせる
         </Link>
+        <SiteGuideLink />
       </div>
     </div>
   );

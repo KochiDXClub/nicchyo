@@ -68,7 +68,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 
   return (
     <>
-      <div className="bg-gradient-to-b from-nicchyo-soft-green/25 to-transparent pt-safe-top">
+      <div className="rounded-b-sheet bg-forest pb-6 pt-safe-top text-cream-raised">
         {/* PC は右上に「もどる」が浮くので、その下から見出しを始める */}
         <PageContainer width={width} className="pb-2 pt-6 lg:pt-20">
           <div className={cn(month && COLUMNS, "lg:items-end")}>
@@ -133,11 +133,11 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 /** 本文の区切りの見出し。左右の列で同じ高さ・同じ形にそろえる */
 function SectionHeading({ id, note, children }: { id: string; note?: string; children: ReactNode }) {
   return (
-    <div className="mb-3 flex items-baseline gap-2">
-      <h2 id={id} className="text-base font-bold text-nicchyo-ink">
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
+      <h2 id={id} className="text-xl font-black text-forest">
         {children}
       </h2>
-      {note && <span className="text-xs text-nicchyo-ink/55">{note}</span>}
+      {note && <span className="text-sm text-nicchyo-ink/70">{note}</span>}
     </div>
   );
 }
@@ -149,10 +149,10 @@ function MarketChip({ label, selected, onClick }: { label: string; selected: boo
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "min-h-11 rounded-chip px-4 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500",
+        "min-h-tap rounded-chip px-5 text-base font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun",
         selected
-          ? "bg-nicchyo-ink text-white shadow-chip"
-          : "bg-white text-nicchyo-ink/75 ring-1 ring-line hover:bg-nicchyo-base"
+          ? "bg-sun text-forest-deep shadow-chip"
+          : "bg-cream-raised text-forest ring-1 ring-cream-line hover:bg-forest-soft"
       )}
     >
       {label}

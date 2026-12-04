@@ -63,7 +63,7 @@ export default function MarketStatusCalendar({ date, className = "", link = true
         <div className="min-w-0">
           {showSummary && (
             <>
-              <p className="text-xs font-bold text-nicchyo-ink/55">{marketName ? t("次の開催") : t("次の日曜市")}</p>
+              <p className="text-sm font-bold text-nicchyo-ink/55">{marketName ? t("次の開催") : t("次の日曜市")}</p>
               {tone === "alert" || tone === "highlight" ? (
                 <p
                   className={`mt-1 inline-block rounded-btn px-3 py-1.5 text-base font-black ${
@@ -88,7 +88,7 @@ export default function MarketStatusCalendar({ date, className = "", link = true
               {t(label)}
             </p>
           )}
-          {day?.note && <p className="mt-1 text-xs leading-relaxed text-nicchyo-ink/70">{day.note}</p>}
+          {day?.note && <p className="mt-1 text-sm leading-relaxed text-nicchyo-ink/70">{day.note}</p>}
         </div>
       )}
     </div>

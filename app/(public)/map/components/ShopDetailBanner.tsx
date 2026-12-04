@@ -62,10 +62,10 @@ type ShopDetailBannerProps = {
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const BOTTOM_NAV_HEIGHT = 56;
+const BOTTOM_NAV_HEIGHT = 64;
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[15px] font-bold text-nicchyo-ink">{children}</h3>;
+  return <h3 className="text-xl font-black text-forest">{children}</h3>;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -464,13 +464,13 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             onClick={onClose}
             className={
               isDesktopDialog
-                ? "absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
-                : "absolute right-8 top-8 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white shadow backdrop-blur-sm transition hover:bg-black/50"
+                ? "absolute right-4 top-4 z-40 flex h-tap w-tap items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
+                : "absolute right-8 top-8 z-40 flex h-tap w-tap items-center justify-center rounded-full bg-black/35 text-white shadow backdrop-blur-sm transition hover:bg-black/50"
             }
             type="button"
             aria-label="閉じる"
           >
-            <XIcon className="h-4 w-4" />
+            <XIcon className="h-6 w-6" />
           </button>
         )}
 
@@ -487,7 +487,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 <button
                   type="button"
                   onClick={handleDrawerHandleClick}
-                  className="flex h-8 w-16 items-center justify-center"
+                  className="flex h-tap w-16 items-center justify-center"
                   aria-label="ドロワーを展開"
                 >
                   <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
@@ -495,11 +495,11 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               </div>
               <button
                 onClick={onClose}
-                className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200"
+                className="absolute right-4 top-4 z-40 flex h-tap w-tap items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200"
                 type="button"
                 aria-label="閉じる"
               >
-                <XIcon className="h-4 w-4" />
+                <XIcon className="h-6 w-6" />
               </button>
               <ShopBannerHero
                 shop={shop}
@@ -518,7 +518,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               <button
                 type="button"
                 onClick={handleDrawerHandleClick}
-                className="flex h-8 w-16 items-center justify-center"
+                className="flex h-tap w-16 items-center justify-center"
                 aria-label="ドロワーをたたむ"
                 onTouchStart={handleDrawerTouchStart}
                 onTouchMove={handleDrawerTouchMove}
@@ -530,10 +530,10 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               <button
                 type="button"
                 onClick={onClose}
-                className="absolute right-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
+                className="absolute right-4 top-1/2 flex h-tap w-tap -translate-y-1/2 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
                 aria-label="閉じる"
               >
-                <XIcon className="h-4 w-4" />
+                <XIcon className="h-6 w-6" />
               </button>
             </div>
           )}
@@ -592,9 +592,9 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               type="button"
               onClick={onNavigate}
               whileTap={{ scale: 0.96 }}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-[14px] font-black text-nicchyo-ink shadow-pop"
+              className="flex h-14 flex-1 items-center justify-center gap-2 rounded-chip bg-forest text-lg font-black text-cream-raised shadow-photo"
             >
-              <Navigation className="h-4 w-4" aria-hidden />
+              <Navigation className="h-6 w-6" aria-hidden />
               ここへ案内
             </motion.button>
           )}
@@ -604,9 +604,9 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             onClick={handleShare}
             whileTap={{ scale: 0.96 }}
             aria-label="このお店を共有する"
-            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-[14px] font-bold text-nicchyo-ink shadow-chip ring-1 ring-line active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
+            className={`flex h-14 items-center justify-center gap-2 rounded-chip bg-cream-raised px-5 text-lg font-bold text-forest shadow-chip ring-2 ring-forest active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
           >
-            <Share2 className="h-4 w-4" aria-hidden />
+            <Share2 className="h-6 w-6" aria-hidden />
             共有
           </motion.button>
           )}
@@ -633,7 +633,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           {shop.introduction && (
             <section>
               <SectionTitle>お店の紹介</SectionTitle>
-              <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-nicchyo-ink">{shop.introduction}</p>
+              <p className="mt-2.5 whitespace-pre-line text-base leading-relaxed text-nicchyo-ink">{shop.introduction}</p>
             </section>
           )}
 
@@ -645,7 +645,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 <button
                   type="button"
                   onClick={handleFavoritesClick}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-3 text-xs font-semibold text-nicchyo-ink/70 ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03]"
+                  className="inline-flex h-tap shrink-0 items-center gap-1.5 rounded-chip px-3 text-sm font-semibold text-nicchyo-ink/70 ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03]"
                 >
                   <Heart className="h-3.5 w-3.5" aria-hidden />
                   お気に入り
@@ -665,7 +665,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           <button
             type="button"
             onClick={handleOpenAiPanel}
-            className="flex w-full items-center gap-3 rounded-card border px-4 py-3.5 text-left transition hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100"
+            className="flex w-full items-center gap-3 min-h-[3.5rem] rounded-card border px-4 py-3.5 text-left transition hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100"
             style={{ borderColor: theme.border, backgroundColor: theme.light }}
           >
             <div
@@ -676,7 +676,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold" style={{ color: theme.text }}>AIに相談する</p>
-              <p className="mt-0.5 text-xs text-nicchyo-ink/55">このお店について何でも聞いてみよう</p>
+              <p className="mt-0.5 text-sm text-nicchyo-ink/55">このお店について何でも聞いてみよう</p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-nicchyo-ink/40" aria-hidden />
           </button>
