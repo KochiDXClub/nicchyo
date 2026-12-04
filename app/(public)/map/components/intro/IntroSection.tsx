@@ -35,13 +35,13 @@ export default function IntroSection({
        snap-start / snap-always で、この節の先頭がスクロールの止まる位置になる */
     <section
       data-intro-stop={index}
-      className="relative z-[1] snap-start snap-always border-t border-nicchyo-ink/[0.07] py-4 md:py-5"
+      className="relative z-[1] snap-start snap-always border-t border-nicchyo-ink py-4 md:py-5"
     >
       <div className="flex items-center gap-2.5 pl-[var(--intro-rail)] pr-5 md:pr-8">
-        <span className="inline-flex h-7 min-w-[1.75rem] shrink-0 items-center justify-center rounded-full bg-nicchyo-primary px-1 text-[11.5px] font-extrabold tracking-wider text-white shadow-[0_4px_10px_-4px_rgba(126,217,87,0.9)]">
+        <span className="inline-flex h-7 min-w-[1.75rem] shrink-0 items-center justify-center rounded-full bg-nicchyo-ink px-1 text-sm font-extrabold tracking-wider text-white">
           {step}
         </span>
-        <h3 className="text-[20px] font-extrabold leading-tight tracking-tight text-nicchyo-ink md:text-[22px]">
+        <h3 className="text-2xl font-black leading-tight text-nicchyo-ink">
           {title}
         </h3>
       </div>

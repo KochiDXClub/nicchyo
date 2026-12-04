@@ -144,7 +144,7 @@ function ZoomStepButton({
         e.stopPropagation();
         onClick();
       }}
-      className="flex h-10 w-11 items-center justify-center text-amber-700 transition-colors hover:bg-amber-50 active:bg-amber-100 disabled:text-nicchyo-ink/25 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
+      className="flex h-11 w-11 items-center justify-center text-nicchyo-ink transition-colors hover:bg-amber-50 active:bg-amber-100 disabled:text-nicchyo-ink/25 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
     >
       {children}
     </button>
@@ -265,15 +265,15 @@ export function MapControls({
               onToggleTracking();
             }}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-chip transition-all active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
+              "flex h-12 w-12 items-center justify-center rounded-chip transition-all active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400",
               isTracking
-                ? "bg-amber-500 text-white shadow-pop hover:bg-amber-600"
-                : "bg-white text-nicchyo-ink/70 shadow-float ring-1 ring-line hover:bg-amber-50"
+                ? "bg-nicchyo-ink text-white"
+                : "border-2 border-nicchyo-ink bg-white text-nicchyo-ink hover:bg-amber-50"
             )}
             aria-label="現在地に追従する"
             aria-pressed={isTracking}
           >
-            <Navigation className={`h-5 w-5 ${isTracking ? "fill-current" : ""}`} />
+            <Navigation className={`h-6 w-6 ${isTracking ? "fill-current" : ""}`} />
           </button>
         </div>
       </div>

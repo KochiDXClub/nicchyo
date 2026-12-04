@@ -29,10 +29,10 @@ export default function NearbyExploreButton({
           onClick();
         }}
         tabIndex={visible ? 0 : -1}
-        className={cn(MAP_BOTTOM_PROMPT_BUTTON_CLASS, 'bg-white pl-1.5 pr-4 text-nicchyo-ink shadow-pop ring-1 ring-amber-200')}
+        className={cn(MAP_BOTTOM_PROMPT_BUTTON_CLASS, 'border-2 border-nicchyo-ink bg-white pl-2 pr-5 text-nicchyo-ink')}
       >
-        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-chip bg-amber-500 text-white">
-          <Sparkles className="h-4 w-4" strokeWidth={2.2} />
+        <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-chip bg-nicchyo-primary text-nicchyo-ink">
+          <Sparkles className="h-5 w-5" strokeWidth={2.2} />
         </span>
         このへん、なにがある？
       </button>

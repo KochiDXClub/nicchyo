@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils/cn';
 
 /** 下中央のボタンの共通の形（高さ 44px の丸いボタン、1 行） */
 export const MAP_BOTTOM_PROMPT_BUTTON_CLASS =
-  'flex h-11 items-center gap-2 whitespace-nowrap rounded-chip text-[14px] font-bold transition-transform active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
+  'flex h-14 items-center gap-2 whitespace-nowrap rounded-chip text-base font-bold transition-transform active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
 
 export default function MapBottomPrompt({
   visible,

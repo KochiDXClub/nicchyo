@@ -382,7 +382,7 @@ export function MenuToggleButton({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={open ? t("メニューを閉じる") : t("メニューを開く")}
-        className={`flex flex-col items-center gap-1 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
+        className={`flex flex-col items-center gap-0.5 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
       >
         <motion.span
           animate={{ scale: open ? 1.06 : 1 }}
@@ -392,7 +392,7 @@ export function MenuToggleButton({
               ? { duration: 0 }
               : { type: "spring", damping: 24, stiffness: 420 }
           }
-          className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-nicchyo-ink text-white ${inlineOnLg ? "lg:h-11 lg:w-11" : ""}`}
+          className={`relative flex h-11 w-11 items-center justify-center rounded-full bg-nicchyo-ink text-white ${inlineOnLg ? "lg:h-11 lg:w-11" : ""}`}
         >
           {/* 回転だけだと格子も×も見た目が変わらないので、重ねて入れ替える */}
           <motion.span
