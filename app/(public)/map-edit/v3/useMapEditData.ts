@@ -214,8 +214,13 @@ export function useMapEditData({
         return;
       }
 
-      await reloadAfterWrite();
-      setMessage("保存しました。");
+      // 保存はもう終わっているので、読み直しの失敗は「保存に失敗」とは分けて知らせる
+      try {
+        await reloadAfterWrite();
+        setMessage("保存しました。");
+      } catch {
+        setMessage("保存しました。ただし画面の読み直しに失敗しました。ページを再読み込みしてください。");
+      }
     } catch {
       setMessage("保存に失敗しました。通信環境を確認してください。");
     } finally {
