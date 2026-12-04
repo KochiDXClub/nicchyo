@@ -450,7 +450,7 @@ function MapViewMapLibre({
   const isTrackingRef = useRef(isTracking);
   isTrackingRef.current = isTracking;
 
-  // 呼び出し側が求めたら追従を止める（「このへん」パネルを開いたときなど、#868）。
+  // 呼び出し側が求めたら追従を止める（「このへん」パネルを開いたときなど。Issue 868）。
   // 子の effect は親より先に走るので、止めるときの長さゼロの移動は、親がパネルを閉じる move の購読を始める前に済む
   useEffect(() => {
     if (releaseTracking && isTrackingRef.current) toggleTracking();
