@@ -21,7 +21,7 @@ import ShopDetailBanner from "../map/components/ShopDetailBanner";
 import { useShops } from "../../../lib/hooks/useShops";
 import { getShopPreviewImage } from "../../../lib/shopImages";
 import { saveSearchMapPayload } from "../../../lib/searchMapStorage";
-import { useFavoriteEntries } from "../../../lib/hooks/useFavorites";
+import { useFavoriteEntriesState } from "../../../lib/hooks/useFavorites";
 import RemoveShopFavoriteDialog from "../../components/favorites/RemoveShopFavoriteDialog";
 import {
   groupFavoritesByShop,
@@ -96,7 +96,7 @@ function buildSections(rows: Row[], sort: SortKey): Section[] {
 export default function FavoritesPageClient() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
-  const entries = useFavoriteEntries();
+  const { entries, loaded: favoritesLoaded } = useFavoriteEntriesState();
   const { shops, profiles, isLoading } = useShops();
   const [pendingRemoval, setPendingRemoval] = useState<FavoriteShopGroup | null>(null);
   // 店をタップしたらこのページの上でバナーを開く（/consult と同じ形）
@@ -259,7 +259,7 @@ export default function FavoritesPageClient() {
       </header>
 
       <div className="mx-auto max-w-xl px-4 pb-4">
-        {isEmpty ? (
+        {!favoritesLoaded ? null : isEmpty ? (
           <EmptyState onOpenMap={() => router.push("/map")} />
         ) : (
           <div className="space-y-5">
