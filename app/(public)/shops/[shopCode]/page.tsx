@@ -6,7 +6,7 @@ import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
 import { SITE_URL } from "@/lib/constants";
 import { resolveShopImage } from "@/lib/shopImages";
-import { fetchPublicShopProfiles } from "../../map/services/shopCache";
+import { fetchPublicShopProfilesShared } from "../../map/services/shopCache";
 import type { ShopProfile } from "../../map/types/shopData";
 import { getLocale } from "@/lib/i18n/server";
 import ReportButton from "./ReportButton";
@@ -25,7 +25,7 @@ type ShopPageProps = {
  */
 const fetchShop = cache(async (shopId: number): Promise<ShopProfile | null> => {
   try {
-    const shops = await fetchPublicShopProfiles(await getLocale(), shopId >= 1000);
+    const shops = await fetchPublicShopProfilesShared(await getLocale(), shopId >= 1000);
     return shops.find((shop) => shop.id === shopId) ?? null;
   } catch {
     return null;
