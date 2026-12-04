@@ -18,11 +18,26 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // ===== A案 写真中心: 深い緑 × クリーム =====
+        // 写真を主役にするため、面は深緑とクリームの2色に絞る。
+        forest: {
+          DEFAULT: '#14402B', // 主ボタン・ナビ・見出しの色
+          deep:    '#0B2A1B', // 写真の上のスクリム・押下
+          mid:     '#1F5A3C', // 面の濃淡
+          soft:    '#DCE8DC', // 淡い緑の面・チップ
+        },
+        cream: {
+          DEFAULT: '#FBF5E6', // ページの地
+          raised:  '#FFFDF6', // カード・シート
+          line:    '#E6DCC3', // 罫
+        },
+        sun: '#F5B83D', // 小さなしるし（番号・星・強調）だけに使う
+
         // ===== ブランド =====
         // base はページの地。html/body にも同じ値が入っている（globals.css）
-        'nicchyo-base':       '#FFFAF0',
+        'nicchyo-base':       '#FBF5E6',
         // ink は文字の基準色。濃淡は色を足さずに不透明度で作る（/70 /55 /40）
-        'nicchyo-ink':        '#3A3A3A',
+        'nicchyo-ink':        '#1C2A22',
         // primary（緑）は面ではなく「しるし」に使う色。引用線・箇条書きの点・選択中の印
         'nicchyo-primary':    '#7ED957',
         'nicchyo-accent':     '#FFDE59',
@@ -139,8 +154,24 @@ module.exports = {
       // 端末の切り欠き・ホームインジケータ。globals.css の :root が実際の値を入れる。
       // これが無いと pt-safe-top / pb-safe-bottom はクラス名だけあって CSS が出ない
       spacing: {
+        // 間隔のスケール（A案）。4の倍数。tap = 押せる最小の大きさ
+        'tap':   '2.75rem', // 44px
+        'gutter': '1rem',   // 画面の左右 16px
+        'section': '2rem',  // 区画の間 32px
         'safe-top':    'var(--safe-top, 0px)',
         'safe-bottom': 'var(--safe-bottom, 0px)',
+      },
+
+      // 型のスケール（A案）。本文は16px以上。12px/11px の文字は作らない
+      fontSize: {
+        xs:   ['0.875rem', { lineHeight: '1.25rem' }],  // 14px 補足ラベルだけ
+        sm:   ['1rem',     { lineHeight: '1.5rem' }],   // 16px 本文の最小
+        base: ['1rem',     { lineHeight: '1.625rem' }], // 16px 本文
+        lg:   ['1.125rem', { lineHeight: '1.75rem' }],  // 18px 強調本文・ボタン
+        xl:   ['1.375rem', { lineHeight: '1.75rem' }],  // 22px 小見出し
+        '2xl':['1.75rem',  { lineHeight: '2.125rem' }], // 28px 見出し
+        '3xl':['2.25rem',  { lineHeight: '2.5rem' }],   // 36px 画面の主見出し
+        '4xl':['3rem',     { lineHeight: '1.05' }],     // 48px 写真の上の大見出し・番号
       },
 
       fontFamily: {
@@ -157,10 +188,10 @@ module.exports = {
 
       borderRadius: {
         chip:  '9999px', // チップ・主ボタン
-        btn:   '12px',   // フォームの中など、丸くしすぎたくないボタン
-        card:  '22px',   // カード（support の実測値）
-        panel: '20px',   // 画面に固定されるパネル
-        sheet: '28px',   // 下から出るシートの上端
+        btn:   '16px',   // フォームの中のボタン
+        card:  '28px',   // 写真カード（A案: 大きく丸く）
+        panel: '24px',   // 画面に固定されるパネル
+        sheet: '32px',   // 下から出るシートの上端
       },
 
       boxShadow: {
@@ -173,6 +204,8 @@ module.exports = {
         // 地から浮いているもの（固定パネル・ポップオーバー）
         float: '0 18px 48px rgba(102,58,20,0.08)',
         // 押せることを主張するボタン
+        // 写真カード・主ボタン（A案）
+        photo: '0 10px 30px -12px rgba(11,42,27,0.55)',
         pop: '0 4px 10px rgba(146,64,14,0.12), 0 2px 4px rgba(146,64,14,0.08)',
       },
 
