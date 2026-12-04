@@ -1,3 +1,5 @@
+import { MapPin } from "lucide-react";
+import { ShopUnknownPictogram } from "@/components/Pictograms";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -132,17 +134,16 @@ export default async function ShopPage({ params }: ShopPageProps) {
           // 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す
           <ShopPageBanner shop={shop} shopCode={normalizedCode} />
         ) : (
-          <section className="mx-4 my-10 rounded-2xl border border-amber-100 bg-white p-6 shadow-card">
-            <p className="text-xs font-semibold tracking-[0.12em] text-amber-700">日曜市の店舗情報</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{shopName}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              このお店の情報はまだ登録されていません。地図で場所を確認できます。
-            </p>
+          <section className="flex min-h-[70vh] flex-col items-center justify-center px-gutter py-block text-center">
+            <ShopUnknownPictogram className="h-auto w-52 text-nicchyo-ink" />
+            <h1 className="mt-6 font-display text-fig-md text-nicchyo-ink">{shopName}</h1>
+            <p className="mt-2 text-lg text-nicchyo-ink/70">まだ情報がありません</p>
             <a
               href={`/map?shop=${normalizedCode}`}
-              className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-white px-5 py-3 text-sm font-bold text-amber-800 shadow-chip transition hover:bg-amber-50"
+              className="mt-8 flex min-h-tap-lg w-full max-w-[24rem] items-center justify-center gap-2 rounded-chip bg-nicchyo-primary px-6 text-xl font-bold text-nicchyo-ink transition active:scale-95"
             >
-              マップで場所を確認する
+              <MapPin aria-hidden className="h-6 w-6" />
+              地図でさがす
             </a>
           </section>
         )}

@@ -60,7 +60,7 @@ export default function ReportButton({ shopCode, shopName }: Props) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-2 text-xs text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
+        className="inline-flex min-h-tap items-center text-base text-nicchyo-ink/70 underline underline-offset-4"
       >
         この情報を通報する
       </button>

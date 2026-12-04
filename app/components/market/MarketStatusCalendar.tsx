@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import NextSundayCalendar, { nextSundayCalendarText } from "@/app/(public)/_landing/NextSundayCalendar";
+import { nextSundayCalendarText } from "@/app/(public)/_landing/NextSundayCalendar";
 import { toLandingMarketDay } from "@/app/(public)/_landing/upcomingMarketDays";
 import { useLocale, useT } from "@/lib/i18n/LocaleContext";
 import { getStatusPresentation, type MarketCalendarDate } from "@/lib/market/calendar";
@@ -40,8 +40,8 @@ export default function MarketStatusCalendar({ date, className = "", link = true
   const text = { ...baseText, weekdayText: marketName ? t(marketName) : t("日曜市"), marketName: undefined };
 
   const calendar = (
-    <span className="relative block h-[8.2rem] w-[7.6rem] shrink-0">
-      <NextSundayCalendar marketDay={marketDay} text={text} className="origin-top-left scale-[0.52]" />
+    <span role="img" aria-label={text.ariaText} className="block shrink-0 font-display text-fig-xl text-nicchyo-ink">
+      {marketDay.month}/{marketDay.day}
     </span>
   );
 
@@ -63,11 +63,11 @@ export default function MarketStatusCalendar({ date, className = "", link = true
         <div className="min-w-0">
           {showSummary && (
             <>
-              <p className="text-xs font-bold text-nicchyo-ink/55">{marketName ? t("次の開催") : t("次の日曜市")}</p>
+              <p className="text-base font-bold text-nicchyo-ink/70">{marketName ? t("次の開催") : t("次の日曜市")}</p>
               {tone === "alert" || tone === "highlight" ? (
                 <p
-                  className={`mt-1 inline-block rounded-btn px-3 py-1.5 text-base font-black ${
-                    tone === "alert" ? "bg-rose-500 text-white" : "bg-nicchyo-accent text-nicchyo-ink"
+                  className={`mt-1 inline-block rounded-btn px-3 py-1.5 text-lg font-black ${
+                    tone === "alert" ? "bg-nicchyo-ink text-white" : "bg-nicchyo-accent text-nicchyo-ink"
                   }`}
                 >
                   <span className="whitespace-nowrap">{dateLabel}</span>{" "}
@@ -75,20 +75,20 @@ export default function MarketStatusCalendar({ date, className = "", link = true
                 </p>
               ) : (
                 // 平常の「開催」は日めくりの札に出ているので、ここは日付だけにする
-                <p className="mt-0.5 text-base font-black text-nicchyo-ink">
-                  <span className="whitespace-nowrap">{dateLabel}</span>
+                <p className="mt-0.5 text-lg font-black text-nicchyo-ink">
+                  <span className="whitespace-nowrap">{text.weekdayText}・{text.statusText}</span>
                 </p>
               )}
             </>
           )}
           {!showSummary && tone !== "neutral" && (
-            <p className={`inline-block rounded-btn px-3 py-1.5 text-sm font-black ${
-              tone === "alert" ? "bg-rose-500 text-white" : "bg-nicchyo-accent text-nicchyo-ink"
+            <p className={`inline-block rounded-btn px-3 py-1.5 text-base font-black ${
+              tone === "alert" ? "bg-nicchyo-ink text-white" : "bg-nicchyo-accent text-nicchyo-ink"
             }`}>
               {t(label)}
             </p>
           )}
-          {day?.note && <p className="mt-1 text-xs leading-relaxed text-nicchyo-ink/70">{day.note}</p>}
+          {day?.note && <p className="mt-1 text-base leading-relaxed text-nicchyo-ink/70">{day.note}</p>}
         </div>
       )}
     </div>

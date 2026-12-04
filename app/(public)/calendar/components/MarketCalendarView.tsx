@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import MarketMonthCalendar from "@/app/components/market/MarketMonthCalendar";
 import MarketStatusCalendar from "@/app/components/market/MarketStatusCalendar";
 import UpcomingMarketDates from "@/app/components/market/UpcomingMarketDates";
-import { PageContainer, Surface } from "@/components/ui";
+import { PageContainer } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 import type { MarketCalendarDate, MarketDay, MarketEvent } from "@/lib/market/calendar";
 import { filterDatesByMarket, findNextMarketDate, listMarketOptions } from "../marketFilter";
@@ -68,7 +68,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 
   return (
     <>
-      <div className="bg-gradient-to-b from-nicchyo-soft-green/25 to-transparent pt-safe-top">
+      <div className="pt-safe-top">
         {/* PC は右上に「もどる」が浮くので、その下から見出しを始める */}
         <PageContainer width={width} className="pb-2 pt-6 lg:pt-20">
           <div className={cn(month && COLUMNS, "lg:items-end")}>
@@ -92,14 +92,14 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 
             {next && (
               // 画面の主役。PC では見出しの右に、一覧のカードと右端をそろえて置く
-              <Surface elevation="lifted" padding="sm" className="mt-5 lg:mt-0 lg:justify-self-end lg:pr-6">
+              <div className="mt-6 border-y-2 border-nicchyo-ink py-4 lg:mt-0 lg:justify-self-end lg:pr-6">
                 <MarketStatusCalendar
                   key={`${next.marketId}:${next.dateIso}`}
                   date={next}
                   link={false}
                   unregisteredLabel="開催予定"
                 />
-              </Surface>
+              </div>
             )}
           </div>
           {notice}
@@ -117,7 +117,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
                 events={month.events}
                 days={month.days}
                 knownRange={month.knownRange}
-                className="mb-0 mt-2 rounded-card border-0 p-4 shadow-card ring-1 ring-line"
+                className="mb-0 mt-2 rounded-card border-2 border-nicchyo-ink p-4"
               />
             </section>
             {list}
@@ -134,10 +134,10 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 function SectionHeading({ id, note, children }: { id: string; note?: string; children: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline gap-2">
-      <h2 id={id} className="text-base font-bold text-nicchyo-ink">
+      <h2 id={id} className="text-xl font-black text-nicchyo-ink">
         {children}
       </h2>
-      {note && <span className="text-xs text-nicchyo-ink/55">{note}</span>}
+      {note && <span className="sr-only">{note}</span>}
     </div>
   );
 }
@@ -149,10 +149,10 @@ function MarketChip({ label, selected, onClick }: { label: string; selected: boo
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "min-h-11 rounded-chip px-4 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500",
+        "min-h-tap rounded-chip border-2 border-nicchyo-ink px-4 text-base font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500",
         selected
-          ? "bg-nicchyo-ink text-white shadow-chip"
-          : "bg-white text-nicchyo-ink/75 ring-1 ring-line hover:bg-nicchyo-base"
+          ? "bg-nicchyo-ink text-white"
+          : "bg-white text-nicchyo-ink"
       )}
     >
       {label}
