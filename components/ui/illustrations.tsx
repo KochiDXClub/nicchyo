@@ -132,7 +132,7 @@ export function EmptyStall({ className, title }: IllustrationProps) {
       <path d="M30 52 q10 14 20 0 q10 14 20 0 q10 14 20 0 q10 14 20 0 q10 14 20 0 q10 14 20 0 q0 0 0 0" fill="#E8553D" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
       <line x1="42" y1="22" x2="42" y2="140" stroke="#3A3A3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/><line x1="158" y1="22" x2="158" y2="140" stroke="#3A3A3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
       <rect x="36" y="100" width="128" height="40" rx="4" fill="#C98F4E" stroke="#3A3A3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-      <g transform="translate(100 84)"><path d="M0 0 C-16 -12 -16 -28 -6 -28 Q0 -28 0 -22 Q0 -28 6 -28 C16 -28 16 -12 0 0 Z" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></g>
+      <g transform="translate(100 98)"><path d="M0 0 C-16 -12 -16 -28 -6 -28 Q0 -28 0 -22 Q0 -28 6 -28 C16 -28 16 -12 0 0 Z" fill="#FFDE59" stroke="#3A3A3A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></g>
       <path d="M60 112 L140 112" stroke="#3A3A3A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="2 8"/>
     </svg>
   );

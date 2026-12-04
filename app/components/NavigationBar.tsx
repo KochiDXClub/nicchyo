@@ -3,7 +3,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAppPathname } from "@/lib/i18n/useAppPathname";
 import Link from "next/link";
-import type { ComponentType } from "react";
 import { useEffect, useCallback, useId, useRef, useState, Suspense } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -48,6 +47,7 @@ import {
   MenuDivider,
   MenuRow,
   MenuSheet,
+  type NavIconComponent,
   MenuToggleButton,
   MenuUserRow,
 } from "@/components/navigation/MenuSheet";
@@ -55,13 +55,12 @@ import LanguageSwitcher from "@/components/navigation/LanguageSwitcher";
 import { useT } from "@/lib/i18n/LocaleContext";
 
 // ─── ナビゲーション項目 ────────────────────────────────────────────────────────
-type NavIcon = ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>;
 type NavItem = {
   name: string;
   href: string;
   /** 実際に遷移するページ（href と異なる場合）。ページ公開設定の判定に使う */
   target?: string;
-  icon: NavIcon;
+  icon: NavIconComponent;
 };
 
 const baseNavItems: NavItem[] = [

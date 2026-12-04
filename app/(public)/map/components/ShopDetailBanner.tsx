@@ -65,7 +65,7 @@ type ShopDetailBannerProps = {
 const BOTTOM_NAV_HEIGHT = 56;
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[15px] font-bold text-nicchyo-ink">{children}</h3>;
+  return <h3 className="text-sm font-bold text-nicchyo-ink">{children}</h3>;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -592,7 +592,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               type="button"
               onClick={onNavigate}
               whileTap={{ scale: 0.96 }}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-[14px] font-black text-nicchyo-ink shadow-pop"
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-sm font-black text-nicchyo-ink shadow-pop"
             >
               <Navigation className="h-4 w-4" aria-hidden />
               ここへ案内
@@ -604,7 +604,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             onClick={handleShare}
             whileTap={{ scale: 0.96 }}
             aria-label="このお店を共有する"
-            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-[14px] font-bold text-nicchyo-ink shadow-chip ring-1 ring-line active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
+            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-sm font-bold text-nicchyo-ink shadow-chip ring-1 ring-line active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
           >
             <Share2 className="h-4 w-4" aria-hidden />
             共有

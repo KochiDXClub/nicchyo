@@ -263,7 +263,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
             onClick={() => setExpanded((open) => !open)}
             aria-expanded={expanded}
             aria-controls={detailsId}
-            className="flex h-11 w-full items-center justify-center gap-1 border-t border-line text-[13px] font-semibold text-nicchyo-ink/70 transition hover:text-nicchyo-ink"
+            className="flex h-11 w-full items-center justify-center gap-1 border-t border-line text-sm font-semibold text-nicchyo-ink/70 transition hover:text-nicchyo-ink"
           >
             {expanded ? t("閉じる") : t("もっと見る")}
             <ChevronDown
@@ -283,7 +283,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-chip bg-white px-3.5 text-[13px] font-semibold text-nicchyo-ink shadow-chip ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03] active:scale-95 motion-reduce:active:scale-100"
+              className="inline-flex h-9 items-center gap-1.5 rounded-chip bg-white px-3.5 text-sm font-semibold text-nicchyo-ink shadow-chip ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03] active:scale-95 motion-reduce:active:scale-100"
             >
               {link.icon}
               {link.label}
@@ -352,13 +352,13 @@ export function ShopBannerHero({
         <div className="min-w-0 flex-1 pr-12">
           <div className="flex flex-wrap items-center gap-1">
             <span
-              className="rounded-chip px-2.5 py-0.5 text-[13px] font-bold"
+              className="rounded-chip px-2.5 py-0.5 text-sm font-bold"
               style={{ backgroundColor: theme.light, color: theme.text }}
             >
               {shop.category || "ショップ"}
             </span>
             {isOpenToday(shop) && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-bold text-emerald-700">
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                 今日出店中
               </span>
             )}
@@ -420,7 +420,7 @@ export function ShopBannerHero({
           aria-label={isPanorama ? `${shop.name}の写真を360度見渡す` : `${shop.name}の写真を大きく見る`}
           className="absolute inset-0 z-[1]"
         >
-          <span className="absolute left-3 top-3 flex h-8 items-center gap-1 rounded-chip bg-black/35 px-2.5 text-[11px] font-bold text-white backdrop-blur-sm">
+          <span className="absolute left-3 top-3 flex h-8 items-center gap-1 rounded-chip bg-black/35 px-2.5 text-xs font-bold text-white backdrop-blur-sm">
             {isPanorama ? <Rotate3d className="h-3.5 w-3.5" aria-hidden /> : <Expand className="h-3.5 w-3.5" aria-hidden />}
             {isPanorama ? "360°" : "拡大"}
           </span>
@@ -439,13 +439,13 @@ export function ShopBannerHero({
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <span
-              className="rounded-chip px-2.5 py-1 text-[11px] font-bold"
+              className="rounded-chip px-2.5 py-1 text-xs font-bold"
               style={{ backgroundColor: theme.light, color: theme.text }}
             >
               {shop.category || "ショップ"}
             </span>
             {isOpenToday(shop) && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
                 今日出店中
               </span>
             )}
@@ -561,13 +561,13 @@ export function ShopSubviewHeader({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span
-                className="rounded-chip px-2 py-0.5 text-[11px] font-bold"
+                className="rounded-chip px-2 py-0.5 text-xs font-bold"
                 style={{ backgroundColor: theme.light, color: theme.text }}
               >
                 {shop.category || "ショップ"}
               </span>
               {isOpenToday(shop) && (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
                   今日出店中
                 </span>
               )}

@@ -22,7 +22,7 @@ import {
   useReducedMotion,
   type PanInfo,
 } from "framer-motion";
-import { ArrowLeft, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { SymbolGrid } from "@/components/ui/symbols";
 import LanguageSwitcher from "@/components/navigation/LanguageSwitcher";
 
@@ -302,6 +302,13 @@ export function MenuUserRow({
 }
 
 /** メニューの1行。アイコン・字送り・高さを全項目で揃える */
+/** アイコン（lucide でも、手描きの Symbol でも渡せる形） */
+export type NavIconComponent = (props: {
+  className?: string;
+  strokeWidth?: number;
+  "aria-hidden"?: boolean;
+}) => React.ReactNode;
+
 export function MenuRow({
   icon: Icon,
   label,
@@ -309,7 +316,7 @@ export function MenuRow({
   muted = false,
   onClick,
 }: {
-  icon: LucideIcon;
+  icon: NavIconComponent;
   label: string;
   /** ラベルの右に添える一言（例: デモ） */
   badge?: string;
@@ -435,7 +442,7 @@ export function BottomNavItemContent({
   isActive,
   inlineOnLg = false,
 }: {
-  icon: LucideIcon;
+  icon: NavIconComponent;
   label: string;
   isActive: boolean;
   /** lg 以上で、ラベルを少し大きくする（横並びのとき読みやすいように） */
@@ -471,7 +478,7 @@ export function BottomNavLink({
 }: {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIconComponent;
   isActive?: boolean;
   inlineOnLg?: boolean;
 }) {
