@@ -247,8 +247,6 @@ export interface ShopDisplaySettings {
     roof?: 'gable' | 'flat' | 'arch' | 'parasol';
     /** ひさしの柄。config/stallParts.ts のカタログから選ぶ（未指定は stripe） */
     awning?: 'stripe' | 'plain' | 'scallop';
-    /** カスタムSVG（運営承認が必要） */
-    customSvg?: string;
   };
 
   /** 表示設定の承認ステータス（将来の実装用） */
