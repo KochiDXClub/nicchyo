@@ -26,7 +26,7 @@ export default async function LandingInfo({ marketDays, showSundayDetails }: { m
       <PageContainer width="wide">
         <SectionHeading id="landing-info">{next.marketName ? t("これからの開催日") : s("landing.info.title")}</SectionHeading>
 
-        <div className="mt-8 grid items-center gap-8 md:grid-cols-[15.5rem_minmax(0,1fr)] md:gap-11">
+        <div className="mt-10 grid items-center gap-8 md:grid-cols-[15.5rem_minmax(0,1fr)] md:gap-11">
           <NextSundayCalendar marketDay={next} text={nextText} />
 
           <div className="min-w-0">

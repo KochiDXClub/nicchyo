@@ -19,7 +19,7 @@ export default async function LandingGenres() {
     <section aria-labelledby="landing-genres" className="mt-section md:mt-20">
       <PageContainer width="wide">
         <SectionHeading id="landing-genres">{s("landing.genres.title")}</SectionHeading>
-        <ul className="mt-5 grid grid-cols-3 gap-3 md:grid-cols-7">
+        <ul className="mt-6 grid grid-cols-3 gap-3 md:grid-cols-7">
           {genres.map(({ category, id, color }) => (
             <li key={id}>
               <Link

@@ -21,7 +21,7 @@ export default async function LandingHowTo() {
     <section aria-labelledby="landing-howto" className="mt-section md:mt-20">
       <PageContainer width="wide">
         <SectionHeading id="landing-howto">{s("landing.howTo.title")}</SectionHeading>
-        <ol className="mt-5 grid gap-4 md:grid-cols-3">
+        <ol className="mt-6 grid gap-4 md:grid-cols-3">
           {steps.map(({ no, title, art, bg, demo }) => (
             <HowToStep key={no} no={no} title={title} art={art} bg={bg}>
               {demo}

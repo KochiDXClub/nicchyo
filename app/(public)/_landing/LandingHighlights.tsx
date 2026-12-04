@@ -23,7 +23,7 @@ export default async function LandingHighlights({ shopPhotos }: { shopPhotos: La
       <PageContainer width="wide">
         <SectionHeading id="landing-highlights">{s("landing.highlights.title")}</SectionHeading>
         <InView once>
-          <ul className="mt-8 grid gap-6 md:grid-cols-3 md:gap-5">
+          <ul className="mt-10 grid gap-6 md:grid-cols-3 md:gap-5">
             {HIGHLIGHTS.map((item, index) => (
               <li
                 key={item.id}
