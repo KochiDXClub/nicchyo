@@ -9,10 +9,11 @@ import "./landing.css";
 export type NextSundayCalendarText = {
   /** 月の見出し（「11月」 / "Nov"） */
   monthText: string;
-  /** 曜日の見出し（「日曜日」 / "Sunday"） */
-  weekdayText: string;
+  /** 日の後ろに付ける単位（「日」。英語は空） */
+  dayUnit: string;
   /** 開催状態のチップ（「開催」 / "Open" など） */
   statusText: string;
+  /** 市の名前（「日曜市」）。曜日は出さない（市の名前で日付が分かるため） */
   marketName?: string;
   /** 読み上げ用の文（「次の日曜市は11月8日、開催」） */
   ariaText: string;
@@ -36,13 +37,7 @@ export function nextSundayCalendarText(
       : `${next.month}月${next.day}日`;
   return {
     monthText: monthLabel(next.month, locale),
-    weekdayText:
-      next.marketName || new Date(next.dateIso).getUTCDay() !== 0
-        ? new Intl.DateTimeFormat(locale, {
-            weekday: "long",
-            timeZone: "UTC",
-          }).format(new Date(next.dateIso))
-        : t("日曜日"),
+    dayUnit: locale === "en" ? "" : "日",
     statusText,
     ariaText: next.marketName
       ? t("{market}は{date}、{status}")
@@ -72,7 +67,7 @@ export default function NextSundayCalendar({
 }) {
   return (
     <div
-      className={cn("relative mx-auto h-[15.6rem] w-[14.4rem]", className)}
+      className={cn("relative mx-auto h-[17rem] w-[14.4rem]", className)}
       role="img"
       aria-label={text.ariaText}
     >
@@ -97,18 +92,20 @@ export default function NextSundayCalendar({
         <span className="relative z-[1] mt-2 text-xl font-black tracking-widest text-nicchyo-ink">
           {text.monthText}
         </span>
-        <span className="mt-5 font-display text-[6.5rem] leading-none text-nicchyo-ink">
-          {next.day}
-        </span>
-        <span className="mt-1 flex max-w-full items-baseline gap-2 px-3 text-[17px] font-black text-nicchyo-ink">
-          <span className="shrink-0">{text.weekdayText}</span>
-          {text.marketName && (
-            <span className="truncate text-sm">{text.marketName}</span>
+        <span className="mt-4 flex items-baseline font-display leading-none text-nicchyo-ink">
+          <span className="text-[5rem]">{next.day}</span>
+          {text.dayUnit && (
+            <span className="ml-1 text-2xl font-black">{text.dayUnit}</span>
           )}
         </span>
+        {text.marketName && (
+          <span className="mt-2 max-w-full truncate px-3 text-base font-black text-nicchyo-ink">
+            {text.marketName}
+          </span>
+        )}
         <span
           className={cn(
-            "mt-2.5 rounded-chip border-3 border-nicchyo-ink px-[18px] py-0.5 text-sm font-black",
+            "mt-3 rounded-chip border-3 border-nicchyo-ink px-5 py-1 text-base font-black leading-6",
             isOff(next.status)
               ? "bg-nicchyo-ink/5 text-nicchyo-ink/55"
               : "bg-leaf-soft text-nicchyo-ink",
