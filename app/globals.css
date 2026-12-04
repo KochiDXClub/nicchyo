@@ -77,6 +77,17 @@
 
 /* ===== nicchyo 全体の基本設定 ===== */
 
+html {
+  /* 本文の基準は 16px。ブラウザの文字サイズ設定には従う */
+  font-size: 100%;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.7;
+  font-feature-settings: "palt";
+}
+
 html, body {
   padding: 0;
   margin: 0;
@@ -1823,3 +1834,19 @@ html:has(.support-page) {
   }
 }
 
+
+
+/* ===== B「イラスト中心」：シール風の面 ===== */
+/* 太めの輪郭 + ぼかさない影。絵と同じ描き方を、ボタン・タイルの面にも使う */
+.sticker {
+  border: 3px solid #3A3A3A;
+  box-shadow: 0 4px 0 #3A3A3A;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.sticker:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #3A3A3A;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticker { transition: none; }
+}
