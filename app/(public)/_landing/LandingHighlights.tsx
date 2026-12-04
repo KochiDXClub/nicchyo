@@ -19,11 +19,11 @@ import SectionHeading from "./SectionHeading";
 export default async function LandingHighlights({ shopPhotos }: { shopPhotos: LandingShopPhoto[] }) {
   const s = await getSiteText();
   return (
-    <section aria-labelledby="landing-highlights" className="mt-20 md:mt-28">
+    <section aria-labelledby="landing-highlights" className="mt-24 md:mt-28">
       <PageContainer width="wide">
         <SectionHeading id="landing-highlights">{s("landing.highlights.title")}</SectionHeading>
         <InView once>
-          <ul className="mt-8 grid gap-6 md:grid-cols-3 md:gap-5">
+          <ul className="mt-10 grid gap-6 md:grid-cols-3 md:gap-5">
             {HIGHLIGHTS.map((item, index) => (
               <li
                 key={item.id}

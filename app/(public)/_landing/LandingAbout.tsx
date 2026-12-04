@@ -12,7 +12,7 @@ import SectionHeading from "./SectionHeading";
 export default async function LandingAbout() {
   const s = await getSiteText();
   return (
-    <section aria-labelledby="landing-about" className="mt-20 md:mt-28">
+    <section aria-labelledby="landing-about" className="mt-24 md:mt-28">
       <PageContainer width="wide">
         <div className="grid gap-8 overflow-hidden rounded-sheet bg-white p-5 shadow-card ring-1 ring-line md:grid-cols-2 md:items-center md:gap-12 md:p-8">
           <Image
