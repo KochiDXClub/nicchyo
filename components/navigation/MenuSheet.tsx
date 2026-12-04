@@ -397,7 +397,7 @@ export function MenuToggleButton({
               ? { duration: 0 }
               : { type: "spring", damping: 24, stiffness: 420 }
           }
-          className={`relative flex h-14 w-14 items-center justify-center ${inlineOnLg ? "lg:h-12 lg:w-12" : ""}`}
+          className={`relative flex h-12 w-12 items-center justify-center ${inlineOnLg ? "lg:h-11 lg:w-11" : ""}`}
         >
           {/* 閉じているとき：切る前のゆず。開くと、切ったゆずに替わる */}
           <motion.span
