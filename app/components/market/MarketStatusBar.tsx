@@ -36,12 +36,12 @@ export default function MarketStatusBar({ date, className = "" }: Props) {
     <Link
       href="/calendar"
       prefetch={false}
-      className={`flex items-center gap-2 rounded-full px-4 py-2 text-[13px] shadow-sm transition active:scale-[0.99] ${TONE_CLASS[tone]} ${className}`}
+      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm shadow-sm transition active:scale-[0.99] ${TONE_CLASS[tone]} ${className}`}
     >
       <span className="shrink-0 font-bold">{dateLabel}</span>
       {marketName && <span className="min-w-0 truncate font-bold">{marketName}</span>}
       <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+        className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
           tone === "neutral" ? "bg-nicchyo-primary/15 text-nicchyo-ink" : "bg-black/15"
         }`}
       >

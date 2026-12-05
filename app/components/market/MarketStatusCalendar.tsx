@@ -37,7 +37,7 @@ export default function MarketStatusCalendar({ date, className = "", link = true
   // 日めくりの曜日欄には市の名前だけを出す（「木曜市」と書けば木曜だとわかる）。
   // 「日曜日 日曜市」「木曜日 木曜市」のように曜日と市名を並べない
   const baseText = nextSundayCalendarText(marketDay, t, locale, statusLabel);
-  const text = { ...baseText, weekdayText: marketName ? t(marketName) : t("日曜市"), marketName: undefined };
+  const text = { ...baseText, marketName: marketName ? t(marketName) : t("日曜市") };
 
   const calendar = (
     <span className="relative block h-[8.2rem] w-[7.6rem] shrink-0">
