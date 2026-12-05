@@ -1,4 +1,5 @@
 # 店舗マーカーアーキテクチャ ドキュメント
+<!-- doc-path-base: app/(public)/map/ -->
 
 ## 概要
 
@@ -54,7 +55,7 @@ HTML 文字列生成による構成に置き換わっている。
 
 | ファイル | 役割 |
 |---|---|
-| `app/(public)/map/components/OptimizedShopLayerWithClustering.tsx` | マーカーの生成・更新・状態反映。Leaflet 生 API |
+| `app/(public)/map/components/OptimizedShopLayerWithClustering.tsx`（撤去済み） | マーカーの生成・更新・状態反映。Leaflet 生 API <!-- doc-path-ignore --> |
 | `app/(public)/map/utils/markerHtmlGenerator.ts` | マーカーの HTML 文字列を生成 |
 | `app/(public)/map/config/displayConfig.ts` | サイズ・ズーム別表示ルール |
 | `app/(public)/map/config/roadConfig.ts` | 道の座標基準・中心線・道の南北判定（`getRoadSide`） |
@@ -63,7 +64,7 @@ HTML 文字列生成による構成に置き換わっている。
 | `app/globals.css` | 屋台・バッジ・バナーのスタイル実体 |
 | `lib/shopImages.ts` | カテゴリ別のバナー画像の選択 |
 
-運営の配置編集画面（`app/(public)/map-edit/v3/`）は MapLibre 版のキャンバス（`components/MapEditCanvasMapLibre.tsx`）で、この Leaflet のレイヤーは使わない。
+運営の配置編集画面（`app/(public)/map-edit/v3/`）は MapLibre 版のキャンバス（`app/(public)/map-edit/v3/components/MapEditCanvasMapLibre.tsx`）で、この Leaflet のレイヤーは使わない。
 
 ## 屋台イラスト
 

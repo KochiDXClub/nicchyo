@@ -232,9 +232,6 @@ import { PageShell, PageContainer, PageHeader } from "@/components/ui";
 `position` か）が食い違っていた。`id` は 1〜300、`position` は 0〜149 の別物なので、
 **同じ店なのに画面ごとに違う写真が出ていた。**
 
-例外は `app/(public)/my-shop/detail/`。出店者がまだ保存していないフォームの入力を
-プレビューする場所で、`Shop` ではなくフォームの状態を見ているため別扱いにしている。
-
 > 補足: `SpotCard` は店舗のカードではない。電停・お手洗いなどの
 > `MapSpot` を扱うボトムシートで、ドメインが違うので寄せない。
 

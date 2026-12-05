@@ -1,4 +1,5 @@
 # マップのパフォーマンス方針
+<!-- doc-path-base: app/(public)/map/ -->
 
 店舗約300件を載せる `/map` を、スマホで滑らかに動かすための要点。数値の実測は管理画面の計測ページ（`app/(public)/admin/map-perf`）と `MapPerfBridge.tsx` で取る。
 
