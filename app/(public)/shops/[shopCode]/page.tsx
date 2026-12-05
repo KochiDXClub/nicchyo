@@ -10,6 +10,7 @@ import { fetchPublicShopProfilesShared } from "../../map/services/shopCache";
 import type { ShopProfile } from "../../map/types/shopData";
 import { getLocale } from "@/lib/i18n/server";
 import ReportButton from "./ReportButton";
+import { EmptyStall, SymbolMap } from "@/components/ui";
 import ShopPageBanner from "./ShopPageBanner";
 
 type ShopPageProps = {
@@ -132,17 +133,16 @@ export default async function ShopPage({ params }: ShopPageProps) {
           // 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す
           <ShopPageBanner shop={shop} shopCode={normalizedCode} />
         ) : (
-          <section className="mx-4 my-10 rounded-2xl border border-amber-100 bg-white p-6 shadow-card">
-            <p className="text-xs font-semibold tracking-[0.12em] text-amber-700">日曜市の店舗情報</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{shopName}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              このお店の情報はまだ登録されていません。地図で場所を確認できます。
-            </p>
+          <section className="mx-4 my-10 flex flex-col items-center text-center">
+            <EmptyStall className="h-44 w-auto" />
+            <h1 className="mt-3 text-2xl font-black text-nicchyo-ink">{shopName}</h1>
+            <p className="mt-1 text-lg font-bold text-nicchyo-ink/80">まだ、準備中です</p>
             <a
               href={`/map?shop=${normalizedCode}`}
-              className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-white px-5 py-3 text-sm font-bold text-amber-800 shadow-chip transition hover:bg-amber-50"
+              className="sticker mt-6 inline-flex min-h-[3.5rem] w-full max-w-sm items-center justify-center gap-2 rounded-chip bg-citrus py-2 text-lg font-black text-nicchyo-ink"
             >
-              マップで場所を確認する
+              <SymbolMap className="h-9 w-9" />
+              地図で見る
             </a>
           </section>
         )}
