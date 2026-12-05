@@ -11,8 +11,6 @@ import type { Landmark as EditableLandmark } from "@/app/(public)/map/types/land
 import type { MapRoad, MapRouteConfig, MapRoutePoint } from "@/app/(public)/map/types/mapRoute";
 import { resolveSlotPositions } from "@/lib/map/roadSlotPosition";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
-import { logAdminAudit } from "@/lib/audit/logAdminAudit";
-import { getRole } from "@/lib/auth/permissions";
 import { NEW_VENDOR_ID_PREFIX } from "@/app/(public)/map/types/editableShop";
 import { toChomeLabel } from "@/lib/map/chomeLabel";
 import { loadMarketAreas } from "./chomeSettings";
@@ -30,11 +28,7 @@ import {
   loadMapSettingsLimits,
   loadRouteConfig,
   loadVendorCategories,
-  describeVendors,
-  loadVendorDeletionTargets,
   selectRepositionedShops,
-  validateVendorDeletionDraft,
-  validateVendorDrafts,
   type EditableRoad,
   type EditableShop,
   type EditableVendor,
@@ -138,13 +132,6 @@ function validateShopFields(shops: EditableShop[], knownChomeLabels: ReadonlySet
   return null;
 }
 
-type VendorRowBeforeSave = {
-  id: string;
-  shop_name?: string | null;
-  category_id?: string | null;
-  strength?: string | null;
-  main_products?: string[] | null;
-};
 
 
 export async function GET() {
@@ -253,54 +240,14 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: shopFieldError }, { status: 400 });
     }
 
-    const vendorsToWrite = body.vendors?.upsert ?? [];
-    if (vendorsToWrite.length > 0 || (body.vendors?.deletedIds?.length ?? 0) > 0) {
+    // 出店者の登録・更新・削除はマップ編集では受け付けない（現場登録で行う）。
+    if ((body.vendors?.upsert?.length ?? 0) > 0 || (body.vendors?.deletedIds?.length ?? 0) > 0) {
       return NextResponse.json({ error: "店舗情報はマップ編集では変更できません。現場登録をご利用ください。" }, { status: 409 });
     }
-    // 更新する既存の出店者の、保存前の値（監査ログに残す）
-    let vendorRowsBeforeSave: VendorRowBeforeSave[] = [];
-    if (vendorsToWrite.length > 0) {
-      const existingIds = vendorsToWrite.map((v) => v.id).filter((id) => typeof id === "string" && !id.startsWith(NEW_VENDOR_ID_PREFIX));
-      const [existingResult, categories] = await Promise.all([
-        existingIds.length > 0
-          ? supabase.from("vendors").select("id, shop_name, category_id, strength, main_products").in("id", existingIds)
-          : Promise.resolve({ data: [] as VendorRowBeforeSave[], error: null }),
-        loadVendorCategories(supabase),
-      ]);
-      if (existingResult.error) {
-        return NextResponse.json({ error: "Failed to validate vendors" }, { status: 500 });
-      }
-      const existingVendors = new Map<string, EditableVendor>(
-        (existingResult.data ?? []).map((row) => [
-          row.id as string,
-          {
-            id: row.id as string,
-            // 画面に出す名前（loadEditableVendors）と同じにそろえる。画面は空の店名を「名称未設定」で送ってくる
-            name: ((row.shop_name as string | null) || "名称未設定").trim(),
-            categoryId: (row.category_id as string | null) ?? null,
-            strength: (row.strength as string | null) ?? "",
-            mainProducts: Array.isArray(row.main_products) ? (row.main_products as string[]) : [],
-          },
-        ])
-      );
-      const vendorError = validateVendorDrafts(vendorsToWrite, {
-        existingVendors,
-        categoryIds: new Set(categories.map((c) => c.id)),
-      });
-      if (vendorError) {
-        return NextResponse.json({ error: vendorError }, { status: 400 });
-      }
-      vendorRowsBeforeSave = existingResult.data ?? [];
-    }
-    // 区画に割り当てる新しい出店者（仮 id）は、同じ保存で登録するものに限る
-    const newVendorIds = new Set(vendorsToWrite.map((v) => v.id).filter((id) => id.startsWith(NEW_VENDOR_ID_PREFIX)));
-    const unknownNewVendor = body.shops.updated.find(
-      (shop) => shop.vendorId?.startsWith(NEW_VENDOR_ID_PREFIX) && !newVendorIds.has(shop.vendorId)
-    );
+    const unknownNewVendor = body.shops.updated.find((shop) => shop.vendorId?.startsWith(NEW_VENDOR_ID_PREFIX));
     if (unknownNewVendor) {
       return NextResponse.json({ error: `店番 ${unknownNewVendor.position} の出店者が見つかりません` }, { status: 400 });
     }
-
     const assignmentValidationError = validateShopAssignments(body.shops.updated);
     if (assignmentValidationError) {
       return NextResponse.json({ error: assignmentValidationError }, { status: 400 });
@@ -351,32 +298,6 @@ export async function PUT(request: NextRequest) {
     const duplicateOfficialNumber = findDuplicateOfficialNumber(shopsAfterSave);
     if (duplicateOfficialNumber != null) {
       return NextResponse.json({ error: `番号 ${duplicateOfficialNumber} の区画が重複しています` }, { status: 400 });
-    }
-
-    // 出店者の削除。保存後の区画に残る出店者・アカウントに紐づく出店者は消さない
-    const vendorIdsToDelete = body.vendors?.deletedIds ?? [];
-    let vendorsToDelete: { id: string; name: string }[] = [];
-    if (vendorIdsToDelete.length > 0) {
-      const deletionError = validateVendorDeletionDraft(vendorIdsToDelete, {
-        assignedVendorIds: new Set(shopsAfterSave.flatMap((shop) => (shop.vendorId ? [shop.vendorId] : []))),
-        upsertVendorIds: new Set(vendorsToWrite.map((v) => v.id)),
-      });
-      if (deletionError) return NextResponse.json({ error: deletionError }, { status: 400 });
-      const targets = await loadVendorDeletionTargets(adminWriteClient, vendorIdsToDelete, body.shops.deletedLocationIds);
-      if (targets.error) return NextResponse.json({ error: "Failed to validate vendors" }, { status: 500 });
-      if (targets.withMembers.length > 0) {
-        return NextResponse.json(
-          { error: `アカウントに紐づく出店者は削除できません：${describeVendors(targets.withMembers, targets.existing)}` },
-          { status: 400 }
-        );
-      }
-      if (targets.assignedElsewhere.length > 0) {
-        return NextResponse.json(
-          { error: `ほかの区画に割り当てが残っている出店者は削除できません：${describeVendors(targets.assignedElsewhere, targets.existing)}` },
-          { status: 400 }
-        );
-      }
-      vendorsToDelete = targets.existing;
     }
 
     // 送られてきた区画は、緯度経度をクライアントの値ではなく道の形から計算し直した値で書き込む
@@ -483,9 +404,7 @@ export async function PUT(request: NextRequest) {
       routePointsChanged ||
       roadsChanged ||
       routeConfigChanged ||
-      repositionedShops.length > 0 ||
-      vendorsToWrite.length > 0 ||
-      vendorsToDelete.length > 0;
+      repositionedShops.length > 0;
 
     if (hasChanges) {
       await createMapLayoutSnapshot(
@@ -551,7 +470,7 @@ export async function PUT(request: NextRequest) {
     }
 
     shopWritesStarted = true;
-    const { data: saveResult, error: saveError } = await adminWriteClient.rpc("save_map_layout", {
+    const { error: saveError } = await adminWriteClient.rpc("save_map_layout", {
       p_save_roads: saveRoads,
       p_roads: (body.roads ?? []).map((road) => ({
         id: road.id,
@@ -590,16 +509,20 @@ export async function PUT(request: NextRequest) {
       p_landmarks: body.landmarks.upsert,
       p_deleted_landmark_keys: body.landmarks.deletedKeys,
       p_route_config: body.route.config,
-      p_vendors: vendorsToWrite.map((vendor) => ({
-        id: vendor.id,
-        name: vendor.name.trim(),
-        categoryId: vendor.categoryId,
-        strength: vendor.strength.trim(),
-        mainProducts: vendor.mainProducts.map((product) => product.trim()),
-      })),
+      p_vendors: [], // 出店者は保存しない（現場登録で扱う）
     });
 
     if (saveError) {
+      // 道と市の対応は RPC より前に追加している（RPC と同じトランザクションではない）。
+      // 保存が失敗したら、今回追加した対応を消して、保存前の状態に戻す
+      for (const pair of preDiff.toAdd) {
+        const { error: rollbackError } = await adminWriteClient
+          .from("map_road_markets")
+          .delete()
+          .eq("road_id", pair.road_id)
+          .eq("market_id", pair.market_id);
+        if (rollbackError) console.error("[admin/map-layout] roll back road market failed:", rollbackError.message);
+      }
       if (saveError.code === "23505" && /market_locations_(market_)?official_number_uidx/.test(saveError.message)) return NextResponse.json({ error: "同じ住所の場所が別の画面で登録されました。再読み込みして確認してください。" }, { status: 409 });
       if (isRoadMarketConflict(saveError.message)) return NextResponse.json({ error: "区画や出店履歴がある道の所属市は変更できません。区画を作る前に市を選んでください。" }, { status: 409 });
       if (saveError.message.includes("market_place_has_assignment_history")) return NextResponse.json({ error: "出店履歴のある場所は削除できません。履歴を保護するため保存を中止しました。" }, { status: 409 });
@@ -632,79 +555,10 @@ export async function PUT(request: NextRequest) {
       if (postAddError) console.error("[admin/map-layout] add new road markets failed:", postAddError.message);
     }
 
-    // 出店者の登録・更新は、配置（スナップショットで戻せる）と違って戻せないため監査ログに残す。
-    // 新規登録は採番された id、更新は保存前後の値を残し、どの行をどう変えたか後から追えるようにする
-    if (vendorsToWrite.length > 0) {
-      const createdIdByDraftId =
-        (saveResult as { createdVendors?: Record<string, string> } | null)?.createdVendors ?? {};
-      const beforeById = new Map(vendorRowsBeforeSave.map((row) => [row.id, row]));
-      const created = vendorsToWrite
-        .filter((v) => v.id.startsWith(NEW_VENDOR_ID_PREFIX))
-        .map((v) => ({ id: createdIdByDraftId[v.id] ?? null, name: v.name.trim() }));
-      const updated = vendorsToWrite
-        .filter((v) => !v.id.startsWith(NEW_VENDOR_ID_PREFIX))
-        .map((v) => ({
-          id: v.id,
-          before: beforeById.get(v.id) ?? null,
-          after: { shop_name: v.name.trim(), category_id: v.categoryId, strength: v.strength.trim(), main_products: v.mainProducts },
-        }));
-      await logAdminAudit(
-        adminWriteClient,
-        { id: user.id, email: user.email, role: getRole(user) },
-        {
-          action: "map_edit_save_vendors",
-          targetType: "vendor",
-          targetId: [...created.map((v) => v.id), ...updated.map((v) => v.id)].filter(Boolean).join(",").slice(0, 2000),
-          targetName: vendorsToWrite.map((v) => v.name.trim()).join(", ").slice(0, 500),
-          details: JSON.stringify({ created, updated }),
-        }
-      );
-    }
-
-    // 出店者の削除は配置の保存のあとに行う（商品・投稿などは外部キーでまとめて消える）。
-    // 配置は戻せるが出店者は戻せないため、削除の前に試行を監査ログに残し、
-    // 削除に失敗しても、何を消そうとしたかが残るようにする
-    if (vendorsToDelete.length > 0) {
-      const actor = { id: user.id, email: user.email, role: getRole(user) };
-      const audit = (action: "map_edit_delete_vendors_attempt" | "map_edit_delete_vendors") =>
-        logAdminAudit(adminWriteClient, actor, {
-          action,
-          targetType: "vendor",
-          targetId: vendorsToDelete.map((v) => v.id).join(",").slice(0, 2000),
-          targetName: vendorsToDelete.map((v) => v.name).join(", ").slice(0, 500),
-          details: JSON.stringify({ count: vendorsToDelete.length, vendors: vendorsToDelete }),
-        });
-      await audit("map_edit_delete_vendors_attempt");
-
-      // 検査から削除までの間に、アカウントが紐づいた出店者を消さないよう、削除の直前にもう一度確かめる
-      const recheck = await loadVendorDeletionTargets(
-        adminWriteClient,
-        vendorsToDelete.map((v) => v.id),
-        body.shops.deletedLocationIds
-      );
-      if (recheck.error || recheck.withMembers.length > 0 || recheck.assignedElsewhere.length > 0) {
-        return NextResponse.json(
-          { error: "区画の保存はできましたが、出店者の状態が変わったため削除しませんでした。削除しようとした出店者は監査ログ（map_edit_delete_vendors_attempt）に残っています。" },
-          { status: 409 }
-        );
-      }
-
-      const { error: deleteError } = await adminWriteClient
-        .from("vendors")
-        .delete()
-        .in("id", vendorsToDelete.map((v) => v.id));
-      if (deleteError) {
-        console.error("[admin/map-layout] delete vendors failed:", deleteError.message);
-        return NextResponse.json(
-          { error: "区画の保存はできましたが、出店者の削除に失敗しました。区画はすでに保存済みで、CSVを取り込み直しても出店者は削除の対象になりません。削除しようとした出店者は監査ログ（map_edit_delete_vendors_attempt）に残っているので、そこから確認してください。" },
-          { status: 500 }
-        );
-      }
-      await audit("map_edit_delete_vendors");
-    }
-
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    // 想定外の失敗の原因を残す（画面には理由を出さないが、ログで追えるようにする）
+    console.error("[admin/map-layout] PUT failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "Failed to save map layout" }, { status: 500 });
   } finally {
     if (shopWritesStarted) revalidatePublicShops();

@@ -7,6 +7,7 @@
  */
 
 import { cookies } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { todayJstString } from "@/lib/time/jstDate";
 
@@ -54,6 +55,8 @@ async function sumVisitors(fromIso: string, toIso: string): Promise<number | nul
       0
     );
   } catch (error) {
+    // cookies() が投げる「動的に描く」合図は Next.js に返す（握りつぶすとビルドでエラーのログが出る）
+    unstable_rethrow(error);
     console.warn("[visitorStats] 訪問者数の取得に失敗しました:", error);
     return null;
   }

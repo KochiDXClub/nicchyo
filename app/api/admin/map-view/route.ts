@@ -28,7 +28,7 @@ import {
   resolveMapViewBounds,
   validateMapViewSettingsPatch,
 } from "@/lib/map/mapViewSettings";
-import { MAP_VIEW_SETTINGS_KEY } from "@/lib/map/mapViewSettings.server";
+import { MAP_VIEW_SETTINGS_KEY, revalidateMapViewSettings } from "@/lib/map/mapViewSettings.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -191,6 +191,7 @@ export async function PUT(request: NextRequest) {
       }
     );
 
+    revalidateMapViewSettings();
     return NextResponse.json({ ok: true, settings });
   } catch {
     return NextResponse.json({ error: "Failed to save map view settings" }, { status: 500 });

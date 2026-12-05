@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import NavigationBar from "../../components/NavigationBar";
+import { CenteredLoading } from "@/components/ui";
 import { useAuth } from "../../../lib/auth/AuthContext";
 import {
   AVATAR_PICK_MAX_BYTES,
@@ -17,7 +18,7 @@ import { canDecodeImage, IMAGE_DECODE_ERROR_MESSAGE } from "@/lib/image/clientCo
 type StatusState = "idle" | "saved";
 
 export default function MyProfilePage() {
-  const { isLoggedIn, user, updateProfile, logout } = useAuth();
+  const { isLoggedIn, isLoading, user, updateProfile, logout } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   /** 保存済みの写真の URL。「画像を削除」を押すと null になる */
@@ -28,6 +29,8 @@ export default function MyProfilePage() {
   const [avatarError, setAvatarError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** メールアドレスを変えたとき、確認メールを送った先（確認するまで変わらない） */
+  const [emailPendingTo, setEmailPendingTo] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusState>("idle");
 
   useEffect(() => {
@@ -87,6 +90,12 @@ export default function MyProfilePage() {
         setSaveError("保存できませんでした。もう一度お試しください。");
         return;
       }
+      // メールアドレスは、新しいアドレスに届く確認メールのリンクを開くまで変わらない。案内を出し、欄は今のアドレスに戻す
+      const nextEmail = email.trim();
+      if (nextEmail !== user.email) {
+        setEmailPendingTo(nextEmail);
+        setEmail(user.email);
+      }
       if (uploadedPath) {
         // プロフィールが新しい写真を指すようになってから、前の写真を消す
         const kept = uploadedPath;
@@ -131,6 +140,16 @@ export default function MyProfilePage() {
     setAvatarUrl(null);
     setAvatarError("");
   };
+
+  // ログイン状態を確かめている間に「ログインが必要です」を一瞬出さない
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-nicchyo-base pb-16 pt-4">
+        <CenteredLoading padding="py-24" />
+        <NavigationBar />
+      </main>
+    );
+  }
 
   if (!isLoggedIn || !user) {
     return (
@@ -257,6 +276,11 @@ export default function MyProfilePage() {
               {saving ? "保存しています…" : "変更を保存"}
             </button>
             {status === "saved" && <span className="text-xs text-amber-700">保存しました。</span>}
+            {emailPendingTo && (
+              <span role="status" className="text-xs text-amber-700">
+                {emailPendingTo} に確認のメールを送りました。メールのリンクを開くと、メールアドレスが変わります。
+              </span>
+            )}
             {saveError && (
               <span role="alert" className="text-xs text-rose-600">
                 {saveError}

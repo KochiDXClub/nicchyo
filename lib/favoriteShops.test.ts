@@ -433,3 +433,20 @@ describe('favoriteShops', () => {
     });
   });
 });
+
+describe('localStorage が使えないとき', () => {
+  it('読み込みで例外が出ても落とさず「なし」にし、保存でも落とさない', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+
+    expect(loadFavoriteEntries()).toEqual([]);
+    expect(() => saveFavoriteEntries([{ shopId: 1001, product: null, addedAt: 1 }])).not.toThrow();
+
+    getItem.mockRestore();
+    setItem.mockRestore();
+  });
+});

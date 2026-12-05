@@ -54,6 +54,17 @@ export default function MapEditClientV3() {
   });
   const { shops, roads, landmarks, projection, setMessage, hasUnsavedChanges, setIsHistoryOpen } = data;
 
+  // 保存していない変更があるとき、再読み込みや画面を閉じるときに確認を出す
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedChanges]);
+
   const ops = useMapEditOperations({
     history,
     setHistory,
@@ -158,8 +169,11 @@ export default function MapEditClientV3() {
     setSheetOpen(true);
   }, [setIsHistoryOpen]);
 
-  // 日付のない店舗移動は行わない。配置は開催日ごとの予定で管理する。
-  const dropVendor = useCallback(() => {}, []);
+  // 出店者を別の区画へ落としたときの処理。日付のない店舗移動は行わない（配置は開催日ごとの予定で管理する）。
+  // 何もしないと落とし先の強調だけが出て無反応に見えるため、理由を知らせる
+  const dropVendor = useCallback(() => {
+    setMessage("出店者の入れ替えはこの画面ではできません。区画の位置は道の上でドラッグして動かしてください。");
+  }, [setMessage]);
 
   // 下部の区画レーンで店舗名をタップした時・キーボードで移動した時は、選択に加えて
   // 地図側もその区画の位置へ移動する

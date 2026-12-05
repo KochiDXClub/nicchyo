@@ -94,7 +94,8 @@ export async function POST(req: Request) {
   const path = `market-events/${Date.now()}-${crypto.randomUUID()}.${ext}`;
   const { error: uploadError } = await dc.storage
     .from("vendor-images")
-    .upload(path, file, { contentType: file.type, upsert: false });
+    // 毎回新しい名前で保存し上書きしないので、長くキャッシュしてよい（#663）
+    .upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
 
   if (uploadError) {
     return NextResponse.json({ error: "アップロードに失敗しました" }, { status: 500 });
