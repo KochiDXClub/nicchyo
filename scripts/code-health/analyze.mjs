@@ -194,11 +194,24 @@ export function detectClones(files) {
   return { blocks, dupLinesByFile, significantTotal };
 }
 
+/**
+ * コメント（/* *\/ と //）を、長さと改行を保ったまま空白にする（位置と行番号はそのまま使える）。
+ * `https://` のように `:` の直後の // はコメントとみなさない。文字列の中までは見分けない簡易版
+ */
+export function blankComments(content) {
+  const blank = (text) => text.replace(/[^\n]/g, " ");
+  return content
+    .replace(/\/\*[\s\S]*?\*\//g, blank)
+    .replace(/(^|[^:\w"'`\\])(\/\/[^\n]*)/gm, (_m, before, comment) => before + blank(comment));
+}
+
 function applyRules(file) {
   const hits = {};
+  let uncommented = null;
   for (const rule of RULES) {
     if (!rule.scope(file)) continue;
-    const matches = [...file.content.matchAll(rule.pattern)];
+    const target = rule.ignoreComments ? (uncommented ??= blankComments(file.content)) : file.content;
+    const matches = [...target.matchAll(rule.pattern)];
     if (!matches || matches.length === 0) continue;
     const normalize = rule.normalize ?? ((m) => m.trim());
     let line = 1;
