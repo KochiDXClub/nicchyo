@@ -144,7 +144,7 @@ export default function OdekakeKindChooser({
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-nicchyo-soft-green/30" aria-hidden>
               <SpotKindIcon kind={option.kind} />
             </span>
-            <span className="mt-0.5 text-[15px] font-black leading-none">{option.label}</span>
+            <span className="mt-0.5 text-sm font-black leading-none">{option.label}</span>
             {/* 件数が分かるだけで「探せそう」と思える。0件のときは出さず、無いことを強調しない */}
             {count > 0 && (
               <span className="mt-1 rounded-full bg-nicchyo-soft-green/30 px-2 py-0.5 text-[10.5px] font-bold leading-none text-nicchyo-ink/70 tabular-nums">
@@ -154,7 +154,7 @@ export default function OdekakeKindChooser({
           </>
         ) : (
           <>
-            <span className="text-[13px] font-bold leading-none">{option.label}</span>
+            <span className="text-sm font-bold leading-none">{option.label}</span>
             {count > 0 && (
               <span className="text-[10.5px] leading-none text-nicchyo-ink/50 tabular-nums">{count}か所</span>
             )}

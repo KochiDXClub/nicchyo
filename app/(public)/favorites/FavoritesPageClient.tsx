@@ -15,7 +15,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Heart, Map as MapIcon, X as XIcon } from "lucide-react";
+import { X as XIcon } from "lucide-react";
+import { EmptyBasket, SymbolHeart, SymbolMap } from "@/components/ui";
 import NavigationBar from "../../components/NavigationBar";
 import ShopDetailBanner from "../map/components/ShopDetailBanner";
 import { useShops } from "../../../lib/hooks/useShops";
@@ -231,15 +232,16 @@ export default function FavoritesPageClient() {
   const isEmpty = rows.length === 0;
 
   return (
-    <main className="min-h-screen bg-[#f6f3ec] pb-20 text-slate-900">
+    <main className="min-h-screen bg-nicchyo-base pb-24 text-nicchyo-ink">
       {/* スクロール中も残すのは、見出しと「地図でみる」だけにする。
           並び替えは一度決めれば触らないので、本文と一緒に流す */}
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-[#f6f3ec]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b-3 border-nicchyo-ink bg-sun">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 pt-safe-top">
-          <h1 className="flex min-w-0 items-baseline gap-2 py-3">
-            <span className="text-[22px] font-black leading-none tracking-tight">お気に入り</span>
+          <h1 className="flex min-w-0 items-center gap-2 py-2">
+            <SymbolHeart className="h-9 w-9 shrink-0" />
+            <span className="text-2xl font-black leading-none">お気に入り</span>
             {!isEmpty && (
-              <span className="shrink-0 text-[12px] font-semibold text-slate-400">
+              <span className="shrink-0 rounded-chip bg-white px-2 text-xs font-bold text-nicchyo-ink">
                 {rows.length}店{productCount > 0 && ` ・ ${productCount}品`}
               </span>
             )}
@@ -249,10 +251,10 @@ export default function FavoritesPageClient() {
             <button
               type="button"
               onClick={handleOpenMap}
-              className="my-1.5 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-[13px] font-bold text-white transition hover:bg-black active:scale-95"
+              className="sticker my-1.5 inline-flex min-h-tap shrink-0 items-center gap-1 rounded-chip bg-white py-1 pl-1 pr-3 text-sm font-black text-nicchyo-ink"
             >
-              <MapIcon size={15} />
-              地図でみる
+              <SymbolMap className="h-8 w-8" />
+              地図
             </button>
           )}
         </div>
@@ -268,16 +270,16 @@ export default function FavoritesPageClient() {
               <section key={section.key}>
                 {section.label && (
                   <h2 className="mb-1.5 flex items-baseline gap-2 px-1">
-                    <span className="text-[13px] font-black tracking-wide text-slate-700">
+                    <span className="text-lg font-black text-nicchyo-ink">
                       {section.label}
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-400">
+                    <span className="text-xs font-bold text-nicchyo-ink/70">
                       {section.rows.length}店
                     </span>
                   </h2>
                 )}
 
-                <ul className="divide-y divide-stone-200/80 overflow-hidden rounded-[18px] border border-stone-200 bg-white">
+                <ul className="sticker divide-y-2 divide-nicchyo-ink/10 overflow-hidden rounded-tile bg-white">
                   {section.rows.map((row) => (
                     <FavoriteRow
                       key={row.shopId}
@@ -332,7 +334,7 @@ function SortToggle({ value, onChange }: { value: SortKey; onChange: (next: Sort
     <div
       role="group"
       aria-label="並び替え"
-      className="inline-flex rounded-full border border-stone-200 bg-white p-0.5"
+      className="sticker inline-flex rounded-chip bg-white p-0.5"
     >
       {options.map((option) => (
         <button
@@ -340,8 +342,8 @@ function SortToggle({ value, onChange }: { value: SortKey; onChange: (next: Sort
           type="button"
           onClick={() => onChange(option.key)}
           aria-pressed={value === option.key}
-          className={`min-h-9 rounded-full px-3.5 text-[13px] font-bold transition ${
-            value === option.key ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-800"
+          className={`min-h-tap rounded-chip px-4 text-sm font-bold transition ${
+            value === option.key ? "bg-leaf text-nicchyo-ink" : "text-nicchyo-ink/70"
           }`}
         >
           {option.label}
@@ -378,7 +380,7 @@ function FavoriteRow({
       : "出店情報が見つかりません";
 
   return (
-    <li className="px-3 py-2.5">
+    <li className="px-3 py-3">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -386,16 +388,16 @@ function FavoriteRow({
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-label={shop ? `${shop.name}の詳細を開く` : "お店の詳細を開く"}
         >
-          <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-stone-100">
+          <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-btn border-2 border-nicchyo-ink bg-sun-soft">
             {previewImage ? (
               <Image src={previewImage} alt="" fill className="object-cover" sizes="56px" />
             ) : null}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-bold leading-tight">
+            <span className="block truncate text-base font-black leading-tight">
               {shop?.name ?? (isLoadingShops ? "読み込み中…" : `お店 #${row.shopId}`)}
             </span>
-            <span className="mt-1 block truncate text-[12px] text-slate-500">{place}</span>
+            <span className="mt-1 block truncate text-xs font-medium text-nicchyo-ink/70">{place}</span>
           </span>
         </button>
 
@@ -403,9 +405,9 @@ function FavoriteRow({
           type="button"
           onClick={() => onRemoveShop(row)}
           aria-label="お気に入りから外す"
-          className="-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-favorite-fg/75 transition hover:bg-favorite-bg hover:text-favorite-fg active:scale-90"
+          className="-mr-1 inline-flex h-tap w-tap shrink-0 items-center justify-center rounded-full transition hover:bg-tomato-soft active:scale-90"
         >
-          <Heart size={18} fill="currentColor" />
+          <SymbolHeart className="h-8 w-8" />
         </button>
       </div>
 
@@ -415,18 +417,18 @@ function FavoriteRow({
             const price = shop?.productPrices?.[product] ?? null;
             return (
               <li key={product}>
-                <span className="inline-flex h-8 items-center gap-1 rounded-full bg-favorite-bg pl-2.5 pr-1 text-[12px] font-semibold text-favorite-fg">
+                <span className="inline-flex h-tap items-center gap-1 rounded-chip bg-tomato-soft pl-3 pr-1 text-sm font-bold text-nicchyo-ink">
                   <span className="max-w-[9rem] truncate">{product}</span>
                   {price != null && (
-                    <span className="text-[11px] font-bold opacity-70">¥{price.toLocaleString()}</span>
+                    <span className="text-xs font-bold opacity-70">¥{price.toLocaleString()}</span>
                   )}
                   <button
                     type="button"
                     onClick={() => onRemoveProduct(row.shopId, product)}
                     aria-label={`${product}をお気に入りから外す`}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white active:scale-90"
+                    className="inline-flex h-tap w-tap items-center justify-center rounded-full transition hover:bg-white active:scale-90"
                   >
-                    <XIcon size={13} />
+                    <XIcon size={16} strokeWidth={3} />
                   </button>
                 </span>
               </li>
@@ -441,17 +443,19 @@ function FavoriteRow({
 function EmptyState({ onOpenMap }: { onOpenMap: () => void }) {
   return (
     <div className="flex min-h-[58vh] flex-col items-center justify-center px-6 text-center">
-      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-favorite-bg text-favorite-fg">
-        <Heart size={28} />
-      </span>
-      <p className="mt-5 text-[15px] font-bold">気になったお店のハートを押すと、ここにたまります</p>
+      <EmptyBasket className="h-44 w-auto" />
+      <p className="mt-4 text-xl font-black">まだ、空っぽ</p>
+      <p className="mt-1 flex items-center gap-1 text-base font-bold text-nicchyo-ink/80">
+        <SymbolHeart className="h-6 w-6" />
+        を押すと、入るよ
+      </p>
       <button
         type="button"
         onClick={onOpenMap}
-        className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-slate-900 px-6 text-sm font-bold text-white transition hover:bg-black active:scale-[0.98]"
+        className="sticker mt-6 inline-flex min-h-[3.5rem] items-center gap-2 rounded-chip bg-citrus py-2 pl-3 pr-6 text-lg font-black text-nicchyo-ink"
       >
-        <MapIcon size={16} />
-        マップでお店を探す
+        <SymbolMap className="h-9 w-9" />
+        お店を探す
       </button>
     </div>
   );
@@ -485,12 +489,12 @@ function UndoToast({
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
           className="pointer-events-none fixed inset-x-0 z-40 px-4"
-          style={{ bottom: "calc(4.75rem + var(--safe-bottom, 0px))" }}
+          style={{ bottom: "calc(5.5rem + var(--safe-bottom, 0px))" }}
         >
-          <div className="pointer-events-auto mx-auto flex max-w-sm items-center gap-3 rounded-[22px] border border-white/10 bg-slate-950/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md">
+          <div className="sticker pointer-events-auto mx-auto flex max-w-sm items-center gap-3 rounded-tile bg-white px-4 py-3 text-nicchyo-ink">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold">{undo.label}</p>
-              <p className="text-[12px] text-white/65">
+              <p className="text-xs font-medium text-nicchyo-ink/70">
                 お気に入りから外しました
                 {pendingCount > 1 && ` ・ ほかに${pendingCount - 1}件戻せます`}
               </p>
@@ -498,7 +502,7 @@ function UndoToast({
             <button
               type="button"
               onClick={onUndo}
-              className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold transition hover:bg-white/25 active:scale-95"
+              className="min-h-tap shrink-0 rounded-chip bg-sun px-4 text-sm font-black transition active:scale-95"
             >
               元に戻す
             </button>

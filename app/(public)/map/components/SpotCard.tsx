@@ -116,12 +116,12 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
     <div className={`flex items-start gap-3 pb-3 ${isDesktop ? 'px-6 pt-6' : 'px-5 pt-1'}`}>
       <SpotIcon spot={spot} sizeClass="h-11 w-11 text-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold leading-none" style={{ color: spot.accentColor }}>
+        <p className="text-xs font-semibold leading-none" style={{ color: spot.accentColor }}>
           {meta.label}
         </p>
         <h3 className="mt-1 text-[17px] font-bold leading-tight text-slate-900">{spot.name}</h3>
         {walk && (
-          <p className="mt-1 text-[12px] font-medium text-slate-500">
+          <p className="mt-1 text-xs font-medium text-slate-500">
             現在地から徒歩{walk.minutes}分・{formatDistance(walk.meters)}
           </p>
         )}
@@ -151,7 +151,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
             draggable={false}
           />
           {spot.photoCredit && (
-            <figcaption className="absolute bottom-0 left-0 right-0 bg-black/40 px-2.5 py-1 text-[10px] leading-tight text-white">
+            <figcaption className="absolute bottom-0 left-0 right-0 bg-black/40 px-2.5 py-1 text-xs leading-tight text-white">
               {spot.photoCredit}
             </figcaption>
           )}
@@ -168,7 +168,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
             draggable={false}
           />
           {spot.photoCredit && (
-            <figcaption className="px-2.5 py-1 text-[10px] leading-tight text-slate-400">{spot.photoCredit}</figcaption>
+            <figcaption className="px-2.5 py-1 text-xs leading-tight text-slate-400">{spot.photoCredit}</figcaption>
           )}
         </figure>
       )
@@ -178,10 +178,10 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
   const body = (
     <>
       {spot.description && (
-        <p className="text-[13px] leading-relaxed text-slate-700">{spot.description}</p>
+        <p className="text-sm leading-relaxed text-slate-700">{spot.description}</p>
       )}
 
-      <p className="mt-2 flex items-center gap-1 text-[12px] font-medium text-slate-500">
+      <p className="mt-2 flex items-center gap-1 text-xs font-medium text-slate-500">
         <MapPin size={13} className="shrink-0" aria-hidden />
         {venueNote}
       </p>
@@ -192,7 +192,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
         明示的に false のときだけ出す。
       */}
       {spot.verified === false && (
-        <p className="mt-1 pl-[17px] text-[11px] leading-relaxed text-slate-400">
+        <p className="mt-1 pl-[17px] text-xs leading-relaxed text-slate-400">
           場所はおおよその位置です。現地の案内表示もあわせてご確認ください。
         </p>
       )}
@@ -202,7 +202,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
           {spot.lines.map((line) => (
             <span
               key={line}
-              className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white"
+              className="rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
               style={{ backgroundColor: spot.accentColor }}
             >
               {line}
@@ -216,7 +216,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
           {spot.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+              className="rounded-full border px-2.5 py-0.5 text-xs font-medium"
               style={{ borderColor: `${spot.accentColor}66`, color: spot.accentColor }}
             >
               {tag}
@@ -226,7 +226,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
       )}
 
       {spot.notes && (
-        <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-[12px] leading-relaxed text-slate-600">
+        <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
           {spot.notes}
         </p>
       )}
@@ -238,7 +238,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
             <button
               type="button"
               onClick={() => onNavigate?.(spot)}
-              className="flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold text-white shadow-sm transition-transform active:scale-[0.97]"
+              className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-white shadow-sm transition-transform active:scale-[0.97]"
               style={{ backgroundColor: spot.accentColor }}
             >
               <Navigation size={15} />
@@ -250,7 +250,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
               href={spot.externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 rounded-full bg-slate-100 px-4 py-2 text-[13px] font-semibold text-slate-700 transition-colors active:bg-slate-200"
+              className="flex items-center gap-1.5 rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors active:bg-slate-200"
             >
               <ExternalLink size={15} />
               {spot.kind === 'transit' ? '時刻表を見る' : '公式サイト'}
