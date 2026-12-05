@@ -6,24 +6,24 @@ import { Button, buttonClass } from "./button";
 describe("buttonClass", () => {
   it("既定は primary / md / pill", () => {
     const c = buttonClass();
-    expect(c).toContain("bg-amber-600");
-    expect(c).toContain("h-11");
+    expect(c).toContain("bg-citrus");
+    expect(c).toContain("min-h-[3rem]");
     expect(c).toContain("rounded-chip");
   });
 
   it("variant ごとに面の指定が変わる", () => {
-    expect(buttonClass({ variant: "primary" })).toContain("bg-amber-600");
+    expect(buttonClass({ variant: "primary" })).toContain("bg-citrus");
     expect(buttonClass({ variant: "ink" })).toContain("bg-nicchyo-ink");
-    expect(buttonClass({ variant: "secondary" })).toContain("border-amber-200");
-    expect(buttonClass({ variant: "quiet" })).toContain("border-line");
+    expect(buttonClass({ variant: "secondary" })).toContain("bg-sun");
+    expect(buttonClass({ variant: "quiet" })).toContain("bg-white");
     expect(buttonClass({ variant: "ghost" })).toContain("hover:bg-nicchyo-ink/[0.06]");
   });
 
   it("size ごとに高さが変わる", () => {
-    expect(buttonClass({ size: "sm" })).toContain("h-9");
-    expect(buttonClass({ size: "md" })).toContain("h-11");
-    expect(buttonClass({ size: "lg" })).toContain("h-12");
-    expect(buttonClass({ size: "icon" })).toContain("w-10");
+    expect(buttonClass({ size: "sm" })).toContain("min-h-tap");
+    expect(buttonClass({ size: "md" })).toContain("min-h-[3rem]");
+    expect(buttonClass({ size: "lg" })).toContain("min-h-[3.5rem]");
+    expect(buttonClass({ size: "icon" })).toContain("h-tap");
   });
 
   it("shape=soft のときだけ角丸が rounded-btn になる", () => {
@@ -34,9 +34,9 @@ describe("buttonClass", () => {
   });
 
   it("指で押せる大きさ(44px)を満たすのは md 以上", () => {
-    // 画面の主な操作を sm にしないための歯止め。h-11 = 44px
-    expect(buttonClass({ size: "md" })).toContain("h-11");
-    expect(buttonClass({ size: "lg" })).toContain("h-12");
+    // 画面の主な操作を sm にしないための歯止め。md は 48px、lg は 56px
+    expect(buttonClass({ size: "md" })).toContain("min-h-[3rem]");
+    expect(buttonClass({ size: "lg" })).toContain("min-h-[3.5rem]");
   });
 
   it("reduced motion では拡大縮小を打ち消す", () => {
@@ -46,12 +46,12 @@ describe("buttonClass", () => {
   });
 
   it("className は twMerge で後勝ちになる（呼び出し側が面を上書きできる）", () => {
-    // 部分一致だと active:bg-amber-600 を拾ってしまうのでクラス単位で見る
+    // 部分一致だと hover:bg-… を拾ってしまうのでクラス単位で見る
     const classes = buttonClass({ variant: "primary", className: "bg-white" }).split(/\s+/);
     expect(classes).toContain("bg-white");
-    expect(classes).not.toContain("bg-amber-600");
-    // 状態つきの指定（active:）は別物なので残る
-    expect(classes).toContain("active:bg-amber-600");
+    expect(classes).not.toContain("bg-citrus");
+    // 状態つきの指定（hover:）は別物なので残る
+    expect(classes).toContain("hover:brightness-105");
   });
 });
 

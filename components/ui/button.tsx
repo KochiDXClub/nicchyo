@@ -25,18 +25,18 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClass: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  primary:   "bg-amber-600 text-white shadow-sm hover:bg-amber-500 active:bg-amber-600",
-  ink:       "bg-nicchyo-ink text-white hover:bg-black",
-  secondary: "border border-amber-200 bg-white text-amber-800 shadow-sm hover:bg-amber-50",
-  quiet:     "border border-line bg-white text-nicchyo-ink/70 shadow-sm hover:bg-nicchyo-base",
+  primary:   "sticker bg-citrus text-nicchyo-ink hover:brightness-105",
+  ink:       "sticker bg-nicchyo-ink text-white hover:bg-black",
+  secondary: "sticker bg-sun text-nicchyo-ink hover:brightness-105",
+  quiet:     "sticker bg-white text-nicchyo-ink hover:bg-nicchyo-base",
   ghost:     "text-nicchyo-ink/70 hover:bg-nicchyo-ink/[0.06]",
 };
 
 const sizeClass: Record<NonNullable<ButtonProps["size"]>, string> = {
-  sm:   "h-9 gap-1.5 px-4 text-xs",
-  md:   "h-11 gap-2 px-6 text-sm",
-  lg:   "h-12 gap-2 px-8 text-base",
-  icon: "h-10 w-10",
+  sm:   "min-h-tap gap-1.5 px-4 text-sm",
+  md:   "min-h-[3rem] gap-2 px-6 text-sm",
+  lg:   "min-h-[3.5rem] gap-2 px-8 text-lg",
+  icon: "h-tap w-tap",
 };
 
 /**
