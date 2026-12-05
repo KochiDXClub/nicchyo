@@ -1062,6 +1062,7 @@ export default function MapPageClient({
               // ?shop= で店を指定して開いたときも、その店の表示を現在地への移動で上書きしない
               suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive || initialShopId !== undefined}
               hideMapUI={!!nearbyState}
+              releaseTracking={!!nearbyState}
               // おでかけサポート案内中は GuideLayer 側のマーカーだけを見せる
               suppressLandmarks={guideActive}
               focusShopRequest={focusShopRequest}

@@ -362,6 +362,7 @@ function MapViewMapLibre({
   openInitialShopBanner = true,
   trackingButtonTop,
   hideMapUI = false,
+  releaseTracking = false,
   suppressLandmarks = false,
   focusShopRequest = null,
   onUserLocationUpdate,
@@ -448,6 +449,13 @@ function MapViewMapLibre({
   // 次の測位でまた現在地へ戻されるので意味もない
   const isTrackingRef = useRef(isTracking);
   isTrackingRef.current = isTracking;
+
+  // 呼び出し側が求めたら追従を止める（「このへん」パネルを開いたときなど。Issue 868）。
+  // 子の effect は親より先に走るので、止めるときの長さゼロの移動は、親がパネルを閉じる move の購読を始める前に済む
+  useEffect(() => {
+    if (releaseTracking && isTrackingRef.current) toggleTracking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- releaseTracking が true になった瞬間だけ反応する
+  }, [releaseTracking]);
 
   // 道への吸着: 中心を道の上へ投影した点を返す。もともと道の上（ずれが小さい）なら null
   const roadSnapModeRef = useRef(featureFlags.roadSnap);
