@@ -48,6 +48,15 @@ export function SymbolHeart({ className }: SymbolProps) {
   );
 }
 
+export function SymbolSparkle({ className }: SymbolProps) {
+  return (
+    <Base className={className}>
+      <circle cx="24" cy="24" r="18" fill={ill.orange} {...line} />
+      <path d="M24 12 L27 21 L36 24 L27 27 L24 36 L21 27 L12 24 L21 21 Z" fill={ill.creamYellow} {...line} strokeWidth={2.5} />
+    </Base>
+  );
+}
+
 export function SymbolNews({ className }: SymbolProps) {
   return (
     <Base className={className}>

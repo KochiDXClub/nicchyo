@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { CategoryArt, SymbolHeart } from "@/components/ui";
+import { CategoryArt, FavoriteHeartButton } from "@/components/ui";
 
 /**
  * B案：カテゴリーは1つのボタンにまとめる。
@@ -55,21 +54,12 @@ export function GenreFilter({
   return (
     <div ref={rootRef} className="flex flex-wrap items-center gap-2">
       {favoriteCount > 0 && (
-        <motion.button
-          type="button"
+        <FavoriteHeartButton
+          label="お気に入り"
+          pressed={favoritesActive}
+          count={favoriteCount}
           onClick={onToggleFavorites}
-          aria-pressed={favoritesActive}
-          className={`sticker flex min-h-[3rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip py-1 pl-1.5 pr-3.5 text-sm font-bold text-nicchyo-ink ${
-            favoritesActive ? "bg-tomato-soft" : "bg-white"
-          }`}
-          whileTap={{ scale: 0.88 }}
-        >
-          <SymbolHeart className="h-9 w-9" />
-          <span className="rounded-full bg-tomato px-2 text-xs font-bold text-white">
-            {favoriteCount}
-          </span>
-          <span className="sr-only">お気に入り</span>
-        </motion.button>
+        />
       )}
 
       {/* 絞り込み中は、カテゴリー名と ✕（解除）を出す */}

@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X as XIcon } from "lucide-react";
-import { EmptyBasket, SymbolHeart, SymbolMap } from "@/components/ui";
+import { EmptyBasket, FavoriteHeartButton, SymbolHeart, SymbolMap } from "@/components/ui";
 import NavigationBar from "../../components/NavigationBar";
 import ShopDetailBanner from "../map/components/ShopDetailBanner";
 import { useShops } from "../../../lib/hooks/useShops";
@@ -401,14 +401,12 @@ function FavoriteRow({
           </span>
         </button>
 
-        <button
-          type="button"
+        <FavoriteHeartButton
+          label="お気に入りから外す"
+          pressed
           onClick={() => onRemoveShop(row)}
-          aria-label="お気に入りから外す"
-          className="-mr-1 inline-flex h-tap w-tap shrink-0 items-center justify-center rounded-full transition hover:bg-tomato-soft active:scale-90"
-        >
-          <SymbolHeart className="h-8 w-8" />
-        </button>
+          className="-mr-1"
+        />
       </div>
 
       {row.products.length > 0 && (

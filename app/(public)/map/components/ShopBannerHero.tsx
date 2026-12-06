@@ -14,7 +14,6 @@ import {
   Rotate3d,
   Gem,
   Globe,
-  Heart,
   MapPin,
   Instagram,
   Palette,
@@ -33,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ShopProfile as Shop } from "../types/shopData";
+import { FavoriteHeartButton } from "@/components/ui";
 import { useT } from "@/lib/i18n/LocaleContext";
 import { RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import { toIsoDate } from "@/lib/market/calendar";
@@ -460,19 +460,11 @@ export function ShopBannerHero({
           )}
         </div>
         {onToggleFavorite && (
-          <button
-            type="button"
+          <FavoriteHeartButton
+            label={isFavorite ? "お気に入りから外す" : "お気に入りに入れる"}
+            pressed={isFavorite}
             onClick={onToggleFavorite}
-            aria-pressed={isFavorite}
-            aria-label={isFavorite ? "お気に入りから外す" : "お気に入りに入れる"}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
-              isFavorite
-                ? "bg-favorite-fg text-white hover:opacity-90"
-                : "bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 hover:bg-nicchyo-ink/10"
-            }`}
-          >
-            <Heart className="h-[18px] w-[18px]" fill={isFavorite ? "currentColor" : "none"} />
-          </button>
+          />
         )}
       </div>
     </div>
