@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { ShopProfile } from "@/app/(public)/map/types/shopData";
-import { nextMarketStatusLabel, withVendorClosedDay } from "./marketStatus";
+import { nextMarketStatusLabel, upcomingClosedDayLabel, withVendorClosedDay } from "./marketStatus";
+
+describe("upcomingClosedDayLabel", () => {
+  const shop = { id: 1001, nextMarketStatus: "scheduled", closedDates: ["2026-12-13", "2027-01-03"] } as ShopProfile;
+
+  it("いちばん近い出店しない日を出し、英語でも表示する", () => {
+    expect(upcomingClosedDayLabel(shop)).toBe("次のお休みは12月13日（日）");
+    expect(upcomingClosedDayLabel(shop, "en")).toBe("Next day off: Dec 13 (Sun)");
+  });
+
+  it("次の日曜がお休みと出ているときは、その次のお休みを出す", () => {
+    expect(upcomingClosedDayLabel({ ...shop, nextMarketStatus: "vendor_closed" })).toBe("次のお休みは1月3日（日）");
+    expect(upcomingClosedDayLabel({ ...shop, nextMarketStatus: "vendor_closed", closedDates: ["2026-12-13"] })).toBeNull();
+  });
+
+  it("出店しない日が無い店・日曜市以外の市の店には出さない", () => {
+    expect(upcomingClosedDayLabel({ ...shop, closedDates: undefined })).toBeNull();
+    expect(upcomingClosedDayLabel({ ...shop, nextMarketLabel: { name: "木曜市", weekday: 4 } })).toBeNull();
+    expect(upcomingClosedDayLabel({ ...shop, nextMarketLabel: { name: "日曜市", weekday: 0 } })).toBe("次のお休みは12月13日（日）");
+  });
+});
 
 it("未設定・休み・休市を区別し、英語でも表示する", () => {
   const shop = { id: 1001, hasMapLocation: false } as ShopProfile;

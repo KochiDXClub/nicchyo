@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { ShopProfile as Shop } from "../types/shopData";
 import { formatShopIdToCode } from "@/lib/shops/route";
-import { nextMarketStatusLabel } from "@/lib/shops/marketStatus";
+import { nextMarketStatusLabel, upcomingClosedDayLabel } from "@/lib/shops/marketStatus";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { getShopPreviewImage, getShopThumbnailImage } from "../../../../lib/shopImages";
 import {
@@ -202,6 +202,8 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const handleFavoritesClick = useCallback(() => { router.push("/favorites"); }, [router]);
 
   const isShopFavorite = isShopFavorited(favoriteEntries, shop.id);
+  const marketStatusLabel = nextMarketStatusLabel(shop, locale);
+  const closedDayLabel = upcomingClosedDayLabel(shop, locale);
   // 全周写真の店は、バナーにはサムネイルを出し、重い本体はタップして拡大表示を開いたときに読む。
   // 全周かどうかは、登録のときに付けたラベル（images.mainKind）で決める
   const mainImage = shop.images?.main;
@@ -584,7 +586,12 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           </div>
         )}
 
-        {nextMarketStatusLabel(shop, locale) && <p className="mx-5 mt-4 rounded-btn bg-nicchyo-base px-4 py-3 text-sm font-bold text-nicchyo-ink" role="status">{nextMarketStatusLabel(shop, locale)}</p>}
+        {(marketStatusLabel || closedDayLabel) && (
+          <div className="mx-5 mt-4 rounded-btn bg-nicchyo-base px-4 py-3 text-sm text-nicchyo-ink" role="status">
+            {marketStatusLabel && <p className="font-bold">{marketStatusLabel}</p>}
+            {closedDayLabel && <p className={marketStatusLabel ? "mt-1 text-xs text-nicchyo-ink/70" : "font-bold"}>{closedDayLabel}</p>}
+          </div>
+        )}
         {/* ── ここへ案内 / 共有 ─────────────────────────────────────────── */}
         <div className="flex items-center gap-2 px-5 pt-4">
           {onNavigate && shop.hasMapLocation !== false && (

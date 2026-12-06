@@ -36,6 +36,23 @@ export function nextMarketStatusLabel(shop: ShopProfile, locale: Locale = "ja"):
   return translate(locale, label);
 }
 
+/**
+ * 次の日曜より先に控えている、お店の「出店しない日」の一言（例: 「次のお休みは12月20日（日）」）。
+ * 次の日曜のお休みは nextMarketStatusLabel が出すので、そのときは次の日を出す。
+ * 出店しない日は日曜市の日曜だけ登録できるため、日曜市以外の市の店には出さない。
+ */
+export function upcomingClosedDayLabel(shop: ShopProfile, locale: Locale = "ja"): string | null {
+  if (shop.nextMarketLabel && shop.nextMarketLabel.weekday !== 0) return null;
+  // closedDates は今日以降の日曜の昇順。vendor_closed のときは先頭が次の日曜
+  const date = shop.closedDates?.[shop.nextMarketStatus === "vendor_closed" ? 1 : 0];
+  if (!date) return null;
+  const [, month, day] = date.split("-").map(Number);
+  const dateLabel = locale === "en"
+    ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(Date.UTC(2000, month - 1, day))
+    : `${month}月${day}日`;
+  return translate(locale, "次のお休みは{date}（日）").replace("{date}", dateLabel);
+}
+
 function otherMarketLabel(shop: ShopProfile, market: { name: string; weekday: number }): string | null {
   const name = `${market.name}（毎週${WEEKDAY_JA[market.weekday]}曜）`;
   switch (shop.nextMarketStatus) {

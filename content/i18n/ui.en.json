@@ -270,6 +270,7 @@
   "次の日曜は出店予定なし": "Not scheduled for next Sunday",
   "次の日曜市は中止・休み": "The next Sunday Market is closed",
   "次の日曜はお店がお休み": "This shop is closed next Sunday",
+  "次のお休みは{date}（日）": "Next day off: {date} (Sun)",
   "次の日曜の出店予定を確認中": "Next Sunday’s schedule is being confirmed",
   "マップ": "Map",
   "次の開催": "Next market day",
