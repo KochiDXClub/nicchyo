@@ -2,8 +2,10 @@
 
 import { useSearchParams } from "next/navigation";
 import { useAppPathname } from "@/lib/i18n/useAppPathname";
+import { useLocale } from "@/lib/i18n/LocaleContext";
 import { useEffect, useRef } from "react";
 
+import { startLocaleUsage } from "@/lib/analytics/localeUsage";
 import { isSecretTokenPath, toTrackedPath } from "@/lib/analytics/secretPaths";
 import {
   ANALYTICS_OPT_OUT_CHANGE_EVENT,
@@ -33,6 +35,7 @@ function sendVisit(path: string, durationSeconds: number) {
 export default function PageVisitTracker() {
   const pathname = useAppPathname();
   const searchParams = useSearchParams();
+  const locale = useLocale();
   const pathRef = useRef("");
   const startTimeRef = useRef<number>(Date.now());
   const sentRef = useRef(false);
@@ -88,6 +91,9 @@ export default function PageVisitTracker() {
       // ignore in non-browser environments
     }
   }, [pathname, searchParams]);
+
+  // 言語の使われ方（開いて 3 分後の言語）を 1 訪問に 1 回数える。言語の切り替えはページの読み込み直し
+  useEffect(() => startLocaleUsage(locale), [locale]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
