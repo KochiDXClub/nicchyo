@@ -1,8 +1,8 @@
 /**
  * マップ本体（MapView）の props
  *
- * 描画ライブラリ（Leaflet 版 components/MapView.tsx / MapLibre 版 components/maplibre/MapViewMapLibre.tsx）
- * のどちらからも参照するため、特定のライブラリのファイルに置かずここで定義する。
+ * 描画ライブラリ（components/maplibre/MapViewMapLibre.tsx）と
+ * 呼び出し側（MapPageClient.tsx・検索画面）から参照するため、特定のライブラリのファイルに置かずここで定義する。
  */
 
 import type { ReactNode } from "react";
@@ -12,6 +12,7 @@ import type { MapRoute } from "./mapRoute";
 import type { MapCamera } from "./mapCamera";
 import type { MapFeatureFlags } from "@/lib/mapFeatureFlags";
 import type { MapViewSettings } from "@/lib/map/mapViewSettings";
+import type { ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 import type { MapSpot } from "@/lib/spots";
 
 export type MapViewProps = {
@@ -44,6 +45,8 @@ export type MapViewProps = {
    * 狭い枠のままにしてある（既定の描画の操作感まで黙って変えないため）。
    */
   mapViewSettings?: MapViewSettings;
+  /** 丁目バッジの表示位置・ズーム範囲（市の丁目ごと）。無い丁目は既定の位置・ズームを使う */
+  chomeBadgeSettings?: ChomeBadgeSetting[];
   onShopSelect?: (shop: Shop) => void;
   /**
    * 電停・駅・建物などのランドマークがタップされたときに呼ばれる。

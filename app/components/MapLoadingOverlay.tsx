@@ -23,7 +23,7 @@ export default function MapLoadingOverlay({ minStage = "navigating", leaving = f
 
   return (
     <div
-      className={`map-loading-overlay fixed inset-0 z-[9999] flex flex-col bg-gradient-to-b from-amber-50 via-orange-50 to-white text-gray-800${
+      className={`map-loading-overlay fixed inset-0 z-[9999] flex flex-col bg-gradient-to-b from-amber-50 via-orange-50 to-white text-nicchyo-ink${
         leaving ? " is-leaving" : ""
       }`}
       aria-busy={!leaving}
@@ -35,7 +35,7 @@ export default function MapLoadingOverlay({ minStage = "navigating", leaving = f
       {/* 下部のゲージ。ナビゲーションバー（h-14）のすぐ上に細く置く */}
       <div
         className="pointer-events-none fixed inset-x-0"
-        style={{ bottom: "calc(3.5rem + var(--safe-bottom, 0px))" }}
+        style={{ bottom: "calc(var(--nav-bar-height) + 3px + var(--safe-bottom, 0px))" }}
         role="progressbar"
         aria-label="地図を読み込んでいます"
         aria-valuemin={0}

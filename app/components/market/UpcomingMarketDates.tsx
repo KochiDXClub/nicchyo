@@ -15,6 +15,8 @@ type Props = {
   showMoreLink?: boolean;
   showHeading?: boolean;
   showStatusSource?: boolean;
+  /** 市で絞り込んでいるときは、行ごとの市の名前を省く（チップで伝わるため） */
+  showMarketName?: boolean;
 };
 
 /** 開催日ごとの予定を、近況の投稿とは独立したカードで見せる。 */
@@ -23,6 +25,7 @@ export default function UpcomingMarketDates({
   showMoreLink = false,
   showHeading = true,
   showStatusSource = false,
+  showMarketName = true,
 }: Props) {
   if (dates.length === 0) return null;
   const showMarketNames = dates.some((date) => date.marketName);
@@ -32,13 +35,18 @@ export default function UpcomingMarketDates({
       {showHeading && (
         <div className="mb-2 flex items-center gap-2">
           <h2 className="text-sm font-bold text-nicchyo-ink">{showMarketNames ? "これからの開催日" : "これからの日曜市"}</h2>
-          <span className="text-[11px] text-gray-400">運営からのお知らせ</span>
+          <span className="text-xs text-nicchyo-ink/55">運営からのお知らせ</span>
         </div>
       )}
 
       <ul className="flex flex-col gap-2.5">
         {dates.map((date) => (
-          <CalendarDateCard key={`${date.marketId}:${date.dateIso}`} date={date} showStatusSource={showStatusSource} />
+          <CalendarDateCard
+            key={`${date.marketId}:${date.dateIso}`}
+            date={date}
+            showStatusSource={showStatusSource}
+            showMarketName={showMarketName}
+          />
         ))}
       </ul>
 
@@ -62,12 +70,22 @@ const jstUpdatedAt = new Intl.DateTimeFormat("ja-JP", {
   timeStyle: "short",
 });
 
-function CalendarDateCard({ date, showStatusSource }: { date: MarketCalendarDate; showStatusSource: boolean }) {
+function CalendarDateCard({
+  date,
+  showStatusSource,
+  showMarketName,
+}: {
+  date: MarketCalendarDate;
+  showStatusSource: boolean;
+  showMarketName: boolean;
+}) {
   const { day, highlight, events, isThisWeek, marketName, status } = date;
-  const showStatusBadge = Boolean(marketName) || status !== "open" || showStatusSource;
-  const statusPresentation = status && showStatusBadge ? getStatusPresentation(status) : null;
+  // 札は中止・休市・特別開催の「いつもと違う日」だけに出す。いつもどおりの日は見出しの右に静かに添える
+  const statusPresentation = status && status !== "open" ? getStatusPresentation(status) : null;
   const updatedAt = showStatusSource && day?.updated_at ? new Date(day.updated_at) : null;
   const isEmpty = !highlight && events.length === 0;
+  // 運営が開催を登録した日は「開催」、まだ登録のない日は曜日どおりの「開催予定」
+  const regularLabel = status === "open" ? (day ? "開催" : "開催予定") : null;
 
   return (
     <li
@@ -82,11 +100,12 @@ function CalendarDateCard({ date, showStatusSource }: { date: MarketCalendarDate
         }`}
       >
         <span className="text-sm font-bold text-nicchyo-ink">{date.dateLabel}</span>
-        <span className="text-[11px] text-gray-400">{date.relativeLabel}</span>
-        {marketName && <span className="text-xs font-bold text-nicchyo-primary">{marketName}</span>}
+        <span className="text-xs text-nicchyo-ink/55">{date.relativeLabel}</span>
+        {showMarketName && marketName && <span className="text-xs font-bold text-nicchyo-primary">{marketName}</span>}
+        {regularLabel && <span className="ml-auto text-xs text-nicchyo-ink/55">{regularLabel}</span>}
         {statusPresentation && (
           <span
-            className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${
               statusPresentation.tone === "alert"
                 ? "bg-rose-500 text-white"
                 : statusPresentation.tone === "highlight"
@@ -94,7 +113,7 @@ function CalendarDateCard({ date, showStatusSource }: { date: MarketCalendarDate
                   : "bg-nicchyo-ink/5 text-nicchyo-ink"
             }`}
           >
-            {!day && showStatusSource ? "通常予定" : statusPresentation.label}
+            {statusPresentation.label}
           </span>
         )}
       </div>
@@ -108,30 +127,38 @@ function CalendarDateCard({ date, showStatusSource }: { date: MarketCalendarDate
         </p>
       )}
 
+      {day?.image_url && (
+        <div className="relative aspect-[16/9] w-full bg-nicchyo-ink/5">
+          <Image
+            src={day.image_url}
+            alt={`${date.dateLabel}の${date.marketName ?? "日曜市"}`}
+            fill
+            className="object-cover"
+            sizes="(max-width: 512px) 100vw, 512px"
+          />
+        </div>
+      )}
+
       {day?.note && (
         <p className="border-b border-black/5 bg-rose-50/60 px-4 py-2 text-xs leading-relaxed text-rose-700">
           {day.note}
         </p>
       )}
 
-      <div className="px-4 py-3">
-        {isEmpty ? (
-          <p className="text-xs text-gray-400">まだ予定はありません</p>
-        ) : (
-          <>
-            {highlight && (
-              <HighlightItem event={highlight} relativeLabel={date.relativeLabel} />
-            )}
-            {events.length > 0 && (
-              <ul className={`flex flex-col gap-2.5 ${highlight ? "mt-3" : ""}`}>
-                {events.map((event) => (
-                  <EventItem key={event.id} event={event} />
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
+      {/* 予定が何も入っていない日は本文を出さない（見出しの「開催予定」で足りる）。
+          市が増えて日付が並んでも、1日1行で読めるようにする */}
+      {!isEmpty && (
+        <div className="px-4 py-3">
+          {highlight && <HighlightItem event={highlight} relativeLabel={date.relativeLabel} />}
+          {events.length > 0 && (
+            <ul className={`flex flex-col gap-2.5 ${highlight ? "mt-3" : ""}`}>
+              {events.map((event) => (
+                <EventItem key={event.id} event={event} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -150,7 +177,7 @@ function HighlightItem({
   return (
     <div className="overflow-hidden rounded-xl bg-nicchyo-base ring-1 ring-nicchyo-accent/40">
       {event.image_url && (
-        <div className="relative aspect-[16/9] w-full bg-gray-100">
+        <div className="relative aspect-[16/9] w-full bg-nicchyo-ink/5">
           <Image
             src={event.image_url}
             alt={event.title}
@@ -162,17 +189,17 @@ function HighlightItem({
       )}
       <div className="px-3 py-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-nicchyo-accent px-2 py-0.5 text-[10px] font-bold text-nicchyo-ink">
+          <span className="rounded-full bg-nicchyo-accent px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
             {emoji} {relativeLabel}の見どころ
           </span>
-          <span className="text-[10px] text-gray-400">{label}</span>
+          <span className="text-xs text-nicchyo-ink/55">{label}</span>
         </div>
-        <p className="mt-1.5 text-[15px] font-bold leading-snug text-nicchyo-ink">
+        <p className="mt-1.5 text-sm font-bold leading-snug text-nicchyo-ink">
           {event.title}
         </p>
         <EventMeta event={event} />
         {event.description && (
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-gray-600">
+          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-nicchyo-ink/70">
             {event.description}
           </p>
         )}
@@ -188,7 +215,7 @@ function EventItem({ event }: { event: MarketEvent }) {
   return (
     <li className="flex gap-2.5">
       {event.image_url ? (
-        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-nicchyo-ink/5">
           <Image src={event.image_url} alt="" fill className="object-cover" sizes="48px" />
         </div>
       ) : (
@@ -198,14 +225,14 @@ function EventItem({ event }: { event: MarketEvent }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[10px] font-bold text-gray-500">
+          <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-xs font-bold text-nicchyo-ink/70">
             {event.image_url ? `${emoji} ${label}` : label}
           </span>
         </div>
         <p className="mt-1 text-sm font-bold leading-snug text-nicchyo-ink">{event.title}</p>
         <EventMeta event={event} />
         {event.description && (
-          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-gray-600">
+          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-nicchyo-ink/70">
             {event.description}
           </p>
         )}
@@ -221,11 +248,11 @@ function EventMeta({ event }: { event: MarketEvent }) {
   if (!time && !event.location && !isContinuous) return null;
 
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-gray-400">
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-nicchyo-ink/55">
       {time && <span>{time}</span>}
       {event.location && <span>{event.location}</span>}
       {isContinuous && (
-        <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-semibold text-gray-500">
+        <span className="rounded-full bg-black/5 px-1.5 py-0.5 font-semibold text-nicchyo-ink/70">
           {formatEventPeriod(event)}まで
         </span>
       )}

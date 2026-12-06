@@ -15,7 +15,7 @@ function mockClient(legacyError = false) {
     const result = (): Result => {
       if (table === "market_locations") return { data: [{ id: locationId, store_number: 183, latitude: 33.56, longitude: 133.53, district: "三丁目" }], error: null };
       if (table === "vendors") return { data: [{ id: vendorId, shop_name: "店" }], error: null };
-      if (table === "field_shop_locations") return { data: { store_number: 20, latitude: 33.55, longitude: 133.52, accuracy_m: 10, source: "gps" }, error: null };
+      if (table === "field_shop_locations") return { data: { marker_id: null }, error: null };
       return filtered ? (legacyError ? { data: null, error: { message: "failed" } } : { data: { location_id: locationId, market_date: "2026-11-01" }, error: null }) : { data: [], error: null };
     };
     const query = {
@@ -37,7 +37,7 @@ describe("旧配置と現場記録", () => {
     const { client, order } = mockClient(); auth.mockResolvedValue({ adminClient: client });
     const response = await GET(new Request("https://example.test"), params);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ current: { storeNumber: 20, recorded: true }, legacyPlacement: { storeNumber: 183, district: "三丁目", marketDate: "2026-11-01" } });
+    expect(await response.json()).toMatchObject({ current: { recorded: true, markerNumber: null }, legacyPlacement: { storeNumber: 183, district: "三丁目", marketDate: "2026-11-01" } });
     expect(order.mock.calls.map((call) => call[0])).toEqual(["market_date", "created_at", "id"]);
   });
   it("旧配置を取得できないときは未登録と偽らない", async () => {

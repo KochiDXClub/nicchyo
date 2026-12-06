@@ -10,10 +10,10 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { createClient as createServerClient } from "@/utils/supabase/server";
 import type { DatabaseWithExtensions } from "@/types/database.extensions";
-import { getRole, isAdmin } from "./permissions";
+import { getRole, isAdmin, isModerator } from "./permissions";
 
 export type AdminApiContext = {
   // 検証済みセッションの User をそのまま渡す。id だけに絞ると、監査ログに
@@ -25,15 +25,14 @@ export type AdminApiContext = {
   adminClient: SupabaseClient<DatabaseWithExtensions>;
 };
 
-export function createAdminServiceClient(): SupabaseClient<DatabaseWithExtensions> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRoleKey) {
+export function createAdminServiceClient(
+  supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
+): SupabaseClient<DatabaseWithExtensions> {
+  const client = createTypedAdminClient(supabaseUrl);
+  if (!client) {
     throw new Error("Supabase service role env vars are missing.");
   }
-  return createServiceClient<DatabaseWithExtensions>(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  return client;
 }
 
 /**
@@ -48,19 +47,12 @@ export function createAdminServiceClient(): SupabaseClient<DatabaseWithExtension
 export async function requireAdminApi(): Promise<
   AdminApiContext | { error: NextResponse }
 > {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  // getUser() は認証サーバに問い合わせて JWT を検証するので、クッキーの偽造では通らない
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const role = getRole(user);
-  if (!user || !isAdmin(role)) {
+  const { user } = await authorizeAdmin();
+  if (!user) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
 
-  return { user, role, adminClient: createAdminServiceClient() };
+  return { user, role: getRole(user), adminClient: createAdminServiceClient() };
 }
 
 /**
@@ -78,15 +70,33 @@ export async function requireAdminApi(): Promise<
  * これは、既に authorizeAdmin() の形で書かれている既存ルート向けの
  * 共通化用エクスポート（Issue: 共通化調査で見つかった重複）。
  */
-export async function authorizeAdmin(): Promise<
+export async function authorizeAdmin(
+  sessionClient?: ReturnType<typeof createServerClient>,
+): Promise<
   { user: User; error: null } | { user: null; error: string }
 > {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
+  const supabase = sessionClient ?? createServerClient(await cookies());
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !isAdmin(getRole(user))) return { user: null, error: "Forbidden" };
+  return { user, error: null };
+}
+
+/**
+ * moderator 以上（moderator・admin）でなければ弾く。authorizeAdmin() と同じ戻り値の形。
+ * 通報・問い合わせ・通知・出店者からの連絡など、運営（admin/moderator）が扱う API で使う。
+ */
+export async function authorizeModerator(
+  sessionClient?: ReturnType<typeof createServerClient>,
+): Promise<
+  { user: User; error: null } | { user: null; error: string }
+> {
+  const supabase = sessionClient ?? createServerClient(await cookies());
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user || !isModerator(getRole(user))) return { user: null, error: "Forbidden" };
   return { user, error: null };
 }
 

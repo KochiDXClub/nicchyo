@@ -4,16 +4,33 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import NavigationBar from "../../components/NavigationBar";
+import { CenteredLoading } from "@/components/ui";
 import { useAuth } from "../../../lib/auth/AuthContext";
+import {
+  AVATAR_PICK_MAX_BYTES,
+  deleteAccountAvatars,
+  discardAvatar,
+  keepOnlyAvatar,
+  uploadAccountAvatar,
+} from "@/lib/auth/accountAvatar";
+import { canDecodeImage, IMAGE_DECODE_ERROR_MESSAGE } from "@/lib/image/clientCompression";
 
 type StatusState = "idle" | "saved";
 
 export default function MyProfilePage() {
-  const { isLoggedIn, user, updateProfile, logout } = useAuth();
+  const { isLoggedIn, isLoading, user, updateProfile, logout } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  /** 保存済みの写真の URL。「画像を削除」を押すと null になる */
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  /** 選んだがまだ上げていない写真。保存のときに Storage へ上げる（data URL を user_metadata に入れない） */
+  const [pendingAvatar, setPendingAvatar] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  /** メールアドレスを変えたとき、確認メールを送った先（確認するまで変わらない） */
+  const [emailPendingTo, setEmailPendingTo] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusState>("idle");
 
   useEffect(() => {
@@ -21,6 +38,18 @@ export default function MyProfilePage() {
     setEmail(user?.email ?? "");
     setAvatarUrl(user?.avatarUrl ?? null);
   }, [user]);
+
+  useEffect(() => {
+    if (!pendingAvatar) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(pendingAvatar);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pendingAvatar]);
+
+  const shownAvatar = previewUrl ?? avatarUrl;
 
   const roleLabel = useMemo(() => {
     if (!user) return "未ログイン";
@@ -33,42 +62,94 @@ export default function MyProfilePage() {
     !!user &&
     (name.trim() !== user.name ||
       email.trim() !== user.email ||
+      !!pendingAvatar ||
       (avatarUrl ?? "") !== (user.avatarUrl ?? ""));
   const canSave = !!user && name.trim() && email.trim();
 
   const handleSave = async () => {
-    if (!canSave || !user) return;
-    await updateProfile({
-      name: name.trim(),
-      email: email.trim(),
-      avatarUrl: avatarUrl ?? undefined,
-    });
-    setStatus("saved");
-    window.setTimeout(() => setStatus("idle"), 2000);
+    if (!canSave || !user || saving) return;
+    setSaving(true);
+    setSaveError("");
+    const avatarCleared = !pendingAvatar && !avatarUrl && !!user.avatarUrl;
+    // 上げたがプロフィールに保存できなかった写真。finally で消す
+    let uploadedPath: string | null = null;
+    try {
+      let nextAvatarUrl = avatarUrl ?? "";
+      if (pendingAvatar) {
+        const uploaded = await uploadAccountAvatar(user.id, pendingAvatar);
+        uploadedPath = uploaded.path;
+        nextAvatarUrl = uploaded.url;
+      }
+      const ok = await updateProfile({
+        name: name.trim(),
+        email: email.trim(),
+        phone: user.phone,
+        avatarUrl: nextAvatarUrl,
+      });
+      if (!ok) {
+        setSaveError("保存できませんでした。もう一度お試しください。");
+        return;
+      }
+      // メールアドレスは、新しいアドレスに届く確認メールのリンクを開くまで変わらない。案内を出し、欄は今のアドレスに戻す
+      const nextEmail = email.trim();
+      if (nextEmail !== user.email) {
+        setEmailPendingTo(nextEmail);
+        setEmail(user.email);
+      }
+      if (uploadedPath) {
+        // プロフィールが新しい写真を指すようになってから、前の写真を消す
+        const kept = uploadedPath;
+        uploadedPath = null;
+        await keepOnlyAvatar(user.id, kept);
+      } else if (avatarCleared) {
+        await deleteAccountAvatars(user.id);
+      }
+      setPendingAvatar(null);
+      setStatus("saved");
+      window.setTimeout(() => setStatus("idle"), 2000);
+    } catch {
+      setSaveError("写真を上げられませんでした。もう一度お試しください。");
+    } finally {
+      if (uploadedPath) await discardAvatar(uploadedPath);
+      setSaving(false);
+    }
   };
 
-  const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
     setAvatarError("");
-    if (file.size > 2 * 1024 * 1024) {
-      setAvatarError("2MB以下の画像を選択してください。");
-      event.target.value = "";
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("画像ファイルを選んでください。");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAvatarUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    if (file.size > AVATAR_PICK_MAX_BYTES) {
+      setAvatarError("10MB以下の画像を選択してください。");
+      return;
+    }
+    if (!(await canDecodeImage(file))) {
+      setAvatarError(IMAGE_DECODE_ERROR_MESSAGE);
+      return;
+    }
+    setPendingAvatar(file);
   };
 
   const handleAvatarClear = () => {
+    setPendingAvatar(null);
     setAvatarUrl(null);
     setAvatarError("");
   };
+
+  // ログイン状態を確かめている間に「ログインが必要です」を一瞬出さない
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-nicchyo-base pb-16 pt-4">
+        <CenteredLoading padding="py-24" />
+        <NavigationBar />
+      </main>
+    );
+  }
 
   if (!isLoggedIn || !user) {
     return (
@@ -118,8 +199,15 @@ export default function MyProfilePage() {
         <section className="rounded-3xl border border-orange-100 bg-white/95 p-6 shadow-sm">
           <div className="flex flex-col items-start gap-6 md:flex-row md:items-center md:gap-8">
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-amber-500 text-2xl font-bold text-white shadow-sm">
-              {avatarUrl ? (
-                <Image src={avatarUrl} alt="プロフィール画像" width={80} height={80} className="h-full w-full object-cover" />
+              {shownAvatar ? (
+                <Image
+                  src={shownAvatar}
+                  alt="プロフィール画像"
+                  width={80}
+                  height={80}
+                  unoptimized={shownAvatar === previewUrl}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 user.name.charAt(0)
               )}
@@ -134,10 +222,11 @@ export default function MyProfilePage() {
                     type="file"
                     accept="image/*"
                     className="hidden"
+                    aria-label="写真を選ぶ"
                     onChange={handleAvatarChange}
                   />
                 </label>
-                {avatarUrl && (
+                {shownAvatar && (
                   <button
                     type="button"
                     onClick={handleAvatarClear}
@@ -148,7 +237,9 @@ export default function MyProfilePage() {
                 )}
               </div>
               {avatarError && <p className="mt-2 text-xs text-rose-600">{avatarError}</p>}
-              <p className="mt-2 text-xs text-gray-500">2MB以下の画像をアップロードできます。</p>
+              <p className="mt-2 text-xs text-nicchyo-ink/55">
+                10MB以下の画像を選べます。自動で小さくして、「変更を保存」で保存します。
+              </p>
             </div>
           </div>
         </section>
@@ -179,12 +270,22 @@ export default function MyProfilePage() {
             <button
               type="button"
               onClick={handleSave}
-              disabled={!canSave || !isDirty}
+              disabled={!canSave || !isDirty || saving}
               className="rounded-full bg-amber-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-500 disabled:cursor-not-allowed disabled:bg-amber-300"
             >
-              変更を保存
+              {saving ? "保存しています…" : "変更を保存"}
             </button>
             {status === "saved" && <span className="text-xs text-amber-700">保存しました。</span>}
+            {emailPendingTo && (
+              <span role="status" className="text-xs text-amber-700">
+                {emailPendingTo} に確認のメールを送りました。メールのリンクを開くと、メールアドレスが変わります。
+              </span>
+            )}
+            {saveError && (
+              <span role="alert" className="text-xs text-rose-600">
+                {saveError}
+              </span>
+            )}
           </div>
         </section>
 

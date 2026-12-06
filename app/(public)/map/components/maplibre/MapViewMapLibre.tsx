@@ -55,6 +55,7 @@ import {
   smoothRoutePath,
 } from "../../utils/mapRouteGeometry";
 import { getMarketMapGeometry, resolveMarketMapBounds } from "@/lib/map/marketMapGeometry";
+import { mapMarketColor } from "@/lib/market/markerColor";
 import { getRecommendedZoomBounds } from "../../config/roadConfig";
 import {
   ROAD_EDGE_WEIGHT_STOPS,
@@ -71,6 +72,7 @@ import {
   normalizeMapViewSettings,
   toLngLatBoundsPair,
 } from "@/lib/map/mapViewSettings";
+import { resolveChomeBadge, type ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 import { OPENFREEMAP_STYLE_URL } from "../../config/basemap";
 import {
   DETAIL_STALL_SCALE,
@@ -88,6 +90,7 @@ import {
   buildFavoriteBadgeSprite,
   buildNameplateSprite,
   buildStallSprites,
+  PHOTO_STALL_PX,
   rasterizeImageUrl,
   rasterizeStallWithPhoto,
   STALL_STATES,
@@ -220,6 +223,8 @@ const LAYER_MARKET_HIGHLIGHT_LABEL = "nicchyo-market-highlight-label";
 const MARKET_HIGHLIGHT_FADE_ZOOMS = [OVERVIEW_MIN - 1.5, OVERVIEW_MIN + 0.5] as const;
 /** 建物の名前を出し始めるズーム（MapLibre 基準）。下限ズームを下げて最大縮小付近まで引いたときは、「日曜市」の文字だけを主役にする */
 const LANDMARK_NAME_MIN_ZOOM = 13;
+const PEOPLE_ILLUSTRATION_LAYER = "nicchyo-people-illustrations";
+const SPOT_ILLUSTRATION_FILTER: ExpressionSpecification = ["==", ["get", "decorative"], false];
 const LANDMARK_ICON_LAYERS = ["nicchyo-landmarks-min", "nicchyo-landmarks", "nicchyo-landmarks-minor"];
 
 /** 停留場・電車。絵が小さく、縮小すると高知城などの大きな絵に重なって崩れる */
@@ -245,6 +250,7 @@ function buildLandmarkFeatures(
         key: spec.key,
         image: `landmark:${spec.key}`,
         name: spec.name,
+        decorative: spec.decorative === true,
         showAtMinZoom: spec.showAtMinZoom ? 1 : 0,
         minor: isMinorLandmark(spec.key) ? 1 : 0,
         selected: spec.key === selectedKey ? 1 : 0,
@@ -255,8 +261,6 @@ function buildLandmarkFeatures(
 }
 const IMG_NAMEPLATE = "nameplate-bg";
 const IMG_BADGE_FAVORITE = "badge:favorite";
-/** 写真入りの屋台の大きさ（通常の屋台は 60px。本体の写真が見えるよう一回り大きくする） */
-const PHOTO_STALL_PX = 84;
 const TEXT_FONT = ["Noto Sans Bold"];
 
 function buildRasterStyle(tileOpacityByZoom: boolean, minZoom: number): StyleSpecification {
@@ -347,6 +351,7 @@ function MapViewMapLibre({
   sundayMarketId,
   featureFlags: featureFlagsProp,
   mapViewSettings: mapViewSettingsProp,
+  chomeBadgeSettings,
   searchShopIds,
   aiShopIds,
   commentShopId,
@@ -469,6 +474,8 @@ function MapViewMapLibre({
   }, [initialShops, routePoints]);
   const shopsRef = useRef(shops);
   shopsRef.current = shops;
+  const chomeBadgeSettingsRef = useRef<ChomeBadgeSetting[]>(chomeBadgeSettings ?? []);
+  chomeBadgeSettingsRef.current = chomeBadgeSettings ?? [];
 
   // ---- 店舗の状態（検索 / AI / 選択）→ GeoJSON の state 属性 ----
   const shopStates = useMemo<ShopStateMap>(() => {
@@ -764,20 +771,20 @@ function MapViewMapLibre({
       const corridors: GeoJSON.Feature[] = [];
       const edgeLines: GeoJSON.Feature[] = [];
       const laneLines: GeoJSON.Feature[] = [];
-      const toPolygonFeature = (ring: Array<[number, number]>): GeoJSON.Feature => ({
+      const toPolygonFeature = (ring: Array<[number, number]>, properties: GeoJSON.GeoJsonProperties = {}): GeoJSON.Feature => ({
         type: "Feature",
-        properties: {},
+        properties,
         geometry: { type: "Polygon", coordinates: [[...ring, ring[0]].map(([lat, lng]) => [lng, lat])] },
       });
-      const toLineFeature = (line: Array<[number, number]>): GeoJSON.Feature => ({
+      const toLineFeature = (line: Array<[number, number]>, properties: GeoJSON.GeoJsonProperties = {}): GeoJSON.Feature => ({
         type: "Feature",
-        properties: {},
+        properties,
         geometry: { type: "LineString", coordinates: line.map(([lat, lng]) => [lng, lat]) },
       });
       // 市ごとに最も長い通りの中ほどへ名前を置く。
       const roadsById = new Map(mapRoute?.roads?.map((road) => [road.id, road]));
       const marketNames = new Map(mapRoute?.markets?.map((market) => [market.id, market.name]));
-      const marketLabels = new Map<string, { point: [number, number]; length: number }>();
+      const marketLabels = new Map<string, { point: [number, number]; length: number; textColor: string }>();
       // 先に全チェーンの形を作り、交差・分岐する他の道の面の内側では縁を引かない
       const built = chains
         .map((chain) => {
@@ -792,12 +799,14 @@ function MapViewMapLibre({
             : routeConfig.roadHalfWidthMeters;
           const polygon = buildRoadPolygon(smoothed, halfWidth);
           if (polygon.length < 3 || smoothed.length < 2) return null;
-          return { key: chain.key, smoothed, polygon, marketId, halfWidth };
+          // 市の色（日曜市は従来の緑。ほかの市は管理画面で設定した色）
+          const tintColor = mapMarketColor(marketId, mapRoute?.markets ?? [], sundayMarketId, ROAD_STYLE.overviewTintColor);
+          return { key: chain.key, smoothed, polygon, marketId, halfWidth, tintColor };
         })
         .filter((item): item is NonNullable<typeof item> => item !== null);
       for (const road of built) {
-        const { smoothed, polygon, halfWidth } = road;
-        polygons.push(toPolygonFeature(polygon));
+        const { smoothed, polygon, halfWidth, tintColor } = road;
+        polygons.push(toPolygonFeature(polygon, { tintColor }));
 
         const corridor = buildRoadPolygon(
           smoothed,
@@ -815,11 +824,13 @@ function MapViewMapLibre({
           }
         }
 
-        laneLines.push(toLineFeature(smoothed));
+        laneLines.push(toLineFeature(smoothed, { tintColor }));
         const id = road.marketId ?? sundayMarketId ?? "";
         if (smoothed.length > (marketLabels.get(id)?.length ?? 0)) {
           const mid = smoothed[Math.floor(smoothed.length / 2)];
-          marketLabels.set(id, { point: [mid[1], mid[0]], length: smoothed.length });
+          // 文字は日曜市だけ従来の濃い緑。ほかの市は市の色で書く
+          const isSunday = !road.marketId || road.marketId === sundayMarketId;
+          marketLabels.set(id, { point: [mid[1], mid[0]], length: smoothed.length, textColor: isSunday ? ROAD_STYLE.highlightLabelColor : tintColor });
         }
       }
       map.addSource(SRC_ROAD, { type: "geojson", data: { type: "FeatureCollection", features: polygons } });
@@ -868,7 +879,8 @@ function MapViewMapLibre({
         source: SRC_ROAD,
         maxzoom: OVERVIEW_MAX,
         paint: {
-          "fill-color": ROAD_STYLE.overviewTintColor,
+          // 市ごとの色（道のプロパティ tintColor。日曜市は overviewTintColor）
+          "fill-color": ["get", "tintColor"] as ExpressionSpecification,
           "fill-opacity": ROAD_STYLE.overviewTintOpacity,
         },
       });
@@ -904,7 +916,7 @@ function MapViewMapLibre({
         maxzoom: highlightFadeEnd,
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": ROAD_STYLE.overviewTintColor,
+          "line-color": ["get", "tintColor"] as ExpressionSpecification,
           "line-opacity": highlightOpacity,
           "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5, highlightFadeStart, 12] as ExpressionSpecification,
         },
@@ -917,9 +929,9 @@ function MapViewMapLibre({
           type: "geojson",
           data: {
             type: "FeatureCollection",
-            features: [...marketLabels].map(([id, { point }]) => ({
+            features: [...marketLabels].map(([id, { point, textColor }]) => ({
               type: "Feature",
-              properties: { name: t(marketNames.get(id) ?? "日曜市") },
+              properties: { name: t(marketNames.get(id) ?? "日曜市"), textColor },
               geometry: { type: "Point", coordinates: point },
             })),
           },
@@ -933,7 +945,8 @@ function MapViewMapLibre({
           layout: {
             "text-field": ["get", "name"],
             "text-font": TEXT_FONT,
-            "text-letter-spacing": 0.2,
+            // 字間を詰める。ズームで文字が大きくなると 0.2em の字間が広がり、横に間延びして読みにくかったため
+            "text-letter-spacing": 0.02,
             "text-size": ["interpolate", ["linear"], ["zoom"], 9, 20, highlightFadeStart, 18] as ExpressionSpecification,
             "text-anchor": "left",
             "text-offset": [1.1, 0],
@@ -942,7 +955,7 @@ function MapViewMapLibre({
             "text-ignore-placement": true,
           },
           paint: {
-            "text-color": ROAD_STYLE.highlightLabelColor,
+            "text-color": ["get", "textColor"] as ExpressionSpecification,
             "text-halo-color": ROAD_STYLE.highlightLabelHaloColor,
             "text-halo-width": 2,
             "text-opacity": [
@@ -1089,7 +1102,7 @@ function MapViewMapLibre({
         id: "nicchyo-landmarks-min",
         type: "symbol",
         source: SRC_LANDMARKS,
-        filter: ["all", ["==", ["get", "showAtMinZoom"], 1], ["==", ["get", "minor"], 0]],
+        filter: ["all", SPOT_ILLUSTRATION_FILTER, ["==", ["get", "showAtMinZoom"], 1], ["==", ["get", "minor"], 0]],
         layout: landmarkLayout,
         paint: landmarkPaint,
       });
@@ -1098,7 +1111,7 @@ function MapViewMapLibre({
         type: "symbol",
         source: SRC_LANDMARKS,
         minzoom: Math.max(LANDMARK_DETAIL_MIN_ZOOM, minZoom + 0.8),
-        filter: ["all", ["==", ["get", "showAtMinZoom"], 0], ["==", ["get", "minor"], 0]],
+        filter: ["all", SPOT_ILLUSTRATION_FILTER, ["==", ["get", "showAtMinZoom"], 0], ["==", ["get", "minor"], 0]],
         layout: landmarkLayout,
         paint: landmarkPaint,
       });
@@ -1107,7 +1120,17 @@ function MapViewMapLibre({
         type: "symbol",
         source: SRC_LANDMARKS,
         minzoom: Math.max(LANDMARK_DETAIL_MIN_ZOOM, minZoom),
-        filter: ["==", ["get", "minor"], 1],
+        filter: ["all", SPOT_ILLUSTRATION_FILTER, ["==", ["get", "minor"], 1]],
+        layout: landmarkLayout,
+        paint: landmarkPaint,
+      });
+      map.addLayer({
+        id: PEOPLE_ILLUSTRATION_LAYER,
+        type: "symbol",
+        source: SRC_LANDMARKS,
+        minzoom: LANDMARK_DETAIL_MIN_ZOOM,
+        maxzoom: DETAIL_ZOOM,
+        filter: ["==", ["get", "decorative"], true],
         layout: landmarkLayout,
         paint: landmarkPaint,
       });
@@ -1158,7 +1181,7 @@ function MapViewMapLibre({
           id: LAYER_LANDMARK_LABELS,
           minzoom: landmarkNameMinZoom,
           maxzoom: minZoom + 2.5,
-          filter: ["all", ["==", ["get", "showAtMinZoom"], 1], ["==", ["get", "minor"], 0]],
+          filter: ["all", SPOT_ILLUSTRATION_FILTER, ["==", ["get", "showAtMinZoom"], 1], ["==", ["get", "minor"], 0]],
         });
       }
       // 副次的な建物・停留場・電車の名前は、LANDMARK_DETAIL_MIN_ZOOM より縮小したときは出さない
@@ -1170,7 +1193,7 @@ function MapViewMapLibre({
           id: LAYER_LANDMARK_DETAIL_LABELS,
           minzoom: detailLabelMinZoom,
           maxzoom: minZoom + 2.5,
-          filter: ["any", ["==", ["get", "showAtMinZoom"], 0], ["==", ["get", "minor"], 1]],
+          filter: ["all", SPOT_ILLUSTRATION_FILTER, ["any", ["==", ["get", "showAtMinZoom"], 0], ["==", ["get", "minor"], 1]]],
         });
       }
 
@@ -1478,11 +1501,22 @@ function MapViewMapLibre({
         g.lngs.push(s.lng);
         chomeGroups.set(s.chome, g);
       }
+      const chomeSettingByLabel = new Map(chomeBadgeSettingsRef.current.map((item) => [item.label, item]));
       chomeMarkersRef.current = Array.from(chomeGroups.entries()).map(([chome, g]) => {
-        const lat = g.lats.reduce((a, b) => a + b, 0) / g.lats.length;
-        const lng = g.lngs.reduce((a, b) => a + b, 0) / g.lngs.length;
+        const average = {
+          lat: g.lats.reduce((a, b) => a + b, 0) / g.lats.length,
+          lng: g.lngs.reduce((a, b) => a + b, 0) / g.lngs.length,
+        };
+        // 丁目ごとの設定（表示位置・ズーム範囲）があればそれを、無ければ店の平均位置と既定のズーム範囲を使う
+        const { lat, lng, minZoom, maxZoom } = resolveChomeBadge(
+          chomeSettingByLabel.get(chome),
+          average,
+          { min: OVERVIEW_MIN, max: OVERVIEW_MAX }
+        );
         const el = document.createElement("div");
         el.className = "chome-area-badge";
+        el.dataset.minZoom = String(minZoom);
+        el.dataset.maxZoom = String(maxZoom);
         el.innerHTML =
           `<div class="chome-area-kanji">${CHOME_KANJI[chome] ?? chome[0]}</div>` +
           `<div class="chome-area-sublabel">丁目</div>` +
@@ -1494,9 +1528,11 @@ function MapViewMapLibre({
       });
       const updateChomeVisibility = () => {
         const z = map.getZoom();
-        const visible = z >= OVERVIEW_MIN && z < OVERVIEW_MAX;
         for (const m of chomeMarkersRef.current) {
-          m.getElement().style.display = visible ? "" : "none";
+          const el = m.getElement();
+          const minZoom = Number(el.dataset.minZoom);
+          const maxZoom = Number(el.dataset.maxZoom);
+          el.style.display = z >= minZoom && z < maxZoom ? "" : "none";
         }
       };
       updateChomeVisibility();
@@ -1598,7 +1634,7 @@ function MapViewMapLibre({
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
     const visibility = suppressLandmarks ? "none" : "visible";
-    for (const id of [...LANDMARK_ICON_LAYERS, LAYER_LANDMARK_LABELS, LAYER_LANDMARK_DETAIL_LABELS]) {
+    for (const id of [...LANDMARK_ICON_LAYERS, PEOPLE_ILLUSTRATION_LAYER, LAYER_LANDMARK_LABELS, LAYER_LANDMARK_DETAIL_LABELS]) {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visibility);
     }
   }, [mapLoaded, suppressLandmarks]);

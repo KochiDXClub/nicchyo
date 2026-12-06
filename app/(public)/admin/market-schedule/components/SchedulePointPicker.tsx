@@ -17,7 +17,6 @@ import { resolveSlotPositions } from "@/lib/map/roadSlotPosition";
  */
 const NO_CHANGES: EntityChange[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set<string>();
-const NO_PREVIEW: never[] = [];
 const NO_DRAFT: never[] = [];
 const ZOOM_MAX = 2;
 const noop = () => {};
@@ -36,6 +35,8 @@ export function SchedulePointPicker({ selected, onSelect }: { selected: string; 
     onSelectLandmark: noop,
     onMoveLandmark: noop,
     onMoveLandmarkEnd: noop,
+    onMoveShop: noop,
+    onMoveShopEnd: noop,
     onMapClick: noop,
     onMapDoubleClick: noop,
     onVertexMove: noop,
@@ -44,16 +45,16 @@ export function SchedulePointPicker({ selected, onSelect }: { selected: string; 
     onMidpointInsert: noop,
   };
 
-  return <div className="flex h-96 w-full overflow-hidden rounded-lg">
+  return <div className="flex h-56 w-full overflow-hidden rounded-lg md:mx-auto md:w-3/5">
     <MapEditCanvasMapLibre
       tool="select"
+      editable={false}
       selection={selected ? { kind: "slot", id: selected } : null}
       unsavedKeys={NO_KEYS}
       shops={shops}
       roads={layout.roads}
       landmarks={layout.landmarks}
       draft={NO_DRAFT}
-      previewSlots={NO_PREVIEW}
       search=""
       zoomIdx={zoomIdx}
       setZoomIdx={setZoomIdx}

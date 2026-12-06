@@ -1,6 +1,6 @@
 
 import { describe, it, expect } from 'vitest';
-import { getSmartNamePlaceholder } from './signup-logic';
+import { getSmartNamePlaceholder, signUpErrorMessage } from './signup-logic';
 
 describe('getSmartNamePlaceholder', () => {
   const createDate = (hour: number) => {
@@ -58,5 +58,20 @@ describe('getSmartNamePlaceholder', () => {
     it('returns "Sunday Taro" for Night', () => {
       expect(getSmartNamePlaceholder(createDate(20), 'en')).toBe('Sunday Taro');
     });
+  });
+});
+
+describe("signUpErrorMessage", () => {
+  it("Supabase のエラーコードを日本語にする", () => {
+    expect(signUpErrorMessage({ code: "weak_password", message: "Password should be at least 6 characters." })).toContain("パスワード");
+    expect(signUpErrorMessage({ code: "user_already_exists" })).toContain("すでに登録");
+    expect(signUpErrorMessage({ code: "captcha_failed" })).toContain("認証");
+  });
+
+  it("分からないエラーや例外では、英語のメッセージを出さず一般的な文言にする", () => {
+    expect(signUpErrorMessage({ code: "unexpected", message: "Database error saving new user" })).toBe(
+      "アカウントを作成できませんでした。時間をおいて、もう一度お試しください。",
+    );
+    expect(signUpErrorMessage(null)).toBe("アカウントを作成できませんでした。時間をおいて、もう一度お試しください。");
   });
 });

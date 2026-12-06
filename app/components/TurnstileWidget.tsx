@@ -8,6 +8,11 @@ type TurnstileWidgetProps = {
   onExpire?: () => void;
   onError?: () => void;
   className?: string;
+  /**
+   * 変わるたびに認証をやり直す。トークンは1回しか使えないので、送信に失敗したら呼ぶ側で増やす
+   * （増やさないと、直して送り直しても使用済みのトークンで弾かれる）
+   */
+  resetKey?: number;
 };
 
 declare global {
@@ -15,6 +20,7 @@ declare global {
     turnstile?: {
       render: (container: Element, options: Record<string, unknown>) => string;
       remove: (widgetId: string) => void;
+      reset: (widgetId: string) => void;
     };
   }
 }
@@ -24,6 +30,7 @@ export default function TurnstileWidget({
   onExpire,
   onError,
   className,
+  resetKey = 0,
 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -67,6 +74,12 @@ export default function TurnstileWidget({
       }
     };
   }, [renderWidget]);
+
+  useEffect(() => {
+    if (resetKey === 0 || !window.turnstile || !widgetIdRef.current) return;
+    window.turnstile.reset(widgetIdRef.current);
+    onVerifyRef.current("");
+  }, [resetKey]);
 
   if (!siteKey) return null;
 

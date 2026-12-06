@@ -25,6 +25,7 @@ it("固定 ID の店舗は座標が未登録なら地図に出さない", () => 
 
 function baseRows(overrides: Partial<VendorShopBaseRows> = {}): VendorShopBaseRows {
   return {
+    areas: [],
     vendors: [
       {
         id: "v1",
@@ -45,6 +46,7 @@ function baseRows(overrides: Partial<VendorShopBaseRows> = {}): VendorShopBaseRo
         sns_x: null,
         sns_hp: null,
         business_hours_start: null,
+        introduction: null,
         business_hours_end: null,
       },
     ],

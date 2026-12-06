@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { latToMeters } from "../../map/utils/mapRouteGeometry";
-import { defaultImportRoads, normalizeChome, parseStoreCsv, planStoreImport, STORE_CSV_HEADERS } from "./storeCsvImport";
-import type { ChomeRange } from "@/lib/map/chomeBoundaries";
+import { matchChomeLabel } from "@/lib/map/chomeLabel";
+
+/** 市の丁目の並び（西→東）。テストでは固定の一覧の代わりに、市の丁目から来る値を渡す */
+const TEST_CHOME_LABELS = ["六丁目", "七丁目", "五丁目", "四丁目", "三丁目", "二丁目", "一丁目"];
+import { defaultImportRoads, parseStoreCsv, planStoreImport, STORE_CSV_HEADERS } from "./storeCsvImport";
 import type { EditableRoad, EditableShop, EditableVendor } from "./types";
 
 // 西 → 東へ描いた追手筋と、北 → 南へ描いた大橋通り
@@ -29,16 +32,16 @@ const categories = [{ id: "c-veg", name: "食材" }];
 
 const csv = (lines: string[]) => "﻿" + [STORE_CSV_HEADERS.join(","), ...lines].join("\r\n") + "\r\n";
 
-function plan(text: string, extra: { shops?: EditableShop[]; vendors?: EditableVendor[]; replace?: boolean; deleteVendors?: boolean; roads?: Partial<{ northSouth: EditableRoad | null; ohashi: EditableRoad | null }>; chomeRanges?: ChomeRange[] } = {}) {
-  const parsed = parseStoreCsv(text);
+function plan(text: string, extra: { shops?: EditableShop[]; vendors?: EditableVendor[]; replace?: boolean; deleteVendors?: boolean; roads?: Partial<{ northSouth: EditableRoad | null; ohashi: EditableRoad | null }>} = {}) {
+  const parsed = parseStoreCsv(text, TEST_CHOME_LABELS);
   return planStoreImport({
+    chomeOrder: TEST_CHOME_LABELS,
     rows: parsed.rows,
     parseErrors: parsed.errors,
     shops: extra.shops ?? [],
     vendors: extra.vendors ?? [],
     categories,
     roads: { northSouth: otesuji, ohashi, ...extra.roads },
-    chomeRanges: extra.chomeRanges,
     replace: extra.replace ?? false,
     deleteVendors: extra.deleteVendors,
     now: 1,
@@ -47,7 +50,7 @@ function plan(text: string, extra: { shops?: EditableShop[]; vendors?: EditableV
 
 describe("parseStoreCsv", () => {
   it("見出しの名前で列を探し、店名の列が無い元のテンプレートも読める", () => {
-    const { rows, errors } = parseStoreCsv("﻿本番号,枝番,丁目,側,品目,ジャンル\r\n１２３,4,1丁目,北,柚子、文旦,食材\r\n");
+    const { rows, errors } = parseStoreCsv("﻿本番号,枝番,丁目,側,品目,ジャンル\r\n１２３,4,1丁目,北,柚子、文旦,食材\r\n", TEST_CHOME_LABELS);
     expect(errors).toEqual([]);
     expect(rows).toEqual([
       expect.objectContaining({ line: 2, officialNumber: 123, branchNumber: 4, chome: "一丁目", side: "north", name: "", products: ["柚子", "文旦"], categoryName: "食材" }),
@@ -55,12 +58,12 @@ describe("parseStoreCsv", () => {
   });
 
   it("丁目の書き方の揺れを受け付ける", () => {
-    expect(["一丁目", "1丁目", "１", "7", "七"].map(normalizeChome)).toEqual(["一丁目", "一丁目", "一丁目", "七丁目", "七丁目"]);
-    expect(normalizeChome("8丁目")).toBeNull();
+    expect(["一丁目", "1丁目", "１", "7", "七"].map((v) => matchChomeLabel(v, TEST_CHOME_LABELS))).toEqual(["一丁目", "一丁目", "一丁目", "七丁目", "七丁目"]);
+    expect(matchChomeLabel("8丁目", TEST_CHOME_LABELS)).toBeNull();
   });
 
   it("正しくない行と重複した番号は、行番号つきで報告して取り込まない", () => {
-    const { rows, errors } = parseStoreCsv(csv(["abc,,1,北,,,", "10,,9丁目,東,,,", "5,1,1,南,,,", "5,1,2,南,,,"]));
+    const { rows, errors } = parseStoreCsv(csv(["abc,,1,北,,,", "10,,9丁目,東,,,", "5,1,1,南,,,", "5,1,2,南,,,"]), TEST_CHOME_LABELS);
     expect(rows.map((r) => r.line)).toEqual([4]);
     expect(errors.map((e) => e.line)).toEqual([2, 3, 5]);
     expect(errors[1].message).toContain("丁目「9丁目」");
@@ -69,17 +72,17 @@ describe("parseStoreCsv", () => {
   });
 
   it("空行があっても、エラーの行番号はファイルの実際の行を指す", () => {
-    const { errors } = parseStoreCsv(csv(["1,,一丁目,北,A,,", ",,,,,,", "x,,一丁目,北,B,,"]));
+    const { errors } = parseStoreCsv(csv(["1,,一丁目,北,A,,", ",,,,,,", "x,,一丁目,北,B,,"]), TEST_CHOME_LABELS);
     expect(errors[0].line).toBe(4);
   });
 
   it("見出しが読めないときは、文字化けの対処を案内する", () => {
-    const { errors } = parseStoreCsv("譛ｬ逡ｪ蜿ｷ,荳∫岼,蛛ｴ\r\n1,2,3\r\n");
+    const { errors } = parseStoreCsv("譛ｬ逡ｪ蜿ｷ,荳∫岼,蛛ｴ\r\n1,2,3\r\n", TEST_CHOME_LABELS);
     expect(errors[0].message).toContain("UTF-8");
   });
 
   it("必要な見出しが無ければ知らせる", () => {
-    expect(parseStoreCsv("番号,店名\n1,a\n").errors[0].message).toContain("本番号");
+    expect(parseStoreCsv("番号,店名\n1,a\n", TEST_CHOME_LABELS).errors[0].message).toContain("本番号");
   });
 });
 
@@ -90,22 +93,6 @@ describe("planStoreImport", () => {
     const lng = (n: number) => shops.find((s) => s.officialNumber === n)!.lng;
     expect(lng(2)).toBeLessThan(lng(3));
     expect(lng(3)).toBeLessThan(lng(1));
-  });
-
-  it("丁目の区間が分かれば、区画をその丁目の区間の中に西から並べる", () => {
-    // 道の長さは約930m。西端から 0〜200m が六丁目、600〜930m が一丁目
-    const chomeRanges: ChomeRange[] = [
-      { chomeId: 6, roadId: "main", startM: 0, endM: 200 },
-      { chomeId: 1, roadId: "main", startM: 600, endM: 930 },
-    ];
-    const result = plan(csv(["2,,一丁目,北,,,", "3,,一丁目,北,,,", "455,,六丁目,北,,,", "456,,六丁目,北,,,"]), { chomeRanges });
-    const shops = result.next!.shops;
-    const dist = (n: number) => shops.find((s) => s.officialNumber === n)!.roadDistanceM!;
-    expect(dist(456)).toBeGreaterThan(0);
-    expect(dist(455)).toBeLessThan(200);
-    expect(dist(456)).toBeLessThan(dist(455)); // 番号の大きい方が西
-    expect(dist(2)).toBeGreaterThan(600);
-    expect(dist(3)).toBeLessThan(dist(2));
   });
 
   it("同じ丁目の中は番号の大きい方が西になる", () => {

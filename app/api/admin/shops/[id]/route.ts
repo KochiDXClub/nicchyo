@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 // select の列は文字列リテラルで渡す（連結すると、Supabase の型推論が効かなくなる）
 const DETAIL_COLUMNS =
-  "id, shop_name, category_id, categories(name), style, strength, main_products, main_product_prices, payment_methods, rain_policy, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, shop_image_url, shop_image_kind, listing_status, photo_use_allowed, listing_consented_on, listing_consent_note, updated_at" as const;
+  "id, public_shop_id, shop_name, category_id, categories(name), style, strength, main_products, main_product_prices, payment_methods, rain_policy, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, shop_image_url, shop_image_kind, listing_status, photo_use_allowed, listing_consented_on, listing_consent_note, updated_at" as const;
 
 /**
  * 運営が現地で店舗を代理編集するための、店舗 1 件の取得。
@@ -47,10 +47,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   // 現場登録の記録（地図には反映していない）。複数の出店先から一つを推測しない。
   // 記録のテーブルが無い DB（マイグレーション前）でも、店舗の取得は止めない
-  let fieldRecord: { store_number: number | null; chome_id: number | null; latitude: number | null } | null = null;
+  let fieldRecord: { store_number: number | null; chome_id: number | null; latitude: number | null; marker_id: string | null } | null = null;
   const fieldResult = await adminClient
     .from("field_shop_locations")
-    .select("store_number, chome_id, latitude")
+    .select("store_number, chome_id, latitude, marker_id")
     .eq("vendor_id", id)
     .maybeSingle();
   if (!fieldResult.error) fieldRecord = fieldResult.data;
@@ -67,8 +67,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       category_name: (category as { name: string | null } | null | undefined)?.name ?? null,
       owner_name: owner?.owner_name ?? null,
       store_number: fieldRecord?.store_number ?? null,
-      // 現場で位置（座標）を記録済みか。店番が無い新しい店舗でも、記録したかが分かるように
-      location_recorded: fieldRecord?.latitude != null,
+      // 現場で位置を記録済みか（座標の記録、または出店位置への紐づけ）。店番が無い新しい店舗でも分かるように
+      location_recorded: fieldRecord?.latitude != null || fieldRecord?.marker_id != null,
       chome: fieldRecord?.chome_id ?? null,
       product_images: productImages,
     },

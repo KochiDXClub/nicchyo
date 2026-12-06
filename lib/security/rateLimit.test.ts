@@ -50,6 +50,17 @@ describe('rateLimit', () => {
     });
   });
 
+  describe('identity（#664）', () => {
+    it('IP が変わっても同じ identity ならカウントが続き、上限を超えると 429', async () => {
+      const opts = { bucket: 'identity-test', limit: 2, windowMs: 60_000, identity: 'user-1' };
+      const reqFrom = (ip: string) => new Request('http://localhost', { headers: { 'x-real-ip': ip } });
+      expect(await enforceRateLimit(reqFrom('1.1.1.1'), opts)).toBeNull();
+      expect(await enforceRateLimit(reqFrom('2.2.2.2'), opts)).toBeNull();
+      const limited = await enforceRateLimit(reqFrom('3.3.3.3'), opts);
+      expect(limited?.status).toBe(429);
+    });
+  });
+
   describe('getClientIp', () => {
     it('returns x-real-ip if present', () => {
       const req = new Request('http://localhost', {

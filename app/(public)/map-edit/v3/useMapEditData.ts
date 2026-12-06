@@ -5,7 +5,7 @@ import {
 } from "../../map/utils/mapRouteGeometry";
 import type { MapRouteConfig, MapRoutePoint } from "../../map/types/mapRoute";
 import { NEW_VENDOR_ID_PREFIX } from "../../map/types/editableShop";
-import type { ChomeBoundary, ChomeSection } from "@/lib/map/chomeBoundaries";
+import type { MarketArea } from "@/lib/market/marketAreas";
 import { createProjection } from "./geo";
 import type { EntityChange } from "./editHistory";
 import type {
@@ -36,15 +36,15 @@ async function fetchMapLayout() {
     landmarks?: EditableLandmark[];
     route?: { points: MapRoutePoint[]; config: MapRouteConfig };
     roads?: EditableRoad[];
-    markets?: { id: string; slug: string; name: string }[];
+    markets?: { id: string; slug: string; name: string; markerColor?: string }[];
     vendors?: EditableVendor[];
     categories?: VendorCategory[];
     /** DB に道基準の位置の列があるか（無ければマイグレーション前で、保存できない） */
     schemaReady?: boolean;
     fieldObservationsUnavailable?: boolean;
     mapSettingsLimits?: MapSettingsLimits;
-    /** 丁目の境目と区間（古い API・マイグレーション前は無い／空） */
-    chome?: { boundaries?: ChomeBoundary[]; sections?: ChomeSection[] };
+    /** 市ごとの丁目（古い API・マイグレーション前は無い／空） */
+    marketAreas?: MarketArea[];
   }>;
 }
 
@@ -112,8 +112,7 @@ export function useMapEditData({
   const [schemaReady, setSchemaReady] = useState(true);
   const [fieldObservationsUnavailable, setFieldObservationsUnavailable] = useState(false);
   const [mapSettingsLimits, setMapSettingsLimits] = useState<MapSettingsLimits>(DEFAULT_MAP_SETTINGS_LIMITS);
-  const [chomeBoundaries, setChomeBoundaries] = useState<ChomeBoundary[]>([]);
-  const [chomeSections, setChomeSections] = useState<ChomeSection[]>([]);
+  const [marketAreas, setMarketAreas] = useState<MarketArea[]>([]);
 
   const [snapshots, setSnapshots] = useState<SnapshotItem[]>([]);
   const [isLoadingSnapshots, setIsLoadingSnapshots] = useState(false);
@@ -134,8 +133,7 @@ export function useMapEditData({
     setMarkets(nextData.markets ?? []);
     setVendors(Array.isArray(nextData.vendors) ? nextData.vendors : []);
     setFieldObservationsUnavailable(nextData.fieldObservationsUnavailable === true);
-    setChomeBoundaries(nextData.chome?.boundaries ?? []);
-    setChomeSections(nextData.chome?.sections ?? []);
+    setMarketAreas(nextData.marketAreas ?? []);
     clearPending?.();
   }, [clearPending]);
 
@@ -161,8 +159,7 @@ export function useMapEditData({
         setSchemaReady(data.schemaReady !== false);
         setFieldObservationsUnavailable(data.fieldObservationsUnavailable === true);
         if (data.mapSettingsLimits) setMapSettingsLimits(data.mapSettingsLimits);
-        setChomeBoundaries(data.chome?.boundaries ?? []);
-        setChomeSections(data.chome?.sections ?? []);
+        setMarketAreas(data.marketAreas ?? []);
 
         const allPoints = nextRoads.flatMap((road) => road.points);
         const center = getRouteCenter(allPoints);
@@ -217,14 +214,22 @@ export function useMapEditData({
         return;
       }
 
-      await reloadAfterWrite();
-      setMessage("保存しました。");
+      // 保存はもう終わっているので、読み直しの失敗は「保存に失敗」とは分けて知らせる
+      try {
+        await reloadAfterWrite();
+        setMessage("保存しました。");
+      } catch {
+        // 保存済みの変更を、まだ未保存のものとして残さない（もう一度保存すると二重に登録されるおそれがあるため）。
+        // 画面の内容は古いままなので、再読み込みを促す
+        clearPending?.();
+        setMessage("保存しました。ただし画面の読み直しに失敗しました。ページを再読み込みしてください。");
+      }
     } catch {
       setMessage("保存に失敗しました。通信環境を確認してください。");
     } finally {
       setIsSaving(false);
     }
-  }, [changes, roads, routeConfig, reloadAfterWrite]);
+  }, [changes, roads, routeConfig, reloadAfterWrite, clearPending]);
 
   // ── スナップショット ──────────────────────────────────────────
   const loadSnapshots = useCallback(async () => {
@@ -292,8 +297,7 @@ export function useMapEditData({
     schemaReady,
     fieldObservationsUnavailable,
     mapSettingsLimits,
-    chomeBoundaries,
-    chomeSections,
+    marketAreas,
     hasUnsavedChanges,
     handleSave,
     projection,

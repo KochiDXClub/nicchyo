@@ -37,7 +37,7 @@ export function ShopFavoriteToast({
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold">{product}</p>
-              <p className="text-[12px] text-white/65">お気に入りに入れました</p>
+              <p className="text-xs text-white/65">お気に入りに入れました</p>
             </div>
             <button
               type="button"

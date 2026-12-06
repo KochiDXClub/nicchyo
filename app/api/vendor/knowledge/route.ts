@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createAdminClientOrThrow } from "@/lib/supabase/adminClient";
 import { z } from "zod";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
@@ -65,8 +65,6 @@ export async function POST(request: Request) {
     }
     const { content } = parsed.data;
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
 
     // embedding生成
@@ -84,28 +82,30 @@ export async function POST(request: Request) {
       }
     }
 
-    // サービスロールで保存（RLS回避）
-    const serviceClient = createServiceClient(supabaseUrl!, serviceRoleKey!);
+    // サービスロールで保存（RLS回避）。env 未設定なら例外になり、外側の catch で保存失敗として返す
+    const serviceClient = createAdminClientOrThrow();
 
     // 既存レコードがあれば更新、なければ挿入
-    const { data: existing } = await serviceClient
+    // 見つからないときは null（.single() だと「0件」がエラーになり、取得の失敗と見分けられない）
+    const { data: existing, error: lookupError } = await serviceClient
       .from("store_knowledge")
       .select("id")
       .eq("store_id", vendorId)
       .eq("title", LEGACY_MEMO_TITLE)
       .limit(1)
-      .single();
+      .maybeSingle();
+    if (lookupError) throw lookupError;
 
-    if (existing?.id) {
-      await serviceClient
-        .from("store_knowledge")
-        .update({ content: content.trim(), embedding, updated_at: new Date().toISOString() })
-        .eq("id", existing.id);
-    } else {
-      await serviceClient
-        .from("store_knowledge")
-        .insert({ store_id: vendorId, title: LEGACY_MEMO_TITLE, content: content.trim(), embedding });
-    }
+    const { error: saveError } = existing?.id
+      ? await serviceClient
+          .from("store_knowledge")
+          .update({ content: content.trim(), embedding, updated_at: new Date().toISOString() })
+          .eq("id", existing.id)
+      : await serviceClient
+          .from("store_knowledge")
+          .insert({ store_id: vendorId, title: LEGACY_MEMO_TITLE, content: content.trim(), embedding });
+    // 保存できていないのに ok を返さない
+    if (saveError) throw saveError;
 
     return NextResponse.json({ ok: true, hasEmbedding: embedding !== null });
   } catch {

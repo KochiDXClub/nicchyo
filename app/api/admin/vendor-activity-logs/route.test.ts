@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireAdminApi = vi.fn();
 const lt = vi.fn();
+const or = vi.fn();
+const order = vi.fn();
 let rows: unknown[] = [];
 
 vi.mock("@/lib/security/requestGuards", () => ({ requireSameOrigin: () => ({ ok: true }) }));
@@ -18,7 +20,8 @@ beforeEach(() => {
   const chain: Record<string, unknown> = {};
   chain.select = () => chain;
   chain.eq = () => chain;
-  chain.order = () => chain;
+  chain.order = (...args: unknown[]) => (order(...args), chain);
+  chain.or = (...args: unknown[]) => (or(...args), chain);
   chain.limit = () => chain;
   chain.lt = (...args: unknown[]) => (lt(...args), chain);
   chain.then = (resolve: (value: unknown) => void) => resolve({ data: rows, error: null });
@@ -56,7 +59,22 @@ describe("GET /api/admin/vendor-activity-logs", () => {
     });
   });
 
-  it("before を渡すと、それより古い分を読む", async () => {
+  it("PostgREST が返す形（オフセット付き・マイクロ秒）の日時を受け付け、同じ時刻の行が抜けないよう id も使って続きを読む", async () => {
+    const createdAt = "2026-10-08T01:23:45.123456+00:00";
+    const res = await get(`vendorId=${VENDOR}&${new URLSearchParams({ before: createdAt, beforeId: "42" })}`);
+
+    expect(res.status).toBe(200);
+    expect(order).toHaveBeenCalledWith("created_at", { ascending: false });
+    expect(order).toHaveBeenCalledWith("id", { ascending: false });
+    expect(or).toHaveBeenCalledWith(`created_at.lt."${createdAt}",and(created_at.eq."${createdAt}",id.lt.42)`);
+    expect(lt).not.toHaveBeenCalled();
+  });
+
+  it("beforeId が数でなければ 400", async () => {
+    expect((await get(`vendorId=${VENDOR}&before=2026-10-03T05:00:00Z&beforeId=abc`)).status).toBe(400);
+  });
+
+  it("before だけを渡すと、それより古い分を読む", async () => {
     await get(`vendorId=${VENDOR}&before=2026-10-03T05:00:00Z`);
 
     expect(lt).toHaveBeenCalledWith("created_at", "2026-10-03T05:00:00Z");

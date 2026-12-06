@@ -145,6 +145,7 @@ npm run build                    # 通ること
 | `20260911220000_drop_ai_consult_log_question_and_ip.sql` | `ai_consult_logs.question_text` / `ip_address` を DROP | 過去の相談文・IP が不要になることの合意 |
 | `20261113100000_close_product_search_logs_select.sql` | `product_search_logs` の SELECT ポリシーを DROP、anon/authenticated から SELECT を REVOKE | 本番の `main` に #926（検索トレンドの集計API）が入っていること（v1.5 で済み） |
 | `20261117100000_purge_product_search_logs.sql` | `purge_expired_personal_data` に `product_search_logs` の 90 日削除を追加（適用後の最初の定期実行で、90 日より前の検索ログが**行ごと消える**） | 90 日より前の検索語が要らないことの運営の合意。要るなら適用前に管理画面の CSV 出力（検索ログ・最大 365 日）で取っておく。生の検索語は個人情報を含みうるので、できるだけ集計（summary）で取り、生データ（raw）を取ったら使い終わりしだい消す |
+| `20261204120000_harden_operator_role_helpers.sql` | `current_user_role()` / `is_operator()` の EXECUTE を anon から REVOKE、`search_path` を `''` に | なし（この2関数を使うポリシーはすべて `to authenticated`。適用後にログアウト状態で地図・近況・カレンダーが開けることだけ確かめる） |
 | ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
 
 ```bash
@@ -591,3 +592,9 @@ Remote の version に合わせる**（そうすれば消さずに一致させ�
 
 
 一般公開前の版は `app/about/versions.ts` で `released: false` とし、日付は空にする。一般公開時に `released: true` と実際の公開日・公開済み機能を記載する。
+
+### 埋め込みの版管理を初めて適用するとき
+
+DB マイグレーションを適用してからアプリをデプロイする。既存データは第1版になり、旧アプリの検索も引き続き参照できる。更新は新アプリの API に移るため、旧版で動く定期更新と重ならない時間に適用する。
+
+スクリプトによる手動実行では `EMBEDDING_SYNC_URL` に対象アプリのオリジン、`CRON_SECRET` に同じ環境の定期実行シークレットを設定する。`node scripts/build-vendor-embeddings.js` と `node scripts/build-knowledge-embeddings.js` は管理画面と同じ処理を実行する。

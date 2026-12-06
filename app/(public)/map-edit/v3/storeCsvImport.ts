@@ -1,9 +1,8 @@
+import { matchChomeLabel } from "@/lib/map/chomeLabel";
 import { parseCsvWithLines } from "@/lib/csv/parseCsv";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import { pointAlongRoad, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
-import type { ChomeRange } from "@/lib/map/chomeBoundaries";
-import { normalizeChomeId } from "@/lib/map/chomes";
-import { CHOME_ORDER, CHOME_WEST_TO_EAST, NEW_VENDOR_ID_PREFIX, VENDOR_FIELD_LIMITS } from "../../map/types/editableShop";
+import { NEW_VENDOR_ID_PREFIX, VENDOR_FIELD_LIMITS } from "../../map/types/editableShop";
 import type { EditableRoad, EditableShop, EditableVendor, VendorCategory } from "./types";
 
 /**
@@ -36,20 +35,6 @@ export type StoreCsvRow = {
 
 export type ImportIssue = { line: number | null; message: string };
 
-const toHalfWidth = (value: string) =>
-  value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
-
-const KANJI_DIGITS = ["一", "二", "三", "四", "五", "六", "七"];
-
-/** 「一丁目」「1丁目」「１」「1」などを CHOME_ORDER の値にする */
-export function normalizeChome(value: string): string | null {
-  const v = toHalfWidth(value).replace(/\s/g, "");
-  if ((CHOME_ORDER as readonly string[]).includes(v)) return v;
-  const m = v.match(/^([1-7一二三四五六七])(丁目)?$/);
-  if (!m) return null;
-  const index = /\d/.test(m[1]) ? Number(m[1]) - 1 : KANJI_DIGITS.indexOf(m[1]);
-  return CHOME_ORDER[index] ?? null;
-}
 
 export function normalizeSide(value: string): StoreSide | null {
   const v = value.replace(/\s/g, "");
@@ -58,6 +43,9 @@ export function normalizeSide(value: string): StoreSide | null {
   if (v === "大橋通り" || v === "大橋通") return "ohashi";
   return null;
 }
+
+const toHalfWidth = (value: string) =>
+  value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
 
 function parsePositiveInt(value: string): number | null {
   const v = toHalfWidth(value);
@@ -75,7 +63,11 @@ function splitProducts(value: string): string[] {
 }
 
 /** CSV の文字列を行にする。行ごとの問題（番号が数字でない等）は errors に入れ、その行は取り込まない */
-export function parseStoreCsv(text: string): { rows: StoreCsvRow[]; errors: ImportIssue[] } {
+/** 丁目の名前は市の丁目（chomeLabels）に合わせる。合わない丁目は行の問題として返す */
+export function parseStoreCsv(
+  text: string,
+  chomeLabels: readonly string[]
+): { rows: StoreCsvRow[]; errors: ImportIssue[] } {
   const { rows: table, lines: tableLines } = parseCsvWithLines(text);
   const errors: ImportIssue[] = [];
   if (table.length === 0) return { rows: [], errors: [{ line: null, message: "CSV が空です。" }] };
@@ -97,7 +89,7 @@ export function parseStoreCsv(text: string): { rows: StoreCsvRow[]; errors: Impo
     const officialNumber = parsePositiveInt(get("本番号"));
     const branchRaw = get("枝番");
     const branchNumber = branchRaw ? parsePositiveInt(branchRaw) : null;
-    const chome = normalizeChome(get("丁目"));
+    const chome = matchChomeLabel(get("丁目"), chomeLabels);
     const side = normalizeSide(get("側"));
 
     const problems: string[] = [];
@@ -180,13 +172,13 @@ function median(values: number[]): number | null {
  */
 export function planStoreImport(input: {
   rows: StoreCsvRow[];
+  /** 丁目の並び（西→東）。市の丁目の並び順から作る */
+  chomeOrder: readonly string[];
   parseErrors: ImportIssue[];
   shops: EditableShop[];
   vendors: EditableVendor[];
   categories: VendorCategory[];
   roads: StoreImportRoads;
-  /** 丁目ごとの区間（境目を道に投影した範囲）。あれば、北・南の区画を丁目の区間の中に置く */
-  chomeRanges?: ChomeRange[];
   replace: boolean;
   /** replace が true のときだけ効く。削除する区画の出店者を、出店者ごと削除する */
   deleteVendors?: boolean;
@@ -265,29 +257,14 @@ export function planStoreImport(input: {
     const first = road.points[0];
     const last = road.points[road.points.length - 1];
     const westToEast = first.lng <= last.lng;
-    const rangeOfChome = (chome: string) => {
-      const id = normalizeChomeId(chome);
-      return id == null ? undefined : (input.chomeRanges ?? []).find((r) => r.roadId === road.id && r.chomeId === id);
-    };
     for (const side of ["north", "south"] as const) {
       const list = newRows
         .filter((row) => row.side === side)
-        .sort((a, b) => CHOME_WEST_TO_EAST.indexOf(a.chome as never) - CHOME_WEST_TO_EAST.indexOf(b.chome as never) || byNumber(b, a));
+        .sort((a, b) => input.chomeOrder.indexOf(a.chome) - input.chomeOrder.indexOf(b.chome) || byNumber(b, a));
       const placedSide: RoadSide = side === "north" ? northSide : northSide === "left" ? "right" : "left";
-      // 丁目の区間が分かる丁目は、その区間の中に西から等間隔で置く。分からない丁目の区画は、残りをまとめて道全体に並べる
-      const inRange = list.filter((row) => rangeOfChome(row.chome));
-      const rest = list.filter((row) => !rangeOfChome(row.chome));
-      for (const chome of new Set(inRange.map((row) => row.chome))) {
-        const range = rangeOfChome(chome)!;
-        const rows = inRange.filter((row) => row.chome === chome);
-        rows.forEach((row, i) => {
-          const t = (i + 0.5) / rows.length; // 西端からの割合
-          const d = westToEast ? range.startM + t * (range.endM - range.startM) : range.endM - t * (range.endM - range.startM);
-          placement.set(row, { road, distanceM: d, side: placedSide });
-        });
-      }
-      rest.forEach((row, i) => {
-        const d = ((i + 0.5) * length) / rest.length;
+      // 北・南の区画は、西から東へ道全体に等間隔で並べる（丁目の区間は使わない。丁目は区画ごとに手で設定する）
+      list.forEach((row, i) => {
+        const d = ((i + 0.5) * length) / list.length;
         placement.set(row, { road, distanceM: westToEast ? d : length - d, side: placedSide });
       });
     }

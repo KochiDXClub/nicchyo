@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient as createServerClient } from "@/utils/supabase/server";
-import { getRole, isModerator } from "@/lib/auth/permissions";
+import { getRole } from "@/lib/auth/permissions";
+import { authorizeModerator } from "@/lib/auth/requireAdminApi";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { createAdminClient } from "@/lib/supabase/adminClient";
@@ -9,13 +8,7 @@ import { createAdminClient } from "@/lib/supabase/adminClient";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function authorizeRequest() {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || !isModerator(getRole(user))) return { user: null, error: "Forbidden" };
-  return { user, error: null };
-}
+const authorizeRequest = () => authorizeModerator();
 
 export type InquiryStatus = "open" | "in_progress" | "resolved" | "closed";
 

@@ -7,6 +7,7 @@ import { useEffect, useCallback, useId, useRef, useState, Suspense } from "react
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
+  Building2,
   CalendarDays,
   CircleHelp,
   Compass,
@@ -29,6 +30,12 @@ import {
   type LucideIcon,
   Github,
 } from "lucide-react";
+import { GrandmaPortrait, SymbolNews } from "@/components/ui";
+
+/** 相談（にちよさん）のナビ用アイコン。上半身のアップ */
+function GrandmaNavIcon({ className }: { className?: string }) {
+  return <GrandmaPortrait className={className} priority />;
+}
 import { useAuth } from "@/lib/auth/AuthContext";
 import { GITHUB_REPO_URL } from "@/lib/siteLinks";
 import { useMenu } from "@/lib/ui/MenuContext";
@@ -45,6 +52,7 @@ import {
   MenuDivider,
   MenuRow,
   MenuSheet,
+  type NavIconComponent,
   MenuToggleButton,
   MenuUserRow,
 } from "@/components/navigation/MenuSheet";
@@ -57,13 +65,13 @@ type NavItem = {
   href: string;
   /** 実際に遷移するページ（href と異なる場合）。ページ公開設定の判定に使う */
   target?: string;
-  icon: LucideIcon;
+  icon: NavIconComponent;
 };
 
 const baseNavItems: NavItem[] = [
   // 相談ボタンはマップ上では onConsultClick 経由で /consult へ遷移する
-  { name: "相談", href: "/map", target: "/consult", icon: MessageCircle },
-  { name: "近況", href: "/story", icon: Newspaper },
+  { name: "相談", href: "/map", target: "/consult", icon: GrandmaNavIcon },
+  { name: "近況", href: "/story", icon: SymbolNews },
 ];
 
 /** 近況のデモ。近況と両方公開しているときは、ナビの「近況」を押すとどちらへ行くか選べる */
@@ -123,6 +131,11 @@ const adminMenuItems: SheetItem[] = [
   { label: "コンテンツ管理", href: "/admin/content", icon: FileText },
 ];
 
+// ─── 高知市の入口 ─────────────────────────────────────────────────────────────
+// /city は city_official と admin だけが入れる（layout・proxy と同じ条件）。
+const CITY_PATH = "/city";
+const cityNavItem: NavItem = { name: "高知市", href: CITY_PATH, icon: Building2 };
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 type NavigationBarProps = {
   activeHref?: string;
@@ -137,6 +150,12 @@ type NavigationBarProps = {
    * 指定した画面は、lg 以上で下端にナビの分の余白を取らないこと（--nav-bar-height を 0 にする）
    */
   backBarOnTop?: boolean;
+  /**
+   * backBarOnTop の右上のもどるバーを、lg 以上で隠す。画面の中で右上に大きなパネル（お店の詳細など）
+   * を開いていて、その閉じるボタン・お気に入りボタンとバーが重なるときに使う。
+   * スマホの下端のもどるバーはそのまま出す。
+   */
+  hideTopBackBar?: boolean;
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -148,6 +167,7 @@ function NavigationBarInner({
   onCloseMode,
   onConsultClick,
   backBarOnTop = false,
+  hideTopBackBar = false,
 }: NavigationBarProps) {
   const t = useT();
   const pathname = useAppPathname();
@@ -217,8 +237,11 @@ function NavigationBarInner({
   const adminNavItems: NavItem[] = permissions.isAdmin
     ? [{ name: "管理", href: "/admin/dashboard", icon: Settings }]
     : [];
+  // 高知市の入口は city_official と admin に出す（/city の入場条件と同じ）
+  const showCityEntry = (permissions.isCityOfficial || permissions.isAdmin) && isLinkVisible(CITY_PATH);
   const rightNavItems = [
     ...(storyNavItem ? [storyNavItem] : []),
+    ...(showCityEntry ? [cityNavItem] : []),
     ...adminNavItems.filter((item) => isLinkVisible(item.href)),
   ];
   // 公開設定はパス単位なので、/map?guide=menu のようなクエリは外して判定する
@@ -375,7 +398,7 @@ function NavigationBarInner({
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold tracking-wide text-nicchyo-ink/40 transition hover:text-nicchyo-ink/70"
+          className="flex items-center gap-1.5 px-3 py-3 text-xs font-semibold text-nicchyo-ink/70 transition hover:text-nicchyo-ink"
         >
           <Github className="h-3.5 w-3.5" aria-hidden />
           {t("オープンソースで開発しています（GitHub）")}
@@ -385,20 +408,20 @@ function NavigationBarInner({
       {/* ── ナビゲーションバー ──────────────────────────────────────────────── */}
       <nav
         onClick={isCloseUxActive ? handleCloseMode : undefined}
-        className={`navigation-bar ${position} bottom-0 border-t left-0 right-0 z-[9997] text-sm leading-none shadow-sm transition-colors duration-300 ${
+        className={`navigation-bar ${position} bottom-0 border-t-3 left-0 right-0 z-[9997] text-sm leading-none transition-colors duration-300 ${
           isCloseUxActive
-            ? "cursor-pointer border-green-500 bg-green-500"
-            : "border-slate-200/60 bg-white/90 backdrop-blur-md"
+            ? "cursor-pointer border-nicchyo-ink bg-leaf-deep"
+            : "border-nicchyo-ink bg-nicchyo-base"
         } ${
           isMapNav || topBackBar
             ? "lg:bottom-auto lg:left-auto lg:right-4 lg:top-4 lg:w-auto lg:rounded-full lg:border lg:shadow-float"
             : ""
-        }`}
+        } ${topBackBar && hideTopBackBar ? "lg:hidden" : ""}`}
         style={{ paddingBottom: "var(--safe-bottom, 0px)" }}
       >
         {isHome ? (
           /* ── マップ：フルナビ ── */
-          <div className="mx-auto flex h-14 max-w-lg items-center lg:h-12 lg:gap-1 lg:px-2">
+          <div className="mx-auto flex h-16 max-w-lg items-center lg:h-12 lg:gap-1 lg:px-2">
             {/* 左：相談（ページ公開設定で非表示のときはレイアウト維持のため空枠にする） */}
             {!isConsultVisible ? (
               <div className="flex-1" aria-hidden />
@@ -406,14 +429,14 @@ function NavigationBarInner({
               <button
                 type="button"
                 onClick={onConsultClick}
-                className="group flex h-full flex-1 flex-col items-center justify-center gap-1 text-slate-400 transition-colors duration-200 hover:text-slate-600 lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5"
+                className="group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 text-nicchyo-ink/80 transition-colors duration-200 hover:text-nicchyo-ink lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5"
               >
                 <consultItem.icon
-                  className="h-[22px] w-[22px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+                  className="h-8 w-8 transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
                   strokeWidth={1.7}
                   aria-hidden
                 />
-                <span className="text-[10px] font-medium leading-none tracking-tight lg:text-sm lg:font-semibold">
+                <span className="text-xs font-bold leading-none lg:text-sm">
                   {t(consultItem.name)}
                 </span>
               </button>
@@ -443,12 +466,12 @@ function NavigationBarInner({
           </div>
         ) : isCloseUxActive ? (
           /* ── パネル表示中：緑バー × ── */
-          <div className="mx-auto flex h-14 max-w-lg items-center justify-center lg:h-12 lg:px-5">
+          <div className="mx-auto flex h-16 max-w-lg items-center justify-center lg:h-12 lg:px-5">
             <div className="flex flex-col items-center gap-1 lg:flex-row lg:gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 lg:h-8 lg:w-8">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 lg:h-8 lg:w-8">
                 <X className="h-5 w-5 text-white" strokeWidth={2.4} aria-hidden />
               </div>
-              <span className="text-[10px] font-medium leading-none tracking-tight text-white/80 lg:text-sm lg:font-semibold lg:text-white">
+              <span className="text-sm font-bold leading-none text-white lg:text-white">
                 {t("閉じる")}
               </span>
             </div>
@@ -512,10 +535,10 @@ function StoryNavChooser({ item, isActive }: { item: NavItem; isActive: boolean 
                 href={choice.href}
                 prefetch={false}
                 onClick={() => setOpen(false)}
-                className="block rounded-btn px-3 py-2.5 text-left transition hover:bg-nicchyo-ink/5 active:bg-nicchyo-ink/10"
+                className="block min-h-tap rounded-btn px-3 py-2.5 text-left transition hover:bg-nicchyo-ink/5 active:bg-nicchyo-ink/10"
               >
                 <span className="block text-sm font-bold leading-tight text-nicchyo-ink">{t(choice.label)}</span>
-                <span className="mt-0.5 block text-[11px] leading-tight text-nicchyo-ink/55">
+                <span className="mt-0.5 block text-xs leading-tight text-nicchyo-ink/70">
                   {t(choice.description)}
                 </span>
               </Link>

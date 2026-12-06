@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Heart } from "lucide-react";
-import { LG_MEDIA_QUERY, useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { useEffect, useId, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import { CategoryArt, SymbolHeart } from "@/components/ui";
 
-// モバイル（375px基準）でチップ3件が収まり、残りは折りたたむUX判断
-const GENRE_PREVIEW_COUNT = 3;
-
+/**
+ * B案：カテゴリーは1つのボタンにまとめる。
+ * 「カテゴリーで絞る」をタップすると、縦に選択肢が出る。選ぶと絞り込み、
+ * 絞り込み中は「カテゴリー名 ✕」を出し、✕ で解除できる。
+ */
 export function GenreFilter({
   categories,
   selected,
@@ -15,106 +16,136 @@ export function GenreFilter({
   favoritesActive,
   favoriteCount,
   onToggleFavorites,
+  labelFor = (cat: string) => cat,
 }: {
   categories: readonly string[];
   selected: string | null;
+  /** 同じ値をもう一度渡すと解除になる（親の onSelect が切り替えを担う） */
   onSelect: (cat: string) => void;
   /** お気に入りだけに絞り込んでいるか */
   favoritesActive: boolean;
-  /** 0件のときはチップ自体を出さない（初来訪者の画面を増やさないため） */
+  /** 0件のときはお気に入りのチップ自体を出さない（初来訪者の画面を増やさないため） */
   favoriteCount: number;
   onToggleFavorites: () => void;
+  /** 表示名。絞り込みの値（categories の文字列）は変えず、見た目だけを差し替える。省略時は値そのまま */
+  labelFor?: (cat: string) => string;
 }) {
-  const isSelectedHidden = selected !== null && categories.indexOf(selected) >= GENRE_PREVIEW_COUNT;
-  const [expanded, setExpanded] = useState(isSelectedHidden);
-  // PC・ノートPC（lg 以上）は場所に余裕があるので、折りたたまずに全部のジャンルを出し、
-  // ＋ ボタンも出さない。スマホは従来どおり、3件＋「＋」で折りたたむ
-  const isDesktop = useMediaQuery(LG_MEDIA_QUERY);
-  const showHidden = isDesktop || expanded;
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dialogId = useId();
 
+  // 開いているあいだ、外側をタップ・Escで閉じる
   useEffect(() => {
-    if (isSelectedHidden) setExpanded(true);
-  }, [isSelectedHidden]);
-
-  const previewCategories = categories.slice(0, GENRE_PREVIEW_COUNT);
-  const hiddenCategories = categories.slice(GENRE_PREVIEW_COUNT);
-
-  function chipClass(cat: string) {
-    return `shrink-0 whitespace-nowrap rounded-chip border px-[13px] py-[7px] text-[13px] font-bold shadow-chip transition-all duration-[120ms] ${
-      selected === cat
-        ? 'border-amber-600 bg-amber-500 text-white'
-        : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50 active:bg-amber-50'
-    }`;
-  }
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node))
+        setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div ref={rootRef} className="flex flex-wrap items-center gap-2">
       {favoriteCount > 0 && (
         <motion.button
           type="button"
           onClick={onToggleFavorites}
           aria-pressed={favoritesActive}
-          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-chip border px-[13px] py-[7px] text-[13px] font-bold shadow-chip transition-all duration-[120ms] ${
-            favoritesActive
-              ? 'border-favorite-fg bg-favorite-fg text-white'
-              : 'border-favorite-line bg-white text-favorite-fg hover:bg-favorite-bg active:bg-favorite-bg'
+          className={`sticker flex min-h-[3rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip py-1 pl-1.5 pr-3.5 text-sm font-bold text-nicchyo-ink ${
+            favoritesActive ? "bg-tomato-soft" : "bg-white"
           }`}
           whileTap={{ scale: 0.88 }}
         >
-          <Heart
-            className="h-3.5 w-3.5"
-            fill={favoritesActive ? 'currentColor' : 'none'}
-            aria-hidden
-          />
-          お気に入り
-          <span
-            className={`rounded-full px-1.5 text-[11px] font-bold ${
-              favoritesActive ? 'bg-white/25 text-white' : 'bg-favorite-bg text-favorite-fg'
-            }`}
-          >
+          <SymbolHeart className="h-9 w-9" />
+          <span className="rounded-full bg-tomato px-2 text-xs font-bold text-white">
             {favoriteCount}
           </span>
+          <span className="sr-only">お気に入り</span>
         </motion.button>
       )}
-      {previewCategories.map((cat) => (
-        <motion.button key={cat} type="button" onClick={() => onSelect(cat)} className={chipClass(cat)} whileTap={{ scale: 0.88 }}>
-          {cat}
-        </motion.button>
-      ))}
 
-      {/* 展開中の追加チップ（アニメ付き） */}
-      <AnimatePresence initial={false}>
-        {showHidden && hiddenCategories.map((cat, i) => (
-          <motion.button
-            key={cat}
+      {/* 絞り込み中は、カテゴリー名と ✕（解除）を出す */}
+      {selected !== null && (
+        <span className="sticker flex min-h-[3rem] shrink-0 items-center gap-1 whitespace-nowrap rounded-chip bg-sun py-1 pl-3.5 pr-1 text-base font-bold text-nicchyo-ink">
+          {labelFor(selected)}
+          <button
             type="button"
-            onClick={() => onSelect(cat)}
-            className={chipClass(cat)}
-            initial={{ opacity: 0, scale: 0.82, y: -4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.82, y: -4 }}
-            transition={{ duration: 0.18, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }}
+            onClick={() => onSelect(selected)}
+            aria-label={`${labelFor(selected)}の絞り込みを解除`}
+            className="flex h-tap w-tap items-center justify-center rounded-full bg-white text-nicchyo-ink"
           >
-            {cat}
-          </motion.button>
-        ))}
-      </AnimatePresence>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 12 12"
+              fill="none"
+              aria-hidden
+            >
+              <path
+                d="M1 1l10 10M11 1L1 11"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </span>
+      )}
 
-      {/* ＋ / × トグルボタン（チップと同列・オレンジ）。全部見えている PC では要らない */}
-      {!isDesktop && (
-        <motion.button
+      {/* 絞り込み中は出さない（カテゴリー名と ✕ だけを見せる） */}
+      {selected === null && (
+        <button
           type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-label={expanded ? 'ジャンルを閉じる' : 'ジャンルをもっと見る'}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-md active:scale-90"
-          animate={{ rotate: expanded ? 45 : 0 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          whileTap={{ scale: 0.88 }}
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={dialogId}
+          className="sticker flex min-h-[3rem] items-center gap-1.5 whitespace-nowrap rounded-chip bg-white px-4 text-base font-bold text-nicchyo-ink"
         >
-          <svg width="13" height="13" viewBox="0 0 10 10" fill="none" aria-hidden>
-            <path d="M5 1v8M1 5h8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          </svg>
-        </motion.button>
+          カテゴリーで絞る
+          <span aria-hidden className="text-sm">
+            {open ? "▴" : "▾"}
+          </span>
+        </button>
+      )}
+
+      {/* 選択肢は縦に開く（ボタンの下へ押し出して出す。重なりを作らない） */}
+      {open && selected === null && (
+        <div
+          id={dialogId}
+          role="dialog"
+          aria-label="カテゴリーで絞る"
+          className="sticker flex w-full flex-col gap-1 rounded-card bg-white p-2"
+        >
+          {categories.map((cat) => {
+            const isOn = selected === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={isOn}
+                onClick={() => {
+                  onSelect(cat);
+                  setOpen(false);
+                }}
+                className={`flex min-h-tap items-center gap-2 rounded-chip px-2 text-left text-base font-bold text-nicchyo-ink ${
+                  isOn ? "bg-sun" : "bg-transparent"
+                }`}
+              >
+                <CategoryArt category={cat} className="h-9 w-9 shrink-0" />
+                {labelFor(cat)}
+              </button>
+            );
+          })}
+        </div>
       )}
     </div>
   );

@@ -67,8 +67,8 @@ const getCachedShopBaseRows = unstable_cache(
     }
     return { rows, snapshotAt };
   },
-  // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻）
-  ["map-shop-base-rows-v4"],
+  // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻、v5: 住所番号の列）
+  ["map-shop-base-rows-v6"],
   { revalidate: SHOP_BASE_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
 );
 
@@ -104,6 +104,14 @@ const getCachedSchedulesByMarket = unstable_cache(
   ["public-schedules-by-market-v1"],
   { revalidate: SHOP_DELTA_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] },
 );
+
+/** 店舗 ID（public_shop_id）を出店者の行に付ける。ID が無い店は行ごと外す（stableIds の前提） */
+function withPublicShopIds<T extends { id: string }>(vendors: T[], ids: Map<string, number>) {
+  return vendors.flatMap((vendor) => {
+    const publicId = ids.get(vendor.id);
+    return typeof publicId === "number" ? [{ ...vendor, public_shop_id: publicId }] : [];
+  });
+}
 
 function readPublicShopIds(supabase: NonNullable<ReturnType<typeof createAnonClient>>) {
   return fetchAllRows<{ id: string; public_shop_id: number }>(
@@ -197,6 +205,18 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
 
   if (selection) return loadMarketShopData(supabase, baseRows, activeContents, selection, scheduleEnabled, locale);
 
+  if (!scheduleEnabled) {
+    // ロールアウト前も店の ID は店舗 ID（stableIds）を使う。公開中の店舗 ID を行に付けないと、店が地図から消える
+    const publicIds = await readPublicShopIds(supabase);
+    baseRows = {
+      ...baseRows,
+      vendors: baseRows.vendors.flatMap((vendor) => {
+        const publicId = publicIds.get(vendor.id);
+        return typeof publicId === "number" ? [{ ...vendor, public_shop_id: publicId }] : [];
+      }),
+    };
+  }
+
   let ids = new Map<string, number>();
   let statuses = new Map<string, NonNullable<ShopProfile["nextMarketStatus"]>>();
   let marketDate: string | null = null;
@@ -220,15 +240,13 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
     const managed = managedVendorIdsForDate(scheduleWithDay, date);
     baseRows = {
       ...baseRows,
-      vendors: baseRows.vendors.flatMap((vendor) => {
-        const publicId = ids.get(vendor.id);
-        return typeof publicId === "number" ? [{ ...vendor, public_shop_id: publicId }] : [];
-      }),
+      vendors: withPublicShopIds(baseRows.vendors, ids),
       assignments: publicAssignmentsForDate(scheduleWithDay, date, baseRows.assignments, visible).filter((row) => row.vendor_id !== null && (statuses.get(row.vendor_id) === "scheduled" || (!managed.has(row.vendor_id) && row.market_date === date))),
     };
   }
   const categories = await fetchCategories().catch(() => []);
-  const positioned = (scheduleEnabled ? buildVendorShops(baseRows, activeContents, { stableIds: true }) : buildVendorShops(baseRows, activeContents)).map(shop => withCategory(shop, categories));
+  // 店の ID は常に店舗 ID（1000以上）を使う。場所の番号（旧番号）を店の ID にしない
+  const positioned = buildVendorShops(baseRows, activeContents, { stableIds: true }).map((shop) => withCategory(shop, categories));
   if (!scheduleEnabled) {
     const shops = await applyShopTranslations(positioned, locale);
     return { shops, profiles: shops };
@@ -254,6 +272,24 @@ export async function fetchPublicShops(locale: Locale = DEFAULT_LOCALE): Promise
 export async function fetchPublicShopProfiles(locale: Locale = DEFAULT_LOCALE, includeAllMarkets = false): Promise<ShopProfile[]> {
   const selection = includeAllMarkets ? fetchPublicMarkets().then((markets) => ({ markets })) : undefined;
   return (await fetchPublicShopData(locale, selection)).profiles;
+}
+
+// 店舗ページは1ページ1店舗だけ要るが、プロフィールは全店分を組み立てる。
+// クローラーが店舗ページを読むたびに全店の組み立てが走らないよう、結果を地図と同じ短い間隔（30秒）で共有する。
+// 店が空のときは例外にして、空の結果をキャッシュさせない。
+const getCachedShopProfiles = unstable_cache(
+  async (locale: Locale, includeAllMarkets: boolean): Promise<ShopProfile[]> => {
+    const profiles = await fetchPublicShopProfiles(locale, includeAllMarkets);
+    if (profiles.length === 0) throw new Error("公開店舗プロフィールが空です");
+    return profiles;
+  },
+  ["public-shop-profiles-v1"],
+  { revalidate: SHOP_DELTA_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
+);
+
+/** 店舗ページ用。公開店舗プロフィールを短い間隔で共有する（全店の組み立てを1ページごとに繰り返さない） */
+export function fetchPublicShopProfilesShared(locale: Locale = DEFAULT_LOCALE, includeAllMarkets = false): Promise<ShopProfile[]> {
+  return getCachedShopProfiles(locale, includeAllMarkets);
 }
 
 /** 管理画面の API で店舗・区画・カテゴリーを書き換えたあとに呼ぶ */

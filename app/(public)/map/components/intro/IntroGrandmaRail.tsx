@@ -570,9 +570,9 @@ export default function IntroGrandmaRail({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
                 transition={{ duration: 0.24, ease: 'easeOut' }}
-                className="consult-greeting consult-greeting--left rounded-2xl border border-amber-200 bg-white px-4 py-2.5 shadow-sm"
+                className="consult-greeting consult-greeting--left sticker rounded-card bg-white px-4 py-2.5"
               >
-                <p className="text-[14px] font-bold leading-6 text-amber-900">
+                <p className="text-sm font-bold leading-6 text-nicchyo-ink">
                   {hint ? hintComment : comments[standing ?? 0] ?? comments[0]}
                 </p>
               </motion.div>

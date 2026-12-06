@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { getSmartNamePlaceholder } from "./signup-logic";
+import { useEffect, useState, type FormEvent } from "react";
+import { getSmartNamePlaceholder, signUpErrorMessage } from "./signup-logic";
 import TurnstileWidget from "../../components/TurnstileWidget";
 import { createClient } from "@/utils/supabase/client";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
@@ -13,17 +13,20 @@ import NavigationBar from "../../components/NavigationBar";
 export default function SignupPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [namePlaceholder] = useState(() =>
-    typeof navigator === "undefined"
-      ? "日曜 太郎"
-      : getSmartNamePlaceholder(new Date(), navigator.language)
-  );
+  // サーバーとクライアントで同じ値から描き（ハイドレーションをずらさない）、時間帯に合わせた例はマウント後に入れる
+  const [namePlaceholder, setNamePlaceholder] = useState("日曜 太郎");
+  useEffect(() => {
+    setNamePlaceholder(getSmartNamePlaceholder(new Date(), navigator.language));
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
+  /** メールの確認が必要な設定のとき、登録後に出す案内 */
+  const [confirmationSentTo, setConfirmationSentTo] = useState<string | null>(null);
   const hasCaptcha = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -52,26 +55,46 @@ export default function SignupPage() {
     }
 
     setIsSubmitting(true);
-    const supabase = createClient();
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          name: name.trim(),
-          role: "general_user",
+    try {
+      const supabase = createClient();
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            name: name.trim(),
+            role: "general_user",
+          },
+          captchaToken: hasCaptcha ? captchaToken : undefined,
         },
-        captchaToken: hasCaptcha ? captchaToken : undefined,
-      },
-    });
-    setIsSubmitting(false);
+      });
 
-    if (signUpError || !data.user) {
-      setError(signUpError?.message ?? "アカウントを作成できませんでした。");
-      return;
+      if (signUpError || !data.user) {
+        setError(signUpErrorMessage(signUpError));
+        resetCaptcha();
+        return;
+      }
+
+      // メールの確認が必要な設定では、確認するまでセッションが無い。案内を出して、ここに留まる
+      if (!data.session) {
+        setConfirmationSentTo(email.trim());
+        return;
+      }
+
+      router.push("/map");
+    } catch {
+      setError(signUpErrorMessage(null));
+      resetCaptcha();
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    router.push("/map");
+  /** Turnstile のトークンは1回しか使えないので、送信に失敗したら認証をやり直してもらう */
+  const resetCaptcha = () => {
+    if (!hasCaptcha) return;
+    setCaptchaToken("");
+    setCaptchaResetKey((key) => key + 1);
   };
 
   return (
@@ -159,8 +182,17 @@ export default function SignupPage() {
               />
             </div>
 
+            {confirmationSentTo && (
+              <div role="status" className="flex items-start gap-2 rounded-btn bg-status-good-bg px-4 py-3 text-status-good-fg ring-1 ring-status-good-line">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <p className="text-sm font-medium">
+                  {confirmationSentTo} に確認のメールを送りました。メールのリンクを開くと登録が終わります。
+                </p>
+              </div>
+            )}
+
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2">
+              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2">
                 <div className="mt-0.5 min-w-[16px] text-rose-600">⚠️</div>
                 <p className="text-sm font-medium text-rose-700">
                   {error}
@@ -170,7 +202,7 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!confirmationSentTo}
               className="group flex w-full items-center justify-center gap-2 rounded-full bg-amber-500 px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-amber-500/30 transition-all hover:bg-amber-600 hover:shadow-amber-600/30 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-amber-300 disabled:shadow-none disabled:translate-y-0"
             >
               {isSubmitting ? (
@@ -190,6 +222,7 @@ export default function SignupPage() {
                 onVerify={setCaptchaToken}
                 onExpire={() => setCaptchaToken("")}
                 onError={() => setCaptchaToken("")}
+                resetKey={captchaResetKey}
                 className="flex items-center justify-center"
               />
             </div>

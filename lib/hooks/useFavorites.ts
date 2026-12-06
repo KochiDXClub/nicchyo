@@ -17,34 +17,25 @@ import {
   FAVORITE_SHOPS_KEY,
   FAVORITE_SHOPS_UPDATED_EVENT,
   loadFavoriteEntries,
-  tryMigrateFavoriteShopIdentities,
   type FavoriteEntry,
 } from "../favoriteShops";
 
 /**
- * お気に入りの行をそのまま返す。
+ * お気に入りの行と、localStorage を読み終えたか（loaded）を返す。
+ * 読み終える前の空配列を「お気に入りなし」と取り違えて、空の表示を一瞬出さないために使う。
  *
  * サーバー側では空で描き、マウント後に読み込む（localStorage は
  * サーバーで読めないため、初期値を入れると hydration がズレる）。
  */
-export function useFavoriteEntries(): FavoriteEntry[] {
+export function useFavoriteEntriesState(): { entries: FavoriteEntry[]; loaded: boolean } {
   const [entries, setEntries] = useState<FavoriteEntry[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    let active = true;
-    let generation = 0;
-    const sync = () => {
-      const current = ++generation;
-      // 旧番号から変換された行は、現在も対応が有効と確認できるまで旧番号で扱う。
-      setEntries(loadFavoriteEntries().map((entry) => entry.legacyShopId
-        ? { ...entry, shopId: entry.legacyShopId }
-        : entry));
-      void tryMigrateFavoriteShopIdentities().then((verified) => {
-        if (active && current === generation && verified) setEntries(loadFavoriteEntries());
-      });
-    };
+    const sync = () => setEntries(loadFavoriteEntries());
     sync();
+    setLoaded(true);
     const handleStorage = (event: StorageEvent) => {
       if (event.key === FAVORITE_SHOPS_KEY) sync();
     };
@@ -52,14 +43,18 @@ export function useFavoriteEntries(): FavoriteEntry[] {
     window.addEventListener("storage", handleStorage);
     window.addEventListener("focus", sync);
     return () => {
-      active = false;
       window.removeEventListener(FAVORITE_SHOPS_UPDATED_EVENT, sync);
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("focus", sync);
     };
   }, []);
 
-  return entries;
+  return { entries, loaded };
+}
+
+/** お気に入りの行をそのまま返す（読み終える前は空配列） */
+export function useFavoriteEntries(): FavoriteEntry[] {
+  return useFavoriteEntriesState().entries;
 }
 
 /** 店単位のハートしか見ない画面向け。商品だけ入れた店も1件として返る */

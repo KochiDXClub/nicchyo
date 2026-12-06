@@ -19,6 +19,7 @@ import { useFavoriteShopIds } from '../../../lib/hooks/useFavorites';
 import { useShopFavoriteToggle } from '../../components/favorites/useShopFavoriteToggle';
 import { saveSearchMapPayload } from '../../../lib/searchMapStorage';
 import ShopDetailBanner from '../map/components/ShopDetailBanner';
+import { recordFeatureUsage } from '@/lib/analytics/featureUsage';
 
 const MapView = dynamic(() => import('../map/components/maplibre/MapViewMapLibre'), {
   ssr: false,
@@ -133,11 +134,17 @@ export default function SearchClient({
   initialQuery = '',
   initialCategory = null,
   onQueryChange,
+  onOpenShopOnMap,
 }: SearchClientProps & {
   embedded?: boolean;
   initialQuery?: string;
   initialCategory?: string | null;
   onQueryChange?: (query: string, category: string | null) => void;
+  /**
+   * 地図に埋め込んだとき、スマホで店を選んだらその店へ寄ってバナーを開く（地図側の処理）。
+   * URL の ?shop= は地図が最初の表示でしか読まないので、表示中の地図ではこちらで開く
+   */
+  onOpenShopOnMap?: (shopId: number) => void;
 }) {
   const mapShops = useCategorizedShops(sourceShops);
   const shops = useCategorizedShops<Shop>(sourceProfiles ?? sourceShops);
@@ -156,6 +163,10 @@ export default function SearchClient({
   const skipNextEmbeddedSyncRef = useRef(embedded);
   const prevInitialQueryRef = useRef(initialQuery);
   const prevInitialCategoryRef = useRef(initialCategory);
+
+  useEffect(() => {
+    recordFeatureUsage('search');
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -353,8 +364,10 @@ export default function SearchClient({
       return;
     }
     saveSearchMapPayload({ ids: [shop.id], label: shop.name });
+    // パネルを閉じて検索の目印を出す。?shop= は地図を開き直したとき用に残し、表示中の地図では onOpenShopOnMap で開く
     router.push(`/map?search=1&label=${encodeURIComponent(shop.name)}&shop=${shop.id}`);
-  }, [isDesktop, router, selectedShop]);
+    onOpenShopOnMap?.(shop.id);
+  }, [isDesktop, router, selectedShop, onOpenShopOnMap]);
 
   return (
     <div className={`flex min-h-[100svh] flex-col pb-24 text-gray-900 ${embedded ? "bg-transparent" : "bg-gradient-to-b from-amber-50 via-orange-50 to-white"}`}>

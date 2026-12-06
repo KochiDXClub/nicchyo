@@ -7,10 +7,13 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { Navigation } from "lucide-react";
 import type { MapCamera } from "./types/mapCamera";
+import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { clearSearchMapPayload, loadAiMapPayload, loadSearchMapPayload } from "../../../lib/searchMapStorage";
 import { getShopPreviewImage } from "../../../lib/shopImages";
 import { useAuth } from "../../../lib/auth/AuthContext";
 import { useCategories, useCategorizedShops } from "@/lib/categories/CategoryContext";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import type { Shop } from "./data/shops";
 import type { ShopProfile } from "./types/shopData";
 import { UnplacedSearchResults } from "./components/UnplacedSearchResults";
@@ -21,13 +24,16 @@ import { useMapLoading } from "../../components/MapLoadingProvider";
 import MapLoadingOverlay from "../../components/MapLoadingOverlay";
 import { grandmaEvents } from "./data/grandmaEvents";
 import { recordMarketEnter, recordMarketExit } from "../../../lib/storage/marketStats";
+import { recordFeatureUsage } from "@/lib/analytics/featureUsage";
 import { useMapSearchFilter } from "./hooks/useMapSearchFilter";
+import { SymbolSearch } from "@/components/ui";
 import { GenreFilter } from "./components/GenreFilter";
 import { VendorShopPrompt } from "./components/VendorShopPrompt";
 import MarketStatusBar from "../../components/market/MarketStatusBar";
 import AnnouncementBanner from "@/components/announcements/AnnouncementBanner";
 import { getMarketCalendarDates } from "@/lib/market/calendar";
 import { useMarketCalendar } from "../../../lib/market/useMarketCalendar";
+import type { MarketCalendar } from "@/lib/market/calendar";
 import ShopScanCards from "./components/ShopScanCards";
 import NearbyExploreButton from "./components/NearbyExploreButton";
 import BackToMarketButton, { useBackToMarket } from "./components/BackToMarketButton";
@@ -73,6 +79,7 @@ import {
 import { distanceMeters } from "./utils/mapRouteGeometry";
 
 import type { MapViewSettings } from "@/lib/map/mapViewSettings";
+import type { ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 
 // 現在地の state を更新する最小の移動量（m）
 const USER_LOCATION_MIN_MOVE_METERS = 5;
@@ -92,21 +99,20 @@ const MapIntroPanel = dynamic(() => import("./components/MapIntroPanel"), { ssr:
 type MapPageClientProps = {
   shops: Shop[];
   profiles?: ShopProfile[];
-  legacyIdentities?: { enabled: boolean; aliases: Record<string, number> };
   landmarks: Landmark[];
+  people?: Landmark[];
   mapRoute: MapRoute;
   initialMarketId?: string;
+  /** サーバーで読んだ開催情報。あれば初回描画から使い、クライアントからの取得を省く */
+  initialMarketCalendar?: MarketCalendar | null;
   sundayMarketId?: string;
   marketRequested?: boolean;
   /** 管理画面で保存したマップ動作フラグ（未指定なら既定値） */
   featureFlags?: MapFeatureFlags;
   /** 管理画面で保存したマップの可動範囲（未指定なら既定値） */
   mapViewSettings?: MapViewSettings;
+  chomeBadgeSettings?: ChomeBadgeSetting[];
 };
-
-// 「このへん、なにがある？」の対象範囲＝画面に見えているマップの長方形（幅は画面の80%、高さは画面の48%。高さは以前の80%の0.6倍）
-const NEARBY_AREA_WIDTH_RATIO = 0.8;
-const NEARBY_AREA_HEIGHT_RATIO = 0.48;
 
 /** 「このへん」パネル由来の光（AI のおすすめ・ジャンル絞り込み）か。パネルを閉じたら消す */
 function isNearbyMarker(payload: { source: string } | null): boolean {
@@ -116,17 +122,27 @@ function isNearbyMarker(payload: { source: string } | null): boolean {
 export default function MapPageClient({
   shops: sourceShops,
   profiles,
-  legacyIdentities,
   landmarks,
+  people,
   mapRoute,
   initialMarketId,
+  initialMarketCalendar,
   sundayMarketId,
   marketRequested,
   featureFlags,
   mapViewSettings,
+  chomeBadgeSettings,
 }: MapPageClientProps) {
   const shops = useCategorizedShops(sourceShops);
   const categories = useCategories();
+  const locale = useLocale();
+  const t = useT();
+  // 英語表示のときだけ、ジャンルチップを英語名にする（運営の英語名 → 辞書 → 日本語の順）。絞り込みの値は日本語名のまま
+  const genreLabelFor = useMemo(() => {
+    if (locale === DEFAULT_LOCALE) return undefined;
+    const labels = new Map(categories.map(category => [category.name, category.name_en || t(category.name)]));
+    return (name: string) => labels.get(name) ?? name;
+  }, [locale, categories, t]);
   const showGrandma = false;
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -140,16 +156,19 @@ export default function MapPageClient({
     takeOverMapLoading();
   }, [takeOverMapLoading]);
   useEffect(() => {
+    recordFeatureUsage("map");
+  }, []);
+  useEffect(() => {
     if (mapLoadingStatus !== "idle") setMapLoadingHandedOff(true);
   }, [mapLoadingStatus]);
   const initialShopIdParam = searchParams?.get("shop");
   const isAiFocusMode = searchParams?.get("ai") === "1";
   const searchParamsKey = searchParams?.toString() ?? "";
-  const requestedShopId = initialShopIdParam ? Number(initialShopIdParam) : undefined;
-  const initialShopId = requestedShopId && requestedShopId <= 999 && legacyIdentities?.enabled
-    ? legacyIdentities.aliases[String(requestedShopId)]
-    : requestedShopId;
-  // /map?shop=001&navigate=1: 店舗ページの「ここへ案内」から来た。着いたらその店への道案内を始める
+  // 数字だけを受け付ける（Number() だと 1e3・0x3E8 なども 1000 番として開いてしまう）
+  const requestedShopId = initialShopIdParam ? normalizeShopCodeToId(initialShopIdParam) ?? undefined : undefined;
+  // 001 形式の旧番号は店舗を指さないので、開く店としては使わない
+  const initialShopId = requestedShopId && requestedShopId >= 1000 ? requestedShopId : undefined;
+  // /map?shop=1000&navigate=1: 店舗ページの「ここへ案内」から来た。着いたらその店への道案内を始める
   const navigateParam = searchParams?.get("navigate") === "1";
   // おでかけサポート: ?guide=<プリセット|menu> または旧 ?facility=<カテゴリ> で開く
   // URL から読んだ状態。初回表示や /facilities からのリンク、共有リンクで使う
@@ -264,6 +283,7 @@ export default function MapPageClient({
   }, []);
   // マップに常時描画するランドマーク（お手洗い・休けいなど show_on_map=false は除く）
   const mapLandmarks = useMemo(() => filterMapVisibleLandmarks(landmarks), [landmarks]);
+  const mapIllustrations = useMemo(() => people?.length ? [...mapLandmarks, ...people] : mapLandmarks, [mapLandmarks, people]);
   // タップしたスポット（電停・駅・建物・施設）。店舗以外は SpotCard で表示する
   const [selectedSpot, setSelectedSpot] = useState<MapSpot | null>(null);
   const closeSpotCard = useCallback(() => setSelectedSpot(null), []);
@@ -299,7 +319,7 @@ export default function MapPageClient({
   }, []);
   const [isShopBannerOpen, setIsShopBannerOpen] = useState(false);
   // 開催ステータス。マップでは平常時（開催）は出さず、中止・臨時休市・特別開催のときだけバーを出す
-  const { calendar: marketCalendar, loading: marketCalendarLoading, error: marketCalendarError } = useMarketCalendar();
+  const { calendar: marketCalendar, loading: marketCalendarLoading, error: marketCalendarError } = useMarketCalendar(initialMarketCalendar);
   const marketDate = useMemo(
     () => getMarketCalendarDates(marketCalendar, 1, { includeEventDates: false }).find((date) => date.marketId === initialMarketId),
     [initialMarketId, marketCalendar]
@@ -386,6 +406,8 @@ export default function MapPageClient({
   } | null>(null);
   // 「このへん」の AI が最後に薦めた店の光。ジャンル絞り込みを解除したときに戻す
   const nearbyAiPayloadRef = useRef<{ ids: number[]; label: string; source: 'nearby' } | null>(null);
+  // 「このへん」の対象範囲のオレンジ枠（店舗判定の大きさを枠と揃えるために読む）
+  const nearbyFrameRef = useRef<HTMLDivElement | null>(null);
   // 「このへん、なにがある？」：開いているパネルの内容（追い質問はパネル内で完結）
   const [nearbyState, setNearbyState] = useState<{
     summary: NearbyViewportSummary;
@@ -626,12 +648,6 @@ export default function MapPageClient({
     localStorage.setItem(key, "dismissed");
   }, [permissions.isVendor, vendorShopId, vendorShop]);
 
-  const handleOpenVendorBanner = () => {
-    if (!vendorShop) return;
-    router.push(buildCurrentMapUrl({ shop: String(vendorShop.id) }));
-    setShowVendorPrompt(false);
-  };
-
   const _handleGrandmaDrop = useCallback(
     (position: { x: number; y: number }) => {
       if (!showGrandma) return;
@@ -716,6 +732,13 @@ export default function MapPageClient({
     },
     [handleCommentShopFocus]
   );
+
+  // 出店者向けの案内の「開く」。URL に ?shop= を足すと、地図は最初の表示でしかこの値を読まないためバナーが開かない
+  const handleOpenVendorBanner = () => {
+    if (!vendorShop) return;
+    handleCommentShopOpen(vendorShop.id);
+    setShowVendorPrompt(false);
+  };
   const _handleAiImageClick = useCallback(
     (imageUrl: string) => {
       const target = aiImageTargets.find((entry) => entry.image === imageUrl);
@@ -771,16 +794,17 @@ export default function MapPageClient({
     const map = mapRef.current;
     if (!map) return;
     // マップコンテナは画面より大きい回転シェルいっぱいに広がっているため、
-    // 「画面に見えているマップ領域」はシェルの親要素からサイズを取り、
-    // シェルの CSS 回転角を打ち消して画面中央（幅80%×高さ48%）の長方形で店舗を判定する
+    // 店舗の判定は、画面中央に描いているオレンジ枠（「このへん」の対象範囲）と同じ大きさの長方形で行う。
+    // 枠の大きさは描画された要素から読む（枠の見た目と判定範囲をずらさないため）。
+    // シェルの CSS 回転角を打ち消して判定する
     const container = map.getContainer();
     const shell = container.parentElement;
-    const viewportEl = shell?.parentElement;
-    if (!shell || !viewportEl) return;
+    const frame = nearbyFrameRef.current;
+    if (!shell || !frame) return;
     const rect = {
       center: { x: container.clientWidth / 2, y: container.clientHeight / 2 },
-      halfWidth: (viewportEl.clientWidth * NEARBY_AREA_WIDTH_RATIO) / 2,
-      halfHeight: (viewportEl.clientHeight * NEARBY_AREA_HEIGHT_RATIO) / 2,
+      halfWidth: frame.offsetWidth / 2,
+      halfHeight: frame.offsetHeight / 2,
       rotationRad: parseCssRotationRad(getComputedStyle(shell).transform),
     };
     const center = map.getCenter();
@@ -878,7 +902,7 @@ export default function MapPageClient({
       */}
       <main
         className={`relative z-10 flex-1 overflow-hidden ${
-          shouldShowNavigationBar ? 'pb-[calc(3.5rem+var(--safe-bottom,0px))] lg:pb-0' : ''
+          shouldShowNavigationBar ? 'pb-[calc(4rem+var(--safe-bottom,0px))] lg:pb-0' : ''
         }`}
       >
         <div className="relative h-full overflow-hidden">
@@ -928,11 +952,11 @@ export default function MapPageClient({
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-accent text-nicchyo-ink" aria-hidden="true">
                     <Navigation size={15} />
                   </span>
-                  <p className="flex-1 text-[14px] font-bold text-nicchyo-ink">おでかけサポート</p>
+                  <p className="flex-1 text-sm font-bold text-nicchyo-ink">おでかけサポート</p>
                   <button
                     type="button"
                     onClick={closeGuide}
-                    className="rounded-chip bg-nicchyo-ink/[0.06] px-3 py-1.5 text-[12px] font-semibold text-nicchyo-ink/70 active:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    className="min-h-tap rounded-chip bg-nicchyo-ink/[0.06] px-4 text-sm font-bold text-nicchyo-ink active:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
                     とじる
                   </button>
@@ -956,27 +980,22 @@ export default function MapPageClient({
                 <AnnouncementBanner />
 
                 {/* 開催ステータス（例外時のみ表示。平常時は null を返すので検索バーは動かない） */}
-                {marketCalendarError ? <p role="status" className="rounded-full bg-white px-4 py-2 text-sm">開催状況を取得できませんでした。</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
+                {marketCalendarError ? <p role="status" className="sticker rounded-chip bg-sun-soft px-4 py-2 text-sm font-bold">開催状況を取得できません</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
 
                 {/* 検索バー */}
-                <div className={`flex items-center gap-2 rounded-full px-4 py-2.5 shadow-lg ring-1 backdrop-blur-sm transition-all duration-200 lg:rounded-btn lg:shadow-none ${
-                  hasMapFilter
-                    ? 'bg-gradient-to-r from-amber-100/95 to-orange-50/95 ring-amber-400/50'
-                    : 'bg-white ring-line lg:bg-nicchyo-base'
+                <div className={`sticker flex min-h-[3.5rem] items-center gap-2 rounded-chip py-1 pl-2 pr-3 lg:rounded-btn ${
+                  hasMapFilter ? 'bg-sun' : 'bg-white'
                 }`}>
-                  <svg className="w-4 h-4 shrink-0 text-nicchyo-ink/40" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 16.5 20 20" />
-                  </svg>
+                  <SymbolSearch className="h-9 w-9 shrink-0" />
                   <input
                     type="text"
-                    placeholder="お店を検索…"
+                    placeholder="お店をさがす"
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink lg:text-sm outline-none placeholder:text-nicchyo-ink/40"
+                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
                   />
                   {hasMapFilter && (
-                    <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                    <span className="shrink-0 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white">
                       {mapResultCount + unplacedResults.length}件
                     </span>
                   )}
@@ -989,10 +1008,10 @@ export default function MapPageClient({
                         setFavoritesOnly(false);
                       }}
                       // 指で押せるよう 28px の円にする（以前は 21px で押し損ねやすかった）
-                      className="-my-1 -mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink/55 transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      className="flex h-tap w-tap shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       aria-label="検索をクリア"
                     >
-                      <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                      <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
                         <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
                       </svg>
                     </button>
@@ -1004,6 +1023,7 @@ export default function MapPageClient({
                 {/* ジャンルフィルター */}
                 <GenreFilter
                   categories={categories.map(category => category.name)}
+                  labelFor={genreLabelFor}
                   selected={mapSearchCategory}
                   onSelect={(cat) => setMapSearchCategory(mapSearchCategory === cat ? null : cat)}
                   favoritesActive={favoritesOnly}
@@ -1018,10 +1038,11 @@ export default function MapPageClient({
               initialMarketId={initialMarketId}
               sundayMarketId={sundayMarketId}
               shops={shops}
-              landmarks={mapLandmarks}
+              landmarks={mapIllustrations}
               mapRoute={mapRoute}
               featureFlags={featureFlags}
               mapViewSettings={mapViewSettings}
+              chomeBadgeSettings={chomeBadgeSettings}
               initialShopId={initialShopId}
               openInitialShopBanner={!isAiFocusMode && !navigateParam}
               searchShopIds={searchMarkerPayload?.ids ?? mapSearchShopIds}
@@ -1037,8 +1058,9 @@ export default function MapPageClient({
               spotlightShopId={spotlightShopId ?? undefined}
               onClearSearch={handleClearSearch}
               // おでかけサポート表示中は施設に合わせた画角を優先し、
-              // 現在地取得時の自動ズームで上書きされないようにする
-              suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive}
+              // 現在地取得時の自動ズームで上書きされないようにする。
+              // ?shop= で店を指定して開いたときも、その店の表示を現在地への移動で上書きしない
+              suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive || initialShopId !== undefined}
               hideMapUI={!!nearbyState}
               // おでかけサポート案内中は GuideLayer 側のマーカーだけを見せる
               suppressLandmarks={guideActive}
@@ -1092,16 +1114,14 @@ export default function MapPageClient({
               }
             />
 
-            {/* 「このへん」の対象範囲（画面中央・幅80%×高さ48%）を示すオレンジ枠。
+            {/* 「このへん」の対象範囲を示すオレンジ枠。
+                スマホは画面中央・幅80%×高さ48%の横長。PC（lg以上）は画面の高さの60%四方の正方形（幅を超えない）。
                 ボタンと同時にフェードで浮き出て、パネル表示中も残る */}
             <div
-              className={`pointer-events-none absolute left-1/2 top-1/2 z-[1140] -translate-x-1/2 -translate-y-1/2 rounded-sheet border-2 border-dashed border-orange-400/80 bg-orange-300/[0.06] transition-opacity duration-500 ease-out-soft ${
+              ref={nearbyFrameRef}
+              className={`pointer-events-none absolute left-1/2 top-1/2 z-[1140] h-[48%] w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-sheet border-2 border-dashed border-orange-400/80 bg-orange-300/[0.06] transition-opacity duration-500 ease-out-soft lg:h-auto lg:w-[min(60dvh,80%)] lg:aspect-square ${
                 nearbyButtonVisible || nearbyState ? 'opacity-100' : 'opacity-0'
               }`}
-              style={{
-                width: `${NEARBY_AREA_WIDTH_RATIO * 100}%`,
-                height: `${NEARBY_AREA_HEIGHT_RATIO * 100}%`,
-              }}
               aria-hidden
             />
 
@@ -1213,6 +1233,7 @@ export default function MapPageClient({
                     profiles={searchProfiles}
                     landmarks={mapLandmarks}
                     embedded
+                    onOpenShopOnMap={handleCommentShopOpen}
                     initialQuery={mapSearchQuery}
                     initialCategory={mapSearchCategory}
                     onQueryChange={(q, cat) => {
@@ -1243,7 +1264,8 @@ export default function MapPageClient({
             }
           }}
           onConsultClick={goToConsult}
-          closeModeActive={hasSearchMode || hasAiMode || !!nearbyState || guideActive}
+          // 「このへん」パネルは閉じるを×としてパネル内に置くので、緑の閉じるバーは出さない
+          closeModeActive={hasSearchMode || (hasAiMode && !isNearbyMarker(aiMarkerPayload)) || guideActive}
           onCloseMode={closeMapInteractionMode}
         />
       )}

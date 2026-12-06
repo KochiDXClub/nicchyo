@@ -1,6 +1,7 @@
 // 店舗の QR コード（アカウントとの紐づけ）の管理画面から呼ぶ API（app/api/admin/shop-claims）。
 
 import { apiRequest } from "@/lib/utils/apiRequest";
+import { activityLogCursorQuery, type ActivityLogPageCursor } from "@/lib/vendor/activityLogCursor";
 import type { ShopClaimState } from "@/lib/vendor/shopClaim";
 import type { ShopPermission } from "@/lib/vendor/shopPermissions";
 
@@ -39,8 +40,12 @@ export async function unlinkShop(vendorId: string): Promise<{ removedMembers: nu
 
 export type AdminActivityLog = { id: number; actorName: string; label: string; summary: string; createdAt: string };
 
-export async function fetchShopActivityLogs(vendorId: string, before?: string): Promise<{ logs: AdminActivityLog[]; hasMore: boolean }> {
-  const query = `vendorId=${encodeURIComponent(vendorId)}${before ? `&before=${encodeURIComponent(before)}` : ""}`;
+/** 続きを読むときは、前のページの最後の行（createdAt と id）を渡す */
+export async function fetchShopActivityLogs(
+  vendorId: string,
+  last?: ActivityLogPageCursor,
+): Promise<{ logs: AdminActivityLog[]; hasMore: boolean }> {
+  const query = `vendorId=${encodeURIComponent(vendorId)}${last ? `&${activityLogCursorQuery(last)}` : ""}`;
   return apiRequest(`/api/admin/vendor-activity-logs?${query}`, {}, "操作ログを読み込めませんでした");
 }
 

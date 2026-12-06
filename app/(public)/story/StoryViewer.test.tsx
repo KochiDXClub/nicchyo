@@ -30,7 +30,7 @@ function makeStory(overrides: Partial<StoryItem> = {}): StoryItem {
       id: "vendor-1",
       shop_name: "テスト青果店",
       shop_image_url: null,
-      store_number: 12,
+      store_number: 1012,
     },
     ...overrides,
   };
@@ -308,8 +308,8 @@ describe("StoryViewer の「詳しく」", () => {
     const sheet = screen.getByRole("dialog", { name: "テスト青果店の詳しい情報" });
     expect(sheet).toHaveTextContent("朝どれの人参です。");
     expect(sheet).toHaveTextContent("1袋200円。");
-    expect(within(sheet).getByRole("link", { name: /マップでお店を見る/ }).getAttribute("href")).toBe(
-      "/map?shop=12"
+    expect(within(sheet).getByRole("link", { name: /店舗情報を見る/ }).getAttribute("href")).toBe(
+      "/shops/1012"
     );
   });
 

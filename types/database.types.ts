@@ -419,6 +419,33 @@ export type Database = {
         }
         Relationships: []
       }
+      knowledge_entries: {
+        Row: {
+          category: string
+          content: string
+          id: string
+          image_url: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          content: string
+          id: string
+          image_url?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          content?: string
+          id?: string
+          image_url?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       knowledge_embeddings: {
         Row: {
           category: string | null
@@ -492,6 +519,8 @@ export type Database = {
           created_at: string
           latitude: number | null
           longitude: number | null
+          marker_id: string | null
+          memo: string | null
           source: string | null
           store_number: number | null
           updated_at: string
@@ -504,6 +533,8 @@ export type Database = {
           created_at?: string
           latitude?: number | null
           longitude?: number | null
+          marker_id?: string | null
+          memo?: string | null
           source?: string | null
           store_number?: number | null
           updated_at?: string
@@ -516,6 +547,8 @@ export type Database = {
           created_at?: string
           latitude?: number | null
           longitude?: number | null
+          marker_id?: string | null
+          memo?: string | null
           source?: string | null
           store_number?: number | null
           updated_at?: string
@@ -544,6 +577,8 @@ export type Database = {
           created_at: string
           id: string
           is_public: boolean
+          marker_color: string
+          marker_prefix: string | null
           name: string
           slug: string
           updated_at: string
@@ -553,6 +588,8 @@ export type Database = {
           created_at?: string
           id?: string
           is_public?: boolean
+          marker_color?: string
+          marker_prefix?: string | null
           name: string
           slug: string
           updated_at?: string
@@ -562,12 +599,61 @@ export type Database = {
           created_at?: string
           id?: string
           is_public?: boolean
+          marker_color?: string
+          marker_prefix?: string | null
           name?: string
           slug?: string
           updated_at?: string
           weekday?: number
         }
         Relationships: []
+      }
+      market_areas: {
+        Row: {
+          badge_lat: number | null
+          badge_lng: number | null
+          badge_max_zoom: number | null
+          badge_min_zoom: number | null
+          created_at: string
+          id: string
+          label: string
+          market_id: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          badge_lat?: number | null
+          badge_lng?: number | null
+          badge_max_zoom?: number | null
+          badge_min_zoom?: number | null
+          created_at?: string
+          id?: string
+          label: string
+          market_id: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          badge_lat?: number | null
+          badge_lng?: number | null
+          badge_max_zoom?: number | null
+          badge_min_zoom?: number | null
+          created_at?: string
+          id?: string
+          label?: string
+          market_id?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_areas_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_announcements: {
         Row: {
@@ -658,6 +744,50 @@ export type Database = {
           walk_minutes?: number | null
         }
         Relationships: []
+      }
+      map_people_illustrations: {
+        Row: {
+          enabled: boolean
+          id: string
+          image_url: string
+          latitude: number
+          longitude: number
+          market_id: string
+          name: string
+          weekdays: number[]
+          width_px: number
+        }
+        Insert: {
+          enabled?: boolean
+          id?: string
+          image_url: string
+          latitude: number
+          longitude: number
+          market_id: string
+          name: string
+          weekdays: number[]
+          width_px: number
+        }
+        Update: {
+          enabled?: boolean
+          id?: string
+          image_url?: string
+          latitude?: number
+          longitude?: number
+          market_id?: string
+          name?: string
+          weekdays?: number[]
+          width_px?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_people_illustrations_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       map_landmarks: {
         Row: {
@@ -770,6 +900,21 @@ export type Database = {
           route_json?: Json
           shops_json?: Json
           summary?: Json | null
+        }
+        Relationships: []
+      }
+      map_road_markets: {
+        Row: {
+          market_id: string
+          road_id: string
+        }
+        Insert: {
+          market_id: string
+          road_id: string
+        }
+        Update: {
+          market_id?: string
+          road_id?: string
         }
         Relationships: []
       }
@@ -887,6 +1032,7 @@ export type Database = {
         Row: {
           market_id: string
           created_at: string
+          image_url: string | null
           market_date: string
           note: string | null
           status: string
@@ -896,6 +1042,7 @@ export type Database = {
         Insert: {
           market_id?: string
           created_at?: string
+          image_url?: string | null
           market_date: string
           note?: string | null
           status?: string
@@ -905,6 +1052,7 @@ export type Database = {
         Update: {
           market_id?: string
           created_at?: string
+          image_url?: string | null
           market_date?: string
           note?: string | null
           status?: string
@@ -988,6 +1136,7 @@ export type Database = {
       }
       market_locations: {
         Row: {
+          area_id: string | null
           market_id: string
           branch_number: number | null
           chome_id: number | null
@@ -997,6 +1146,7 @@ export type Database = {
           id: string
           latitude: number
           longitude: number
+          marker_no: number | null
           official_number: number | null
           road_distance_m: number | null
           road_id: string | null
@@ -1005,6 +1155,7 @@ export type Database = {
           store_number: number
         }
         Insert: {
+          area_id?: string | null
           market_id?: string
           branch_number?: number | null
           chome_id?: number | null
@@ -1014,6 +1165,7 @@ export type Database = {
           id?: string
           latitude: number
           longitude: number
+          marker_no?: number | null
           official_number?: number | null
           road_distance_m?: number | null
           road_id?: string | null
@@ -1022,6 +1174,7 @@ export type Database = {
           store_number: number
         }
         Update: {
+          area_id?: string | null
           market_id?: string
           branch_number?: number | null
           chome_id?: number | null
@@ -1031,6 +1184,7 @@ export type Database = {
           id?: string
           latitude?: number
           longitude?: number
+          marker_no?: number | null
           official_number?: number | null
           road_distance_m?: number | null
           road_id?: string | null
@@ -1039,6 +1193,13 @@ export type Database = {
           store_number?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "market_locations_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "market_areas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "market_locations_market_id_fkey"
             columns: ["market_id"]
@@ -1557,12 +1718,14 @@ export type Database = {
           main_products: string[] | null
           must_change_password: boolean | null
           payment_methods: string[] | null
+          public_shop_id: number
           rain_policy: string | null
           role: string | null
           schedule: string[] | null
           shop_image_url: string | null
           shop_image_kind: string
           shop_name: string
+          introduction: string | null
           sns_hp: string | null
           sns_instagram: string | null
           sns_x: string | null
@@ -1592,6 +1755,7 @@ export type Database = {
           shop_image_url?: string | null
           shop_image_kind?: string
           shop_name: string
+          introduction?: string | null
           sns_hp?: string | null
           sns_instagram?: string | null
           sns_x?: string | null
@@ -1621,6 +1785,7 @@ export type Database = {
           shop_image_url?: string | null
           shop_image_kind?: string
           shop_name?: string
+          introduction?: string | null
           sns_hp?: string | null
           sns_instagram?: string | null
           sns_x?: string | null
@@ -1743,6 +1908,23 @@ export type Database = {
           p_vendor_id: string
         }
         Returns: Json
+      }
+      create_shop_with_marker: {
+        Args: {
+          p_category_id: string | null
+          p_marker_id: string | null
+          p_shop_name: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      rename_market_area: {
+        Args: { p_id: string; p_label: string }
+        Returns: undefined
+      }
+      reorder_market_areas: {
+        Args: { p_ids: string[]; p_market_id: string }
+        Returns: undefined
       }
       get_reaction_counts: {
         Args: { content_ids: string[] }

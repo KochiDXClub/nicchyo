@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Tooltip } from "./desktop/Tooltip";
 import { SortableColumnHeader, type SortDirection } from "./desktop/SortableTableHeader";
@@ -33,6 +33,22 @@ interface AdminDataTableProps<T> {
   /** 付けると、スマホ幅では表の代わりにこのカードを縦に並べる。無ければスマホでも表（横にスクロール） */
   mobileCard?: (row: T, index: number) => React.ReactNode;
   /**
+   * mobileCard の並べ方。既定の "cards" は行ごとに面を付けて縦に積む。
+   * "list" は全行を1つの面にまとめ、行の間は罫線だけで区切る（面が入れ子にならない）。
+   * mobileCard 側は面を付けず、行の中身だけを返すこと。
+   */
+  mobileLayout?: "cards" | "list";
+  /**
+   * 付けると、行の余白をタップした時にこの関数を呼ぶ（行の詳細へ移る用途）。
+   * ボタン・リンク・入力などの操作部分を押したときは呼ばない。
+   */
+  onRowClick?: (row: T) => void;
+  /**
+   * 親の残りの高さいっぱいに広げ、スクロールは表の本体だけで行う（見出しと表の外枠は動かない）。
+   * 親は高さが決まった flex の縦並びであること。maxHeightClass より優先する。
+   */
+  fillHeight?: boolean;
+  /**
    * 行が多いときだけ。表示している行だけ描く（上下の余白は空の行で埋めるので、表の構造は変わらない）。
    * スクロールで列幅が揺れないよう table-fixed にするので、各列の className に幅（w-32 など）を付ける。
    */
@@ -42,6 +58,26 @@ interface AdminDataTableProps<T> {
 }
 
 const ESTIMATED_ROW_HEIGHT = 64;
+
+/** 行の中の操作部分（ボタン・リンク・入力・ラベル）を押したときは、行の操作にしない */
+function isInteractiveTarget(target: EventTarget): boolean {
+  return target instanceof Element && target.closest("a,button,input,select,textarea,label,[role='button']") !== null;
+}
+
+/**
+ * 行のクリックで詳細を開く。次のときは何もしない（操作の邪魔をしないため）：
+ * 操作部分（ボタン・リンクなど）を押したとき、文字を選んでいるとき、Ctrl / ⌘ を押しているとき
+ * （その場合は店舗名のリンクで別タブを開ける）。
+ */
+function rowClickHandler<T>(onRowClick: ((row: T) => void) | undefined, row: T) {
+  if (!onRowClick) return undefined;
+  return (event: ReactMouseEvent<HTMLElement>) => {
+    if (isInteractiveTarget(event.target)) return;
+    if (window.getSelection()?.toString()) return;
+    if (event.metaKey || event.ctrlKey) return;
+    onRowClick(row);
+  };
+}
 
 /**
  * 管理画面の一覧表。店舗管理・ユーザー管理で共通。
@@ -58,8 +94,11 @@ export function AdminDataTable<T>({
   selectAllLabel = "表示中の行をすべて選択",
   actions,
   mobileCard,
+  mobileLayout = "cards",
+  fillHeight = false,
   virtualize = false,
   maxHeightClass = "max-h-[70vh]",
+  onRowClick,
 }: AdminDataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -84,10 +123,12 @@ export function AdminDataTable<T>({
       <div
         className={cn(
           "overflow-hidden rounded-card bg-white shadow-card ring-1 ring-line",
-          mobileCard && "hidden sm:block"
+          mobileCard ? "hidden sm:block" : fillHeight && "flex",
+          fillHeight && (mobileCard ? "sm:flex" : "flex-1"),
+          fillHeight && "min-h-0 flex-1 flex-col"
         )}
       >
-        <div ref={scrollRef} className={cn("overflow-auto", maxHeightClass)}>
+        <div ref={scrollRef} className={cn("overflow-auto", fillHeight ? "min-h-0 flex-1" : maxHeightClass)}>
           <table className={cn("w-full", virtualize ? "min-w-[960px] table-fixed" : "min-w-[720px]")}>
             <thead className="sticky top-0 z-10 bg-nicchyo-base">
               <tr className="border-b border-line">
@@ -137,7 +178,11 @@ export function AdminDataTable<T>({
               {visible.map(({ row, index }) => {
                 const id = getRowId(row);
                 return (
-                  <tr key={id} className="hover:bg-nicchyo-base/60">
+                  <tr
+                    key={id}
+                    className={cn("hover:bg-nicchyo-base/60", onRowClick && "cursor-pointer")}
+                    onClick={rowClickHandler(onRowClick, row)}
+                  >
                     {selection && (
                       <td className="px-4 py-3">
                         <input
@@ -172,10 +217,24 @@ export function AdminDataTable<T>({
         </div>
       </div>
 
-      {mobileCard && (
+      {mobileCard && mobileLayout === "list" && (
+        <div
+          className={cn(
+            "rounded-card bg-white shadow-card ring-1 ring-line sm:hidden",
+            fillHeight ? "min-h-0 flex-1 overflow-y-auto" : "overflow-hidden"
+          )}
+        >
+          <ul className="divide-y divide-line">
+            {rows.map((row, index) => (
+              <li key={getRowId(row)} onClick={rowClickHandler(onRowClick, row)}>{mobileCard(row, index)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {mobileCard && mobileLayout === "cards" && (
         <ul className="space-y-3 sm:hidden">
           {rows.map((row, index) => (
-            <li key={getRowId(row)}>{mobileCard(row, index)}</li>
+            <li key={getRowId(row)} onClick={rowClickHandler(onRowClick, row)}>{mobileCard(row, index)}</li>
           ))}
         </ul>
       )}

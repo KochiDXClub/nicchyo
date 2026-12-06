@@ -3,14 +3,15 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { cookies } from 'next/headers';
 import { createAnonClient } from "@/lib/supabase/anonClient";
+import { fetchMarketPeople } from "@/lib/map/illustrations/people.server";
 import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
+import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
 import { createClient } from '@/utils/supabase/server';
 import MapPageClient from './MapPageClient';
 import MapLoadingOverlay from '../../components/MapLoadingOverlay';
 import type { Shop } from './data/shops';
 import { fetchPublicShopData } from './services/shopCache';
 import type { ShopProfile } from './types/shopData';
-import { readPublicLegacyIdentities } from '@/lib/shops/publicIdentity.server';
 import { fetchLandmarksFromDb } from './services/landmarksDb';
 import type { Landmark } from './types/landmark';
 import { withOptimizedLandmarkImage } from './utils/landmarkImages';
@@ -22,6 +23,7 @@ import { SUNDAY_MARKET_JSON_LD } from '@/lib/seo/sundayMarketJsonLd';
 import { fetchMapFeatureFlags } from '@/lib/mapFeatureFlags.server';
 import { scopePublicMapRoute } from "@/lib/map/marketMapGeometry";
 import { fetchMapViewSettings } from '@/lib/map/mapViewSettings.server';
+import { fetchChomeBadgeSettings } from '@/lib/map/chomeBadge.server';
 import { isPathVisibleToCurrentUser } from '@/lib/pageVisibility/server';
 
 export const metadata: Metadata = {
@@ -49,7 +51,11 @@ export default async function MapPage({ searchParams }: {
   // 店舗・建物・道の取得と独立しているので、先に開始して並列に待つ
   const featureFlagsPromise = fetchMapFeatureFlags();
   const mapViewSettingsPromise = fetchMapViewSettings();
+  const chomeBadgePromise = fetchChomeBadgeSettings();
   const marketsPromise = fetchPublicMarkets();
+  // 開催ステータスの帯は初回の HTML に含めたいので、取得をサーバーで済ませて渡す（失敗時は null でクライアント取得に戻す）
+  const calendarPromise = loadPublicMarketCalendar().catch(() => null);
+  const peoplePromise = marketsPromise.then((markets) => fetchMarketPeople(markets)).catch(() => []);
   const selectionPromise = Promise.all([marketsPromise, searchParams]).then(([markets, query]) => {
     const sunday = markets.find((market) => market.slug === "nichiyo");
     const requested = markets.find((market) => market.slug === query.market);
@@ -114,11 +120,13 @@ export default async function MapPage({ searchParams }: {
     }
   }
 
-  const [featureFlags, mapViewSettings, legacyIdentities, selection] = await Promise.all([
+  const [featureFlags, mapViewSettings, chomeBadgeSettings, selection, people, marketCalendar] = await Promise.all([
     featureFlagsPromise,
     mapViewSettingsPromise,
-    readPublicLegacyIdentities().catch(() => ({ enabled: true, aliases: {} })),
+    chomeBadgePromise,
     selectionPromise,
+    peoplePromise,
+    calendarPromise,
   ]);
 
   return (
@@ -134,14 +142,16 @@ export default async function MapPage({ searchParams }: {
         <MapPageClient
         shops={shops}
         profiles={profiles}
-        legacyIdentities={legacyIdentities}
         landmarks={landmarks}
-        mapRoute={{ ...mapRoute, markets: selection.markets.map(({ id, name }) => ({ id, name })) }}
+        people={people}
+        mapRoute={{ ...mapRoute, markets: selection.markets.map(({ id, name, markerColor }) => ({ id, name, markerColor })) }}
         initialMarketId={selection.initial?.id}
+        initialMarketCalendar={marketCalendar}
         sundayMarketId={selection.sunday?.id}
         marketRequested={!!selection.requested}
         featureFlags={featureFlags}
         mapViewSettings={mapViewSettings}
+        chomeBadgeSettings={chomeBadgeSettings}
         />
       </Suspense>
     </>

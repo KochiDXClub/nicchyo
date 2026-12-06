@@ -10,7 +10,7 @@
 実装が進んだ現在は **現行実装の要約＋今後AIに追加開発を依頼する際の土台** として運用します。
 新しく設計を依頼するときは、まず 0〜1 章で現状を正しく共有したうえで、追加・変更したい範囲だけを指示してください。
 
-> **ドキュメントの優先順位**: 実装の現状については本ドキュメントを正典とし、[docs/FEATURES.md](./FEATURES.md)（企画レベルの機能一覧）や `docs/` 配下の他ドキュメントと矛盾する場合は本ドキュメントを優先してください。`docs/` 全体の整理は [#510](https://github.com/KochiDXClub/nicchyo/issues/510)、記述されたパスの実在をCIで検証する仕組みは [#511](https://github.com/KochiDXClub/nicchyo/issues/511) で扱います。
+> **ドキュメントの優先順位**: 実装の現状については本ドキュメントを正典とし、[docs/FEATURES.md](./FEATURES.md)（企画レベルの機能一覧）や `docs/` 配下の他ドキュメントと矛盾する場合は本ドキュメントを優先してください。各ドキュメントが何の正典かは [docs/README.md](./README.md) にまとめています。
 
 0. 前提情報（必ず理解してから設計してください）
 🌿 プロダクトの世界観
@@ -25,7 +25,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   🚻 **おでかけサポート**: お手洗い・休憩ベンチ・公共交通のりばなどをマップ上で探して徒歩で案内する機能（`/map?guide=menu` で開く。`/facilities` は同URLへのリダイレクトのみ）。
 *   📅 **日曜市カレンダー**: 開催予定・荒天中止・特別開催のお知らせを確認できる機能（`/calendar`）。マップ・近況ページ双方の告知バーとデータを共有する横断的な基盤機能。
 
-※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）はモックデータのみでバックエンド接続がなく、ナビゲーション上の導線も無い事実上の未使用ページです。ただしルート自体は公開されているため、URL 直打ちでは到達します。新規開発でこのページを起点にしないでください。削除するかどうかは本ドキュメントでなく [#509](https://github.com/KochiDXClub/nicchyo/issues/509) で判断します。
+※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）は削除済みです（[#509](https://github.com/KochiDXClub/nicchyo/issues/509)）。`/posts` は近況（`/story`）へ転送します。
 ※ 旧仕様にあった「開いてる/完売」の出店状況投票・ステータス表示（`VendorStatus`型・`StatusBadge`）は **実装されていません**。同種の役割は「近況」の匿名ハートリアクションが担っています。
 ※ レシピ機能（食材店舗ショップバナー内のおすすめレシピ表示、`lib/recipes.ts`、`/recipes` 相当の導線）は削除済みです。今後の設計でも前提にしないでください。
 
@@ -35,15 +35,15 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   React + TypeScript
 *   Tailwind CSS
 *   Supabase（DB / Auth / RPC によるベクトル検索）
-*   Leaflet（`react-leaflet`）と MapLibre GL JS（`maplibre-gl`）の2系統でマップを描画。どちらを使うかは `lib/mapFeatureFlags.ts` の `renderer`（既定 `maplibre`。管理画面の設定か URL の `?mapFlags=renderer:leaflet` で Leaflet に戻せる。Leaflet 版は撤去予定の保険として残している）
+*   MapLibre GL JS（`maplibre-gl`）でマップを描画。Leaflet 版は削除済み
 *   OpenAI API（Embeddings + チャットモデル、AI相談のRAGバックエンド。使用モデルは `lib/ai/models.ts` と管理画面の設定で決まる。`openai` パッケージは未導入で `fetch` 直叩き）
 *   `@anthropic-ai/sdk`（管理画面で Claude のモデルを選んだときに使う。`lib/ai/anthropicAdapter.ts`）
 
 1. 各ページが担う機能（現行実装の要約）
 
 *   **`app/(public)/map/`（MapPageClient.tsx がハブ）**
-    *   地図本体（Leaflet 版 `components/MapView.tsx` または MapLibre 版 `components/maplibre/MapViewMapLibre.tsx`。どちらも SSR 無効の `dynamic import`）を中心に、検索バー／ジャンルフィルター、「このへん、なにがある？」パネル、おでかけサポート（`OdekakeGuidePanel`）、開催ステータスバー（`app/components/market/MarketStatusBar.tsx`）をオーバーレイで重ねる。
-    *   レイヤー（Leaflet 版）: `OptimizedShopLayerWithClustering`（店舗ピン、クラスタリング対応）／`ChomeAreaMarkers`・`RoadOverlay`・`BackgroundOverlay`（丁目区画・道路形状・背景）／`GuideLayer`（おでかけサポートのスポットマーカー・ルート）／`UserLocationMarker`（現在地、会場内外判定）。MapLibre 版は店舗をシンボルレイヤー（`maplibre/shopFeatures.ts`）で描き、現在地は `maplibre/useMapLibreUserLocation.ts`。レイヤー構成は [LAYER_ARCHITECTURE.md](./LAYER_ARCHITECTURE.md)。
+    *   地図本体（`components/maplibre/MapViewMapLibre.tsx`。SSR 無効の `dynamic import`）を中心に、検索バー／ジャンルフィルター、「このへん、なにがある？」パネル、おでかけサポート（`OdekakeGuidePanel`）、開催ステータスバー（`app/components/market/MarketStatusBar.tsx`）をオーバーレイで重ねる。
+    *   レイヤー: 店舗は `maplibre/shopFeatures.ts` のシンボルレイヤーで描き、道・色かぶせ・ランドマークは `MapViewMapLibre.tsx` の GeoJSON / 画像ソースで描く。おでかけサポートのスポットとルートは `GuideLayer`、現在地は `maplibre/useMapLibreUserLocation.ts`。レイヤー構成は [LAYER_ARCHITECTURE.md](./LAYER_ARCHITECTURE.md)。
     *   `ShopDetailBanner.tsx`: 店舗を選択した際に表示される詳細パネル。PC とモバイルで同じ中身を同じ順に出す（写真 → ここへ案内・共有 → お店の情報 → 今日のお知らせ → 商品 → お店のこだわり → AIに相談する）。写真はタップで `ShopPhotoViewer`（全画面の拡大表示）を開く。お店の情報は `ShopInfoList`（書かれている項目の先頭2つ＝出店時間・雨の日を優先して出し、残りは「もっと見る」で開く。SNS・サイトはいつも出す）、商品は写真が主役の `ShopProductGrid`（商品単位でお気に入りに追加。`lib/favoriteShops.ts`）。「今日のお知らせ」は `activePosts` を `PostCarousel` で表示（近況機能とデータ共有）。「AIに相談する」はこの店舗をコンテキストにした `AiConsultPanel` を起動する。
         *   「今日のお知らせ」は近況機能（`/story`）と同じ `vendor_contents` を参照するが、**取得条件は同一ではない**。マップ側（`app/(public)/map/services/shopDb.ts`）は `status='active'` かつ `expires_at > 現在時刻`（＝有効期限内のみ）、近況側（`app/api/stories/route.ts`）は `status='active'` かつ `image_url IS NOT NULL` かつ `created_at` 直近31日（＝期限切れも含む）。新機能で「お知らせ」を扱う際はどちらの条件に合わせるかを明示すること。
     *   `NearbyExploreButton` / `NearbyExplorePanel`: 「このへん、なにがある？」。画面中心付近の店舗を要約し、お気に入りの傾向から興味ジャンルを推定してレコメンドする（`utils/nearbyRecommendations.ts`）。
@@ -79,7 +79,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 
 2. ディレクトリ構成を新規に検討する場合
 
-独立ページ（`recipes`）は削除済み、`posts`（旧ことづて投稿ページ）は事実上未使用であることを前提にしてください。
+独立ページ（`recipes`・`posts`（旧ことづて投稿ページ））は削除済みであることを前提にしてください。
 `story` / `calendar` / `consult` / `favorites` はいずれも `map` と並ぶ独立ルートとして存在し、マップと相互にリンクしています。新機能を追加する際も、まずこれらのページ＋`search`のどこに属するか（おでかけサポートは `map` 内の機能）を整理してから設計してください。
 
 3. データスキーマ（現行実装の要約）

@@ -9,7 +9,8 @@ import type {
   ActiveContentRow,
   SeasonalProductRow,
 } from "./types";
-import { normalizeChome, sanitizeLikeKeyword, getCurrentSeasonInfo, haversineKm } from "./consultUtils";
+import { sanitizeLikeKeyword, getCurrentSeasonInfo, haversineKm } from "./consultUtils";
+import { toChomeLabel } from "@/lib/map/chomeLabel";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
 
@@ -299,7 +300,7 @@ export async function fetchShopsByVendorIds(
         if (!Number.isFinite(storeNumber) || storeNumber <= 0) return null;
         lat = Number(location.latitude ?? 0);
         lng = Number(location.longitude ?? 0);
-        chome = normalizeChome(location.district);
+        chome = toChomeLabel(location.district);
       }
 
       const catRaw = vendor.categories;

@@ -7,7 +7,9 @@ vi.mock("next/headers", () => ({ cookies: async () => ({}) }));
 vi.mock("@/utils/supabase/server", () => ({
   createClient: () => ({ auth: { getUser: async () => ({ data: { user } }) } }),
 }));
-vi.mock("@/lib/auth/requireAdminApi", () => ({
+vi.mock("@/lib/auth/requireAdminApi", async (importOriginal) => ({
+  // 認可は本物の authorizeModerator を通す（上の getUser のモックを使う）
+  authorizeModerator: (await importOriginal<typeof import("@/lib/auth/requireAdminApi")>()).authorizeModerator,
   createAdminServiceClientOrNull: () => ({
     from: (table: string) => ({
       select: () => {

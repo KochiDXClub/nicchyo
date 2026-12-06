@@ -101,6 +101,16 @@ jobs:
       - name: Check visitor_key is not readable by anon / authenticated
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/visitor_key_not_readable.sql
 
+      # 出店位置の番号 marker_code が、接頭語と店番から正しく決まり、トリガーが追従することを確かめる。
+      # 詳しくは supabase/checks/market_location_marker_code.sql
+      - name: Check market location marker_code follows prefix and store number
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
+
+      # 道は複数の市に属せる。区画は、その道が対応している市にだけ置けることを確かめる。
+      # 詳しくは supabase/checks/road_market_membership.sql
+      - name: Check road market membership
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/road_market_membership.sql
+
       # 運営向け通知テーブル（admin_notifications）が全適用後に存在し、運営だけが読めることを確かめる。
       # 詳しくは supabase/checks/admin_notifications_restored.sql
       - name: Check admin_notifications exists with expected columns and RLS
@@ -122,6 +132,11 @@ jobs:
       - name: Check search term daily counts
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/search_term_daily.sql
 
+      # 機能の利用回数の日次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き。
+      # 詳しくは supabase/checks/usage_daily.sql
+      - name: Check usage daily counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/usage_daily.sql
+
       # お店の詳細が開かれた回数（時間ごとの表と日ごとの view）を、出店者が自店の分だけ読めることと、集計の動き。
       # 詳しくは supabase/checks/shop_interest_hourly.sql
       - name: Check shop interest hourly counts
@@ -129,6 +144,9 @@ jobs:
 
       - name: Check private inquiry attachments
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql
+
+      - name: Check atomic embedding version publication and retention
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_versions.sql
 
       # Each test rolls back its fixtures. Run only the files present in this branch.
       - name: Check market schedule and map history

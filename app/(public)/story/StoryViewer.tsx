@@ -250,9 +250,10 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
 
   const timeLabel = formatRelativeTime(new Date(story.created_at));
 
-  // マップ上のショップバナー（/map?shop=<店舗番号>）へのリンク用。
-  // 割当が無い出店者はリンク無効。
+  // 店舗ページ（/shops/<店舗ID 四桁>）へのリンク用。
+  // 店舗 ID が無い（1000 未満）出店者や、割当が無い出店者はリンク無効。
   const storeNumber = story.vendor?.store_number ?? null;
+  const shopHref = storeNumber != null && storeNumber >= 1000 ? `/shops/${storeNumber}` : null;
 
   const shopInfo = <StoryShopInfo shopName={shopName} avatarUrl={avatarUrl} timeLabel={timeLabel} />;
 
@@ -290,12 +291,12 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
 
         {/* ショップ情報行 */}
         <div className="flex items-center gap-2.5">
-          {storeNumber != null ? (
+          {shopHref ? (
             <Link
-              href={storeNumber >= 1000 ? `/shops/${storeNumber}` : `/map?shop=${storeNumber}`}
+              href={shopHref}
               onPointerDown={(e) => e.stopPropagation()}
               className="flex items-center gap-2.5 flex-1 min-w-0 rounded-full transition active:opacity-80"
-              aria-label={storeNumber >= 1000 ? `${shopName}の店舗情報を見る` : `${shopName}をマップで見る`}
+              aria-label={`${shopName}の店舗情報を見る`}
             >
               {shopInfo}
             </Link>
@@ -350,6 +351,8 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
             src={story.image_url}
             alt={story.body ?? shopName}
             fill
+            // 枠は画面幅いっぱい（PC では高さの 9/16 幅）。sizes が無いと 100vw 扱いで最大 1920px を要求する
+            sizes="(min-width: 768px) 56.25vh, 100vw"
             className="object-contain select-none"
             draggable={false}
             priority

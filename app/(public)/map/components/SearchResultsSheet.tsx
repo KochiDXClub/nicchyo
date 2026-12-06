@@ -109,7 +109,7 @@ export default function SearchResultsSheet({
               <circle cx="5.5" cy="5.5" r="4.5" stroke="white" strokeWidth="1.8"/>
               <path d="M9 9l3 3" stroke="white" strokeWidth="1.8" strokeLinecap="round"/>
             </svg>
-            <span className="text-[13px] font-bold">{searchShops.length}件のお店</span>
+            <span className="text-sm font-bold">{searchShops.length}件のお店</span>
             <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className="shrink-0 opacity-80">
               <path d="M1 5L5 1L9 5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
@@ -153,7 +153,7 @@ export default function SearchResultsSheet({
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onClearSearch?.(); setIsOpen(false); }}
-              className="rounded-full bg-slate-100 px-3 py-1.5 text-[12px] font-medium text-slate-600 active:bg-slate-200 transition-colors"
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 active:bg-slate-200 transition-colors"
             >
               検索を解除
             </button>
@@ -194,13 +194,13 @@ export default function SearchResultsSheet({
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-bold leading-tight text-slate-900">{shop.name}</p>
+                  <p className="truncate text-sm font-bold leading-tight text-slate-900">{shop.name}</p>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     {shop.category && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700">{shopCategoryLabel(shop)}</span>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">{shopCategoryLabel(shop)}</span>
                     )}
                     {shop.position && (
-                      <span className="text-[11px] text-slate-400">{shop.position}番</span>
+                      <span className="text-xs text-slate-400">{shop.position}番</span>
                     )}
                   </div>
                 </div>

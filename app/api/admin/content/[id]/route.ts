@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createClient as createServerClient } from "@/utils/supabase/server";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
-import { getRole, isAdmin } from "@/lib/auth/permissions";
+import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
 import { isPatchableStatus } from "../_helpers";
 import { createAdminClient } from "@/lib/supabase/adminClient";
 
@@ -30,9 +30,8 @@ export async function PATCH(
   const { id } = await params;
   const cookieStore = await cookies();
   const supabase = createServerClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !isAdmin(getRole(user))) {
+  const auth = await authorizeAdmin(supabase);
+  if (!auth.user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -53,7 +52,8 @@ export async function PATCH(
     .update({ status })
     .eq("id", id)
     .select("id, status")
-    .single();
+    // 存在しない id は 0 件。.single() だと 0 件がエラー（PGRST116）になり、下の 404 に届かず 500 になる
+    .maybeSingle();
 
   if (error) {
     console.error("[admin/content] patch failed:", error.message);
@@ -82,9 +82,8 @@ export async function DELETE(
   const { id } = await params;
   const cookieStore = await cookies();
   const supabase = createServerClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !isAdmin(getRole(user))) {
+  const auth = await authorizeAdmin(supabase);
+  if (!auth.user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

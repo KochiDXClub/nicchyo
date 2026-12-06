@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { notFound, redirect } from "next/navigation";
-import { readPublicLegacyIdentities } from "@/lib/shops/publicIdentity.server";
+import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { formatShopIdToCode, normalizeShopCodeToId } from "@/lib/shops/route";
+import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
 import { SITE_URL } from "@/lib/constants";
 import { resolveShopImage } from "@/lib/shopImages";
-import { fetchPublicShopProfiles } from "../../map/services/shopCache";
+import { fetchPublicShopProfilesShared } from "../../map/services/shopCache";
 import type { ShopProfile } from "../../map/types/shopData";
 import { getLocale } from "@/lib/i18n/server";
 import ReportButton from "./ReportButton";
+import { EmptyStall, SymbolMap } from "@/components/ui";
 import ShopPageBanner from "./ShopPageBanner";
 
 type ShopPageProps = {
@@ -26,19 +26,11 @@ type ShopPageProps = {
  */
 const fetchShop = cache(async (shopId: number): Promise<ShopProfile | null> => {
   try {
-    const shops = await fetchPublicShopProfiles(await getLocale(), shopId >= 1000);
+    const shops = await fetchPublicShopProfilesShared(await getLocale(), shopId >= 1000);
     return shops.find((shop) => shop.id === shopId) ?? null;
   } catch {
     return null;
   }
-});
-
-const resolvePublicId = cache(async (shopId: number): Promise<number | null> => {
-  if (shopId > 999) return shopId;
-  try {
-    const { enabled, aliases } = await readPublicLegacyIdentities();
-    return enabled ? aliases[String(shopId)] ?? null : shopId;
-  } catch { return null; }
 });
 
 /**
@@ -62,11 +54,9 @@ export async function generateMetadata({ params }: ShopPageProps): Promise<Metad
   const shopId = normalizeShopCodeToId(shopCode);
   if (shopId === null) return {};
 
-  const code = formatShopIdToCode(shopId);
-  if (!code) return {};
+  const code = String(shopId);
 
-  const resolvedId = await resolvePublicId(shopId);
-  const shop = resolvedId === null ? null : await fetchShop(resolvedId);
+  const shop = await fetchShop(shopId);
   const shopName = shop?.name?.trim() || `店舗 ${code}`;
   const products = shop?.products?.slice(0, 3).join("・") ?? "";
   const description = products
@@ -111,15 +101,9 @@ export default async function ShopPage({ params }: ShopPageProps) {
     notFound();
   }
 
-  const normalizedCode = formatShopIdToCode(shopId);
+  const normalizedCode = String(shopId);
 
-  if (normalizedCode === null) {
-    notFound();
-  }
-
-  const resolvedId = await resolvePublicId(shopId);
-  if (resolvedId !== null && resolvedId !== shopId) redirect(`/shops/${resolvedId}`);
-  const shop = resolvedId === null ? null : await fetchShop(resolvedId);
+  const shop = await fetchShop(shopId);
   const shopName = shop?.name?.trim() || `店舗 ${normalizedCode}`;
 
   const localBusinessJsonLd = {
@@ -149,17 +133,16 @@ export default async function ShopPage({ params }: ShopPageProps) {
           // 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す
           <ShopPageBanner shop={shop} shopCode={normalizedCode} />
         ) : (
-          <section className="mx-4 my-10 rounded-2xl border border-amber-100 bg-white p-6 shadow-card">
-            <p className="text-xs font-semibold tracking-[0.12em] text-amber-700">日曜市の店舗情報</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{shopName}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              {resolvedId === null ? "以前の店舗番号に対応するお店を確認できません。番号が別のお店を指さないよう、対応を確認しています。" : "このお店の情報はまだ登録されていません。地図で場所を確認できます。"}
-            </p>
+          <section className="mx-4 my-10 flex flex-col items-center text-center">
+            <EmptyStall className="h-44 w-auto" />
+            <h1 className="mt-3 text-2xl font-black text-nicchyo-ink">{shopName}</h1>
+            <p className="mt-1 text-lg font-bold text-nicchyo-ink/80">まだ、準備中です</p>
             <a
               href={`/map?shop=${normalizedCode}`}
-              className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-white px-5 py-3 text-sm font-bold text-amber-800 shadow-chip transition hover:bg-amber-50"
+              className="sticker mt-6 inline-flex min-h-[3.5rem] w-full max-w-sm items-center justify-center gap-2 rounded-chip bg-citrus py-2 text-lg font-black text-nicchyo-ink"
             >
-              マップで場所を確認する
+              <SymbolMap className="h-9 w-9" />
+              地図で見る
             </a>
           </section>
         )}

@@ -2,6 +2,7 @@
 
 import type { EditableLandmark, EditableRoad, RoadKind } from "../types";
 import { ROAD_KIND_LABELS } from "../types";
+import { roadMarketIds, setPrimaryRoadMarket, toggleRoadMarket } from "../roadMarkets";
 import { buttonStyle, dangerButtonStyle, inputStyle, label, panelWrap } from "./panelStyles";
 
 /** 道の一覧。何も選んでいないときと、道を選んでいるときに右パネルの上に出す */
@@ -45,29 +46,42 @@ export function RoadListPanel({
   );
 }
 
+/** 道の上に空きの出店場所（丸いマーカー）を1つ追加する。出店者は後から丸に結び付ける */
+function PlaceAddButton({ onAddPlace }: { onAddPlace: () => boolean }) {
+  return (
+    <div style={{ marginTop: 12 }}>
+      <span style={label}>出店場所（丸いマーカー）</span>
+      <button type="button" style={buttonStyle} onClick={() => onAddPlace()}>
+        この道に出店場所を追加
+      </button>
+    </div>
+  );
+}
+
 export function RoadDetailPanel({
   road,
+  onAddPlace,
   onNameChange,
   onKindChange,
   markets,
-  onMarketChange,
+  onMarketsChange,
   onWiderClick,
   onNarrowerClick,
   onDelete,
-  onStartSplit,
   shopCountOnRoad,
 }: {
   road: EditableRoad;
   onNameChange: (value: string) => void;
   onKindChange: (kind: RoadKind) => void;
   markets: { id: string; slug: string; name: string }[];
-  onMarketChange: (id: string) => void;
+  /** 使う市（複数）か主の市を変えたときに、道の市の項目をまとめて渡す */
+  onMarketsChange: (patch: { marketId: string; marketIds: string[] }) => void;
   onWiderClick: () => void;
   onNarrowerClick: () => void;
   onDelete: () => void;
-  /** 区画分けツールをこの道で始める */
-  onStartSplit: () => void;
   shopCountOnRoad: (roadId: string) => number;
+  /** 空きの出店場所を、この道に1つ追加する */
+  onAddPlace?: () => boolean;
 }) {
   return (
     <div style={panelWrap}>
@@ -89,19 +103,50 @@ export function RoadDetailPanel({
         ))}
       </select>
 
-      {markets.length > 1 && (
-        <label style={label}>
-          所属する市
-          <select
-            value={road.marketId ?? markets.find((market) => market.slug === "nichiyo")?.id ?? ""}
-            onChange={(event) => onMarketChange(event.target.value)}
-            disabled={shopCountOnRoad(road.id) > 0}
-            style={inputStyle}
-          >
-            {markets.map((market) => <option key={market.id} value={market.id}>{market.name}</option>)}
-          </select>
-        </label>
-      )}
+      {onAddPlace && <PlaceAddButton onAddPlace={onAddPlace} />}
+
+      {markets.length > 1 && (() => {
+        const nichiyoId = markets.find((market) => market.slug === "nichiyo")?.id ?? "";
+        const primaryId = road.marketId ?? nichiyoId;
+        const usedIds = roadMarketIds(road, nichiyoId);
+        const hasShops = shopCountOnRoad(road.id) > 0;
+        return (
+          <div>
+            <span style={label}>使われる市（複数選べます）</span>
+            {markets.map((market) => {
+              const checked = usedIds.includes(market.id);
+              return (
+                <label key={market.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, marginBottom: 4 }}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    // 店舗が乗っている道からは市を外せない（保存でも止める）。主の市は主の変更で外す
+                    disabled={checked && (hasShops || market.id === primaryId)}
+                    onChange={(event) => {
+                      const next = toggleRoadMarket(road, market.id, event.target.checked, nichiyoId);
+                      if (next) onMarketsChange(next);
+                    }}
+                  />
+                  {market.name}
+                </label>
+              );
+            })}
+            <label style={label}>
+              主の市（道の色・表示に使う）
+              <select
+                value={primaryId}
+                onChange={(event) => onMarketsChange(setPrimaryRoadMarket(road, event.target.value, nichiyoId))}
+                disabled={hasShops}
+                style={inputStyle}
+              >
+                {markets
+                  .filter((market) => usedIds.includes(market.id))
+                  .map((market) => <option key={market.id} value={market.id}>{market.name}</option>)}
+              </select>
+            </label>
+          </div>
+        );
+      })()}
 
       <span style={label}>道幅（{road.widthMeters}m）</span>
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -123,16 +168,6 @@ export function RoadDetailPanel({
         </span>
       </div>
 
-      {road.kind === "market" && (
-        <>
-          <span style={label}>区画（現在 {shopCountOnRoad(road.id)} 区画）</span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" onClick={onStartSplit} style={buttonStyle}>
-              区画分け…
-            </button>
-          </div>
-        </>
-      )}
     </div>
   );
 }

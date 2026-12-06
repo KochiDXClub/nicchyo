@@ -12,7 +12,7 @@ import {
   discardAvatar,
   keepOnlyAvatar,
   uploadAccountAvatar,
-} from "../../_services/accountProfileService";
+} from "@/lib/auth/accountAvatar";
 
 type UpdateProfile = (updates: Pick<User, "name" | "email" | "phone" | "avatarUrl">) => Promise<boolean>;
 

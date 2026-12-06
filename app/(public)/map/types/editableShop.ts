@@ -8,6 +8,8 @@ import type { RoadSide } from "@/lib/map/roadSlotPosition";
 export type EditableShop = {
   locationId: string;
   id: number;
+  /** 出店位置の番号の表示（例: su005）。接頭語が無い市などでは無い */
+  markerCode?: string;
   vendorId?: string;
   /** 区画の共通出店場所名と、そこを登録した店舗（公開配置とは別） */
   placeName?: string;
@@ -18,8 +20,8 @@ export type EditableShop = {
   position: number;
   chome?: string;
   /**
-   * 丁目を手で設定した区画（true）。道の位置からの自動判定で上書きしない。
-   * 144番のように、境目の上にあって自動では決まらない区画のため。無ければ自動判定に従う
+   * 丁目を手で設定した区画（DB の chome_locked）。丁目は区画ごとに手で設定するので、画面では見ていない。
+   * 区画分け（丁目の境目による自動判定）は削除済み。
    */
   chomeLocked?: boolean;
   /**
@@ -44,20 +46,6 @@ export function slotLabel(shop: Pick<EditableShop, "position" | "officialNumber"
   if (shop.officialNumber == null) return String(shop.position);
   return shop.branchNumber != null ? `${shop.officialNumber}-${shop.branchNumber}` : String(shop.officialNumber);
 }
-
-/**
- * 丁目の表示順・許容値の一覧。サーバー側（_shared.ts の normalizeChome）と
- * クライアント側（v3/types.ts, RoadLaneView.tsx）の両方が同じ並び・値を
- * 参照できるよう、ここに1本化する（別々に持つと丁目の増減時に片方だけ
- * 更新し忘れ、区画情報が黙って落ちる恐れがあるため）。
- */
-export const CHOME_ORDER = ["一丁目", "二丁目", "三丁目", "四丁目", "五丁目", "六丁目", "七丁目"] as const;
-
-/**
- * 西から東へたどる丁目の順（六→七→五→…→一）。六丁目が西（高知城前）、一丁目が東（はりまや橋側）。
- * 七丁目は追手筋ではなく、六丁目と五丁目の間で交差する大橋通り沿いに並ぶ。
- */
-export const CHOME_WEST_TO_EAST = ["六丁目", "七丁目", "五丁目", "四丁目", "三丁目", "二丁目", "一丁目"] as const;
 
 /**
  * マップ編集画面で扱う出店者（vendors の一部の列）。区画とは別に保存し、区画は

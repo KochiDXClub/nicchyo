@@ -1,42 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyMessage, Surface } from "@/components/ui";
 import { formatJaDateTime } from "@/lib/utils/date";
-import { fetchActivityLogs, type ActivityLogView } from "../../_services/membersService";
+import { useActivityLogPages } from "@/lib/vendor/useActivityLogPages";
+import { fetchActivityLogs } from "../../_services/membersService";
 
 /**
  * 操作ログ（誰がいつ何をしたか）。代表者と、操作ログを見る権限があるメンバーだけが開ける。
  * メンバーの参加・権限の変更・招待リンクの作成など、重要な操作だけが残る。新しい順に、続きは「もっと見る」で読む。
  */
 export default function ActivityLogSection() {
-  const [logs, setLogs] = useState<ActivityLogView[] | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (before?: string) => {
-    try {
-      const page = await fetchActivityLogs(before);
-      setLogs((prev) => (before && prev ? [...prev, ...page.logs] : page.logs));
-      setHasMore(page.hasMore);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "操作ログを読み込めませんでした");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const handleMore = async () => {
-    const last = logs?.[logs.length - 1];
-    if (!last) return;
-    setLoadingMore(true);
-    await load(last.createdAt);
-    setLoadingMore(false);
-  };
+  const { logs, hasMore, error, loadingMore, loadMore: handleMore } = useActivityLogPages(fetchActivityLogs);
 
   return (
     <section aria-labelledby="activity-heading" className="space-y-3">

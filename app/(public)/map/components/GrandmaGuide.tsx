@@ -60,7 +60,7 @@ export default function GrandmaGuide() {
 
   const menuPanel = isMenuOpen ? (
     <div className="fixed top-16 right-4 z-[2090] w-56 rounded-2xl border border-amber-200 bg-white/95 shadow-lg backdrop-blur">
-      <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700">
+      <div className="px-4 pt-3 text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">
         menu
       </div>
       <nav className="flex flex-col gap-1 px-2 pb-3 pt-2 text-sm font-semibold text-gray-800">

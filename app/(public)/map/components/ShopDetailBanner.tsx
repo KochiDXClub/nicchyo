@@ -3,13 +3,12 @@ import { useCategorizedShop } from "@/lib/categories/CategoryContext";
 
 import { memo, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { recordShopView, sourceFromReferrer } from "@/lib/analytics/shopViews";
+import { recordFeatureUsage } from "@/lib/analytics/featureUsage";
 import type { CSSProperties, ReactNode } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Heart,
-  ChevronDown,
   ChevronRight,
   X as XIcon,
   Sparkles,
@@ -63,12 +62,10 @@ type ShopDetailBannerProps = {
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const OSEKKAI_FALLBACK =
-  "あら、ここのお店、最近行ってないねぇ。今日は何が出ちゅうか、ちょっと見てきてくれん？";
 const BOTTOM_NAV_HEIGHT = 56;
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[15px] font-bold text-nicchyo-ink">{children}</h3>;
+  return <h3 className="text-sm font-bold text-nicchyo-ink">{children}</h3>;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -169,6 +166,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
       shop.id,
       layout === "inline" ? sourceFromReferrer(document.referrer, window.location.origin) : "map"
     );
+    recordFeatureUsage("shop");
   }, [shop.id, layout]);
 
   // お気に入りは商品名の日本語の原文で保存する（英語表示で訳された名前でも、言語を切り替えてもずれない）
@@ -381,13 +379,13 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   }, [contentInteractive, isMobileOverlay, lastMainSurfaceRef, surface, syncDrawerSurface]);
 
   // ─── 共有 ──────────────────────────────────────────────────────────────────
-  // 店舗ページ（/shops/001）の URL を送る。OGP があるので LINE では店名と写真のカードになる。
+  // 店舗ページ（/shops/1001 のような店舗 ID の URL）を送る。OGP があるので LINE では店名と写真のカードになる。
   // 共有シートが使える端末はそれを出し、無い端末は LINE の共有画面へ（URL はクリップボードにも入れる）
-  const shareCode = formatShopIdToCode(shop.id) ?? String(shop.id);
+  const shareCode = formatShopIdToCode(shop.id);
   const handleShare = useCallback(async () => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !shareCode) return;
     const url = `${window.location.origin}/shops/${shareCode}`;
-    const title = shop.id >= 1000 ? `${shop.name}｜高知・日曜市` : `${shop.name}｜高知・日曜市 ${shareCode}番`;
+    const title = `${shop.name}｜高知・日曜市`;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title, text: title, url });
@@ -406,7 +404,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
       "_blank",
       "noopener,noreferrer"
     );
-  }, [shareCode, shop.id, shop.name]);
+  }, [shareCode, shop.name]);
 
   // ─── Theme ──────────────────────────────────────────────────────────────────
   const theme = resolveBannerTheme(shop.themeColor);
@@ -451,10 +449,10 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           ${isDesktopDialog ? "" : "w-full"}
           ${isMobileOverlay ? "will-change-transform" : ""}
           ${isInline
-            ? "h-[100vh] border-l border-slate-100 shadow-sm"
+            ? "h-[100vh] border-l border-nicchyo-ink "
             : isMobileOverlay
               ? "rounded-t-3xl shadow-2xl"
-              : "w-[min(1040px,calc(100%-3rem))] rounded-sheet shadow-[0_32px_80px_-24px_rgba(58,58,58,0.55)] ring-1 ring-nicchyo-ink/[0.08]"
+              : "w-[min(1040px,calc(100%-3rem))] rounded-tile shadow-[0_32px_80px_-24px_rgba(58,58,58,0.55)] ring-1 ring-nicchyo-ink/[0.08]"
           }
         `}
         style={isInline ? undefined : isMobileOverlay
@@ -478,7 +476,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
 
           {showMobileSummaryHeader && (
             <div
-              className="relative shrink-0 overflow-hidden border-b border-slate-100 bg-white px-4 pb-3 pt-2 touch-none"
+              className="relative shrink-0 overflow-hidden border-b border-nicchyo-ink bg-white px-4 pb-3 pt-2 touch-none"
               style={{ height: `${drawerHeights.peek}px` }}
               onTouchStart={handleDrawerTouchStart}
               onTouchMove={handleDrawerTouchMove}
@@ -492,12 +490,12 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                   className="flex h-8 w-16 items-center justify-center"
                   aria-label="ドロワーを展開"
                 >
-                  <span className="h-1.5 w-10 rounded-full bg-slate-300" />
+                  <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
                 </button>
               </div>
               <button
                 onClick={onClose}
-                className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200"
+                className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
                 type="button"
                 aria-label="閉じる"
               >
@@ -516,26 +514,26 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           )}
 
           {showMobileDetailControls && (
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-center px-4 pt-3">
+            <div className="relative z-40 flex h-11 shrink-0 items-center justify-center bg-white px-4">
               <button
                 type="button"
                 onClick={handleDrawerHandleClick}
-                className="pointer-events-auto flex h-8 w-16 items-center justify-center"
+                className="flex h-8 w-16 items-center justify-center"
                 aria-label="ドロワーをたたむ"
                 onTouchStart={handleDrawerTouchStart}
                 onTouchMove={handleDrawerTouchMove}
                 onTouchEnd={handleDrawerTouchEnd}
                 onTouchCancel={handleDrawerTouchEnd}
               >
-                <span className="h-1.5 w-10 rounded-full bg-white/80 shadow-sm backdrop-blur-sm" />
+                <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
               </button>
               <button
-                onClick={handleDrawerHandleClick}
-                className="pointer-events-auto absolute right-8 top-8 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white shadow backdrop-blur-sm transition hover:bg-black/50"
                 type="button"
-                aria-label="展開をたたむ"
+                onClick={onClose}
+                className="absolute right-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
+                aria-label="閉じる"
               >
-                <ChevronDown className="h-4 w-4" />
+                <XIcon className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -594,22 +592,24 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               type="button"
               onClick={onNavigate}
               whileTap={{ scale: 0.96 }}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-[14px] font-black text-nicchyo-ink shadow-pop"
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-sm font-black text-nicchyo-ink sticker"
             >
               <Navigation className="h-4 w-4" aria-hidden />
               ここへ案内
             </motion.button>
           )}
+          {shareCode && (
           <motion.button
             type="button"
             onClick={handleShare}
             whileTap={{ scale: 0.96 }}
             aria-label="このお店を共有する"
-            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-[14px] font-bold text-nicchyo-ink shadow-chip ring-1 ring-line active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
+            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-sm font-bold text-nicchyo-ink  border-3 border-nicchyo-ink active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
           >
             <Share2 className="h-4 w-4" aria-hidden />
             共有
           </motion.button>
+          )}
         </div>
 
         <div className="space-y-6 px-5 pb-8 pt-5">
@@ -629,6 +629,14 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             />
           )}
 
+          {/* ── お店の紹介（出店者が書いた平文。空なら出さない） ── */}
+          {shop.introduction && (
+            <section>
+              <SectionTitle>お店の紹介</SectionTitle>
+              <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-nicchyo-ink">{shop.introduction}</p>
+            </section>
+          )}
+
           {/* ── 商品（写真が主役） ──────────────────────────────────────── */}
           <section>
             <div className="mb-2.5 flex items-center justify-between gap-3">
@@ -637,7 +645,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 <button
                   type="button"
                   onClick={handleFavoritesClick}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-3 text-xs font-semibold text-nicchyo-ink/70 ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03]"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-3 text-xs font-semibold text-nicchyo-ink/70 border-3 border-nicchyo-ink transition hover:bg-nicchyo-ink/[0.03]"
                 >
                   <Heart className="h-3.5 w-3.5" aria-hidden />
                   お気に入り
@@ -651,31 +659,6 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               onToggleProduct={handleProductTap}
               onOpenPhoto={openPhoto}
             />
-          </section>
-
-          {/* ── お店のこだわり ──────────────────────────────────────────── */}
-          <section>
-            <div className="mb-2.5">
-              <SectionTitle>お店のこだわり</SectionTitle>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="shrink-0">
-                <Image
-                  src="/images/obaasan_transparent.webp"
-                  alt="おせっかいばあちゃん"
-                  width={60}
-                  height={60}
-                  className="h-14 w-14 opacity-80"
-                />
-              </div>
-              <div
-                className="relative w-full rounded-card border px-4 py-3 text-sm leading-relaxed text-nicchyo-ink"
-                style={{ borderColor: theme.border, backgroundColor: theme.bg }}
-              >
-                <span className="absolute -left-2 top-4 h-3.5 w-3.5 rotate-45 border-b border-l" style={{ borderColor: theme.border, backgroundColor: theme.bg }} aria-hidden />
-                <span className="font-semibold">{shop.shopStrength?.trim() || OSEKKAI_FALLBACK}</span>
-              </div>
-            </div>
           </section>
 
           {/* ── AI に相談 ──────────────────────────────────────────────── */}

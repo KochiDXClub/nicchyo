@@ -11,23 +11,25 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { showToast } from "@/lib/admin/toast";
+import { findSameNameShops } from "@/lib/admin/shopName";
 
 type Category = { id: string; name: string };
+type FieldMarker = { markerId: string; marketId: string; markerNumber: number | null };
+type FieldMarket = { id: string; name: string };
 type ExistingShop = { id: string; name: string; storeNumber: number | null };
 
 const inputClass =
   "w-full rounded-lg border border-line bg-white px-3 py-3 text-base text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200";
-
-/** 空白の違い・全角半角・大文字小文字の違いは同じ名前とみなす */
-export function normalizeShopName(name: string): string {
-  return name.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-}
 
 export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
+  const [markets, setMarkets] = useState<FieldMarket[]>([]);
+  const [markers, setMarkers] = useState<FieldMarker[]>([]);
+  const [marketId, setMarketId] = useState("");
+  const [markerId, setMarkerId] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmedDuplicate, setConfirmedDuplicate] = useState(false);
 
@@ -39,12 +41,21 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
       } catch {
         // カテゴリは任意。取れなくても店名だけで作れる
       }
+      try {
+        const res = await fetch("/api/admin/field-markers");
+        if (res.ok) {
+          const data = (await res.json()) as { markets?: FieldMarket[]; markers?: FieldMarker[] };
+          setMarkets(data.markets ?? []);
+          setMarkers(data.markers ?? []);
+        }
+      } catch {
+        // 出店位置は任意。取れなくても店は作れる
+      }
     })();
   }, []);
 
   const duplicates = useMemo(() => {
-    const key = normalizeShopName(name);
-    return key === "" ? [] : shops.filter((s) => normalizeShopName(s.name) === key);
+    return findSameNameShops(name, shops);
   }, [name, shops]);
 
   const create = async () => {
@@ -62,7 +73,13 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
       const res = await fetch("/api/admin/shops", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shop_name: trimmed, category_id: categoryId || null }),
+        body: JSON.stringify({
+          shop_name: trimmed,
+          category_id: categoryId || null,
+          marker_id: markerId || null,
+          // 同じ名前の店があっても、別の店だと確かめたうえで作る（サーバー側の確認を通すため）
+          confirm_duplicate: confirmedDuplicate,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !data.id) throw new Error(data.error ?? "店舗を作れませんでした");
@@ -96,6 +113,43 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
           maxLength={100}
           className={inputClass}
         />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">市</span>
+        <select
+          value={marketId}
+          onChange={(e) => {
+            // 市を変えたら、前の市の出店位置は外す（別の市の位置が残らないように）
+            setMarketId(e.target.value);
+            setMarkerId("");
+          }}
+          className={inputClass}
+        >
+          <option value="">市を選んでください</option>
+          {markets.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">出店位置（あとで選んでもよい）</span>
+        <select
+          value={markerId}
+          onChange={(e) => setMarkerId(e.target.value)}
+          className={inputClass}
+          disabled={marketId === ""}
+        >
+          <option value="">（選ばない）</option>
+          {markers
+            .filter((m) => m.marketId === marketId)
+            .map((m) => (
+              <option key={m.markerId} value={m.markerId}>
+                出店位置 {m.markerNumber ?? "（番号なし）"}
+              </option>
+            ))}
+        </select>
       </label>
       <label className="block">
         <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">カテゴリ（あとで入れてもよい）</span>

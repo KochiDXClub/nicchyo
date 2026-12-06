@@ -15,6 +15,7 @@ import {
   Gem,
   Globe,
   Heart,
+  MapPin,
   Instagram,
   Palette,
   ShoppingBasket,
@@ -35,6 +36,7 @@ import type { ShopProfile as Shop } from "../types/shopData";
 import { useT } from "@/lib/i18n/LocaleContext";
 import { RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import { toIsoDate } from "@/lib/market/calendar";
+import { formatMarketAddress } from "@/lib/market-schedule/address";
 
 /**
  * 今日この店が出ているかを、割り当てられた出店日で判定する。
@@ -175,6 +177,11 @@ function InfoRow({ icon: Icon, label, children }: { icon: LucideIcon; label: str
 /** 最初から出す行の数。残りは「もっと見る」で開く */
 const PRIMARY_ROW_COUNT = 2;
 
+function formatShopAddressNumber(shop: Shop): string | null {
+  if (shop.officialNumber == null) return null;
+  return formatMarketAddress({ main: shop.officialNumber, branch: shop.branchNumber ?? null });
+}
+
 export function ShopInfoList({ shop }: { shop: Shop }) {
   const t = useT();
   // 最初は2行だけを出し、ほかは「もっと見る」で開く。下の商品や AI相談まで指が届きやすいように
@@ -230,13 +237,16 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
   }
   if (styles.length > 0) rows.push({ key: "style", node: <InfoRow icon={Tag} label={t("スタイル")}>{styles.join("・")}</InfoRow> });
   if (ownerName) rows.push({ key: "owner", node: <InfoRow icon={UserRound} label={t("出店者")}>{ownerName}</InfoRow> });
+  // 住所番号は地図の番号と合わせて控えめに出す。主な項目の後ろ（「もっと見る」側）に置く
+  const addressLabel = formatShopAddressNumber(shop);
+  if (addressLabel) rows.push({ key: "address", node: <InfoRow icon={MapPin} label={t("住所")}>{addressLabel}</InfoRow> });
 
   const primaryRows = rows.slice(0, PRIMARY_ROW_COUNT);
   const detailRows = rows.slice(PRIMARY_ROW_COUNT);
   if (rows.length === 0 && links.length === 0) return null;
 
   return (
-    <div className="rounded-card bg-white px-4 ring-1 ring-line">
+    <div className="rounded-card bg-white px-4 border-3 border-nicchyo-ink">
       {primaryRows.length > 0 && (
         <dl className="divide-y divide-line">
           {primaryRows.map((row) => <Fragment key={row.key}>{row.node}</Fragment>)}
@@ -253,7 +263,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
             onClick={() => setExpanded((open) => !open)}
             aria-expanded={expanded}
             aria-controls={detailsId}
-            className="flex h-11 w-full items-center justify-center gap-1 border-t border-line text-[13px] font-semibold text-nicchyo-ink/70 transition hover:text-nicchyo-ink"
+            className="flex h-11 w-full items-center justify-center gap-1 border-t border-line text-sm font-semibold text-nicchyo-ink/70 transition hover:text-nicchyo-ink"
           >
             {expanded ? t("閉じる") : t("もっと見る")}
             <ChevronDown
@@ -273,7 +283,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-chip bg-white px-3.5 text-[13px] font-semibold text-nicchyo-ink shadow-chip ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03] active:scale-95 motion-reduce:active:scale-100"
+              className="inline-flex h-9 items-center gap-1.5 rounded-chip bg-white px-3.5 text-sm font-semibold text-nicchyo-ink  border-3 border-nicchyo-ink transition hover:bg-nicchyo-ink/[0.03] active:scale-95 motion-reduce:active:scale-100"
             >
               {link.icon}
               {link.label}
@@ -315,7 +325,7 @@ export function ShopBannerHero({
   if (mode === "compact") {
     return (
       <div className="flex items-center gap-3">
-        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-tile border border-nicchyo-ink bg-nicchyo-base">
           {heroImageError ? (
             <CategoryPlaceholder category={shop.categoryKey ?? shop.category} theme={theme} iconClassName="h-7 w-7" />
           ) : (
@@ -342,22 +352,22 @@ export function ShopBannerHero({
         <div className="min-w-0 flex-1 pr-12">
           <div className="flex flex-wrap items-center gap-1">
             <span
-              className="rounded-chip px-2.5 py-0.5 text-[13px] font-bold"
+              className="rounded-chip px-2.5 py-0.5 text-sm font-bold"
               style={{ backgroundColor: theme.light, color: theme.text }}
             >
               {shop.category || "ショップ"}
             </span>
             {isOpenToday(shop) && (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[12px] font-bold text-emerald-700">
+              <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
                 今日出店中
               </span>
             )}
           </div>
-          <h2 className="mt-1 line-clamp-2 text-xl font-extrabold leading-tight text-slate-900">
+          <h2 className="mt-1 line-clamp-2 text-xl font-extrabold leading-tight text-nicchyo-ink">
             {shop.name}
           </h2>
           {shop.catchphrase && (
-            <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{shop.catchphrase}</p>
+            <p className="mt-0.5 line-clamp-1 text-xs text-nicchyo-ink/70">{shop.catchphrase}</p>
           )}
         </div>
       </div>
@@ -373,7 +383,7 @@ export function ShopBannerHero({
       className={
         photoOnly
           ? "relative h-full w-full overflow-hidden bg-nicchyo-ink/[0.06]"
-          : "relative h-72 overflow-hidden rounded-sheet bg-nicchyo-ink/[0.06] shadow-card md:h-80 md:rounded-none md:shadow-none"
+          : "relative h-72 overflow-hidden rounded-tile bg-nicchyo-ink/[0.06] sticker md:h-80 md:rounded-none md:shadow-none"
       }
     >
       {heroImageError ? (
@@ -410,7 +420,7 @@ export function ShopBannerHero({
           aria-label={isPanorama ? `${shop.name}の写真を360度見渡す` : `${shop.name}の写真を大きく見る`}
           className="absolute inset-0 z-[1]"
         >
-          <span className="absolute left-3 top-3 flex h-8 items-center gap-1 rounded-chip bg-black/35 px-2.5 text-[11px] font-bold text-white backdrop-blur-sm">
+          <span className="absolute left-3 top-3 flex h-8 items-center gap-1 rounded-chip bg-black/35 px-2.5 text-xs font-bold text-white backdrop-blur-sm">
             {isPanorama ? <Rotate3d className="h-3.5 w-3.5" aria-hidden /> : <Expand className="h-3.5 w-3.5" aria-hidden />}
             {isPanorama ? "360°" : "拡大"}
           </span>
@@ -429,13 +439,13 @@ export function ShopBannerHero({
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <span
-              className="rounded-chip px-2.5 py-1 text-[11px] font-bold"
+              className="rounded-chip px-2.5 py-1 text-xs font-bold"
               style={{ backgroundColor: theme.light, color: theme.text }}
             >
               {shop.category || "ショップ"}
             </span>
             {isOpenToday(shop) && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+              <span className="rounded-full bg-leaf-soft px-2.5 py-1 text-xs font-bold text-nicchyo-ink">
                 今日出店中
               </span>
             )}
@@ -502,13 +512,13 @@ export function ShopSubviewHeader({
         <button
           type="button"
           onClick={onBack}
-          className="pointer-events-auto flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 active:scale-95"
+          className="pointer-events-auto flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-nicchyo-ink/80 transition hover:bg-nicchyo-base active:scale-95"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           戻る
         </button>
 
-        <div className="flex flex-1 items-center justify-center gap-1.5 text-sm font-bold text-slate-900">
+        <div className="flex flex-1 items-center justify-center gap-1.5 text-sm font-bold text-nicchyo-ink">
           {titleIcon}
           <span>{title}</span>
         </div>
@@ -520,7 +530,7 @@ export function ShopSubviewHeader({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
                 aria-label="閉じる"
               >
                 <XIcon className="h-4 w-4" />
@@ -532,9 +542,9 @@ export function ShopSubviewHeader({
         )}
       </div>
 
-      <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+      <div className="mt-3 rounded-tile border border-nicchyo-ink bg-nicchyo-base px-3 py-2.5">
         <div className="flex items-center gap-3">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-tile border border-nicchyo-ink bg-nicchyo-base">
             {heroImageError ? (
               <CategoryPlaceholder category={shop.categoryKey ?? shop.category} theme={theme} iconClassName="h-6 w-6" />
             ) : (
@@ -551,20 +561,20 @@ export function ShopSubviewHeader({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span
-                className="rounded-chip px-2 py-0.5 text-[11px] font-bold"
+                className="rounded-chip px-2 py-0.5 text-xs font-bold"
                 style={{ backgroundColor: theme.light, color: theme.text }}
               >
                 {shop.category || "ショップ"}
               </span>
               {isOpenToday(shop) && (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
                   今日出店中
                 </span>
               )}
             </div>
-            <p className="mt-1 line-clamp-1 text-sm font-bold text-slate-900">{shop.name}</p>
+            <p className="mt-1 line-clamp-1 text-sm font-bold text-nicchyo-ink">{shop.name}</p>
             {shop.catchphrase && (
-              <p className="line-clamp-1 text-xs text-slate-500">{shop.catchphrase}</p>
+              <p className="line-clamp-1 text-xs text-nicchyo-ink/70">{shop.catchphrase}</p>
             )}
           </div>
         </div>
