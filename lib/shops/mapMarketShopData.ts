@@ -21,6 +21,29 @@ export function scopeShopLocations(base: VendorShopBaseRows, market: PublicMarke
   return { ...base, locations, assignments: base.assignments.filter((row) => row.location_id && ids.has(row.location_id)) };
 }
 
+/**
+ * 非公開の市にだけ登録され、公開中の市には予定も旧配置も無い店。地図・店舗ページ・一覧から外す。
+ * 公開中の市に旧配置が1件でもあれば外さない（今週の配置が無い週・休市の日もプロフィールを残す）。
+ */
+export function hiddenOnlyVendorIds(
+  schedules: readonly { id: string; schedule: Pick<ScheduleAdminData, "memberships"> }[],
+  publicMarketIds: ReadonlySet<string>,
+  base: Pick<VendorShopBaseRows, "locations" | "assignments">,
+): Set<string> {
+  const hidden = new Set<string>();
+  const shown = new Set<string>();
+  for (const { id, schedule } of schedules) {
+    const vendorIds = publicMarketIds.has(id) ? shown : hidden;
+    for (const member of schedule.memberships) vendorIds.add(member.vendor_id);
+  }
+  const publicLocationIds = new Set(base.locations.filter((location) => location.market_id && publicMarketIds.has(location.market_id)).map((location) => location.id));
+  for (const row of base.assignments) {
+    if (row.vendor_id && row.location_id && publicLocationIds.has(row.location_id)) shown.add(row.vendor_id);
+  }
+  for (const vendorId of shown) hidden.delete(vendorId);
+  return hidden;
+}
+
 type MarketSchedule = { date: string; data: ScheduleAdminData };
 
 export async function buildMarketShopData(
@@ -93,10 +116,7 @@ export async function buildMarketShopData(
     return { shops, profiles: shops };
   }
 
-  // 非公開の市にだけ登録された店でも、公開中の市に旧配置があれば出す（今週の配置が無い週・休市の日も）
-  const publicLocationIds = new Set(base.locations.filter((location) => selection.markets.some((market) => market.id === location.market_id)).map((location) => location.id));
-  const publicLegacyVendors = new Set(base.assignments.flatMap((row) => (row.vendor_id && row.location_id && publicLocationIds.has(row.location_id) ? [row.vendor_id] : [])));
-  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id) || publicLegacyVendors.has(vendor.id)) };
+  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id)) };
   const profiles = buildVendorProfiles(publicBase, posts, visibleIds).map((profile) => {
     const location = placements.get(profile.vendorId ?? "");
     const vendorId = profile.vendorId ?? "";

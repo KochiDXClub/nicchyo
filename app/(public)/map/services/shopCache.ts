@@ -1,4 +1,4 @@
-import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
+import { fetchPublicMarkets, readPublicMarkets } from "@/lib/market/publicMarkets.server";
 import { fetchCategories } from "@/lib/categories/server";
 import { withCategory } from "@/lib/categories/catalog";
 import { revalidateTag, unstable_cache } from "next/cache";
@@ -26,7 +26,7 @@ import {
   type ActiveContentRow,
 } from "./shopDb";
 import { logEvent } from "@/lib/observability/log";
-import { buildMarketShopData, type MapMarketSelection } from "@/lib/shops/mapMarketShopData";
+import { buildMarketShopData, hiddenOnlyVendorIds, type MapMarketSelection } from "@/lib/shops/mapMarketShopData";
 import { withVendorClosedDay } from "@/lib/shops/marketStatus";
 
 /**
@@ -167,14 +167,7 @@ async function loadMarketShopData(
   ]);
   if (days.error) throw new Error("市の開催状況を取得できません");
 
-  const publicMarketIds = new Set(selection.markets.map((market) => market.id));
-  const hiddenVendors = new Set<string>();
-  const publicVendors = new Set<string>();
-  for (const { id, schedule } of schedules) {
-    const vendorIds = publicMarketIds.has(id) ? publicVendors : hiddenVendors;
-    for (const member of schedule.memberships) vendorIds.add(member.vendor_id);
-  }
-  for (const vendorId of publicVendors) hiddenVendors.delete(vendorId);
+  const hiddenVendors = hiddenOnlyVendorIds(schedules, new Set(selection.markets.map((market) => market.id)), base);
 
   const byMarket = new Map(schedules.map(({ id, schedule }) => [id, schedule]));
   const plans = new Map(dates.flatMap(([id, date]) => {
@@ -243,13 +236,17 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
     if (!admin) throw new Error("公開予定を取得できません");
     const date = nextSundayJstString();
     marketDate = date;
-    const [schedule, identities, marketDay] = await Promise.all([
-      getCachedSchedulesByMarket().then((schedules) => schedules.find(({ slug }) => slug === "nichiyo")?.schedule),
+    // 公開中の市は失敗を空として扱わない（空だと全店が非公開の市にだけいる扱いになり、一覧から消える）
+    const [schedules, identities, marketDay, publicMarkets] = await Promise.all([
+      getCachedSchedulesByMarket(),
       readCachedPublicShopIds(),
       admin.from("market_days").select("market_date,status,markets!inner(slug)").eq("market_date", date).eq("markets.slug", "nichiyo").maybeSingle(),
+      readPublicMarkets(supabase),
     ]);
     if (marketDay.error) throw new Error("日曜市の開催状況を取得できません");
+    const schedule = schedules.find(({ slug }) => slug === "nichiyo")?.schedule;
     if (!schedule) throw new Error("日曜市の出店予定を取得できません");
+    const hiddenVendors = hiddenOnlyVendorIds(schedules, new Set(publicMarkets.map((market) => market.id)), baseRows);
     ids = identities;
     const visible = new Set(ids.keys());
     const scheduleWithDay = { ...schedule, marketDays: marketDay.data ? [marketDay.data] : [] };
@@ -258,7 +255,7 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
     const managed = managedVendorIdsForDate(scheduleWithDay, date);
     baseRows = {
       ...baseRows,
-      vendors: withPublicShopIds(baseRows.vendors, ids),
+      vendors: withPublicShopIds(baseRows.vendors.filter((vendor) => !hiddenVendors.has(vendor.id)), ids),
       assignments: publicAssignmentsForDate(scheduleWithDay, date, baseRows.assignments, visible).filter((row) => row.vendor_id !== null && (statuses.get(row.vendor_id) === "scheduled" || (!managed.has(row.vendor_id) && row.market_date === date))),
     };
   }
