@@ -2,6 +2,7 @@ import type { ShopProfile } from "@/app/(public)/map/types/shopData";
 import type { Locale } from "@/lib/i18n/config";
 import { translate } from "@/lib/i18n/translate";
 import { WEEKDAY_JA } from "@/lib/market/marketPick";
+import { nextSundayJstString } from "@/lib/time/jstDate";
 
 /**
  * 出店者が `date`（次の開催日）を「出店しない日」に登録していれば、出店状況を vendor_closed にする。
@@ -38,13 +39,13 @@ export function nextMarketStatusLabel(shop: ShopProfile, locale: Locale = "ja"):
 
 /**
  * 次の日曜より先に控えている、お店の「出店しない日」の一言（例: 「次のお休みは12月20日（日）」）。
- * 次の日曜のお休みは nextMarketStatusLabel が出すので、そのときは次の日を出す。
- * 出店しない日は日曜市の日曜だけ登録できるため、日曜市以外の市の店には出さない。
+ * 次の日曜のことは nextMarketStatusLabel が出す（お店のお休み・市の中止とも）ので、それより後の日だけを出す。
+ * 出店しない日は日曜市の日曜だけ登録できるため、日曜市以外の市の店や、日曜でない日（DB へ直接入った値）は出さない。
  */
-export function upcomingClosedDayLabel(shop: ShopProfile, locale: Locale = "ja"): string | null {
+export function upcomingClosedDayLabel(shop: ShopProfile, locale: Locale = "ja", now: Date = new Date()): string | null {
   if (shop.nextMarketLabel && shop.nextMarketLabel.weekday !== 0) return null;
-  // closedDates は今日以降の日曜の昇順。vendor_closed のときは先頭が次の日曜
-  const date = shop.closedDates?.[shop.nextMarketStatus === "vendor_closed" ? 1 : 0];
+  const nextSunday = nextSundayJstString(now);
+  const date = shop.closedDates?.find((d) => d > nextSunday && new Date(`${d}T00:00:00Z`).getUTCDay() === 0);
   if (!date) return null;
   const [, month, day] = date.split("-").map(Number);
   const dateLabel = locale === "en"
