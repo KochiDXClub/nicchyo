@@ -156,7 +156,7 @@ export default function OdekakeKindChooser({
           <>
             <span className="text-sm font-bold leading-none">{option.label}</span>
             {count > 0 && (
-              <span className="text-[10.5px] leading-none text-nicchyo-ink/55 tabular-nums">{count}か所</span>
+              <span className="rounded-chip bg-nicchyo-ink px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">{count}か所</span>
             )}
           </>
         )}
