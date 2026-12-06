@@ -65,6 +65,7 @@ import {
   selectNearbyRecommendations,
 } from "./utils/nearbyRecommendations";
 import {
+  countFavoritesOnVisibleShops,
   loadFavoriteShopIds,
 } from "../../../lib/favoriteShops";
 import { useFavoriteShopIds } from "../../../lib/hooks/useFavorites";
@@ -376,6 +377,12 @@ export default function MapPageClient({
   const favoriteShopIds = useFavoriteShopIds();
   const searchableCatalog = useMemo<ShopProfile[]>(() => [...sourceShops, ...(profiles ?? [])], [sourceShops, profiles]);
   const searchProfiles = useCategorizedShops(searchableCatalog);
+  // ハートの件数は、地図・一覧で開ける店のお気に入りだけを数える。
+  // 非公開・削除された店のお気に入りは地図の一覧に出ないので、数えると件数が合わなくなる。
+  const visibleFavoriteCount = useMemo(
+    () => countFavoritesOnVisibleShops(favoriteShopIds, searchableCatalog.map((shop) => shop.id)),
+    [favoriteShopIds, searchableCatalog],
+  );
   const {
     query: mapSearchQuery,
     setQuery: setMapSearchQuery,
@@ -1027,7 +1034,7 @@ export default function MapPageClient({
                   selected={mapSearchCategory}
                   onSelect={(cat) => setMapSearchCategory(mapSearchCategory === cat ? null : cat)}
                   favoritesActive={favoritesOnly}
-                  favoriteCount={favoriteShopIds.length}
+                  favoriteCount={visibleFavoriteCount}
                   onToggleFavorites={() => setFavoritesOnly((prev) => !prev)}
                 />
               </div>
