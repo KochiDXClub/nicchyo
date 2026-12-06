@@ -123,6 +123,22 @@ function readPublicShopIds(supabase: NonNullable<ReturnType<typeof createAnonCli
   });
 }
 
+// 公開店舗の識別子（vendors の全件）は、地図と /api/shops の表示のたびに全ページ読んでいた。
+// 店の追加・番号の変更は店舗の基本データと同じ経路で反映されるので、同じ間隔（30秒）で共有する。
+const getCachedPublicShopIds = unstable_cache(
+  async (): Promise<[string, number][]> => {
+    const supabase = createAnonClient();
+    if (!supabase) throw new Error("Supabase の環境変数が未設定です");
+    return [...(await readPublicShopIds(supabase))];
+  },
+  ["map-public-shop-ids-v1"],
+  { revalidate: SHOP_DELTA_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
+);
+
+function readCachedPublicShopIds(): Promise<Map<string, number>> {
+  return getCachedPublicShopIds().then((entries) => new Map(entries));
+}
+
 async function loadMarketShopData(
   supabase: NonNullable<ReturnType<typeof createAnonClient>>,
   base: VendorShopBaseRows,
@@ -143,7 +159,7 @@ async function loadMarketShopData(
   const dates = scheduledMarkets.map((market) => [market.id, nextWeekdayJstString(market.weekday, now)] as const);
   const [schedules, ids, days] = await Promise.all([
     getCachedSchedulesByMarket(),
-    readPublicShopIds(supabase),
+    readCachedPublicShopIds(),
     admin.from("market_days").select("market_id,market_date,status")
       .in("market_id", dates.map(([id]) => id)).in("market_date", [...new Set(dates.map(([, date]) => date))]),
   ]);
@@ -207,7 +223,7 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
 
   if (!scheduleEnabled) {
     // ロールアウト前も店の ID は店舗 ID（stableIds）を使う。公開中の店舗 ID を行に付けないと、店が地図から消える
-    const publicIds = await readPublicShopIds(supabase);
+    const publicIds = await readCachedPublicShopIds();
     baseRows = {
       ...baseRows,
       vendors: baseRows.vendors.flatMap((vendor) => {
@@ -227,7 +243,7 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
     marketDate = date;
     const [schedule, identities, marketDay] = await Promise.all([
       getCachedSchedulesByMarket().then((schedules) => schedules.find(({ slug }) => slug === "nichiyo")?.schedule),
-      readPublicShopIds(supabase),
+      readCachedPublicShopIds(),
       admin.from("market_days").select("market_date,status,markets!inner(slug)").eq("market_date", date).eq("markets.slug", "nichiyo").maybeSingle(),
     ]);
     if (marketDay.error) throw new Error("日曜市の開催状況を取得できません");
