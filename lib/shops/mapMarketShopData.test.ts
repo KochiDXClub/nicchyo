@@ -46,3 +46,18 @@ it("木曜が非公開になったら、キャッシュに木曜の区画や予�
   expect(shops[0]).toMatchObject({ id: 12, lat: sundaySlot.latitude, position: 12 });
   expect(shops[0].otherMarketLocations).toBeUndefined();
 });
+
+it("次の日曜を出店しない日に登録した店は、日曜市ではお休みと出し、木曜市の予定には影響しない", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-17T12:00:00+09:00")); // 火曜。次の日曜は 11/22、次の木曜は 11/19
+  try {
+    const closed: VendorShopBaseRows = { ...base, vendors: [{ ...vendor, closed_dates: ["2026-11-22"] }] };
+    const legacySunday = await buildMarketShopData(closed, [], { markets: [sunday], initial: sunday }, plans, ids, new Set(), false, "ja");
+    expect(legacySunday.shops[0]).toMatchObject({ position: 12, nextMarketStatus: "vendor_closed" });
+
+    const thursdayOnly = await buildMarketShopData(closed, [], { markets: [thursday], initial: thursday }, plans, ids, new Set(), true, "ja");
+    expect(thursdayOnly.profiles[0]).toMatchObject({ nextMarketStatus: "scheduled", nextMarketLabel: { name: "木曜市", weekday: 4 } });
+  } finally {
+    vi.useRealTimers();
+  }
+});

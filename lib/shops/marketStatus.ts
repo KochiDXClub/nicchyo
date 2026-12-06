@@ -4,6 +4,16 @@ import { translate } from "@/lib/i18n/translate";
 import { WEEKDAY_JA } from "@/lib/market/marketPick";
 
 /**
+ * 出店者が `date`（次の開催日）を「出店しない日」に登録していれば、出店状況を vendor_closed にする。
+ * 市全体の中止・休み（market_closed）はお店の都合より優先する。
+ * 地図の位置は変えない（登録の誤り1つで店が地図から消えないように）。
+ */
+export function withVendorClosedDay<T extends Pick<ShopProfile, "closedDates" | "nextMarketStatus">>(shop: T, date: string): T {
+  if (shop.nextMarketStatus === "market_closed" || !shop.closedDates?.includes(date)) return shop;
+  return { ...shop, nextMarketStatus: "vendor_closed" as const };
+}
+
+/**
  * 次の市での出店状況の一言。日曜市は従来の文言（次の日曜…）のまま。
  * 日曜市以外の市の店は、市名と曜日を出して、日曜に出るように読めないようにする。
  */
@@ -18,6 +28,7 @@ export function nextMarketStatusLabel(shop: ShopProfile, locale: Locale = "ja"):
     case "scheduled": label = shop.hasMapLocation === false ? "次の日曜は出店予定（場所を確認中）" : "次の日曜は出店予定"; break;
     case "not_scheduled": label = "次の日曜は出店予定なし"; break;
     case "market_closed": label = "次の日曜市は中止・休み"; break;
+    case "vendor_closed": label = "次の日曜はお店がお休み"; break;
     case "unknown": label = "次の日曜の出店予定を確認中"; break;
     default: return null;
   }
