@@ -7,10 +7,11 @@ import { WEEKDAY_JA } from "@/lib/market/marketPick";
  * 出店者が `date`（次の開催日）を「出店しない日」に登録していれば、出店状況を vendor_closed にする。
  * 市全体の中止・休み（market_closed）はお店の都合より優先する。
  * 地図の位置は変えない（登録の誤り1つで店が地図から消えないように）。
+ * 配置日（assignmentMarketDate）は外す。残すと当日に「今日出店中」とお休みが並んで出るため。
  */
-export function withVendorClosedDay<T extends Pick<ShopProfile, "closedDates" | "nextMarketStatus">>(shop: T, date: string): T {
+export function withVendorClosedDay<T extends Pick<ShopProfile, "closedDates" | "nextMarketStatus" | "assignmentMarketDate">>(shop: T, date: string): T {
   if (shop.nextMarketStatus === "market_closed" || !shop.closedDates?.includes(date)) return shop;
-  return { ...shop, nextMarketStatus: "vendor_closed" as const };
+  return { ...shop, nextMarketStatus: "vendor_closed" as const, assignmentMarketDate: null };
 }
 
 /**

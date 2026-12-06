@@ -21,6 +21,11 @@ describe("withVendorClosedDay", () => {
     }
   });
 
+  it("当日に「今日出店中」が並んで出ないよう、配置日を外す", () => {
+    const placed = { ...shop, nextMarketStatus: "scheduled" as const, assignmentMarketDate: "2026-12-13" };
+    expect(withVendorClosedDay(placed, "2026-12-13").assignmentMarketDate).toBeNull();
+  });
+
   it("市全体の中止・休みはお店の休みより優先する", () => {
     expect(withVendorClosedDay({ ...shop, nextMarketStatus: "market_closed" }, "2026-12-13").nextMarketStatus).toBe("market_closed");
   });

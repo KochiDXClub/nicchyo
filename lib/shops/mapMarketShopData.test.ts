@@ -53,7 +53,7 @@ it("次の日曜を出店しない日に登録した店は、日曜市ではお�
   try {
     const closed: VendorShopBaseRows = { ...base, vendors: [{ ...vendor, closed_dates: ["2026-11-22"] }] };
     const legacySunday = await buildMarketShopData(closed, [], { markets: [sunday], initial: sunday }, plans, ids, new Set(), false, "ja");
-    expect(legacySunday.shops[0]).toMatchObject({ position: 12, nextMarketStatus: "vendor_closed" });
+    expect(legacySunday.shops[0]).toMatchObject({ position: 12, nextMarketStatus: "vendor_closed", assignmentMarketDate: null });
 
     const thursdayOnly = await buildMarketShopData(closed, [], { markets: [thursday], initial: thursday }, plans, ids, new Set(), true, "ja");
     expect(thursdayOnly.profiles[0]).toMatchObject({ nextMarketStatus: "scheduled", nextMarketLabel: { name: "木曜市", weekday: 4 } });
