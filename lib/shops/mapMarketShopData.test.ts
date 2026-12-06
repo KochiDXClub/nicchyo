@@ -57,6 +57,16 @@ it("非公開の市にだけ登録された店でも、公開中の市に旧配�
   expect(profiles.map((profile) => profile.vendorId)).toEqual([vendor.id]);
 });
 
+it("非公開の市にだけ登録された店は、旧配置の日付と違う週や休市の日も、プロフィールは残す", async () => {
+  const otherWeek = new Map([[sunday.id, { date: "2026-11-22", data: emptySchedule }]]);
+  const cancelled = new Map([[sunday.id, { date: "2026-11-15", data: { ...emptySchedule, marketDays: [{ market_date: "2026-11-15", status: "cancelled" }] } }]]);
+  for (const plan of [otherWeek, cancelled]) {
+    const { shops, profiles } = await buildMarketShopData(base, [], { markets: [sunday], initial: sunday }, plan, ids, new Set([vendor.id]), true, "ja");
+    expect(shops).toHaveLength(0);
+    expect(profiles.map((profile) => profile.vendorId)).toEqual([vendor.id]);
+  }
+});
+
 it("非公開の市にだけ登録され、公開中の市に配置が無い店は出さない", async () => {
   const unplaced = { ...base, assignments: [] };
   const { shops, profiles } = await buildMarketShopData(unplaced, [], { markets: [sunday], initial: sunday }, sundayOnlyPlans, ids, new Set([vendor.id]), true, "ja");
