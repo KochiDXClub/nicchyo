@@ -141,7 +141,7 @@ export default function OdekakeKindChooser({
       >
         {isCta ? (
           <>
-            <span className="flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-nicchyo-ink bg-sun-soft" aria-hidden>
+            <span className="flex h-14 w-14 items-center justify-center" aria-hidden>
               <SpotKindIcon kind={option.kind} />
             </span>
             <span className="mt-0.5 text-sm font-black leading-none">{option.label}</span>
