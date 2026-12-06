@@ -89,7 +89,8 @@ export async function buildMarketShopData(
     return { shops, profiles: shops };
   }
 
-  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id)) };
+  // 非公開の市にだけ登録された店でも、公開中の市に配置（旧配置を含む）があれば出す
+  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id) || placements.has(vendor.id)) };
   const profiles = buildVendorProfiles(publicBase, posts, visibleIds).map((profile) => {
     const location = placements.get(profile.vendorId ?? "");
     const vendorId = profile.vendorId ?? "";
