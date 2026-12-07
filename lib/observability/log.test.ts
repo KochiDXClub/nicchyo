@@ -52,10 +52,10 @@ describe("logEvent", () => {
 
   it("security.* は回数だけ数え、直近一覧には入れない", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (let i = 0; i < 60; i++) logEvent("warn", "security.admin_api_rejected");
+    for (let i = 0; i < 60; i++) logEvent("warn", "security.admin_api_unauthenticated");
     logEvent("error", "map.route_fetch_failed");
     const summary = getRecentEvents();
-    expect(summary.counts["security.admin_api_rejected"]).toBe(60);
+    expect(summary.counts["security.admin_api_unauthenticated"]).toBe(60);
     expect(summary.recent.map((r) => r.event)).toEqual(["map.route_fetch_failed"]);
   });
 

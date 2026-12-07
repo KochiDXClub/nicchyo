@@ -82,8 +82,8 @@ export async function authorizeAdmin(
   } = await supabase.auth.getUser();
   if (!user || !isAdmin(getRole(user))) {
     // 拒否の記録。メール・IP は残さず、認証なし／権限不足の区別と user id だけにする
-    logEvent("warn", "security.admin_api_rejected", {
-      reason: user ? "not_admin" : "unauthenticated",
+    // 回数を「未ログイン」と「ログイン済みだが管理者でない」に分けて数える（後者のほうが注目に値する）
+    logEvent("warn", user ? "security.admin_api_forbidden" : "security.admin_api_unauthenticated", {
       userId: user?.id ?? null,
       role: user ? getRole(user) : null,
     });

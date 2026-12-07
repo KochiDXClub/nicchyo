@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applyShopDelta, buildVendorProfiles, buildVendorShops, pruneInvisibleVendors, type VendorShopBaseRows } from "./shopDb";
 
 const IMAGE_URL =
@@ -21,6 +21,20 @@ it("固定 ID の店舗は座標が未登録なら地図に出さない", () => 
   base.locations[0].latitude = null;
   expect(buildVendorProfiles(base, [], new Map([["v1", 1001]]))).toHaveLength(1);
   expect(buildVendorShops(base, [], { stableIds: true })).toEqual([]);
+});
+
+it("出店しない日は今日以降だけを昇順で渡し、無ければ持たせない", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-06T03:00:00+09:00"));
+  try {
+    const profileWith = (closed_dates: string[] | null) =>
+      buildVendorProfiles(baseRows({ vendors: [{ ...baseRows().vendors[0], closed_dates }] }), [], new Map([["v1", 1001]]))[0];
+    expect(profileWith(["2026-12-20", "2026-11-29", "2026-12-06"]).closedDates).toEqual(["2026-12-06", "2026-12-20"]);
+    expect(profileWith(["2026-11-29"]).closedDates).toBeUndefined();
+    expect(profileWith(null).closedDates).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 function baseRows(overrides: Partial<VendorShopBaseRows> = {}): VendorShopBaseRows {
@@ -48,6 +62,7 @@ function baseRows(overrides: Partial<VendorShopBaseRows> = {}): VendorShopBaseRo
         business_hours_start: null,
         introduction: null,
         business_hours_end: null,
+        closed_dates: null,
       },
     ],
     ownerProfiles: [],

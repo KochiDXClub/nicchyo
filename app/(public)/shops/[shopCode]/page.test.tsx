@@ -12,6 +12,10 @@ describe("旧店舗URL", () => {
   it("001 形式の旧番号は404にする", async () => {
     await expect(ShopPage({ params: Promise.resolve({ shopCode: "012" }) })).rejects.toThrow("not found");
   });
+  it("登録のない店舗 ID は404にする", async () => {
+    profiles.mockResolvedValue([{ id: 1001, name: "八百屋", hasMapLocation: false, nextMarketStatus: "not_scheduled", products: [] }]);
+    await expect(ShopPage({ params: Promise.resolve({ shopCode: "1999" }) })).rejects.toThrow("not found");
+  });
   it("出店予定がない公開店舗も店舗ページを表示する", async () => {
     profiles.mockResolvedValue([{ id: 1001, name: "八百屋", hasMapLocation: false, nextMarketStatus: "not_scheduled", products: [] }]);
     render(await ShopPage({ params: Promise.resolve({ shopCode: "1001" }) }));

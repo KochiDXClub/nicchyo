@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Heart } from "lucide-react";
+import { FavoriteHeartButton } from "@/components/ui";
 import type { ShopProfile as Shop } from "../types/shopData";
 
 export function formatProductPrice(price: number | null | undefined) {
@@ -20,17 +20,12 @@ function ProductFavoriteButton({
   className: string;
 }) {
   return (
-    <button
-      type="button"
+    <FavoriteHeartButton
+      label={isFavorite ? `${product}をお気に入りから外す` : `${product}をお気に入りに入れる`}
+      pressed={isFavorite}
       onClick={onToggle}
-      aria-pressed={isFavorite}
-      aria-label={isFavorite ? `${product}をお気に入りから外す` : `${product}をお気に入りに入れる`}
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 motion-reduce:active:scale-100 ${
-        isFavorite ? "bg-favorite-fg text-white" : "text-favorite-fg"
-      } ${className}`}
-    >
-      <Heart className="h-[18px] w-[18px]" fill={isFavorite ? "currentColor" : "none"} aria-hidden />
-    </button>
+      className={className}
+    />
   );
 }
 

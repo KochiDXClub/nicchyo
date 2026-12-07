@@ -1,13 +1,40 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ShopProfile } from "@/app/(public)/map/types/shopData";
-import { nextMarketStatusLabel } from "./marketStatus";
+import { nextMarketStatusLabel, withVendorClosedDay } from "./marketStatus";
 
 it("未設定・休み・休市を区別し、英語でも表示する", () => {
   const shop = { id: 1001, hasMapLocation: false } as ShopProfile;
   expect(nextMarketStatusLabel({ ...shop, nextMarketStatus: "unknown" })).toBe("次の日曜の出店予定を確認中");
   expect(nextMarketStatusLabel({ ...shop, nextMarketStatus: "not_scheduled" })).toBe("次の日曜は出店予定なし");
   expect(nextMarketStatusLabel({ ...shop, nextMarketStatus: "market_closed" })).toBe("次の日曜市は中止・休み");
+  expect(nextMarketStatusLabel({ ...shop, nextMarketStatus: "vendor_closed" })).toBe("次の日曜はお店がお休み");
+  expect(nextMarketStatusLabel({ ...shop, nextMarketStatus: "vendor_closed" }, "en")).toBe("This shop is closed next Sunday");
   expect(nextMarketStatusLabel({ ...shop, nextMarketStatus: "scheduled" }, "en")).toBe("Scheduled for next Sunday (location to be confirmed)");
+});
+
+describe("withVendorClosedDay", () => {
+  const shop = { id: 1001, hasMapLocation: true, closedDates: ["2026-12-13", "2026-12-27"] } as ShopProfile;
+
+  it("次の開催日を出店しない日に登録していれば、運営の予定よりお店の休みを出す。地図の位置は変えない", () => {
+    for (const status of ["scheduled", "not_scheduled", "unknown", undefined] as const) {
+      expect(withVendorClosedDay({ ...shop, nextMarketStatus: status }, "2026-12-13")).toMatchObject({ nextMarketStatus: "vendor_closed", hasMapLocation: true });
+    }
+  });
+
+  it("当日に「今日出店中」が並んで出ないよう、配置日を外す", () => {
+    const placed = { ...shop, nextMarketStatus: "scheduled" as const, assignmentMarketDate: "2026-12-13" };
+    expect(withVendorClosedDay(placed, "2026-12-13").assignmentMarketDate).toBeNull();
+  });
+
+  it("市全体の中止・休みはお店の休みより優先する", () => {
+    expect(withVendorClosedDay({ ...shop, nextMarketStatus: "market_closed" }, "2026-12-13").nextMarketStatus).toBe("market_closed");
+  });
+
+  it("次の開催日が出店しない日でなければ、そのまま返す", () => {
+    const scheduled = { ...shop, nextMarketStatus: "scheduled" as const };
+    expect(withVendorClosedDay(scheduled, "2026-12-20")).toBe(scheduled);
+    expect(withVendorClosedDay({ id: 1001, nextMarketStatus: "scheduled" } as ShopProfile, "2026-12-13").nextMarketStatus).toBe("scheduled");
+  });
 });
 
 it("日曜市以外の市の店は、市名と曜日を出し、日曜に出るように読めない", () => {

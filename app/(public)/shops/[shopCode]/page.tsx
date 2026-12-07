@@ -10,7 +10,6 @@ import { fetchPublicShopProfilesShared } from "../../map/services/shopCache";
 import type { ShopProfile } from "../../map/types/shopData";
 import { getLocale } from "@/lib/i18n/server";
 import ReportButton from "./ReportButton";
-import { EmptyStall, SymbolMap } from "@/components/ui";
 import ShopPageBanner from "./ShopPageBanner";
 
 type ShopPageProps = {
@@ -104,14 +103,18 @@ export default async function ShopPage({ params }: ShopPageProps) {
   const normalizedCode = String(shopId);
 
   const shop = await fetchShop(shopId);
-  const shopName = shop?.name?.trim() || `店舗 ${normalizedCode}`;
+  // 公開店舗として登録のない番号は、空のページを出さず404にする（検索にも載せない）
+  if (!shop) {
+    notFound();
+  }
+  const shopName = shop.name?.trim() || `店舗 ${normalizedCode}`;
 
   const localBusinessJsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     name: shopName,
-    description: shop?.shopStrength ?? "高知・日曜市の出店者",
-    image: shop?.images?.main ?? undefined,
+    description: shop.shopStrength ?? "高知・日曜市の出店者",
+    image: shop.images?.main ?? undefined,
     address: {
       "@type": "PostalAddress",
       streetAddress: "追手筋",
@@ -124,28 +127,13 @@ export default async function ShopPage({ params }: ShopPageProps) {
 
   return (
     <>
-      {shop && <script
+      <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(localBusinessJsonLd) }}
-      />}
+      />
       <main className="mx-auto w-full max-w-2xl bg-nicchyo-base">
-        {shop ? (
-          // 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す
-          <ShopPageBanner shop={shop} shopCode={normalizedCode} />
-        ) : (
-          <section className="mx-4 my-10 flex flex-col items-center text-center">
-            <EmptyStall className="h-44 w-auto" />
-            <h1 className="mt-3 text-2xl font-black text-nicchyo-ink">{shopName}</h1>
-            <p className="mt-1 text-lg font-bold text-nicchyo-ink/80">まだ、準備中です</p>
-            <a
-              href={`/map?shop=${normalizedCode}`}
-              className="sticker mt-6 inline-flex min-h-[3.5rem] w-full max-w-sm items-center justify-center gap-2 rounded-chip bg-citrus py-2 text-lg font-black text-nicchyo-ink"
-            >
-              <SymbolMap className="h-9 w-9" />
-              地図で見る
-            </a>
-          </section>
-        )}
+        {/* 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す */}
+        <ShopPageBanner shop={shop} shopCode={normalizedCode} />
 
         <div className="flex justify-end px-4 pb-8 pt-2">
           <ReportButton shopCode={normalizedCode} shopName={shopName} />

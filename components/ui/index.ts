@@ -19,4 +19,5 @@ export { VersionDate } from "./version-date";
 export { GrandmaPortrait } from "./grandma-portrait";
 export * from "./illustrations";
 export * from "./symbols";
+export { FavoriteHeartButton, type FavoriteHeartButtonProps } from "./favorite-heart-button";
 export { CategoryArt } from "./category-art";
