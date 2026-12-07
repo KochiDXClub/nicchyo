@@ -39,11 +39,35 @@ export function SymbolSearch({ className }: SymbolProps) {
   );
 }
 
-export function SymbolHeart({ className }: SymbolProps) {
+/** filled=false は白地に赤い輪郭だけのハート（お気に入りの「押す前」用） */
+export function SymbolHeart({ className, filled = true }: SymbolProps & { filled?: boolean }) {
+  if (!filled) {
+    return (
+      <Base className={className}>
+        <path
+          d="M24 41 C6 28 6 10 17 10 Q24 10 24 17 Q24 10 31 10 C42 10 42 28 24 41 Z"
+          fill="none"
+          stroke={ill.vermilion}
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Base>
+    );
+  }
   return (
     <Base className={className}>
       <path d="M24 41 C6 28 6 10 17 10 Q24 10 24 17 Q24 10 31 10 C42 10 42 28 24 41 Z" fill={ill.vermilion} {...line} />
       <path d="M14 18 q2 -4 6 -4" stroke="#fff" strokeWidth={3} strokeLinecap="round" fill="none" />
+    </Base>
+  );
+}
+
+export function SymbolSparkle({ className }: SymbolProps) {
+  return (
+    <Base className={className}>
+      <circle cx="24" cy="24" r="18" fill={ill.orange} {...line} />
+      <path d="M24 12 L27 21 L36 24 L27 27 L24 36 L21 27 L12 24 L21 21 Z" fill={ill.creamYellow} {...line} strokeWidth={2.5} />
     </Base>
   );
 }

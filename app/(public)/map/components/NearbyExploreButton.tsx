@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
+import { SymbolSparkle } from '@/components/ui';
 import { cn } from '@/lib/utils/cn';
 import MapBottomPrompt, { MAP_BOTTOM_PROMPT_BUTTON_CLASS } from './MapBottomPrompt';
 
@@ -31,9 +31,7 @@ export default function NearbyExploreButton({
         tabIndex={visible ? 0 : -1}
         className={cn(MAP_BOTTOM_PROMPT_BUTTON_CLASS, 'bg-white pl-1.5 pr-4 text-nicchyo-ink ')}
       >
-        <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-chip bg-amber-500 text-white">
-          <Sparkles className="h-4 w-4" strokeWidth={2.2} />
-        </span>
+        <SymbolSparkle className="h-9 w-9" />
         このへん、なにがある？
       </button>
     </MapBottomPrompt>

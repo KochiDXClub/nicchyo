@@ -8,7 +8,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Heart,
   ChevronRight,
   X as XIcon,
   Sparkles,
@@ -26,6 +25,7 @@ import {
   toggleFavoriteProduct,
 } from "../../../../lib/favoriteShops";
 import { useFavoriteEntries } from "../../../../lib/hooks/useFavorites";
+import { FavoriteHeartButton } from "@/components/ui";
 import { useShopFavoriteToggle } from "../../../components/favorites/useShopFavoriteToggle";
 import { incrementBannerOpens } from "../../../../lib/storage/marketStats";
 import { useCenterBounceTrigger } from "../../../../lib/hooks/useCenterBounceTrigger";
@@ -642,14 +642,13 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             <div className="mb-2.5 flex items-center justify-between gap-3">
               <SectionTitle>商品</SectionTitle>
               {shop.products.length > 0 && (
-                <button
-                  type="button"
+                <FavoriteHeartButton
+                  label="お気に入り"
+                  text="お気に入り"
+                  pressed={false}
                   onClick={handleFavoritesClick}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-3 text-xs font-semibold text-nicchyo-ink/70 border-3 border-nicchyo-ink transition hover:bg-nicchyo-ink/[0.03]"
-                >
-                  <Heart className="h-3.5 w-3.5" aria-hidden />
-                  お気に入り
-                </button>
+                  className="min-h-0 py-0.5 text-xs"
+                />
               )}
             </div>
             <ShopProductGrid

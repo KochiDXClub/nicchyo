@@ -17,9 +17,10 @@
  * - 地図が動いたときは親側の move リスナーで自動的に閉じる
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import { ChevronRight, X } from 'lucide-react';
+import { SymbolHeart } from '@/components/ui';
 import { cn } from '@/lib/utils/cn';
 import { motion, useDragControls } from 'framer-motion';
 import {
@@ -42,8 +43,8 @@ const NOTE_REVEAL_DELAY_MS = 1400;
 /** ジャンル内訳バーの色（積み上げバーと凡例で共通） */
 
 /** 選定理由の表示ラベル（なぜこの店が出ているかを説明する。discovery は何も出さない） */
-const REASON_LABELS: Partial<Record<NearbyRecommendationReason, string>> = {
-  favorite: '❤️ お気に入り',
+const REASON_LABELS: Partial<Record<NearbyRecommendationReason, ReactNode>> = {
+  favorite: <><SymbolHeart className="mr-0.5 inline-block h-4 w-4 align-[-3px]" aria-hidden /> お気に入り</>,
   interest: '好みに合いそう',
 };
 
