@@ -71,11 +71,21 @@ describe("logEvent", () => {
     expect(getRecentEvents().recent).toHaveLength(0);
   });
 
-  it("直近一覧は 50 件まで", () => {
+  it("直近一覧は 50 件まで（領域が複数あるとき）", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    for (let i = 0; i < 60; i++) logEvent("error", "x.y", { i });
+    for (let i = 0; i < 60; i++) logEvent("error", `d${i % 5}.y`, { i });
     const { recent } = getRecentEvents();
     expect(recent).toHaveLength(50);
     expect(recent[0].fields.i).toBe(59);
+  });
+
+  it("1つの領域は 15 件まで。client.* を大量に送られても map.* が残る", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    logEvent("warn", "map.route_fetch_failed");
+    for (let i = 0; i < 100; i++) logEvent("warn", "client.error", { i });
+    const events = getRecentEvents().recent.map((r) => r.event);
+    expect(events.filter((e) => e === "client.error")).toHaveLength(15);
+    expect(events).toContain("map.route_fetch_failed");
+    expect(getRecentEvents().counts["client.error"]).toBe(100);
   });
 });
