@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  countFavoritesOnVisibleShops,
   loadFavoriteShopIds,
   saveFavoriteShopIds,
   toggleFavoriteShopId,
@@ -38,6 +39,16 @@ function seed(entries: Array<Pick<FavoriteEntry, 'shopId' | 'product'>>) {
     JSON.stringify(entries.map((entry, i) => ({ ...entry, addedAt: 1000 + i }))),
   );
 }
+
+describe('countFavoritesOnVisibleShops', () => {
+  it('地図で開ける店のお気に入りだけを数える（非公開・削除の店は数えない）', () => {
+    expect(countFavoritesOnVisibleShops([1001, 1002, 9999], [1001, 1002, 1003])).toBe(2);
+  });
+
+  it('お気に入りがなければ 0', () => {
+    expect(countFavoritesOnVisibleShops([], [1001])).toBe(0);
+  });
+});
 
 describe('favoriteShops', () => {
   beforeEach(() => {
