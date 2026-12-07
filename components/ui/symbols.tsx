@@ -72,6 +72,19 @@ export function SymbolSparkle({ className }: SymbolProps) {
   );
 }
 
+/** おでかけサポート：方位磁針。ハートと同じ黒い輪郭・丸い面・白いハイライト */
+export function SymbolCompass({ className }: SymbolProps) {
+  return (
+    <Base className={className}>
+      <circle cx="24" cy="24" r="17" fill={ill.creamYellow} {...line} />
+      <circle cx="24" cy="24" r="11" fill={ill.paper} {...line} strokeWidth={2.5} />
+      <path d="M24 16 L28 24 L20 24 Z" fill={ill.vermilion} {...line} strokeWidth={2} />
+      <path d="M24 32 L28 24 L20 24 Z" fill={ill.ink} {...line} strokeWidth={2} />
+      <path d="M12 16 q2 -3 5 -4" stroke={ill.paper} strokeWidth={3} strokeLinecap="round" fill="none" />
+    </Base>
+  );
+}
+
 export function SymbolNews({ className }: SymbolProps) {
   return (
     <Base className={className}>

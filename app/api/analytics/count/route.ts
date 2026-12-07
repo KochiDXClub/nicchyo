@@ -14,11 +14,17 @@ function countTarget(event: CountEvent): { toggle: AnalyticsCollectionKey; fn: s
   switch (event.kind) {
     case "usage":
       return { toggle: "featureUsage", fn: "increment_usage_daily", args: { p_feature: event.feature } };
+    case "locale":
+      return {
+        toggle: "localeUsage",
+        fn: "increment_locale_daily",
+        args: { p_locale: event.locale, p_switched: event.switched },
+      };
   }
 }
 
 /**
- * POST /api/analytics/count  { kind: "usage", feature }
+ * POST /api/analytics/count  { kind: "usage", feature } | { kind: "locale", locale, switched }
  *
  * 件数だけを数える計測の共通の入口（#1069）。保存するのは「日 × 種類ごとの値 → 件数」だけで、
  * 端末を見分ける ID・IP・時刻は持たない。重複の判定は端末側（sessionStorage）で行う。
@@ -28,7 +34,7 @@ export async function POST(request: Request) {
   const originCheck = requireSameOrigin(request);
   if (!originCheck.ok) return originCheck.response;
 
-  // 1 回の訪問で送るのは機能ごとに 1 回まで（今は最大 4 件）。タブを開き直しても足りる上限にする
+  // 1 回の訪問で送るのは機能ごとに 1 回と言語 1 回まで（今は最大 5 件）。タブを開き直しても足りる上限にする
   const rateLimited = await enforceRateLimit(request, {
     bucket: "analytics-count",
     limit: 30,

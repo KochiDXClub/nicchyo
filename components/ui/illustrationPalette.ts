@@ -18,4 +18,8 @@ export const ill = {
   orange: "#F59A23",
   peachSoft: "#FFE3C2",
   creamYellow: "#FFF3C4",
+  /** 輪郭の黒（ハート・地図の絵と同じ） */
+  ink: "#3A3A3A",
+  /** 面の白（ハイライト・カード） */
+  paper: "#FFFFFF",
 } as const;

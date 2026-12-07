@@ -7,6 +7,8 @@ import type { ScheduleAdminData } from "@/lib/market-schedule/adminTypes";
 import { managedVendorIdsForDate, publicAssignmentsForDate, publicVendorStatuses } from "@/lib/market-schedule/publicAssignments";
 import type { Shop, ShopProfile } from "@/app/(public)/map/types/shopData";
 import { buildVendorProfiles, buildVendorShops, type ActiveContentRow, type VendorShopBaseRows } from "@/app/(public)/map/services/shopDb";
+import { withVendorClosedDay } from "@/lib/shops/marketStatus";
+import { nextWeekdayJstString } from "@/lib/time/jstDate";
 
 export type MapMarketSelection = {
   markets: PublicMarket[];
@@ -84,23 +86,28 @@ export async function buildMarketShopData(
 
   const categories = await categoriesPromise;
   const positioned = [...placements.values()].sort((a, b) => a.id - b.id);
+  // 「出店しない日」は、状況を出した市の次の開催日と照らし合わせる。市が決まらない店は日曜市（従来の文言）
+  const nextDateOf = (market: PublicMarket | undefined) => (market && schedules.get(market.id)?.date) ?? nextWeekdayJstString(market?.weekday ?? 0);
   if (!scheduleEnabled) {
-    const shops = await applyShopTranslations(positioned.map((shop) => withCategory(shop, categories)), locale);
+    const shops = await applyShopTranslations(positioned.map((shop) => withCategory(withVendorClosedDay(shop, nextDateOf(placementMarkets.get(shop.vendorId ?? ""))), categories)), locale);
     return { shops, profiles: shops };
   }
 
-  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id)) };
+  // 非公開の市にだけ登録された店でも、公開中の市に旧配置があれば出す（今週の配置が無い週・休市の日も）
+  const publicLocationIds = new Set(base.locations.filter((location) => selection.markets.some((market) => market.id === location.market_id)).map((location) => location.id));
+  const publicLegacyVendors = new Set(base.assignments.flatMap((row) => (row.vendor_id && row.location_id && publicLocationIds.has(row.location_id) ? [row.vendor_id] : [])));
+  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id) || publicLegacyVendors.has(vendor.id)) };
   const profiles = buildVendorProfiles(publicBase, posts, visibleIds).map((profile) => {
     const location = placements.get(profile.vendorId ?? "");
     const vendorId = profile.vendorId ?? "";
     const labelMarket = location ? placementMarkets.get(vendorId) : statusMarkets.get(vendorId);
-    return withCategory({
+    return withCategory(withVendorClosedDay({
       ...profile,
       nextMarketStatus: location ? "scheduled" as const : statuses.get(vendorId) ?? "unknown" as const,
       nextMarketLabel: labelMarket ? { name: labelMarket.name, weekday: labelMarket.weekday } : null,
       hasMapLocation: !!location,
       assignmentMarketDate: location?.assignmentMarketDate ?? null,
-    }, categories);
+    }, nextDateOf(labelMarket)), categories);
   });
   const translated = await applyShopTranslations(profiles, locale);
   const byId = new Map(translated.map((profile) => [profile.id, profile]));

@@ -65,6 +65,13 @@ describe("POST /api/analytics/count", () => {
     expect(rpc).toHaveBeenCalledWith("increment_usage_daily", { p_feature: "consult" });
   });
 
+  it("言語の使われ方は、言語用の取得設定を確かめてから 1 件数える", async () => {
+    const res = await post({ kind: "locale", locale: "en", switched: true });
+    expect(res.status).toBe(200);
+    expect(calls).toEqual(["origin", "rateLimit", "toggle:localeUsage", "admin"]);
+    expect(rpc).toHaveBeenCalledWith("increment_locale_daily", { p_locale: "en", p_switched: true });
+  });
+
   it("別オリジンなら、レート制限にも数える処理にも進まない", async () => {
     sameOrigin.mockReturnValue({ ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) });
     expect((await post({ kind: "usage", feature: "map" })).status).toBe(403);
@@ -80,7 +87,7 @@ describe("POST /api/analytics/count", () => {
   });
 
   it("不正な body は 400 で、数えない", async () => {
-    for (const body of [{ kind: "usage", feature: "admin" }, { kind: "other" }, "not json", [1]]) {
+    for (const body of [{ kind: "usage", feature: "admin" }, { kind: "locale", locale: "fr", switched: false }, { kind: "other" }, "not json", [1]]) {
       expect((await post(body)).status).toBe(400);
     }
     expect(isEnabled).not.toHaveBeenCalled();

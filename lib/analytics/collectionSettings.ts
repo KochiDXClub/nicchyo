@@ -8,6 +8,7 @@ export const ANALYTICS_COLLECTION_ITEMS = [
   { key: "consultLogs", label: "AI相談の集計" },
   { key: "consultFeedback", label: "AI相談への評価" },
   { key: "featureUsage", label: "機能の利用回数" },
+  { key: "localeUsage", label: "言語の使われ方" },
   { key: "googleAnalytics", label: "Google アナリティクス" },
 ] as const;
 
