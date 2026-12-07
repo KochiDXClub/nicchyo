@@ -18,6 +18,7 @@
  */
 
 import {
+  Activity,
   BarChart3,
   Bot,
   CalendarDays,
@@ -237,6 +238,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/code-health",
         icon: Stethoscope,
         description: "共通化率・コピペ率・デザインルール違反の状態を見る",
+      },
+      {
+        label: "システム状態",
+        href: "/admin/status",
+        icon: Activity,
+        description: "設定・接続・データの新しさ・最近の警告を見る",
       },
     ],
   },
