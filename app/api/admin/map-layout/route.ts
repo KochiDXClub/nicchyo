@@ -6,6 +6,7 @@ import { createClient as createServerClient } from "@/utils/supabase/server";
 import { fetchLandmarksFromDb } from "@/app/(public)/map/services/landmarksDb";
 import { fetchMapRouteFromDb } from "@/app/(public)/map/services/mapRouteDb";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
+import { revalidatePublicMapLayout } from "@/app/(public)/map/services/publicMapCache";
 import { authorizeAdmin } from "@/app/api/admin/categories/_helpers";
 import type { Landmark as EditableLandmark } from "@/app/(public)/map/types/landmark";
 import type { MapRoad, MapRouteConfig, MapRoutePoint } from "@/app/(public)/map/types/mapRoute";
@@ -561,6 +562,7 @@ export async function PUT(request: NextRequest) {
     console.error("[admin/map-layout] PUT failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "Failed to save map layout" }, { status: 500 });
   } finally {
+    revalidatePublicMapLayout();
     if (shopWritesStarted) revalidatePublicShops();
   }
 }

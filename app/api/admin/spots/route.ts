@@ -6,6 +6,7 @@ import { createAdminClient, authorizeAdmin } from "../categories/_helpers";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { SPOT_CATEGORIES, type SpotCategory, type AdminSpot } from "@/lib/spots/adminSpot";
 import { parseSpotDescriptionEn, parseSpotNameEn } from "@/lib/spots/translate";
+import { revalidatePublicMapLayout } from "@/app/(public)/map/services/publicMapCache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -252,6 +253,7 @@ export async function POST(req: Request) {
     }
   );
 
+  revalidatePublicMapLayout();
   return NextResponse.json({ spot: data as unknown as AdminSpot }, { status: 201 });
 }
 
@@ -303,6 +305,7 @@ export async function PATCH(req: Request) {
     }
   );
 
+  revalidatePublicMapLayout();
   return NextResponse.json({ spot: data as unknown as AdminSpot });
 }
 
@@ -341,5 +344,6 @@ export async function DELETE(req: Request) {
     { action: "spot_deleted", targetType: "map_landmark", targetId: key }
   );
 
+  revalidatePublicMapLayout();
   return NextResponse.json({ ok: true });
 }

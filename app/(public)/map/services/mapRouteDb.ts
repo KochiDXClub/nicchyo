@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { createAnonClient } from "@/lib/supabase/anonClient";
+import { PUBLIC_MAP_LAYOUT_CACHE_TAG } from "./publicMapCache";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import type { Database } from "@/types/database.types";
 import type { MapRoad, MapRoute, MapRoutePoint } from "../types/mapRoute";
@@ -130,5 +131,5 @@ export const fetchPublicMapRouteCached = unstable_cache(
     return route;
   },
   ["public-map-route-v1"],
-  { revalidate: 30 }
+  { revalidate: 30, tags: [PUBLIC_MAP_LAYOUT_CACHE_TAG] }
 );
