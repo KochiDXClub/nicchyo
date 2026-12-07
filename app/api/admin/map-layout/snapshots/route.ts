@@ -134,7 +134,9 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: "Failed to restore snapshot" }, { status: 500 });
   } finally {
-    revalidatePublicMapLayout();
-    if (shopWritesStarted) revalidatePublicShops();
+    if (shopWritesStarted) {
+      revalidatePublicMapLayout();
+      revalidatePublicShops();
+    }
   }
 }

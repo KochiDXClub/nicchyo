@@ -562,7 +562,9 @@ export async function PUT(request: NextRequest) {
     console.error("[admin/map-layout] PUT failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "Failed to save map layout" }, { status: 500 });
   } finally {
-    revalidatePublicMapLayout();
-    if (shopWritesStarted) revalidatePublicShops();
+    if (shopWritesStarted) {
+      revalidatePublicMapLayout();
+      revalidatePublicShops();
+    }
   }
 }
