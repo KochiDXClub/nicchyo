@@ -8,6 +8,7 @@
  * - 値は文字列・数値・真偽値だけにする。Error は name と message だけにして、
  *   スタックや原因オブジェクト（接続先の URL などを含みうる）は載せない。
  * - key / token / secret / password / authorization / cookie を含む名前のフィールドは伏せる。
+ * - `security.*` の event は回数だけ数え、直近一覧には入れない（ボットのアクセスで本物のエラーを押し出さないため）。
  * - メモリの記録はサーバーレスのインスタンスごとに別で、再起動で消える。
  *   正本は Vercel のログ。管理画面の値は「このインスタンスで最近あったこと」の目安。
  */
@@ -67,12 +68,14 @@ export function logEvent(level: LogLevel, event: string, fields?: LogFields): vo
       fields: sanitizeFields(fields),
     };
     counts.set(event, (counts.get(event) ?? 0) + 1);
-    if (level !== "info") {
+    // security.* は未ログインのボットのアクセスでも出るため、直近一覧には入れず回数だけ数える
+    // （直近の警告・エラーが押し出されて見えなくなるのを防ぐ）。詳細は Vercel のログで見る
+    if (level !== "info" && !event.startsWith("security.")) {
       recent.push(record);
       if (recent.length > RECENT_LIMIT) recent.shift();
     }
     // 1つの JSON 文字列だけを渡す（値がフォーマット文字列として解釈されない）
-    console[level](JSON.stringify({ level, event, ts: record.ts, ...record.fields }));
+    console[level](JSON.stringify({ ...record.fields, level, event, ts: record.ts }));
   } catch {
     // 何もしない
   }

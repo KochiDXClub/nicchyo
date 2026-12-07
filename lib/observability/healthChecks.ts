@@ -78,12 +78,13 @@ export async function checkSupabase(
 ): Promise<DependencyCheck> {
   if (!client) return { name: "supabase", status: "fail", detail: "service role の環境変数が未設定" };
   const startedAt = now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
       client.from("vendors").select("id", { count: "exact", head: true }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("timeout")), PING_TIMEOUT_MS)
-      ),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), PING_TIMEOUT_MS);
+      }),
     ]);
     const latencyMs = now() - startedAt;
     if (result.error) {
@@ -97,6 +98,8 @@ export async function checkSupabase(
       latencyMs: now() - startedAt,
       detail: error instanceof Error ? error.message.slice(0, 200) : "unknown",
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

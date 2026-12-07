@@ -50,6 +50,21 @@ describe("logEvent", () => {
     expect(summary.recent[0].fields).toEqual({});
   });
 
+  it("security.* は回数だけ数え、直近一覧には入れない", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (let i = 0; i < 60; i++) logEvent("warn", "security.admin_api_rejected");
+    logEvent("error", "map.route_fetch_failed");
+    const summary = getRecentEvents();
+    expect(summary.counts["security.admin_api_rejected"]).toBe(60);
+    expect(summary.recent.map((r) => r.event)).toEqual(["map.route_fetch_failed"]);
+  });
+
+  it("呼び出し側のフィールドが level/event を上書きできない", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    logEvent("warn", "a.b", { level: "info", event: "x", ts: "t" });
+    expect(JSON.parse(String(warn.mock.calls[0][0]))).toMatchObject({ level: "warn", event: "a.b" });
+  });
+
   it("info は直近一覧に残さない", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     logEvent("info", "x.y");
