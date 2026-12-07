@@ -147,7 +147,7 @@ export default function OdekakeKindChooser({
             <span className="mt-0.5 text-sm font-black leading-none">{option.label}</span>
             {/* 件数が分かるだけで「探せそう」と思える。0件のときは出さず、無いことを強調しない */}
             {count > 0 && (
-              <span className="mt-1 rounded-chip bg-nicchyo-ink px-2 py-0.5 text-[10.5px] font-bold leading-none text-white tabular-nums">
+              <span className="mt-1 rounded-chip bg-nicchyo-primary px-2 py-0.5 text-[11px] font-black leading-none text-white tabular-nums">
                 {count}か所
               </span>
             )}
@@ -156,7 +156,7 @@ export default function OdekakeKindChooser({
           <>
             <span className="text-sm font-bold leading-none">{option.label}</span>
             {count > 0 && (
-              <span className="rounded-chip bg-nicchyo-ink px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">{count}か所</span>
+              <span className="rounded-chip bg-nicchyo-primary px-2 py-0.5 text-[11px] font-black leading-none text-white tabular-nums">{count}か所</span>
             )}
           </>
         )}
