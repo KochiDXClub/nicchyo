@@ -25,7 +25,7 @@
 | `audit.write_failed` | 管理操作の監査ログ記録に失敗 |
 | `security.admin_api_rejected` | 管理 API が拒否した（`reason`: `unauthenticated` / `not_admin`。メール・IP は残さない） |
 
-直近50件の warn/error と event ごとの回数は、インスタンスのメモリに持つ（サーバーレスではインスタンスごと・再起動で消える）。正本は Vercel のログ。
+直近50件の warn/error（`security.*` は回数のみ。ボットのアクセスで本物のエラーが押し出されないよう、直近一覧には入れない） と event ごとの回数は、インスタンスのメモリに持つ（サーバーレスではインスタンスごと・再起動で消える）。正本は Vercel のログ。
 
 ## 今後の候補
 
