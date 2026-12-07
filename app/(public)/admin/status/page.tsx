@@ -1,4 +1,5 @@
-import { createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
+import { redirect } from "next/navigation";
+import { authorizeAdmin, createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
 import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { Badge, Surface } from "@/components/ui";
 import type { BadgeProps } from "@/components/ui";
@@ -24,11 +25,15 @@ function formatTime(iso: string): string {
 
 /**
  * システム状態（管理画面）。/api/admin/health と同じ中身を表示する。
- * 認可は app/(public)/admin/layout.tsx が行う（管理者以外はトップへ）。
+ * 認可: app/(public)/admin/layout.tsx に加え、ページ自身でも確認する
+ * （layout は画面遷移のたびには描き直されないため、layout だけには頼らない）。
  * 環境変数は「あるか・ないか」だけ。値は取得もしない（lib/observability/healthChecks.ts）。
  * 直近の警告・エラーは、このサーバーインスタンスのメモリ上のもの。正本は Vercel のログ。
  */
 export default async function AdminStatusPage() {
+  const { user } = await authorizeAdmin();
+  if (!user) redirect("/login");
+
   const report = await collectHealthReport(createAdminServiceClientOrNull());
   const eventCounts = Object.entries(report.events.counts).sort((a, b) => b[1] - a[1]);
 

@@ -1,19 +1,23 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextResponse } from "next/server";
 
-const requireAdminApi = vi.fn();
-vi.mock("@/lib/auth/requireAdminApi", () => ({ requireAdminApi: () => requireAdminApi() }));
+const authorizeAdmin = vi.fn();
+const createAdminServiceClientOrNull = vi.fn();
+vi.mock("@/lib/auth/requireAdminApi", () => ({
+  authorizeAdmin: () => authorizeAdmin(),
+  createAdminServiceClientOrNull: () => createAdminServiceClientOrNull(),
+}));
 
 import { GET } from "./route";
 
-beforeEach(() => requireAdminApi.mockReset());
+beforeEach(() => {
+  authorizeAdmin.mockReset();
+  createAdminServiceClientOrNull.mockReset();
+});
 
 describe("GET /api/admin/health", () => {
   it("管理者でなければ 401 で詳細を返さない", async () => {
-    requireAdminApi.mockResolvedValue({
-      error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-    });
+    authorizeAdmin.mockResolvedValue({ user: null, error: "Forbidden" });
     const res = await GET();
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
@@ -26,7 +30,8 @@ describe("GET /api/admin/health", () => {
     chain.order = () => chain;
     chain.limit = () => Promise.resolve({ data: [{ updated_at: new Date().toISOString() }], error: null });
     chain.then = (r: (v: unknown) => unknown) => Promise.resolve({ error: null, count: 1 }).then(r);
-    requireAdminApi.mockResolvedValue({ adminClient: { from: () => chain } });
+    authorizeAdmin.mockResolvedValue({ user: { id: "a" }, error: null });
+    createAdminServiceClientOrNull.mockReturnValue({ from: () => chain });
 
     const res = await GET();
     expect(res.status).toBe(200);
@@ -37,5 +42,15 @@ describe("GET /api/admin/health", () => {
     expect(text).toContain('"dependencies"');
     expect(text).toContain('"events"');
     vi.unstubAllEnvs();
+  });
+
+  it("service role が無くても 500 にせず、Supabase を fail として報告する", async () => {
+    authorizeAdmin.mockResolvedValue({ user: { id: "a" }, error: null });
+    createAdminServiceClientOrNull.mockReturnValue(null);
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.status).toBe("fail");
+    expect(body.dependencies[0]).toMatchObject({ name: "supabase", status: "fail" });
   });
 });

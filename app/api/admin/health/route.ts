@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/auth/requireAdminApi";
+import { authorizeAdmin, createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
 import { noStoreHeaders } from "@/lib/http/cacheHeaders";
 import { collectHealthReport } from "@/lib/observability/healthReport";
 
@@ -16,8 +16,12 @@ export const dynamic = "force-dynamic";
  *   正本は Vercel のログで、`event` 名（例: map.shop_data_cache_bypass）で検索できる。
  */
 export async function GET() {
-  const auth = await requireAdminApi();
-  if ("error" in auth) return auth.error;
+  // requireAdminApi() は service role が無いと例外になる。ここは「無い」ことを報告する側なので、
+  // 管理者の確認だけ行い、client は無ければ null のまま渡す（Supabase: fail として返る）
+  const { user } = await authorizeAdmin();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  return NextResponse.json(await collectHealthReport(auth.adminClient), { headers: noStoreHeaders() });
+  return NextResponse.json(await collectHealthReport(createAdminServiceClientOrNull()), {
+    headers: noStoreHeaders(),
+  });
 }
