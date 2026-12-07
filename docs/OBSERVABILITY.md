@@ -7,7 +7,7 @@
 | 見たいこと | 場所 | 誰が |
 |---|---|---|
 | 生きているか（ok / degraded） | `GET /api/health`（公開・2値だけ） | 外形監視・誰でも |
-| 何が足りないか・依存先・データの新しさ・直近の警告 | `GET /api/admin/health`（admin のみ、`Cache-Control: no-store`） | 管理者 |
+| 何が足りないか・依存先・データの新しさ・直近の警告 | 管理画面 `/admin/status`、または `GET /api/admin/health`（admin のみ、`Cache-Control: no-store`） | 管理者 |
 | 起きた出来事の履歴 | Vercel のログを `event` 名で検索 | 開発・運用 |
 
 `/api/admin/health` の中身: 環境変数の**有無だけ**（値・長さは出さない。critical / recommended）、Supabase への接続と所要時間、店舗データ（`vendors.updated_at`）の最終更新と経過時間、このインスタンスで最近あった警告・エラー。`status` は ok / warn / fail の最悪値。
@@ -30,7 +30,6 @@
 
 ## 今後の候補
 
-
-- 管理画面に status ページ（`/api/admin/health` を読むだけ）
+- ~~管理画面に status ページ~~（`/admin/status`。API と同じ `collectHealthReport()` を表示する）
 - 外部のエラー収集（Sentry 等）。導入するなら `logEvent` の1箇所から送る
 - 道・建物のフォールバック（`landmarksDb.ts`、`shopDb.ts`）と、管理API書き込みの失敗を `logEvent` に移す
