@@ -8,8 +8,8 @@
  * 現在地ボタンと同じ高さの左側に置き、同じ大きさ・同じ影で対にする。
  */
 
-import { Navigation } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { SymbolCompass } from '@/components/ui';
 
 export default function OdekakeLaunchButton({
   top,
@@ -35,9 +35,9 @@ export default function OdekakeLaunchButton({
           onClick();
         }}
         aria-label="おでかけサポートを開く"
-        className="sticker flex min-h-[3rem] items-center gap-2 rounded-chip bg-sun py-2 pl-3 pr-5 text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+        className="sticker flex min-h-[3rem] items-center gap-2 rounded-chip bg-sun py-1.5 pl-2 pr-5 text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
       >
-        <Navigation size={22} strokeWidth={2.4} aria-hidden />
+        <SymbolCompass className="h-8 w-8 shrink-0 -my-1" />
         <span className="text-sm font-black leading-none">おでかけ</span>
       </button>
     </div>
