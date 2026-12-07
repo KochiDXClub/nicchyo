@@ -26,6 +26,7 @@ import {
   type ActiveContentRow,
 } from "./shopDb";
 import { buildMarketShopData, type MapMarketSelection } from "@/lib/shops/mapMarketShopData";
+import { withVendorClosedDay } from "@/lib/shops/marketStatus";
 
 /**
  * 公開向けの店舗一覧（/map と /api/shops）。
@@ -67,8 +68,8 @@ const getCachedShopBaseRows = unstable_cache(
     }
     return { rows, snapshotAt };
   },
-  // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻、v5: 住所番号の列）
-  ["map-shop-base-rows-v6"],
+  // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻、v5: 住所番号の列、v7: closed_dates）
+  ["map-shop-base-rows-v7"],
   { revalidate: SHOP_BASE_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
 );
 
@@ -263,14 +264,15 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
   const categories = await fetchCategories().catch(() => []);
   // 店の ID は常に店舗 ID（1000以上）を使う。場所の番号（旧番号）を店の ID にしない
   const positioned = buildVendorShops(baseRows, activeContents, { stableIds: true }).map((shop) => withCategory(shop, categories));
+  const nextSunday = marketDate ?? nextSundayJstString();
   if (!scheduleEnabled) {
-    const shops = await applyShopTranslations(positioned, locale);
+    const shops = await applyShopTranslations(positioned.map((shop) => withVendorClosedDay(shop, nextSunday)), locale);
     return { shops, profiles: shops };
   }
   const mappedIds = new Set(positioned.map((shop) => shop.id));
   const profiles = buildVendorProfiles(baseRows, activeContents, ids).map((profile) => {
     const status = mappedIds.has(profile.id) ? "scheduled" : statuses.get(profile.vendorId ?? "") ?? "unknown";
-    return withCategory({ ...profile, nextMarketStatus: status, hasMapLocation: mappedIds.has(profile.id), assignmentMarketDate: status === "scheduled" ? marketDate : null }, categories);
+    return withCategory(withVendorClosedDay({ ...profile, nextMarketStatus: status, hasMapLocation: mappedIds.has(profile.id), assignmentMarketDate: status === "scheduled" ? marketDate : null }, nextSunday), categories);
   });
   const translated = await applyShopTranslations(profiles, locale);
   const byId = new Map(translated.map((profile) => [profile.id, profile]));

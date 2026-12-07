@@ -4,11 +4,12 @@ import { fetchAssignmentRows, fetchLocationRows, fetchMarketAreaRows, fetchProdu
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import type { Database } from "@/types/database.types";
 import { normalizeShopImageKind } from "@/lib/shopImages";
+import { todayJstString } from "@/lib/time/jstDate";
 import type { Shop, ShopProfile } from "../types/shopData";
 
 // vendors から読む列。基本データの取得と差分の取得(fetchShopDelta)で同じ列を使う
 const VENDOR_COLUMNS =
-  "id, shop_name, strength, style, style_tags, category_id, categories(name), main_products, main_product_prices, payment_methods, rain_policy, schedule, shop_image_url, shop_image_kind, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, introduction" as const;
+  "id, shop_name, strength, style, style_tags, category_id, categories(name), main_products, main_product_prices, payment_methods, rain_policy, schedule, shop_image_url, shop_image_kind, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, introduction, closed_dates" as const;
 
 export type VendorRow = {
   id: string;
@@ -32,6 +33,7 @@ export type VendorRow = {
   introduction: string | null;
   business_hours_start: string | null;
   business_hours_end: string | null;
+  closed_dates: string[] | null;
 };
 
 // 出店者本人の氏名は vendors から分離済み。
@@ -330,6 +332,7 @@ export function buildVendorProfiles(
   idsByVendor: ReadonlyMap<string, number>,
 ): ShopProfile[] {
   const { vendors, categories, products } = base;
+  const today = todayJstString();
   const ownerNameByVendorId = new Map<string, string>();
   base.ownerProfiles.forEach((row) => {
     if (row.vendor_id && row.owner_name) {
@@ -436,8 +439,15 @@ export function buildVendorProfiles(
         } : undefined,
         businessHoursStart: vendor.business_hours_start ?? undefined,
         businessHoursEnd: vendor.business_hours_end ?? undefined,
+        closedDates: upcomingClosedDates(vendor.closed_dates, today),
       }];
   });
+}
+
+/** 過ぎた「出店しない日」は来訪者に要らないので落とす（配列が年々伸びて転送量が増えないように） */
+function upcomingClosedDates(dates: string[] | null, today: string): string[] | undefined {
+  const upcoming = (dates ?? []).filter((date) => date >= today).sort();
+  return upcoming.length > 0 ? upcoming : undefined;
 }
 
 /** 指定日付に実際に配置された店舗だけを、地図用の座標付きデータへ変換する。 */
