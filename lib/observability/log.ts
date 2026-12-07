@@ -28,6 +28,8 @@ const RECENT_LIMIT = 50;
 const MAX_STRING = 300;
 const SENSITIVE_KEY = /key|token|secret|password|authorization|cookie/i;
 
+// このインスタンスが記録を始めた時刻（回数の「いつから」を画面に出すため）
+const startedAt = new Date().toISOString();
 const recent: LogRecord[] = [];
 const counts = new Map<string, number>();
 
@@ -57,7 +59,7 @@ export function sanitizeFields(fields: LogFields = {}): Record<string, LogFieldV
 
 /**
  * 1件記録する。例外は投げない（ログのために本処理を壊さない）。
- * event は `領域.出来事`（例: `map.shop_data_fallback`、`security.admin_api_rejected`）。
+ * event は `領域.出来事`（例: `map.shop_data_fallback`、`security.admin_api_forbidden`）。
  */
 export function logEvent(level: LogLevel, event: string, fields?: LogFields): void {
   try {
@@ -82,6 +84,8 @@ export function logEvent(level: LogLevel, event: string, fields?: LogFields): vo
 }
 
 export type RecentEventsSummary = {
+  /** 回数の数え始め（このインスタンスの起動時刻） */
+  since: string;
   /** 起動（このインスタンス）以降の event ごとの回数 */
   counts: Record<string, number>;
   /** 新しい順の警告・エラー */
@@ -90,6 +94,7 @@ export type RecentEventsSummary = {
 
 export function getRecentEvents(): RecentEventsSummary {
   return {
+    since: startedAt,
     counts: Object.fromEntries(counts),
     recent: [...recent].reverse(),
   };
