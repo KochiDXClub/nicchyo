@@ -5,6 +5,7 @@ import { createAnonClient } from "@/lib/supabase/anonClient";
 import { fetchMarketPeople } from "@/lib/map/illustrations/people.server";
 import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
 import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
+import { logEvent } from "@/lib/observability/log";
 import MapPageClient from './MapPageClient';
 import MapLoadingOverlay from '../../components/MapLoadingOverlay';
 import type { Shop } from './data/shops';
@@ -96,23 +97,23 @@ export default async function MapPage({ searchParams }: {
         // 座標のある店舗は shops に含まれるため、重複して転送しない。
         profiles = shopsResult.value.profiles.filter((profile) => profile.hasMapLocation === false);
       } else {
-        console.warn("[MapPage] 店舗データの取得に失敗しました:", shopsResult.reason);
+        logEvent("error", "map.shops_fetch_failed", { error: shopsResult.reason });
       }
 
       if (landmarksResult.status === "fulfilled") {
         landmarks = landmarksResult.value.map(withOptimizedLandmarkImage);
       } else {
-        console.warn("[MapPage] 建物データの取得に失敗しました:", landmarksResult.reason);
+        logEvent("warn", "map.landmarks_fetch_failed", { error: landmarksResult.reason });
       }
 
       if (mapRouteResult.status === "fulfilled") {
         mapRoute = mapRouteResult.value;
       } else {
-        console.warn("[MapPage] 道データの取得に失敗しました:", mapRouteResult.reason);
+        logEvent("error", "map.route_fetch_failed", { error: mapRouteResult.reason });
       }
     } catch (error) {
       // createClient 自体が同期的に例外を投げるケースも含め、ここで拾ってデフォルト値のまま続行する
-      console.warn("[MapPage] マップデータの取得に失敗しました:", error);
+      logEvent("error", "map.data_fetch_failed", { error });
     }
   }
 

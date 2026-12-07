@@ -25,6 +25,7 @@ import {
   type VendorShopBaseRows,
   type ActiveContentRow,
 } from "./shopDb";
+import { logEvent } from "@/lib/observability/log";
 import { buildMarketShopData, type MapMarketSelection } from "@/lib/shops/mapMarketShopData";
 import { withVendorClosedDay } from "@/lib/shops/marketStatus";
 
@@ -196,7 +197,7 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
   const [snapshot, activeContents, scheduleEnabled, selection] = await Promise.all([
     getCachedShopBaseRows().catch(async (error: unknown): Promise<{ rows: VendorShopBaseRows; snapshotAt: string | null }> => {
       // キャッシュに載せられなかったときは、従来どおり取れた分だけで表示する(取り立てなので差分は要らない)
-      console.warn("[fetchPublicShops] キャッシュを使わずに取得します:", error);
+      logEvent("warn", "map.shop_data_cache_bypass", { error });
       return { rows: (await fetchVendorShopBaseRows(supabase)).rows, snapshotAt: null };
     }),
     fetchActiveContentRows(supabase),
@@ -216,7 +217,7 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
       }
     } catch (error) {
       // 差分が取れなくても、キャッシュしたデータで表示を続ける(反映が遅れるだけ)
-      console.warn("[fetchPublicShops] 変わった行の取得に失敗しました。キャッシュのまま表示します:", error);
+      logEvent("warn", "map.shop_delta_failed", { error });
     }
   }
 
