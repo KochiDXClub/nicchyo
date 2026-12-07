@@ -11,6 +11,38 @@ export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 4 * 1024;
 
 /**
+ * 本文を読みながらバイト数を数え、上限を超えた時点で読むのをやめる（全体を先にバッファしない）。
+ * 上限超過は null。
+ */
+async function readBodyWithLimit(request: Request, maxBytes: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
  * POST /api/client-errors  { kind, message, source?, line?, column?, path? }
  *
  * 来訪者のブラウザで起きた JS エラーを、サーバーの構造化ログ（event: client.error）に
@@ -29,8 +61,13 @@ export async function POST(request: Request) {
   });
   if (rateLimited) return rateLimited;
 
-  const text = await request.text().catch(() => "");
-  if (text.length > MAX_BODY_BYTES) return NextResponse.json({ error: "Too large" }, { status: 413 });
+  let text: string | null;
+  try {
+    text = await readBodyWithLimit(request, MAX_BODY_BYTES);
+  } catch {
+    text = "";
+  }
+  if (text === null) return NextResponse.json({ error: "Too large" }, { status: 413 });
 
   let body: unknown = null;
   try {

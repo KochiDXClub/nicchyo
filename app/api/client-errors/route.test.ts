@@ -40,6 +40,13 @@ describe("POST /api/client-errors", () => {
     expect((await POST(req(JSON.stringify({ kind: "error", message: "a".repeat(5000) })))).status).toBe(413);
   });
 
+  it("上限はバイト数で判定する（文字数では上限内でも413）", async () => {
+    // 1500 文字は 4500 バイト（1 文字 3 バイト）。文字数で数えると上限内に見えてしまう
+    const res = await POST(req(JSON.stringify({ kind: "error", message: "あ".repeat(1500) })));
+    expect(res.status).toBe(413);
+    expect(getRecentEvents().recent).toHaveLength(0);
+  });
+
   it("レート制限に掛かれば何も記録しない", async () => {
     enforceRateLimit.mockResolvedValue(new Response(null, { status: 429 }));
     const res = await POST(req(JSON.stringify({ kind: "error", message: "x" })));
