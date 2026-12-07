@@ -29,6 +29,7 @@ import SpotKindIcon from './SpotKindIcon';
 import { GUIDE_KIND_OPTIONS } from '../hooks/useOdekakeGuide';
 import type { SpotKind } from '@/lib/spots';
 import { vibrate } from '@/lib/ui/haptics';
+import { ill } from '@/components/ui/illustrationPalette';
 
 /** 主役（大きく見せる）と控えめな候補 */
 const CTA_KINDS: SpotKind[] = ['restroom', 'transit'];
@@ -43,8 +44,9 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 /** 押してから一覧へ移るまでの間。押した面が光るのが見える長さ */
 const PICK_HOLD_MS = 260;
 
+/** ハートや地図の絵と同じ、黄色い光り方。枠は黒（sticker の輪郭）で統一する */
 const ACCENT = '#FFDE59';
-const SOFT_GREEN_BORDER = 'rgba(160, 215, 167, 0.7)';
+const STICKER_SHADOW = `0 4px 0 ${ill.ink}`;
 
 export default function OdekakeKindChooser({
   onSelect,
@@ -99,10 +101,9 @@ export default function OdekakeKindChooser({
         disabled={isOther}
         className={
           isCta
-            ? `${FOCUS_RING} flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 bg-white px-3 py-4 text-nicchyo-ink disabled:cursor-default`
-            : `${FOCUS_RING} flex items-center justify-center gap-1.5 rounded-full border bg-white/60 px-3 py-2 text-nicchyo-ink/70 disabled:cursor-default`
+            ? `${FOCUS_RING} sticker flex flex-col items-center justify-center gap-1.5 rounded-card bg-white px-3 py-4 text-nicchyo-ink disabled:cursor-default`
+            : `${FOCUS_RING} flex items-center justify-center gap-1.5 rounded-chip border-[3px] border-nicchyo-ink bg-white px-3 py-2 text-nicchyo-ink shadow-sticker-sm disabled:cursor-default`
         }
-        style={{ borderColor: SOFT_GREEN_BORDER }}
         initial={reduceMotion ? false : { opacity: 0, y: 10 }}
         animate={
           reduceMotion
@@ -114,12 +115,11 @@ export default function OdekakeKindChooser({
                   y: 0,
                   scale: [1, 0.9, 1.06, 1.02],
                   backgroundColor: ['#ffffff', ACCENT, ACCENT, ACCENT],
-                  borderColor: [SOFT_GREEN_BORDER, ACCENT, ACCENT, ACCENT],
                   boxShadow: [
-                    '0 0 0 0 rgba(255,222,89,0)',
-                    '0 0 0 0 rgba(255,222,89,0.6)',
-                    '0 0 0 10px rgba(255,222,89,0)',
-                    '0 0 0 0 rgba(255,222,89,0)',
+                    STICKER_SHADOW,
+                    `${STICKER_SHADOW}, 0 0 0 0 rgba(255,222,89,0.6)`,
+                    `${STICKER_SHADOW}, 0 0 0 10px rgba(255,222,89,0)`,
+                    STICKER_SHADOW,
                   ],
                 }
               : isOther
@@ -136,27 +136,27 @@ export default function OdekakeKindChooser({
         whileTap={
           reduceMotion || picked
             ? undefined
-            : { scale: 0.93, backgroundColor: ACCENT, borderColor: ACCENT }
+            : { scale: 0.93, backgroundColor: ACCENT }
         }
       >
         {isCta ? (
           <>
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-nicchyo-soft-green/30" aria-hidden>
+            <span className="flex h-14 w-14 items-center justify-center" aria-hidden>
               <SpotKindIcon kind={option.kind} />
             </span>
-            <span className="mt-0.5 text-[15px] font-black leading-none">{option.label}</span>
+            <span className="mt-0.5 text-sm font-black leading-none">{option.label}</span>
             {/* 件数が分かるだけで「探せそう」と思える。0件のときは出さず、無いことを強調しない */}
             {count > 0 && (
-              <span className="mt-1 rounded-full bg-nicchyo-soft-green/30 px-2 py-0.5 text-[10.5px] font-bold leading-none text-nicchyo-ink/70 tabular-nums">
+              <span className="mt-1 rounded-chip bg-nicchyo-primary px-2 py-0.5 text-[11px] font-black leading-none text-white tabular-nums">
                 {count}か所
               </span>
             )}
           </>
         ) : (
           <>
-            <span className="text-[13px] font-bold leading-none">{option.label}</span>
+            <span className="text-sm font-bold leading-none">{option.label}</span>
             {count > 0 && (
-              <span className="text-[10.5px] leading-none text-nicchyo-ink/50 tabular-nums">{count}か所</span>
+              <span className="rounded-chip bg-nicchyo-primary px-2 py-0.5 text-[11px] font-black leading-none text-white tabular-nums">{count}か所</span>
             )}
           </>
         )}
@@ -182,7 +182,7 @@ export default function OdekakeKindChooser({
       />
 
       <motion.div
-        className="relative w-full max-w-[22rem] rounded-[28px] bg-nicchyo-base p-5 shadow-[0_20px_56px_rgba(58,58,58,0.32)] ring-1 ring-nicchyo-ink/5"
+        className="relative w-full max-w-[22rem] rounded-sheet border-[3px] border-nicchyo-ink bg-nicchyo-base p-5 shadow-sticker"
         role="dialog"
         aria-label="おでかけサポート"
         aria-modal="true"

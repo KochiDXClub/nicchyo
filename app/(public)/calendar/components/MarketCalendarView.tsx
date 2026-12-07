@@ -53,7 +53,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 
   const list = (
     <section aria-labelledby="calendar-list-heading" className="min-w-0">
-      <SectionHeading id="calendar-list-heading" note="運営からのお知らせ">
+      <SectionHeading id="calendar-list-heading">
         {hasMarketNames ? "これからの開催日" : "これからの日曜市"}
       </SectionHeading>
       <UpcomingMarketDates
@@ -68,7 +68,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 
   return (
     <>
-      <div className="bg-gradient-to-b from-nicchyo-soft-green/25 to-transparent pt-safe-top">
+      <div className="border-b-3 border-nicchyo-ink bg-sun-soft pt-safe-top">
         {/* PC は右上に「もどる」が浮くので、その下から見出しを始める */}
         <PageContainer width={width} className="pb-2 pt-6 lg:pt-20">
           <div className={cn(month && COLUMNS, "lg:items-end")}>
@@ -110,7 +110,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
         {month ? (
           <div className={cn(COLUMNS, "lg:items-start")}>
             <section aria-labelledby="calendar-month-heading" className="mb-8 lg:sticky lg:top-6 lg:mb-0">
-              <SectionHeading id="calendar-month-heading" note="色で開催・中止がわかります">
+              <SectionHeading id="calendar-month-heading">
                 月で見る
               </SectionHeading>
               <MarketMonthCalendar
@@ -134,7 +134,7 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
 function SectionHeading({ id, note, children }: { id: string; note?: string; children: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline gap-2">
-      <h2 id={id} className="text-base font-bold text-nicchyo-ink">
+      <h2 id={id} className="text-lg font-black text-nicchyo-ink">
         {children}
       </h2>
       {note && <span className="text-xs text-nicchyo-ink/55">{note}</span>}
@@ -149,10 +149,8 @@ function MarketChip({ label, selected, onClick }: { label: string; selected: boo
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "min-h-11 rounded-chip px-4 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500",
-        selected
-          ? "bg-nicchyo-ink text-white shadow-chip"
-          : "bg-white text-nicchyo-ink/75 ring-1 ring-line hover:bg-nicchyo-base"
+        "sticker min-h-tap rounded-chip px-4 text-sm font-bold text-nicchyo-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500",
+        selected ? "bg-leaf" : "bg-white"
       )}
     >
       {label}

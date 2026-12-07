@@ -188,7 +188,7 @@ export function ShopPhotoViewer({
 
       <div className="flex min-h-16 shrink-0 items-center justify-center px-5 py-3">
         {current?.caption && (
-          <p className="text-center text-[15px] font-semibold leading-snug">{current.caption}</p>
+          <p className="text-center text-sm font-semibold leading-snug">{current.caption}</p>
         )}
       </div>
     </div>,

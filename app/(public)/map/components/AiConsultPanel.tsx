@@ -176,7 +176,7 @@ export function AiConsultPanel({
             <div className={`mt-2 flex flex-col items-center transition-opacity duration-300 ${settled ? "opacity-100" : "opacity-0"}`}>
               <p className="text-sm font-bold text-nicchyo-ink">
                 {character.name}
-                <span className="ml-1.5 align-middle text-[10px] font-semibold text-nicchyo-ink/55">AI</span>
+                <span className="ml-1.5 align-middle text-xs font-semibold text-nicchyo-ink/55">AI</span>
               </p>
               <p className="mt-0.5 text-center text-xs leading-relaxed text-nicchyo-ink/55">{character.subtitle}</p>
 
@@ -216,7 +216,7 @@ export function AiConsultPanel({
               ))}
             </ul>
 
-            <p className="mt-5 text-center text-[10px] leading-relaxed text-nicchyo-ink/40">
+            <p className="mt-5 text-center text-xs leading-relaxed text-nicchyo-ink/40">
               AIの回答はお店の情報に基づく参考情報です。<br />
               内容の正確性を保証するものではありません。
             </p>

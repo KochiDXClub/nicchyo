@@ -69,16 +69,16 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] leading-none text-slate-500">{arrived ? '到着' : `${originLabel}から`}</p>
-          <p className="mt-1 truncate text-[15px] font-black leading-tight tracking-tight text-nicchyo-ink">{spot.name}</p>
+          <p className="text-xs leading-none text-slate-500">{arrived ? '到着' : `${originLabel}から`}</p>
+          <p className="mt-1 truncate text-sm font-black leading-tight tracking-tight text-nicchyo-ink">{spot.name}</p>
         </div>
         {route && !arrived && (
           <div className="shrink-0 text-right tabular-nums">
             <p className="text-[22px] font-black leading-none text-nicchyo-ink">
               {route.walkMinutes}
-              <span className="ml-0.5 text-[12px] font-bold">分</span>
+              <span className="ml-0.5 text-xs font-bold">分</span>
             </p>
-            <p className="mt-1 text-[11px] leading-none text-slate-500">あと{formatDistance(route.distanceMeters)}</p>
+            <p className="mt-1 text-xs leading-none text-slate-500">あと{formatDistance(route.distanceMeters)}</p>
           </div>
         )}
         <button
@@ -93,11 +93,11 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
 
       <div className="px-4 pb-3 pt-2.5">
         {arrived ? (
-          <p className="text-[14px] font-bold text-nicchyo-ink">{target.spot.name}に着きました</p>
+          <p className="text-sm font-bold text-nicchyo-ink">{target.spot.name}に着きました</p>
         ) : current ? (
           <>
-            <p className="text-[14px] font-bold leading-snug text-nicchyo-ink">{current.instruction}</p>
-            {next && <p className="mt-1 text-[12px] leading-snug text-slate-500">つぎに {next.instruction}</p>}
+            <p className="text-sm font-bold leading-snug text-nicchyo-ink">{current.instruction}</p>
+            {next && <p className="mt-1 text-xs leading-snug text-slate-500">つぎに {next.instruction}</p>}
           </>
         ) : null}
         <div className="mt-2.5 flex items-center justify-between">
@@ -105,7 +105,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
             aria-expanded={expanded}
-            className={`${FOCUS_RING} flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600 active:bg-slate-200`}
+            className={`${FOCUS_RING} flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 active:bg-slate-200`}
           >
             スポットをくわしく
             <ChevronDown
@@ -114,7 +114,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
               aria-hidden
             />
           </button>
-          {!arrived && <span className="text-[11px] tabular-nums text-slate-400">{percent}%</span>}
+          {!arrived && <span className="text-xs tabular-nums text-slate-400">{percent}%</span>}
         </div>
 
         {/* くわしく：下に別のカードを重ねず、このカードが伸びて中を見せる */}
@@ -141,19 +141,19 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
                       draggable={false}
                     />
                     {spot.photoCredit && (
-                      <figcaption className="px-2 py-1 text-[10px] leading-tight text-slate-400">{spot.photoCredit}</figcaption>
+                      <figcaption className="px-2 py-1 text-xs leading-tight text-slate-400">{spot.photoCredit}</figcaption>
                     )}
                   </figure>
                 )}
                 {spot.description && (
-                  <p className="text-[12.5px] leading-relaxed text-slate-700">{spot.description}</p>
+                  <p className="text-xs leading-relaxed text-slate-700">{spot.description}</p>
                 )}
                 {spot.lines && spot.lines.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {spot.lines.map((line) => (
                       <span
                         key={line}
-                        className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white"
+                        className="rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
                         style={{ backgroundColor: accent }}
                       >
                         {line}
@@ -166,7 +166,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
                     {spot.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                        className="rounded-full border px-2.5 py-0.5 text-xs font-medium"
                         style={{ borderColor: `${accent}66`, color: accent }}
                       >
                         {tag}
@@ -174,13 +174,13 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
                     ))}
                   </div>
                 )}
-                {spot.notes && <p className="mt-2 text-[11.5px] leading-relaxed text-slate-500">{spot.notes}</p>}
+                {spot.notes && <p className="mt-2 text-xs leading-relaxed text-slate-500">{spot.notes}</p>}
                 {/*
                   位置が実測で確認できていないスポットは、その場で探し回らせないよう先に断る。
                   列が無い環境では undefined になるので、明示的に false のときだけ出す
                 */}
                 {spot.verified === false && (
-                  <p className="mt-2 flex items-start gap-1 text-[11px] leading-relaxed text-slate-400">
+                  <p className="mt-2 flex items-start gap-1 text-xs leading-relaxed text-slate-400">
                     <MapPin size={12} className="mt-0.5 shrink-0" aria-hidden />
                     場所はおおよその位置です。現地の案内表示もあわせてご確認ください。
                   </p>

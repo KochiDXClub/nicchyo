@@ -2,7 +2,7 @@
 
 > **このドキュメントの位置づけ**: 「何を・なぜ作るか」という企画レベルの正典です。
 > 「どう実装されているか」の正典は [docs/map-spec.md](./map-spec.md) であり、**記述が矛盾した場合は map-spec.md を正とします**。
-> `docs/` 全体の整理は [#510](https://github.com/KochiDXClub/nicchyo/issues/510) で行います。
+> `docs/` の各ドキュメントが何の正典かは [docs/README.md](./README.md) にまとめています。
 >
 > **ロール別（来訪者・出店者・管理者）の機能要件と重要度（S/A/B/C）は [docs/requirements/](./requirements/README.md) を参照してください。**
 > 本書は「機能の思想」、requirements は「誰に何を提供するか・何を外してはいけないか」を扱います。

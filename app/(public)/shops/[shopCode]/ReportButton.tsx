@@ -61,7 +61,7 @@ export default function ReportButton({ shopCode, shopName }: Props) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-2 text-xs text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
+        className="mt-2 inline-flex min-h-tap items-center px-2 text-sm font-semibold text-nicchyo-ink/70 underline underline-offset-4"
       >
         この情報を通報する
       </button>
@@ -135,7 +135,7 @@ export default function ReportButton({ shopCode, shopName }: Props) {
                     type="button"
                     onClick={() => void handleSubmit()}
                     disabled={!reason || loading}
-                    className="flex-1 rounded-xl bg-red-600 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                    className="min-h-tap flex-1 rounded-xl bg-red-600 py-2 text-sm font-semibold text-white disabled:opacity-40"
                   >
                     {loading ? "送信中..." : "通報する"}
                   </button>
@@ -143,7 +143,7 @@ export default function ReportButton({ shopCode, shopName }: Props) {
                     type="button"
                     onClick={() => setOpen(false)}
                     disabled={loading}
-                    className="flex-1 rounded-xl bg-slate-100 py-2 text-sm font-medium text-slate-700"
+                    className="min-h-tap flex-1 rounded-xl bg-slate-100 py-2 text-sm font-medium text-slate-700"
                   >
                     キャンセル
                   </button>

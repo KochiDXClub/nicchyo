@@ -9,6 +9,7 @@
  */
 
 import { cache } from "react";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { createAnonClient } from "@/lib/supabase/anonClient";
 import {
   DEFAULT_MAP_VIEW_SETTINGS,
@@ -18,17 +19,29 @@ import {
 
 export const MAP_VIEW_SETTINGS_KEY = "default";
 
+/** 保存したあとに呼ぶ。次の表示から、保存した範囲を読む */
+export const MAP_VIEW_SETTINGS_CACHE_TAG = "map-view-settings";
+export function revalidateMapViewSettings() {
+  revalidateTag(MAP_VIEW_SETTINGS_CACHE_TAG, { expire: 0 });
+}
+
+const readMapViewSettingsCached = unstable_cache(async (): Promise<MapViewSettings> => {
+  const client = createAnonClient();
+  if (!client) throw new Error("map view settings: anon client unavailable");
+  const { data, error } = await client
+    .from("map_view_settings")
+    .select("mode, padding_meters, north, south, east, west, min_zoom")
+    .eq("key", MAP_VIEW_SETTINGS_KEY)
+    .maybeSingle();
+  if (error) throw error;
+  return mapViewSettingsFromRow(data);
+}, ["map-view-settings-v1"], { revalidate: 60, tags: [MAP_VIEW_SETTINGS_CACHE_TAG] });
+
 export const fetchMapViewSettings = cache(async (): Promise<MapViewSettings> => {
   try {
-    const client = createAnonClient();
-    if (!client) return DEFAULT_MAP_VIEW_SETTINGS;
-    const { data } = await client
-      .from("map_view_settings")
-      .select("mode, padding_meters, north, south, east, west, min_zoom")
-      .eq("key", MAP_VIEW_SETTINGS_KEY)
-      .maybeSingle();
-    return mapViewSettingsFromRow(data);
+    return await readMapViewSettingsCached();
   } catch {
+    // 失敗は例外のままキャッシュに載せない（次の表示で読み直す）。既定値は外側で返す
     return DEFAULT_MAP_VIEW_SETTINGS;
   }
 });

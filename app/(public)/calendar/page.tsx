@@ -5,7 +5,7 @@ import NavigationBar from "../../components/NavigationBar";
 import MarketCalendarView from "./components/MarketCalendarView";
 import { addDaysToIso, getMarketCalendarDates, PUBLIC_CALENDAR_WEEKS } from "@/lib/market/calendar";
 import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
-import { PageShell } from "@/components/ui";
+import { EmptyStall, PageShell, SymbolCalendar, SymbolNews } from "@/components/ui";
 import { findNextMarketDate } from "./marketFilter";
 
 export const dynamic = "force-dynamic";
@@ -38,35 +38,41 @@ export default async function MarketCalendarPage() {
 
   const heading = (
     <>
+      <div className="flex items-center gap-3">
+        <span className="sticker flex h-16 w-16 shrink-0 items-center justify-center rounded-tile bg-sun">
+          <SymbolCalendar className="h-11 w-11" />
+        </span>
+        <h1 className={`font-black leading-tight text-nicchyo-ink ${"text-2xl"}`}>{title}</h1>
+      </div>
       <SiteGuideLink />
-      <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-nicchyo-primary">Market Calendar</p>
-      <h1 className={`mt-1 font-black leading-none tracking-tight ${next?.marketName ? "text-[1.75rem] sm:text-[2rem]" : "text-[2rem]"}`}>
-        {title}
-      </h1>
-      <p className="mt-2.5 text-sm text-nicchyo-ink/55">各市の開催状況と、これからの予定を確認できます。</p>
     </>
   );
   const notice = !calendar ? (
-    <p role="status" className="mt-5">開催状況を取得できませんでした。時間をおいて再度ご確認ください。</p>
+    <div role="status" className="mt-5 flex flex-col items-center text-center">
+      <EmptyStall className="h-36 w-auto" />
+      <p className="mt-2 text-lg font-black">いま、読み込めません</p>
+      <p className="mt-1 text-sm">しばらくしてから、もう一度ひらいてね。</p>
+    </div>
   ) : dates.length === 0 ? (
-    <p className="mt-5">公開中の市の予定はありません。</p>
+    <div className="mt-5 flex flex-col items-center text-center">
+      <EmptyStall className="h-36 w-auto" />
+      <p className="mt-2 text-lg font-black">予定はまだありません</p>
+    </div>
   ) : null;
 
   // 一覧の下に添える。当日の様子（近況）と、掲載の誤りを知らせる窓口
   const footer = (
     <div className="mt-6 border-t border-line-warm pt-4">
-      <p className="text-xs leading-relaxed text-nicchyo-ink/55">
-        出店者ごとの当日の様子は、近況で見られます。
-      </p>
-      <div className="mt-1 flex flex-wrap gap-x-5">
-        <Link href="/story" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-          出店者の近況を見る
+      <div className="flex flex-wrap gap-3">
+        <Link href="/story" className="sticker inline-flex min-h-tap items-center gap-2 rounded-chip bg-white px-4 text-sm font-bold">
+          <SymbolNews className="h-7 w-7" />
+          近況
         </Link>
         <Link
           href="/contact?category=bug#corrections"
-          className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+          className="inline-flex min-h-tap items-center px-2 text-sm font-semibold underline underline-offset-4"
         >
-          掲載情報の訂正を知らせる
+          情報のまちがいを知らせる
         </Link>
       </div>
     </div>

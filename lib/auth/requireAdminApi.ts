@@ -13,7 +13,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { createClient as createServerClient } from "@/utils/supabase/server";
 import type { DatabaseWithExtensions } from "@/types/database.extensions";
-import { getRole, isAdmin } from "./permissions";
+import { getRole, isAdmin, isModerator } from "./permissions";
 
 export type AdminApiContext = {
   // 検証済みセッションの User をそのまま渡す。id だけに絞ると、監査ログに
@@ -80,6 +80,23 @@ export async function authorizeAdmin(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !isAdmin(getRole(user))) return { user: null, error: "Forbidden" };
+  return { user, error: null };
+}
+
+/**
+ * moderator 以上（moderator・admin）でなければ弾く。authorizeAdmin() と同じ戻り値の形。
+ * 通報・問い合わせ・通知・出店者からの連絡など、運営（admin/moderator）が扱う API で使う。
+ */
+export async function authorizeModerator(
+  sessionClient?: ReturnType<typeof createServerClient>,
+): Promise<
+  { user: User; error: null } | { user: null; error: string }
+> {
+  const supabase = sessionClient ?? createServerClient(await cookies());
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user || !isModerator(getRole(user))) return { user: null, error: "Forbidden" };
   return { user, error: null };
 }
 

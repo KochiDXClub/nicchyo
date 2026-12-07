@@ -180,7 +180,7 @@ export default function BackToMarketButton({
           onClick();
         }}
         tabIndex={visible ? 0 : -1}
-        className={cn(MAP_BOTTOM_PROMPT_BUTTON_CLASS, 'bg-nicchyo-ink pl-3 pr-4 text-white shadow-float')}
+        className={cn(MAP_BOTTOM_PROMPT_BUTTON_CLASS, 'bg-nicchyo-ink pl-3 pr-4 text-white')}
       >
         <MapPin className="h-4 w-4 text-nicchyo-accent" strokeWidth={2.4} aria-hidden />
         日曜市にもどる

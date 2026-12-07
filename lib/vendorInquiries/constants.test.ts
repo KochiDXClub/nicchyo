@@ -37,6 +37,7 @@ describe("isAllowedVendorInquiryImageUrl", () => {
 
   it("このプロジェクトのSupabase Storage の https URL を許可する", () => {
     expect(allowed(`https://${HOST}/storage/v1/object/public/a.png`)).toBe(true);
+    expect(allowed(`https://${HOST}/storage/v1/object/sign/b/a.png?token=t`)).toBe(true);
   });
 
   it.each([
@@ -55,6 +56,10 @@ describe("isAllowedVendorInquiryImageUrl", () => {
     "https://other-project.supabase.co/storage/v1/object/public/a.png",
     // ユーザー情報でホストを偽装する形
     "https://evil.com\\@xyz.supabase.co/a.png",
+    // ホストは合っていても Storage 以外のパス・ユーザー情報付き
+    "https://xyz.supabase.co/auth/v1/verify",
+    "https://xyz.supabase.co/a.png",
+    "https://user:pw@xyz.supabase.co/storage/v1/object/public/a.png",
     "",
     "   ",
   ])("許可外の %s は拒否する", (input) => {

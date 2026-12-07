@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
+import { createAnonClient } from "@/lib/supabase/anonClient";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import type { Database } from "@/types/database.types";
 import type { MapRoad, MapRoute, MapRoutePoint } from "../types/mapRoute";
@@ -113,3 +115,20 @@ export async function fetchMapRouteFromDb(
     ...(roads ? { roads } : {}),
   };
 }
+
+/**
+ * 地図ページ用。公開の道データ（map_route_points・map_route_configs・map_roads）を全員で短い間隔（30秒）共有する。
+ * 表示のたびに3クエリ読んでいたのを、共有キャッシュで置き換える。
+ * 読めなかったときは空の道を返す fetchMapRouteFromDb の仕様があるため、空はキャッシュさせない。
+ */
+export const fetchPublicMapRouteCached = unstable_cache(
+  async (): Promise<MapRoute> => {
+    const anon = createAnonClient();
+    if (!anon) throw new Error("Supabase の環境変数が未設定です");
+    const route = await fetchMapRouteFromDb(anon as unknown as SupabaseClient<Database>, false);
+    if (route.points.length === 0) throw new Error("公開の道データが空です");
+    return route;
+  },
+  ["public-map-route-v1"],
+  { revalidate: 30 }
+);

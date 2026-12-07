@@ -76,7 +76,7 @@ function KindToggle({
         onClick();
       }}
       aria-pressed={active}
-      className={`${FOCUS_RING} flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-bold transition-all active:scale-[0.97] ${
+      className={`${FOCUS_RING} flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-sm font-bold transition-all active:scale-[0.97] ${
         active
           ? 'bg-nicchyo-ink text-white shadow-pop'
           : 'bg-white text-nicchyo-ink shadow-chip active:bg-nicchyo-base'
@@ -111,10 +111,10 @@ function LocationStatusRow({ status, onRequest }: { status: OdekakeGuide['geoSta
         <LocateFixed size={16} />
       </span>
       <div className="min-w-0 flex-1 rounded-2xl bg-nicchyo-base px-3.5 py-3 ring-1 ring-amber-100">
-        <p className={`text-[13px] font-bold ${isError ? 'text-rose-700' : 'text-nicchyo-ink'}`} role="status">
+        <p className={`text-sm font-bold ${isError ? 'text-rose-700' : 'text-nicchyo-ink'}`} role="status">
           {message.title}
         </p>
-        {message.note && <p className="mt-0.5 text-[11px] text-slate-500">{message.note}</p>}
+        {message.note && <p className="mt-0.5 text-xs text-slate-500">{message.note}</p>}
         {message.action && (
           <button
             type="button"
@@ -122,7 +122,7 @@ function LocationStatusRow({ status, onRequest }: { status: OdekakeGuide['geoSta
               e.stopPropagation();
               onRequest();
             }}
-            className={`${FOCUS_RING} mt-2 flex items-center gap-1.5 rounded-full bg-nicchyo-accent px-3.5 py-1.5 text-[12px] font-bold text-nicchyo-ink active:scale-[0.97]`}
+            className={`${FOCUS_RING} mt-2 flex items-center gap-1.5 rounded-full bg-nicchyo-accent px-3.5 py-1.5 text-xs font-bold text-nicchyo-ink active:scale-[0.97]`}
           >
             <LocateFixed size={13} /> {message.action}
           </button>
@@ -278,7 +278,7 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
               </span>
             )}
             <span className="min-w-0 text-left">
-              <span className="block truncate text-[14px] font-bold leading-tight text-nicchyo-ink">
+              <span className="block truncate text-sm font-bold leading-tight text-nicchyo-ink">
                 {nearest?.route
                   ? nearest.spot.name
                   : needsLocationAttention
@@ -291,14 +291,14 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
                       ? 'おでかけサポート'
                       : `${guide.ranked.length}か所`}
               </span>
-              <span className="mt-0.5 block text-[11px] leading-none text-slate-500">
+              <span className="mt-0.5 block text-xs leading-none text-slate-500">
                 {nearest?.route ? 'いちばん近い' : needsLocationAttention ? title : choosing ? '種類をえらぶ' : title}
               </span>
             </span>
             {nearest?.route && (
               <span className="ml-1 shrink-0 text-[20px] font-black leading-none text-nicchyo-ink tabular-nums">
                 {nearest.route.walkMinutes}
-                <span className="text-[11px] font-bold">分</span>
+                <span className="text-xs font-bold">分</span>
               </span>
             )}
           </button>
@@ -360,7 +360,7 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
           {/* 行程表 */}
           {!choosing && guide.ranked.length === 0 && (
             <div className="mx-5 my-4 rounded-2xl bg-slate-50 px-4 py-6 text-center">
-              <p className="text-[13px] font-semibold text-slate-700">該当なし</p>
+              <p className="text-sm font-semibold text-slate-700">該当なし</p>
             </div>
           )}
 
@@ -378,7 +378,7 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
                   <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white ring-2 ring-slate-300">
                     <span className="h-2.5 w-2.5 rounded-full bg-nicchyo-ink" />
                   </span>
-                  <span className="min-w-0 flex-1 text-[12px] font-semibold text-slate-600">{originLabel}</span>
+                  <span className="min-w-0 flex-1 text-xs font-semibold text-slate-600">{originLabel}</span>
                 </li>
               ) : (
                 <LocationStatusRow status={guide.geoStatus} onRequest={guide.requestLocation} />
@@ -405,19 +405,19 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5">
-                              <span className={`line-clamp-2 leading-tight text-nicchyo-ink ${isNearest ? 'text-[15px] font-black' : 'text-[14px] font-bold'}`}>
+                              <span className={`line-clamp-2 leading-tight text-nicchyo-ink ${isNearest ? 'text-sm font-black' : 'text-sm font-bold'}`}>
                                 {spot.name}
                               </span>
                               {isNearest && (
-                                <span className="shrink-0 rounded-full px-1.5 py-[2px] text-[10px] font-bold leading-none text-white" style={{ backgroundColor: spot.accentColor }}>
+                                <span className="shrink-0 rounded-full px-1.5 py-[2px] text-xs font-bold leading-none text-white" style={{ backgroundColor: spot.accentColor }}>
                                   いちばん近い
                                 </span>
                               )}
                             </span>
-                            <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                            <span className="mt-0.5 block truncate text-xs text-slate-500">
                               {route ? formatDistance(route.distanceMeters) : spot.description}
                               {entry.reasons.map((reason) => (
-                                <span key={reason} className="ml-1.5 rounded bg-slate-100 px-1 py-[1px] text-[10px] text-slate-600">
+                                <span key={reason} className="ml-1.5 rounded bg-slate-100 px-1 py-[1px] text-xs text-slate-600">
                                   {reason}
                                 </span>
                               ))}
@@ -426,7 +426,7 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
                           {route && (
                             <span className="shrink-0 text-right text-nicchyo-ink tabular-nums">
                               <span className="text-[20px] font-black leading-none">{route.walkMinutes}</span>
-                              <span className="ml-0.5 text-[11px] font-bold">分</span>
+                              <span className="ml-0.5 text-xs font-bold">分</span>
                             </span>
                           )}
                         </button>
@@ -466,7 +466,7 @@ export default function OdekakeGuidePanel({ guide, map, onClose, hidden = false,
             </ol>
           )}
           {/* 旧 /facilities ページにあった断り書き。一覧の下に1行だけ残す */}
-          <p className="mx-5 mb-1 mt-3 text-[11px] leading-relaxed text-slate-400">
+          <p className="mx-5 mb-1 mt-3 text-xs leading-relaxed text-slate-400">
             掲載している情報は変わることがあります。当日の最新の状況は、現地の案内表示もあわせてご確認ください。
           </p>
         </div>
