@@ -23,7 +23,7 @@
 | `map.shop_data_cache_bypass` / `map.shop_delta_failed` | 店舗データのキャッシュを使えず取り直した／差分が取れなかった |
 | `map.shops_fetch_failed` / `map.landmarks_fetch_failed` / `map.route_fetch_failed` / `map.data_fetch_failed` | /map のデータ取得失敗（既定値で表示を続けた） |
 | `audit.write_failed` | 管理操作の監査ログ記録に失敗 |
-| `security.admin_api_rejected` | 管理 API が拒否した（`reason`: `unauthenticated` / `not_admin`。メール・IP は残さない） |
+| `security.admin_api_unauthenticated` / `security.admin_api_forbidden` | 管理 API が拒否した（未ログイン／ログイン済みだが管理者でない）。メール・IP は残さず user id とロールだけ。回数のみ数え、直近一覧には入れない。監査ログ画面の上に回数を出す（`/api/admin/security-signals`） |
 
 直近50件の warn/error（`security.*` は回数のみ。ボットのアクセスで本物のエラーが押し出されないよう、直近一覧には入れない） と event ごとの回数は、インスタンスのメモリに持つ（サーバーレスではインスタンスごと・再起動で消える）。正本は Vercel のログ。
 
