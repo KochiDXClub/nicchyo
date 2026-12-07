@@ -13,6 +13,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { createClient as createServerClient } from "@/utils/supabase/server";
 import type { DatabaseWithExtensions } from "@/types/database.extensions";
+import { logEvent } from "@/lib/observability/log";
 import { getRole, isAdmin, isModerator } from "./permissions";
 
 export type AdminApiContext = {
@@ -79,7 +80,15 @@ export async function authorizeAdmin(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user || !isAdmin(getRole(user))) return { user: null, error: "Forbidden" };
+  if (!user || !isAdmin(getRole(user))) {
+    // 拒否の記録。メール・IP は残さず、認証なし／権限不足の区別と user id だけにする
+    logEvent("warn", "security.admin_api_rejected", {
+      reason: user ? "not_admin" : "unauthenticated",
+      userId: user?.id ?? null,
+      role: user ? getRole(user) : null,
+    });
+    return { user: null, error: "Forbidden" };
+  }
   return { user, error: null };
 }
 
