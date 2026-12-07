@@ -23,11 +23,13 @@
 | `map.shop_data_cache_bypass` / `map.shop_delta_failed` | 店舗データのキャッシュを使えず取り直した／差分が取れなかった |
 | `map.shops_fetch_failed` / `map.landmarks_fetch_failed` / `map.route_fetch_failed` / `map.data_fetch_failed` | /map のデータ取得失敗（既定値で表示を続けた） |
 | `audit.write_failed` | 管理操作の監査ログ記録に失敗 |
+| `client.error` | 来訪者のブラウザの JS エラー（window error / unhandledrejection）。メッセージ・ファイル名・行列・パス（クエリなし）だけ。計測を拒否した人からは送らない |
 | `security.admin_api_rejected` | 管理 API が拒否した（`reason`: `unauthenticated` / `not_admin`。メール・IP は残さない） |
 
 直近50件の warn/error と event ごとの回数は、インスタンスのメモリに持つ（サーバーレスではインスタンスごと・再起動で消える）。正本は Vercel のログ。
 
 ## 今後の候補
+
 
 - 管理画面に status ページ（`/api/admin/health` を読むだけ）
 - 外部のエラー収集（Sentry 等）。導入するなら `logEvent` の1箇所から送る
