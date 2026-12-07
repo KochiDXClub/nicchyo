@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@/lib/i18n/config";
 import { parseCountEvent, USAGE_FEATURES } from "./countEvents";
 
 describe("parseCountEvent", () => {
@@ -8,8 +9,30 @@ describe("parseCountEvent", () => {
     }
   });
 
+  it("言語の使われ方（locale）を受け付ける", () => {
+    for (const locale of LOCALES) {
+      for (const switched of [true, false]) {
+        expect(parseCountEvent({ kind: "locale", locale, switched })).toEqual({ kind: "locale", locale, switched });
+      }
+    }
+  });
+
+  it("知らない言語・真偽値でない switched・欠けた値は null", () => {
+    expect(parseCountEvent({ kind: "locale", locale: "fr", switched: false })).toBeNull();
+    expect(parseCountEvent({ kind: "locale", locale: "EN", switched: false })).toBeNull();
+    expect(parseCountEvent({ kind: "locale", locale: "en", switched: "true" })).toBeNull();
+    expect(parseCountEvent({ kind: "locale", locale: "en", switched: 1 })).toBeNull();
+    expect(parseCountEvent({ kind: "locale", locale: "en" })).toBeNull();
+    expect(parseCountEvent({ kind: "locale", switched: false })).toBeNull();
+  });
+
+  it("locale に余計なキーがあれば null", () => {
+    expect(parseCountEvent({ kind: "locale", locale: "en", switched: false, visitorId: "abc" })).toBeNull();
+    expect(parseCountEvent({ kind: "locale", locale: "en", switched: false, feature: "map" })).toBeNull();
+  });
+
   it("知らない種類・種類なしは null", () => {
-    expect(parseCountEvent({ kind: "locale", feature: "map" })).toBeNull();
+    expect(parseCountEvent({ kind: "pair", feature: "map" })).toBeNull();
     expect(parseCountEvent({ kind: "__proto__", feature: "map" })).toBeNull();
     expect(parseCountEvent({ feature: "map" })).toBeNull();
   });
