@@ -78,7 +78,7 @@ export default async function MapPage({ searchParams }: {
     try {
       const publicDb = createAnonClient();
       const route = publicDb
-        ? fetchPublicMapRouteCached()
+        ? fetchPublicMapRouteCached().catch(() => ({ ...getFallbackMapRoute(), points: [] }))
         : Promise.resolve({ ...getFallbackMapRoute(), points: [] });
       // 1つの取得が失敗しても他の取得結果を巻き込まないよう、allSettled で独立に扱う
       const [shopsResult, landmarksResult, mapRouteResult] = await Promise.allSettled([

@@ -6,6 +6,7 @@ import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { authorizeAdmin } from "@/app/api/admin/categories/_helpers";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
+import { revalidatePublicMapLayout } from "@/app/(public)/map/services/publicMapCache";
 import type { Landmark as EditableLandmark } from "@/app/(public)/map/types/landmark";
 import type { MapRoad, MapRouteConfig, MapRoutePoint } from "@/app/(public)/map/types/mapRoute";
 import { createAdminWriteClient, createMapLayoutSnapshot, type EditableShop } from "../_shared";
@@ -133,6 +134,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ error: "Failed to restore snapshot" }, { status: 500 });
   } finally {
+    revalidatePublicMapLayout();
     if (shopWritesStarted) revalidatePublicShops();
   }
 }
