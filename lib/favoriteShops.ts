@@ -319,3 +319,15 @@ export function toggleFavoriteShopId(id: number): number[] {
   toggleFavoriteShop(id);
   return loadFavoriteShopIds();
 }
+
+/**
+ * 地図で開ける店（公開中・表示対象の店）のお気に入りの数。
+ * 非公開・削除された店のお気に入りは地図の一覧に出ないため、ハートの件数はこれで数える。
+ */
+export function countFavoritesOnVisibleShops(
+  favoriteShopIds: readonly number[],
+  visibleShopIds: Iterable<number>,
+): number {
+  const visible = new Set(visibleShopIds);
+  return favoriteShopIds.filter((id) => visible.has(id)).length;
+}

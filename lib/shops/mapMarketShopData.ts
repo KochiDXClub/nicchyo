@@ -93,7 +93,10 @@ export async function buildMarketShopData(
     return { shops, profiles: shops };
   }
 
-  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id)) };
+  // 非公開の市にだけ登録された店でも、公開中の市に旧配置があれば出す（今週の配置が無い週・休市の日も）
+  const publicLocationIds = new Set(base.locations.filter((location) => selection.markets.some((market) => market.id === location.market_id)).map((location) => location.id));
+  const publicLegacyVendors = new Set(base.assignments.flatMap((row) => (row.vendor_id && row.location_id && publicLocationIds.has(row.location_id) ? [row.vendor_id] : [])));
+  const publicBase = { ...base, vendors: base.vendors.filter((vendor) => !hiddenOnlyVendors.has(vendor.id) || publicLegacyVendors.has(vendor.id)) };
   const profiles = buildVendorProfiles(publicBase, posts, visibleIds).map((profile) => {
     const location = placements.get(profile.vendorId ?? "");
     const vendorId = profile.vendorId ?? "";
