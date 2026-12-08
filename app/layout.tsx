@@ -23,6 +23,7 @@ import { SiteCopyProvider } from "@/lib/site-copy/Context";
 import { getPublishedSiteCopy } from "@/lib/site-copy/server";
 import { resolveSiteTexts } from "@/lib/siteCopy";
 import { LocaleProvider } from "@/lib/i18n/LocaleContext";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 // 見出し用の丸文字。以前は globals.css の @import で Google Fonts から読んでいたが、
 // それだと「ページの CSS → Google の CSS（約110KB）」を読み終えるまで画面が描かれず、
@@ -154,6 +155,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Suspense>
                 {children}
                 <Toaster />
+                <SpeedInsights />
               </MapLoadingProvider>
             </MenuProvider>
           </PageVisibilityProvider>
