@@ -129,45 +129,55 @@ revoke execute on function public.sync_products_from_vendor(uuid) from public, a
 
 -- ── 3. 既存の店舗を埋める ─────────────────────────────────────────────
 
--- 配列が空の店舗は、今の画面（配列が空なら products の行をそのまま出す）と同じ見え方になるよう、
--- 既存の行に並び順を振る（地図と同じ id 順）。配列の無い店舗に関数を流すと全部の行が一覧から外れるので流さない。
-update public.products p
-   set sort_order = numbered.ord
-  from (
-    select p2.id, row_number() over (partition by p2.vendor_id order by p2.id) as ord
-    from public.products p2
-    join public.vendors v on v.id = p2.vendor_id
-    where cardinality(coalesce(v.main_products, '{}')) = 0
-  ) as numbered
- where p.id = numbered.id
-   and p.sort_order is null;
-
-do $$
+-- 全店舗を配列に合わせる。このマイグレーションと、ローカルの seed（supabase/seed.sql）から呼ぶ。
+create or replace function public.backfill_products_from_vendors()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   v_id uuid;
 begin
+  -- 配列が空の店舗は、今の画面（配列が空なら products の行をそのまま出す）と同じ見え方になるよう、
+  -- 既存の行に並び順を振る（地図と同じ id 順）。配列の無い店舗に同期を流すと全部の行が一覧から外れるので流さない。
+  update public.products p
+     set sort_order = numbered.ord
+    from (
+      select p2.id, row_number() over (partition by p2.vendor_id order by p2.id) as ord
+      from public.products p2
+      join public.vendors v on v.id = p2.vendor_id
+      where cardinality(coalesce(v.main_products, '{}')) = 0
+    ) as numbered
+   where p.id = numbered.id
+     and p.sort_order is null;
+
   for v_id in
     select v.id from public.vendors v
     where cardinality(coalesce(v.main_products, '{}')) > 0
   loop
     perform public.sync_products_from_vendor(v_id);
   end loop;
+
+  -- 配列が空の店舗の看板商品（同じ名前の行の最初の1件）
+  update public.products p
+     set is_signature = true
+    from (
+      select distinct on (p2.vendor_id) p2.id
+      from public.products p2
+      join public.vendors v on v.id = p2.vendor_id
+      where cardinality(coalesce(v.main_products, '{}')) = 0
+        and p2.name = nullif(btrim(v.signature_product_name), '')
+      order by p2.vendor_id, p2.created_at nulls last, p2.id
+    ) as sig
+   where p.id = sig.id
+     and not p.is_signature;
 end;
 $$;
 
--- 配列が空の店舗の看板商品（同じ名前の行の最初の1件）
-update public.products p
-   set is_signature = true
-  from (
-    select distinct on (p2.vendor_id) p2.id
-    from public.products p2
-    join public.vendors v on v.id = p2.vendor_id
-    where cardinality(coalesce(v.main_products, '{}')) = 0
-      and p2.name = nullif(btrim(v.signature_product_name), '')
-    order by p2.vendor_id, p2.created_at nulls last, p2.id
-  ) as sig
- where p.id = sig.id
-   and not p.is_signature;
+revoke execute on function public.backfill_products_from_vendors() from public, anon, authenticated;
+
+select public.backfill_products_from_vendors();
 
 -- 看板商品は店舗ごとに1件まで（埋めたあとに作る）
 create unique index if not exists products_one_signature_per_vendor
