@@ -2,6 +2,7 @@
 export const ANALYTICS_COLLECTION_ITEMS = [
   { key: "pageVisits", label: "ページ閲覧・訪問者数" },
   { key: "shopViews", label: "店舗詳細の閲覧" },
+  { key: "shopPairs", label: "一緒に見られたお店" },
   { key: "searchLogs", label: "検索キーワード" },
   { key: "guideEvents", label: "おでかけサポート" },
   { key: "locationPermission", label: "位置情報の許可・拒否の件数" },
