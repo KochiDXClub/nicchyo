@@ -1,3 +1,4 @@
+import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 
@@ -10,10 +11,9 @@ export const dynamic = "force-dynamic";
  * - GET  /api/rebuild : 確認ページを出すだけ（リンクのプレビュー等で誤ってビルドしないため）
  * - POST /api/rebuild : 確認ページのフォームから送られ、Vercel の Deploy Hook を叩いて再ビルドする
  *
- * 手軽に更新できるよう、ログインや合言葉は求めない（参考: technosemi-practice-portal）。
- * そのかわり、Vercel の「1日100デプロイ」の上限を外から使い切られないよう、
- * IP に関係なくサイト全体で回数を絞る（1時間3回・1日10回）。悪用されても失うのは
- * 「その日のボタンが押せなくなる」ことだけで、チームの通常のデプロイは止まらない。
+ * 押せるのは nicchyo に管理者でログインしている人だけ（Google ログイン → 管理者ロール）。
+ * 誰でも押せると、Vercel の「1日100デプロイ」の上限を外から使い切られるため。
+ * 念のため、サイト全体の回数も絞る（1時間3回・1日10回。IP に関係なく数える）。
  * 全体の回数は Upstash で数える（未設定だとインスタンスごとの数え方になり、上限が甘くなる）。
  * このリポジトリは公開なので、Deploy Hook の URL はコードに書かず環境変数にだけ置く
  * （URL が知られると、このページを通さずに直接ビルドを起こせるため）。
@@ -29,7 +29,8 @@ function escapeHtml(value: string) {
 type PageState =
   | { kind: "confirm" }
   | { kind: "done" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  | { kind: "login" };
 
 function page(state: PageState, status = 200) {
   const body =
@@ -44,7 +45,12 @@ function page(state: PageState, status = 200) {
         ? `<div class="mark">✅</div>
   <h1 class="ok">更新を開始しました</h1>
   <p>数分ほどで <a href="/activities">/activities</a> に反映されます。<br>このページは閉じて大丈夫です。</p>`
-        : `<div class="mark">⚠️</div>
+        : state.kind === "login"
+          ? `<div class="mark">🔒</div>
+  <h1>管理者のログインが必要です</h1>
+  <p>サイトの更新は nicchyo の管理者だけができます。<br>管理者の Google アカウントでログインしてから、もう一度 Notion のリンクを開いてください。</p>
+  <p><a href="/login">ログインする</a></p>`
+          : `<div class="mark">⚠️</div>
   <h1 class="err">更新できませんでした</h1>
   <p>${escapeHtml(state.message)}</p>`;
 
@@ -95,6 +101,8 @@ const REBUILD_LIMITS = [
 const NOT_CONFIGURED = "サーバーに VERCEL_DEPLOY_HOOK が設定されていません。docs/NOTION_ACTIVITIES.md を見て設定してください。";
 
 export async function GET() {
+  const { user } = await authorizeAdmin();
+  if (!user) return page({ kind: "login" }, 403);
   if (!hook()) return page({ kind: "error", message: NOT_CONFIGURED }, 503);
   return page({ kind: "confirm" });
 }
@@ -103,7 +111,10 @@ export async function POST(request: Request) {
   const origin = requireSameOrigin(request);
   if (!origin.ok) return origin.response;
 
-  // IP を変えても回数が増えないよう、identity でサイト全体を1つとして数える。
+  const { user } = await authorizeAdmin();
+  if (!user) return page({ kind: "login" }, 403);
+
+  // 管理者どうしで連打しても上限を使い切らないよう、identity でサイト全体を1つとして数える。
   // ビルドは数分かかるので1時間3回あれば足り、1日10回なら上限（100）をほとんど使わない
   for (const limit of REBUILD_LIMITS) {
     const rateLimited = await enforceRateLimit(request, { ...limit, identity: "global" });
