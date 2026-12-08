@@ -20,12 +20,18 @@ type EventTimingEntry = PerformanceEntry & { duration: number; interactionId?: n
 export default function WebVitalsReporter() {
   useEffect(() => {
     // トークン入りのページ（/claim・/join）は計測しない
+    // トークン入りのページ（/claim・/join）は計測しない
     if (typeof PerformanceObserver === "undefined" || isSecretTokenPath(window.location.pathname)) return;
 
+    // 計測するのは最初に開いたページ（layout に置くので、アプリ内の移動では作り直されない）
+    const landingPath = window.location.pathname;
     const values: WebVitalValues = {};
     const observers: PerformanceObserver[] = [];
     let inputSeen = false;
     let sent = false;
+    let sessionValue = 0;
+    let sessionStart = 0;
+    let lastShift = 0;
 
     const observe = (type: string, options: Record<string, unknown>, onEntries: (entries: PerformanceEntry[]) => void) => {
       try {
@@ -44,9 +50,6 @@ export default function WebVitalsReporter() {
     });
 
     observe("layout-shift", {}, (entries) => {
-      let sessionValue = 0;
-      let sessionStart = 0;
-      let lastShift = 0;
       for (const entry of entries as LayoutShiftEntry[]) {
         if (entry.hadRecentInput) continue;
         const continuesSession = sessionValue > 0 && entry.startTime - lastShift < 1000 && entry.startTime - sessionStart < 5000;
@@ -86,7 +89,7 @@ export default function WebVitalsReporter() {
       sent = true;
       const metrics = Object.keys(values) as WebVitalMetric[];
       if (metrics.length === 0 || isAnalyticsOptedOut()) return;
-      const payload = JSON.stringify({ path: window.location.pathname, values });
+      const payload = JSON.stringify({ path: landingPath, values });
       if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
         navigator.sendBeacon("/api/analytics/web-vitals", new Blob([payload], { type: "application/json" }));
         return;

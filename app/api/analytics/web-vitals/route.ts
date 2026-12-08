@@ -31,6 +31,10 @@ export async function POST(request: Request) {
   });
   if (rateLimited) return rateLimited;
 
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_CHARS) {
+    return NextResponse.json({ error: "Too large" }, { status: 413 });
+  }
   const text = await request.text().catch(() => "");
   if (text.length > MAX_BODY_CHARS) return NextResponse.json({ error: "Too large" }, { status: 413 });
 

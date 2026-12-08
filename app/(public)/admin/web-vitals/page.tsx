@@ -33,7 +33,7 @@ function thresholdText(metric: WebVitalMetric): string {
 /**
  * 表示速度（管理画面）。直近 7 日（JST）の p75 を指標ごと・パスごとに見る。
  * 認可: layout に加え、ページ自身でも確認する。データは service role の集計関数から取る。
- * 集計は web_vitals_summary / web_vitals_by_path（supabase/migrations/20261208110000_create_web_vitals_samples.sql）。
+ * 集計は web_vitals_summary / web_vitals_by_path（supabase/migrations/20261208160000_create_web_vitals_samples.sql）。
  */
 export default async function AdminWebVitalsPage() {
   const { user } = await authorizeAdmin();

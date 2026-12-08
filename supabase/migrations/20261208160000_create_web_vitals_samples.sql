@@ -93,7 +93,7 @@ as $$
   group by s.path, v.metric;
 $$;
 
--- 保存期間を過ぎた行を消す。消した件数を返す
+-- 保存期間を過ぎた行を消す。消した件数を返す（180 日より古い表示記録を削除）
 create or replace function public.web_vitals_purge(p_keep_days int default 180)
 returns bigint
 language plpgsql
@@ -115,3 +115,18 @@ revoke all on function public.web_vitals_purge(int) from public, anon, authentic
 grant execute on function public.web_vitals_summary(date, date) to service_role;
 grant execute on function public.web_vitals_by_path(date, date, int) to service_role;
 grant execute on function public.web_vitals_purge(int) to service_role;
+
+-- 保存期間の削除を毎日 1 回動かす（pg_cron が使えるとき）。
+-- 個人データの削除（purge_expired_personal_data）とは別ジョブにして、そちらの定義を変えない。
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule(
+      'web-vitals-purge',
+      '20 18 * * *',
+      'select public.web_vitals_purge(180)'
+    );
+  else
+    raise notice 'pg_cron is not available; run public.web_vitals_purge(180) manually or via an external scheduler';
+  end if;
+end $$;
