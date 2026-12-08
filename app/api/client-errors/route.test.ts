@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const enforceRateLimit = vi.fn();
+const collectionEnabled = vi.fn();
+vi.mock("@/lib/analytics/collectionSettings.server", () => ({ isAnalyticsCollectionEnabled: (...a: unknown[]) => collectionEnabled(...a) }));
 vi.mock("@/lib/security/rateLimit", () => ({ enforceRateLimit: (...a: unknown[]) => enforceRateLimit(...a) }));
 
 import { getRecentEvents, resetRecentEventsForTest } from "@/lib/observability/log";
@@ -17,11 +19,19 @@ function req(body: string, headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   enforceRateLimit.mockReset().mockResolvedValue(null);
+  collectionEnabled.mockReset().mockResolvedValue(true);
   resetRecentEventsForTest();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 describe("POST /api/client-errors", () => {
+  it("取得停止中は 204 を返すだけで記録しない", async () => {
+    collectionEnabled.mockResolvedValue(false);
+    const res = await POST(req(JSON.stringify({ kind: "error", message: "boom", path: "/map" })));
+    expect(res.status).toBe(204);
+    expect(getRecentEvents().recent).toHaveLength(0);
+    expect(collectionEnabled).toHaveBeenCalledWith("clientErrors");
+  });
   it("正しい報告は 204 で client.error として記録する", async () => {
     const res = await POST(req(JSON.stringify({ kind: "error", message: "boom", path: "/map?q=x" })));
     expect(res.status).toBe(204);

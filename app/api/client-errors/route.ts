@@ -3,6 +3,7 @@ import { parseClientError } from "@/lib/observability/clientError";
 import { logEvent } from "@/lib/observability/log";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
+import { isAnalyticsCollectionEnabled } from "@/lib/analytics/collectionSettings.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,6 +54,9 @@ async function readBodyWithLimit(request: Request, maxBytes: number): Promise<st
 export async function POST(request: Request) {
   const originCheck = requireSameOrigin(request);
   if (!originCheck.ok) return originCheck.response;
+
+  // 取得停止中は本文を読まず、記録もしない（報告は常に 204 のまま）
+  if (!(await isAnalyticsCollectionEnabled("clientErrors"))) return new NextResponse(null, { status: 204 });
 
   const rateLimited = await enforceRateLimit(request, {
     bucket: "client-errors",
