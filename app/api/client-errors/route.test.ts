@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const enforceRateLimit = vi.fn();
 vi.mock("@/lib/security/rateLimit", () => ({ enforceRateLimit: (...a: unknown[]) => enforceRateLimit(...a) }));
 
+const recordClientError = vi.fn();
+vi.mock("@/lib/observability/clientErrorStore", () => ({ recordClientError: (...a: unknown[]) => recordClientError(...a) }));
+vi.mock("@/lib/supabase/adminClient", () => ({ createAdminClient: () => ({ rpc: vi.fn() }) }));
+
 import { getRecentEvents, resetRecentEventsForTest } from "@/lib/observability/log";
 import { POST } from "./route";
 
@@ -17,6 +21,7 @@ function req(body: string, headers: Record<string, string> = {}) {
 
 beforeEach(() => {
   enforceRateLimit.mockReset().mockResolvedValue(null);
+  recordClientError.mockReset().mockResolvedValue("written");
   resetRecentEventsForTest();
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -27,6 +32,7 @@ describe("POST /api/client-errors", () => {
     expect(res.status).toBe(204);
     const { recent } = getRecentEvents();
     expect(recent[0]).toMatchObject({ event: "client.error", fields: { message: "boom", path: "/map" } });
+    expect(recordClientError).toHaveBeenCalledTimes(1);
   });
 
   it("別オリジンは 403", async () => {
@@ -37,12 +43,12 @@ describe("POST /api/client-errors", () => {
 
   it("不正な形は 400、大きすぎる本文は 413", async () => {
     expect((await POST(req("not json"))).status).toBe(400);
-    expect((await POST(req(JSON.stringify({ kind: "error", message: "a".repeat(5000) })))).status).toBe(413);
+    expect((await POST(req(JSON.stringify({ kind: "error", message: "a".repeat(9000) })))).status).toBe(413);
   });
 
   it("上限はバイト数で判定する（文字数では上限内でも413）", async () => {
-    // 1500 文字は 4500 バイト（1 文字 3 バイト）。文字数で数えると上限内に見えてしまう
-    const res = await POST(req(JSON.stringify({ kind: "error", message: "あ".repeat(1500) })));
+    // 3000 文字は 9000 バイト（1 文字 3 バイト）。文字数で数えると上限内に見えてしまう
+    const res = await POST(req(JSON.stringify({ kind: "error", message: "あ".repeat(3000) })));
     expect(res.status).toBe(413);
     expect(getRecentEvents().recent).toHaveLength(0);
   });
@@ -52,5 +58,12 @@ describe("POST /api/client-errors", () => {
     const res = await POST(req(JSON.stringify({ kind: "error", message: "x" })));
     expect(res.status).toBe(429);
     expect(getRecentEvents().recent).toHaveLength(0);
+    expect(recordClientError).not.toHaveBeenCalled();
+  });
+
+  it("保存に失敗しても 204 を返す", async () => {
+    recordClientError.mockRejectedValue(new Error("db down"));
+    const res = await POST(req(JSON.stringify({ kind: "error", message: "x" })));
+    expect(res.status).toBe(204);
   });
 });
