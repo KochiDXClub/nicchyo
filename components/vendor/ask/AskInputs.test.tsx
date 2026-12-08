@@ -82,7 +82,7 @@ describe("主な商品の入力（名前・写真・値段）", () => {
   it("今週の商品は値段なしで、追加済みの商品と入力中の商品の写真をまとめて送れる", async () => {
     const onSubmit = vi.fn();
     const { container } = render(<AskInput question={ASK_QUESTION_BY_ID.get("weekly-products")!}
-      snapshot={{ weekly: { products: ["みかん"], isOpen: true } } as VendorAskSnapshot}
+      snapshot={{ weekly: { products: ["みかん"] } } as VendorAskSnapshot}
       saving={false} onSubmit={onSubmit} onSkip={() => {}} />);
     expect(screen.queryByLabelText("値段")).not.toBeInTheDocument();
     pick("商品名", "トマト");

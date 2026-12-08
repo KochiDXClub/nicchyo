@@ -125,7 +125,7 @@ export type VendorAskSnapshot = {
   /** 同じ出店者の同名商品で共通の写真。過去の週だけで扱った商品も含む */
   productPhotos?: Record<string, string>;
   /** 今週（次の日曜）の回答。行が無ければ null */
-  weekly: { isOpen: boolean | null; products: string[] } | null;
+  weekly: { products: string[] } | null;
 };
 
 export type AskQuestion = {
