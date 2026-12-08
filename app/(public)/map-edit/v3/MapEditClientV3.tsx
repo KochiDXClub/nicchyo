@@ -532,7 +532,7 @@ export default function MapEditClientV3() {
                 <FieldObservationPanel
                   rows={fieldReviewRows}
                   unavailable={data.fieldObservationsUnavailable}
-                  selectedVendorId={null}
+                 
                   onSelect={selectFieldReviewRow}
                   onClose={() => setIsFieldReviewOpen(false)}
                 />

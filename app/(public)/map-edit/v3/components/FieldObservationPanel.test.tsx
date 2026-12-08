@@ -17,7 +17,7 @@ const rows = [
 
 describe("FieldObservationPanel", () => {
   it("件数・店番の違い・ずれの大きさを出す", () => {
-    render(<FieldObservationPanel rows={rows} unavailable={false} selectedVendorId={null} onSelect={vi.fn()} onClose={vi.fn()} />);
+    render(<FieldObservationPanel rows={rows} unavailable={false} onSelect={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("店番が違う（記録 573）", { exact: false })).toBeTruthy();
     expect(screen.getByText("いまの区画から約 38m ずれ", { exact: false })).toBeTruthy();
     expect(screen.getByText("出店者に区画がありません", { exact: false })).toBeTruthy();
@@ -26,7 +26,7 @@ describe("FieldObservationPanel", () => {
 
   it("絞り込みと、行を選んだときの通知", () => {
     const onSelect = vi.fn();
-    render(<FieldObservationPanel rows={rows} unavailable={false} selectedVendorId={null} onSelect={onSelect} onClose={vi.fn()} />);
+    render(<FieldObservationPanel rows={rows} unavailable={false} onSelect={onSelect} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "要確認" }));
     expect(screen.queryByText("干し芋の店", { exact: false })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /野生蘭の店/ }));
@@ -34,9 +34,9 @@ describe("FieldObservationPanel", () => {
   });
 
   it("記録が無いとき・読み込めなかったときの案内", () => {
-    const { rerender } = render(<FieldObservationPanel rows={[]} unavailable={false} selectedVendorId={null} onSelect={vi.fn()} onClose={vi.fn()} />);
+    const { rerender } = render(<FieldObservationPanel rows={[]} unavailable={false} onSelect={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("現場の記録はまだありません。")).toBeTruthy();
-    rerender(<FieldObservationPanel rows={[]} unavailable selectedVendorId={null} onSelect={vi.fn()} onClose={vi.fn()} />);
+    rerender(<FieldObservationPanel rows={[]} unavailable onSelect={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 });

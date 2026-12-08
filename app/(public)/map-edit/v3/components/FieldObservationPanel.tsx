@@ -47,13 +47,11 @@ function detail(row: FieldReviewRow): string {
 export function FieldObservationPanel({
   rows,
   unavailable,
-  selectedVendorId,
   onSelect,
   onClose,
 }: {
   rows: FieldReviewRow[];
   unavailable: boolean;
-  selectedVendorId: string | null;
   onSelect: (row: FieldReviewRow) => void;
   onClose: () => void;
 }) {
@@ -104,11 +102,10 @@ export function FieldObservationPanel({
               <button
                 type="button"
                 onClick={() => onSelect(row)}
-                aria-current={selectedVendorId === row.vendorId ? "true" : undefined}
                 style={{
                   width: "100%", textAlign: "left", cursor: "pointer", borderRadius: 10, padding: 10,
-                  border: `1px solid ${selectedVendorId === row.vendorId ? EDITOR_COLORS.accent : EDITOR_COLORS.border}`,
-                  background: selectedVendorId === row.vendorId ? EDITOR_COLORS.accentSoft : EDITOR_COLORS.surface,
+                  border: `1px solid ${EDITOR_COLORS.border}`,
+                  background: EDITOR_COLORS.surface,
                 }}
               >
                 <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
