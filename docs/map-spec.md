@@ -26,7 +26,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   🚻 **おでかけサポート**: お手洗い・休憩ベンチ・公共交通のりばなどをマップ上で探して徒歩で案内する機能（`/map?guide=menu` で開く。`/facilities` は同URLへのリダイレクトのみ）。
 *   📅 **日曜市カレンダー**: 開催予定・荒天中止・特別開催のお知らせを確認できる機能（`/calendar`）。マップ・近況ページ双方の告知バーとデータを共有する横断的な基盤機能。
 
-※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）は削除済みです（[#509](https://github.com/KochiDXClub/nicchyo/issues/509)）。`/posts` は近況（`/story`）へ転送します。
+※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）は削除済みです（[#509](https://github.com/KochiDXClub/nicchyo/issues/509)）。`/posts` は近況（`/story`）へ転送します。<!-- doc-path-ignore -->
 ※ 旧仕様にあった「開いてる/完売」の出店状況投票・ステータス表示（`VendorStatus`型・`StatusBadge`）は **実装されていません**。同種の役割は「近況」の匿名ハートリアクションが担っています。
 ※ レシピ機能（食材店舗ショップバナー内のおすすめレシピ表示、`lib/recipes.ts`、`/recipes` 相当の導線）は削除済みです。今後の設計でも前提にしないでください。<!-- doc-path-ignore -->
 

@@ -14,6 +14,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROOTS = ["app/", "lib/", "components/", "config/", "scripts/", "supabase/"];
 const SKIP = /[\s*<>{}?=]|\.\.\./;
@@ -53,7 +54,7 @@ export function findMissingPaths(text, exists = (p) => fs.existsSync(p)) {
   return missing;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   let count = 0;
   for (const file of listMarkdown("docs").sort()) {
