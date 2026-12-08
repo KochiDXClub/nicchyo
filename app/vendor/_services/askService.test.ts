@@ -190,6 +190,55 @@ describe("saveAskAnswer（どの列に書くか）", () => {
   });
 });
 
+describe("看板商品と主な商品の一覧", () => {
+  // 主な商品の一覧は products の並び順のある行。vendors の配列が空の店舗（移行で行に並び順を振った店舗）でも、
+  // 出店者が見ている一覧のまま看板を足す（#1363 のレビュー）
+  const answer = (listed: { name: string; sort_order: number | null; price: number | null }[]) => {
+    respond = (call) => {
+      if (call.table === "vendors" && call.op === "select") {
+        return { data: { signature_product_name: null, main_products: [] }, error: null };
+      }
+      if (call.table === "products" && call.op === "select" && !call.filters.some((f) => f.startsWith("name="))) {
+        return { data: listed, error: null };
+      }
+      if (call.table === "products" && call.op === "insert") return { data: { id: "p-new" }, error: null };
+      if (call.table === "vendors" && call.op === "update") return { data: [{ id: "v1" }], error: null };
+      return { data: null, error: null };
+    };
+  };
+  const vendorUpdate = () => writes().find((call) => call.table === "vendors" && call.op === "update")?.payload;
+
+  it("一覧に無い名前なら、今の一覧（値段も）の末尾に足す", async () => {
+    answer([
+      { name: "りんご", sort_order: 1, price: 120 },
+      { name: "みかん", sort_order: 2, price: null },
+      { name: "写真だけの行", sort_order: null, price: null },
+    ]);
+    await saveAskAnswer("v1", "2026-10-04", { id: "signature", name: "ぶどう", imageFile: null });
+
+    expect(vendorUpdate()).toEqual(
+      expect.objectContaining({
+        signature_product_name: "ぶどう",
+        main_products: ["りんご", "みかん", "ぶどう"],
+        main_product_prices: { りんご: 120, みかん: null, ぶどう: null },
+      })
+    );
+  });
+
+  it("一覧にある名前なら、一覧は書き換えない", async () => {
+    answer([
+      { name: "りんご", sort_order: 1, price: 120 },
+      { name: "みかん", sort_order: 2, price: null },
+    ]);
+    await saveAskAnswer("v1", "2026-10-04", { id: "signature", name: "みかん", imageFile: null });
+
+    const payload = vendorUpdate();
+    expect(payload).toEqual(expect.objectContaining({ signature_product_name: "みかん" }));
+    expect(payload).not.toHaveProperty("main_products");
+    expect(payload).not.toHaveProperty("main_product_prices");
+  });
+});
+
 describe("主な商品の写真", () => {
   const photo = new File(["x"], "tomato.jpg", { type: "image/jpeg" });
   const productRows = (

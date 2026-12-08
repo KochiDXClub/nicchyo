@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { imageUploadInfo, resizeImageToBlob, STORE_IMAGE_CONFIG } from "@/lib/image/clientCompression";
 import { normalizeShopImageKind } from "@/lib/shopImages";
-import { listedProducts } from "@/lib/shops/productList";
+import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import { recropStoreThumbnail, uploadStoreImage } from "./storeService";
 import { SEASON_ID_BY_KEY, type AskAnswer, type SeasonKey, type VendorAskSnapshot } from "@/lib/vendor/askQuestions";
 
@@ -332,18 +332,22 @@ async function saveSignature(
     if (error) throw error;
   }
 
-  // 店舗情報の編集画面・AI案内は main_products（商品名の一覧）を読むので、そちらにも入れておく
-  const { data: vendor, error: vendorError } = await supabase
-    .from("vendors")
-    .select("main_products")
-    .eq("id", vendorId)
-    .single();
-  if (vendorError) throw vendorError;
-  const mainProducts = (vendor?.main_products as string[] | null) ?? [];
+  // 看板商品は主な商品の一覧にも入れる。一覧は出店者が画面で見ているもの（products の並び順のある行）を元にする。
+  // vendors の配列を元にすると、配列が空の店舗（移行で products の行に並び順を振った店舗）で、
+  // 一覧が看板の1件だけに置き換わってしまう（#1363 のレビュー）。
+  // 配列を書くときは値段も一緒に書く（配列だけ書くと、同期で値段が消える）
+  const { data: listedRows, error: listedError } = await supabase
+    .from("products")
+    .select("name, sort_order, price")
+    .eq("vendor_id", vendorId);
+  if (listedError) throw listedError;
+  const listed = listedProducts((listedRows ?? []) as ListedProductRow[]);
 
   await updateVendor(supabase, vendorId, {
     signature_product_name: trimmed,
-    ...(mainProducts.includes(trimmed) ? {} : { main_products: [...mainProducts, trimmed] }),
+    ...(listed.names.includes(trimmed)
+      ? {}
+      : { main_products: [...listed.names, trimmed], main_product_prices: { ...listed.prices, [trimmed]: null } }),
   });
 }
 
