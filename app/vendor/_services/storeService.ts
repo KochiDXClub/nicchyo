@@ -5,6 +5,7 @@ import {
   imageUploadInfo,
 } from "@/lib/image/clientCompression";
 import type { ShopImageKind } from "@/lib/shopImages";
+import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import type { Store, PaymentMethod, RainPolicy } from "../_types";
 
 export type Category = { id: string; name: string };
@@ -19,7 +20,7 @@ export async function fetchVendorStore(vendorId: string): Promise<Store | null> 
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vendors")
-    .select("id, shop_name, category_id, style, style_tags, main_products, main_product_prices, payment_methods, rain_policy, schedule, shop_image_url, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end")
+    .select("id, shop_name, category_id, style, style_tags, payment_methods, rain_policy, schedule, shop_image_url, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end")
     .eq("id", vendorId)
     .single();
 
@@ -32,18 +33,14 @@ export async function fetchVendorStore(vendorId: string): Promise<Store | null> 
     .eq("vendor_id", vendorId)
     .maybeSingle();
 
-  let mainProducts = (data.main_products as string[]) ?? [];
-
-  // main_products が未設定の場合は products テーブルからフォールバック取得
-  if (mainProducts.length === 0) {
-    const { data: productsData } = await supabase
-      .from("products")
-      .select("name")
-      .eq("vendor_id", vendorId);
-    if (productsData && productsData.length > 0) {
-      mainProducts = productsData.map((p: { name: string }) => p.name).filter(Boolean);
-    }
-  }
+  // 主な商品（名前・並び順・値段）は products の sort_order のある行が正本
+  // 読めなかったときに空の一覧で編集させると、保存で商品が全部消えるので、店舗ごと読めなかった扱いにする
+  const { data: productRows, error: productsError } = await supabase
+    .from("products")
+    .select("name, sort_order, price")
+    .eq("vendor_id", vendorId);
+  if (productsError) return null;
+  const listed = listedProducts((productRows ?? []) as ListedProductRow[]);
 
   return {
     id: data.id,
@@ -54,8 +51,8 @@ export async function fetchVendorStore(vendorId: string): Promise<Store | null> 
     category_id: (data.category_id as string) ?? "",
     style: (data.style as string) ?? "",
     style_tags: (data.style_tags as string[]) ?? [],
-    main_products: mainProducts,
-    main_product_prices: (data.main_product_prices as Record<string, number | null>) ?? {},
+    main_products: listed.names,
+    main_product_prices: listed.prices,
     payment_methods: ((data.payment_methods as string[]) ?? []) as PaymentMethod[],
     rain_policy: ((data.rain_policy as string) ?? "undecided") as RainPolicy,
     schedule: (data.schedule as string[]) ?? [],
