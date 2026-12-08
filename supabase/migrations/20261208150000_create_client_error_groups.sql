@@ -4,6 +4,8 @@
 -- 直前の操作・ページ）だけ持つ。端末や人を見分ける ID・IP は持たない。
 -- 見本の中身は、サーバー（lib/observability/clientError.ts）で URL のクエリ・メール・長い数字を伏せたもの。
 -- 運営だけが見る（運営画面は service role で読む）。保存は 90 日で、新しい種類が増えたときに古い行を消す。
+-- 入口は公開（ログイン不要）なので、行数に上限を付ける: 1 日に 500 種類まで。超えた日は新しい種類を
+-- 挿入せず（既存の種類の件数の加算は続ける）、90 日で最大 4.5 万行に収まる。
 
 create table if not exists public.client_error_groups (
   day date not null,
@@ -48,7 +50,17 @@ as $$
 declare
   v_day date := (now() at time zone 'Asia/Tokyo')::date;
   v_inserted boolean;
+  v_max_groups_per_day constant integer := 500;
 begin
+  -- 新しい種類（その日まだ無い fingerprint）は、その日の種類数が上限未満のときだけ入れる
+  if not exists (
+    select 1 from public.client_error_groups where day = v_day and fingerprint = p_fingerprint
+  ) and (
+    select count(*) from public.client_error_groups where day = v_day
+  ) >= v_max_groups_per_day then
+    return;
+  end if;
+
   insert into public.client_error_groups as t
     (day, fingerprint, kind, message, source, line, column_no, path, count, sample)
   values
