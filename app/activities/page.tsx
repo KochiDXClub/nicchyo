@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft } from "lucide-react";
-import { ACTIVITY_CATEGORY_STYLES, getActivitiesSortedDesc } from "../data/activities";
+import { ACTIVITY_CATEGORY_STYLES, getActivitiesSortedDesc, isExternalActivityImage } from "../data/activities";
 
 export const metadata: Metadata = {
   title: "取り組み",
@@ -49,6 +49,7 @@ export default function ActivitiesPage() {
                 <div className="relative aspect-[16/8] overflow-hidden bg-[#eadcc9]">
                   <Image
                     src={latestActivity.image}
+                    unoptimized={isExternalActivityImage(latestActivity.image)}
                     alt={latestActivity.title}
                     fill
                     sizes="(max-width: 768px) 100vw, 768px"
@@ -111,6 +112,7 @@ export default function ActivitiesPage() {
                     <div className="relative h-32 w-full overflow-hidden rounded-[1.5rem] bg-[#eadcc9] sm:h-28 sm:w-40 sm:shrink-0">
                       <Image
                         src={activity.image}
+                        unoptimized={isExternalActivityImage(activity.image)}
                         alt={activity.title}
                         fill
                         sizes="(max-width: 640px) 100vw, 160px"

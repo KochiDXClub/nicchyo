@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { ACTIVITIES, getActivityBySlug } from "../../data/activities";
+import { ACTIVITIES, getActivityBySlug, isExternalActivityImage } from "../../data/activities";
 
 type ActivityDetailPageProps = {
   params: Promise<{
@@ -71,6 +71,7 @@ export default async function ActivityDetailPage({ params }: ActivityDetailPageP
             <div className="mt-5 overflow-hidden rounded-[1.75rem] border border-[#ead8c0] bg-[#fffaf4]">
               <Image
                 src={activity.image}
+                unoptimized={isExternalActivityImage(activity.image)}
                 alt={activity.title}
                 width={1200}
                 height={800}
@@ -90,7 +91,7 @@ export default async function ActivityDetailPage({ params }: ActivityDetailPageP
             {activity.sections.map((section) => (
               <section key={section.heading}>
                 <h2 className="text-xl font-bold text-[#4c2810]">{section.heading}</h2>
-                <p className="mt-2 text-base leading-8 text-stone-700">{section.body}</p>
+                <p className="mt-2 whitespace-pre-line text-base leading-8 text-stone-700">{section.body}</p>
               </section>
             ))}
           </div>
@@ -106,6 +107,7 @@ export default async function ActivityDetailPage({ params }: ActivityDetailPageP
                 {activity.externalLink.image ? (
                   <Image
                     src={activity.externalLink.image}
+                    unoptimized={isExternalActivityImage(activity.externalLink.image)}
                     alt=""
                     width={120}
                     height={32}
