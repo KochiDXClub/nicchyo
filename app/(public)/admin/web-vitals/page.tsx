@@ -1,0 +1,166 @@
+import { redirect } from "next/navigation";
+import { authorizeAdmin, createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
+import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import { Badge, Surface } from "@/components/ui";
+import type { BadgeProps } from "@/components/ui";
+import { formatWebVitalValue, WEB_VITAL_LABELS, WEB_VITAL_THRESHOLDS, WEB_VITAL_METRICS, type WebVitalMetric, type WebVitalRating } from "@/lib/observability/webVitals";
+import {
+  buildMetricSummaries,
+  buildPathTable,
+  recentDateRange,
+  type MetricSummaryRow,
+  type PathMetricRow,
+} from "@/lib/observability/webVitalsSummary";
+import { todayJstString } from "@/lib/time/jstDate";
+
+export const dynamic = "force-dynamic";
+
+const RANGE_DAYS = 7;
+const PATH_LIMIT = 20;
+
+const RATING_LABEL: Record<WebVitalRating, string> = { good: "良好", "needs-improvement": "改善が必要", poor: "不良" };
+const RATING_VARIANT: Record<WebVitalRating, NonNullable<BadgeProps["variant"]>> = {
+  good: "info",
+  "needs-improvement": "amber",
+  poor: "caution",
+};
+
+function thresholdText(metric: WebVitalMetric): string {
+  const { good, poor } = WEB_VITAL_THRESHOLDS[metric];
+  return `${formatWebVitalValue(metric, good)} 以下が良好、${formatWebVitalValue(metric, poor)} 超えが不良`;
+}
+
+/**
+ * 表示速度（管理画面）。直近 7 日（JST）の p75 を指標ごと・パスごとに見る。
+ * 認可: layout に加え、ページ自身でも確認する。データは service role の集計関数から取る。
+ * 集計は web_vitals_summary / web_vitals_by_path（supabase/migrations/20261208110000_create_web_vitals_samples.sql）。
+ */
+export default async function AdminWebVitalsPage() {
+  const { user } = await authorizeAdmin();
+  if (!user) redirect("/login");
+
+  const admin = createAdminServiceClientOrNull();
+  const { from, to } = recentDateRange(todayJstString(), RANGE_DAYS);
+
+  let metricRows: MetricSummaryRow[] = [];
+  let pathRows: PathMetricRow[] = [];
+  let loadError: string | null = null;
+  if (!admin) {
+    loadError = "Supabase の service role が設定されていないため、表示できません。";
+  } else {
+    const [summary, byPath] = await Promise.all([
+      admin.rpc("web_vitals_summary", { p_from: from, p_to: to }),
+      admin.rpc("web_vitals_by_path", { p_from: from, p_to: to, p_limit: PATH_LIMIT }),
+    ]);
+    if (summary.error || byPath.error) {
+      loadError = summary.error?.message ?? byPath.error?.message ?? "取得に失敗しました。";
+    } else {
+      metricRows = (summary.data ?? []) as MetricSummaryRow[];
+      pathRows = (byPath.data ?? []) as PathMetricRow[];
+    }
+  }
+
+  const metrics = buildMetricSummaries(metricRows);
+  const paths = buildPathTable(pathRows);
+  const topSamples = Math.max(0, ...metrics.map((metric) => metric.samples));
+
+  return (
+    <AdminLayout>
+      <AdminPageHeader
+        eyebrow="Web Vitals"
+        title="表示速度"
+        description="来訪者の端末で測った表示の速さ（直近 7 日・JST）"
+      />
+      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 pb-20">
+        {loadError ? (
+          <Surface>
+            <p className="text-sm text-nicchyo-ink/80">{loadError}</p>
+          </Surface>
+        ) : null}
+
+        <Surface className="space-y-2">
+          <p className="text-sm text-nicchyo-ink/80">
+            期間: {from} 〜 {to} ／ 記録数（最も多い指標）: {topSamples.toLocaleString("ja-JP")} 件
+          </p>
+          <p className="text-xs text-nicchyo-ink/60">
+            各指標は 75% 点（p75）で評価します。Google の閾値を使っています。INP は操作の遅さの最大値で近似しています。
+            端末の計測を拒否した来訪者の表示は含みません。
+          </p>
+        </Surface>
+
+        <section aria-labelledby="metrics" className="space-y-3">
+          <h2 id="metrics" className="text-lg font-semibold text-nicchyo-ink">指標ごとの p75</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {metrics.map((metric) => (
+              <Surface key={metric.metric} className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium text-nicchyo-ink">{WEB_VITAL_LABELS[metric.metric].name}</p>
+                  {metric.rating ? (
+                    <Badge variant={RATING_VARIANT[metric.rating]}>{RATING_LABEL[metric.rating]}</Badge>
+                  ) : (
+                    <Badge variant="info">データなし</Badge>
+                  )}
+                </div>
+                <p className="text-2xl font-semibold text-nicchyo-ink">
+                  {metric.p75 === null ? "—" : formatWebVitalValue(metric.metric, metric.p75)}
+                </p>
+                <p className="text-xs text-nicchyo-ink/65">
+                  {WEB_VITAL_LABELS[metric.metric].description}（{metric.samples.toLocaleString("ja-JP")} 件）
+                </p>
+                <p className="text-xs text-nicchyo-ink/55">{thresholdText(metric.metric)}</p>
+              </Surface>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="paths" className="space-y-3">
+          <h2 id="paths" className="text-lg font-semibold text-nicchyo-ink">
+            ページごとの p75（表示の多い順 {PATH_LIMIT} 件）
+          </h2>
+          {paths.length === 0 ? (
+            <Surface>
+              <p className="text-sm text-nicchyo-ink/70">この期間の記録はまだありません。</p>
+            </Surface>
+          ) : (
+            <Surface className="overflow-x-auto p-0">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="border-b border-nicchyo-ink/10 text-xs text-nicchyo-ink/65">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-medium">パス</th>
+                    <th scope="col" className="px-4 py-3 font-medium">件数</th>
+                    {WEB_VITAL_METRICS.map((metric) => (
+                      <th key={metric} scope="col" className="px-4 py-3 font-medium">{metric}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {paths.map((row) => (
+                    <tr key={row.path} className="border-b border-nicchyo-ink/5 last:border-0">
+                      <th scope="row" className="px-4 py-3 font-mono text-xs font-normal text-nicchyo-ink">{row.path}</th>
+                      <td className="px-4 py-3 text-nicchyo-ink/80">{row.samples.toLocaleString("ja-JP")}</td>
+                      {WEB_VITAL_METRICS.map((metric) => {
+                        const value = row.values[metric];
+                        return (
+                          <td key={metric} className="px-4 py-3 text-nicchyo-ink/80">
+                            {value ? (
+                              <span className="inline-flex items-center gap-2">
+                                {formatWebVitalValue(metric, value.p75)}
+                                <Badge variant={RATING_VARIANT[value.rating]}>{RATING_LABEL[value.rating]}</Badge>
+                              </span>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Surface>
+          )}
+        </section>
+      </div>
+    </AdminLayout>
+  );
+}
