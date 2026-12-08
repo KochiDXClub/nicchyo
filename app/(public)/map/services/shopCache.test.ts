@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   readPublicScheduleData: vi.fn(),
   fetchAllRows: vi.fn(),
   marketDay: vi.fn(),
+  otherSchedules: vi.fn(),
+  readPublicMarkets: vi.fn(),
 }));
 
 // unstable_cache は Next.js のサーバー外では動かないので、素通しにして中身だけを確かめる
@@ -24,8 +26,9 @@ vi.mock("next/cache", () => ({
 vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/supabase/adminClient", () => ({ createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.marketDay }) }) }) }) }) }));
 vi.mock("@/lib/market-schedule/read.server", () => ({
-  readPublicSchedulesByMarket: async () => [{ id: "sunday", slug: "nichiyo", schedule: await mocks.readPublicScheduleData() }],
+  readPublicSchedulesByMarket: async () => [{ id: "sunday", slug: "nichiyo", schedule: await mocks.readPublicScheduleData() }, ...(mocks.otherSchedules() ?? [])],
 }));
+vi.mock("@/lib/market/publicMarkets.server", () => ({ readPublicMarkets: mocks.readPublicMarkets, fetchPublicMarkets: async () => [] }));
 vi.mock("@/lib/supabase/fetchAllRows", () => ({ fetchAllRows: mocks.fetchAllRows }));
 vi.mock("@/lib/market-schedule/rollout.server", () => ({ readPublicScheduleRollout: mocks.readPublicScheduleRollout }));
 vi.mock("./shopDb", () => ({
@@ -59,6 +62,8 @@ describe("fetchPublicShops", () => {
     mocks.fetchActiveContentRows.mockResolvedValue([]);
     mocks.readPublicScheduleRollout.mockResolvedValue(false);
     mocks.marketDay.mockResolvedValue({ data: null, error: null });
+    mocks.otherSchedules.mockReturnValue([]);
+    mocks.readPublicMarkets.mockResolvedValue([{ id: "sunday", slug: "nichiyo", name: "日曜市", weekday: 0 }]);
     mocks.buildVendorShops.mockReturnValue([{ id: 1 }]);
     mocks.buildVendorProfiles.mockReturnValue([]);
     mocks.fetchShopDelta.mockResolvedValue({ vendors: [], products: [], deletedProductIds: [], visibleVendorCount: 0 });
@@ -123,6 +128,33 @@ describe("fetchPublicShops", () => {
     const closed = await fetchPublicShopData();
     expect(closed.shops).toEqual([]);
     expect(closed.profiles.map((profile) => [profile.id, profile.nextMarketStatus, profile.hasMapLocation])).toEqual([[1001, "market_closed", false], [1002, "market_closed", false]]);
+  });
+  it("市を指定しないときも、非公開の市にだけ登録した店はプロフィールに出さない（公開中の市に旧配置があれば出す）", async () => {
+    const rows = {
+      ...baseRows,
+      vendors: [{ id: "v1", shop_name: "日曜の店" }, { id: "thu", shop_name: "木曜だけの店" }, { id: "legacy", shop_name: "日曜の旧配置がある店" }],
+      locations: [{ id: "sun-place", market_id: "sunday", store_number: 1 }, { id: "thu-place", market_id: "thursday", store_number: 80 }],
+      assignments: [{ vendor_id: "legacy", location_id: "sun-place", market_date: "2020-01-05" }],
+    };
+    mocks.fetchVendorShopBaseRows.mockResolvedValue({ rows, failedTables: [] });
+    mocks.fetchShopDelta.mockResolvedValue({ vendors: [], products: [], deletedProductIds: [], visibleVendorCount: 3 });
+    mocks.readPublicScheduleRollout.mockResolvedValue(true);
+    mocks.fetchAllRows.mockResolvedValue({ data: [{ id: "v1", public_shop_id: 1001 }, { id: "thu", public_shop_id: 1002 }, { id: "legacy", public_shop_id: 1003 }], error: null });
+    mocks.readPublicScheduleData.mockResolvedValue({ places: [], vendors: [], memberships: [{ id: "m1", vendor_id: "v1", location_id: "sun-place" }], periods: [], rules: [], overrides: [] });
+    const thursdayMembers = [{ id: "m2", vendor_id: "thu", location_id: "thu-place" }, { id: "m3", vendor_id: "legacy", location_id: "thu-place" }];
+    mocks.otherSchedules.mockReturnValue([{ id: "thursday", slug: "mokuyo", schedule: { places: [], vendors: [], memberships: thursdayMembers, periods: [], rules: [], overrides: [] } }]);
+    mocks.buildVendorShops.mockReturnValue([]);
+    mocks.buildVendorProfiles.mockImplementation((base: typeof rows) => base.vendors.map((vendor, index) => ({ id: 1001 + index, vendorId: vendor.id, name: vendor.shop_name, category: "", products: [] })));
+    const result = await fetchPublicShopData();
+    expect(result.profiles.map((profile) => profile.vendorId)).toEqual(["v1", "legacy"]);
+  });
+  it("市を指定しないときに公開中の市を読めなければ、全店を非公開扱いにせず失敗させる", async () => {
+    mocks.fetchVendorShopBaseRows.mockResolvedValue({ rows: baseRows, failedTables: [] });
+    mocks.readPublicScheduleRollout.mockResolvedValue(true);
+    mocks.fetchAllRows.mockResolvedValue({ data: [], error: null });
+    mocks.readPublicScheduleData.mockResolvedValue({ places: [], vendors: [], memberships: [], periods: [], rules: [], overrides: [] });
+    mocks.readPublicMarkets.mockRejectedValue(new Error("db down"));
+    await expect(fetchPublicShopData()).rejects.toThrow();
   });
   it("公開設定の取得失敗時は古い識別子に戻さない", async () => {
     mocks.fetchVendorShopBaseRows.mockResolvedValue({ rows: baseRows, failedTables: [] });
