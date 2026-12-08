@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createAnonClient } from "@/lib/supabase/anonClient";
+import { PUBLIC_MAP_LAYOUT_CACHE_TAG } from "./publicMapCache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { Landmark, LandmarkCategory, LandmarkTransitMode } from "../types/landmark";
@@ -139,5 +140,5 @@ export const fetchPublicLandmarksCached = unstable_cache(
     return landmarks;
   },
   ["public-map-landmarks-v1"],
-  { revalidate: 30 }
+  { revalidate: 30, tags: [PUBLIC_MAP_LAYOUT_CACHE_TAG] }
 );
