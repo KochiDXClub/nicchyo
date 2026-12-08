@@ -4,6 +4,7 @@ import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { Badge, Surface } from "@/components/ui";
 import type { BadgeProps } from "@/components/ui";
 import { collectHealthReport } from "@/lib/observability/healthReport";
+import { listClientErrorGroups } from "@/lib/observability/clientErrorStore";
 import type { CheckStatus } from "@/lib/observability/healthChecks";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,11 @@ export default async function AdminStatusPage() {
   const { user } = await authorizeAdmin();
   if (!user) redirect("/login");
 
-  const report = await collectHealthReport(createAdminServiceClientOrNull());
+  const adminClient = createAdminServiceClientOrNull();
+  const [report, clientErrors] = await Promise.all([
+    collectHealthReport(adminClient),
+    listClientErrorGroups(adminClient),
+  ]);
   const eventCounts = Object.entries(report.events.counts).sort((a, b) => b[1] - a[1]);
 
   return (
@@ -98,6 +103,54 @@ export default async function AdminStatusPage() {
               </div>
             ))}
           </Surface>
+        </section>
+
+        <section aria-labelledby="client-errors">
+          <h2 id="client-errors" className="mb-2 text-base font-bold">ブラウザのエラー（保存・直近14日）</h2>
+          <p className="mb-2 text-xs text-nicchyo-ink/55">
+            来訪者のブラウザで起きた JS エラーを、同じエラーごとにまとめて件数の多い順に並べています（90日で自動削除）。
+            各行を開くと、スタック・直前の操作・ブラウザの種類が見られます。メール・長い数字・URLのクエリは伏せてあり、IP・端末IDは持ちません。
+            同じエラーは約30秒に1回しか書かないので、件数は目安です。
+          </p>
+          {clientErrors.error ? (
+            <Surface className="text-sm text-nicchyo-ink/60">読み込めませんでした（{clientErrors.error}）。</Surface>
+          ) : clientErrors.groups.length === 0 ? (
+            <Surface className="text-sm text-nicchyo-ink/60">この期間に保存されたエラーはありません。</Surface>
+          ) : (
+            <Surface className="divide-y divide-line">
+              {clientErrors.groups.map((group) => (
+                <details key={group.fingerprint} className="py-2">
+                  <summary className="cursor-pointer space-y-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Badge variant="caution">× {group.count}</Badge>
+                      <span className="text-sm font-medium break-all">{group.message}</span>
+                    </span>
+                    <span className="block text-xs text-nicchyo-ink/55">
+                      {group.source ?? "?"}{group.line ? `:${group.line}` : ""} ／ {group.path ?? "?"} ／ 最後 {formatTime(group.lastSeen)}
+                      ／ {group.days} 日間
+                    </span>
+                  </summary>
+                  <div className="mt-2 space-y-2 text-xs text-nicchyo-ink/70">
+                    {group.sample.stack ? (
+                      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-nicchyo-ink/5 p-2">{group.sample.stack}</pre>
+                    ) : null}
+                    {Array.isArray(group.sample.breadcrumbs) && group.sample.breadcrumbs.length > 0 ? (
+                      <ol className="list-decimal space-y-0.5 pl-5">
+                        {(group.sample.breadcrumbs as { type?: string; target?: string | null; path?: string | null }[]).map((crumb, i) => (
+                          <li key={i}>
+                            {crumb.type === "nav" ? "ページ移動" : "押した"}：{crumb.target ?? ""} <span className="text-nicchyo-ink/50">{crumb.path ?? ""}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                    {group.sample.env ? (
+                      <p>環境: {Object.entries(group.sample.env).filter(([, v]) => v).map(([k, v]) => `${k}=${String(v)}`).join(" ／ ")}</p>
+                    ) : null}
+                  </div>
+                </details>
+              ))}
+            </Surface>
+          )}
         </section>
 
         <section aria-labelledby="events">
