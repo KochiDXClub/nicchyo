@@ -1259,6 +1259,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "product_seasons_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "product_seasons_season_id_fkey"
             columns: ["season_id"]
             isOneToOne: false
@@ -1384,51 +1391,6 @@ export type Database = {
         Update: {
           id?: number
           name?: string
-        }
-        Relationships: []
-      }
-      security_reports: {
-        Row: {
-          anomaly_count: number
-          created_at: string
-          html_content: string
-          id: string
-          report_date: string
-          risk_level: string
-          summary: string
-          total_coupon_actions: number
-          total_page_visits: number
-          total_visitors: number
-          week_end: string
-          week_start: string
-        }
-        Insert: {
-          anomaly_count?: number
-          created_at?: string
-          html_content: string
-          id?: string
-          report_date: string
-          risk_level?: string
-          summary?: string
-          total_coupon_actions?: number
-          total_page_visits?: number
-          total_visitors?: number
-          week_end: string
-          week_start: string
-        }
-        Update: {
-          anomaly_count?: number
-          created_at?: string
-          html_content?: string
-          id?: string
-          report_date?: string
-          risk_level?: string
-          summary?: string
-          total_coupon_actions?: number
-          total_page_visits?: number
-          total_visitors?: number
-          week_end?: string
-          week_start?: string
         }
         Relationships: []
       }
@@ -1956,21 +1918,6 @@ export type Database = {
           id: string
           similarity: number
           store_id: string
-        }[]
-      }
-      match_store_notes: {
-        Args: {
-          audience: string
-          match_count?: number
-          match_threshold?: number
-          query_embedding: string
-          target_store_id: string
-        }
-        Returns: {
-          content: string
-          id: string
-          similarity: number
-          title: string
         }[]
       }
       match_vendor_embeddings: {
