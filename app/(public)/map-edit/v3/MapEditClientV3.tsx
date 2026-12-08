@@ -24,6 +24,8 @@ import { orderedChomeLabels } from "@/lib/map/chomeLabel";
 import ToolPalette from "./components/ToolPalette";
 import ToolHint from "./components/ToolHint";
 import SlotMigrationPanel from "./components/SlotMigrationPanel";
+import { FieldObservationPanel } from "./components/FieldObservationPanel";
+import { buildFieldReviewRows, summarizeFieldReview } from "@/lib/admin/fieldObservationReview";
 
 const MAX_ZOOM_IDX = 2;
 // 道を描いている途中、既存の点からこの距離（メートル）以内をクリックしたら
@@ -35,6 +37,7 @@ const DUPLICATE_POINT_METERS = 0.5;
 export default function MapEditClientV3() {
   const [tool, setTool] = useState<Tool>("select");
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [isFieldReviewOpen, setIsFieldReviewOpen] = useState(false);
   const [draft, setDraft] = useState<{ lat: number; lng: number }[]>([]);
   const [drawAxis, setDrawAxis] = useState<"h" | "v" | "free">("free");
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -124,6 +127,19 @@ export default function MapEditClientV3() {
     if (!exists) setSelection(null);
   }, [selection, selectedShop, selectedRoad, selectedLandmark]);
 
+  // 現場登録で記録した位置と、いまの区画の見比べ（読み取りだけ。反映は区画の詳細から）
+  const fieldReviewRows = useMemo(() => buildFieldReviewRows(displayShops, data.vendors), [displayShops, data.vendors]);
+  const fieldReviewSummary = useMemo(() => summarizeFieldReview(fieldReviewRows), [fieldReviewRows]);
+  // 選んだ区画に反映していない記録があれば、区画から記録までを地図に線で出す
+  const fieldLine = useMemo(() => {
+    const row = selectedShop ? fieldReviewRows.find((item) => item.locationId === selectedShop.locationId) : null;
+    return row && row.from && row.status !== "applied" ? { from: row.from, to: row.to, distanceM: row.distanceM } : null;
+  }, [selectedShop, fieldReviewRows]);
+  // 何かを選んだら、現場記録の一覧は閉じて詳細を出す
+  useEffect(() => {
+    if (selection) setIsFieldReviewOpen(false);
+  }, [selection]);
+
   const shopCounts = useMemo(() => {
     const occupied = shops.filter((s) => s.vendorId).length;
     return { occupied, vacant: shops.length - occupied };
@@ -183,6 +199,20 @@ export default function MapEditClientV3() {
       focusOn(shop);
     },
     [selectShop, focusOn]
+  );
+
+  // 現場記録の一覧の行を選んだとき。区画があればその区画を開き、無ければ記録した位置へ地図を寄せる
+  const selectFieldReviewRow = useCallback(
+    (row: { locationId: string | null; to: { lat: number; lng: number } }) => {
+      const shop = row.locationId ? displayShops.find((item) => item.locationId === row.locationId) : null;
+      if (shop) {
+        selectShopAndFocus(shop);
+        return;
+      }
+      focusOn(row.to);
+      setMessage("この店舗には区画がありません。記録した位置へ地図を寄せました。区画を作って割り当ててから反映してください。");
+    },
+    [displayShops, selectShopAndFocus, focusOn, setMessage]
   );
 
   const selectRoad = useCallback(
@@ -384,7 +414,15 @@ export default function MapEditClientV3() {
         limits={data.mapSettingsLimits}
         onToggleHistory={() => {
           setSheetOpen(true);
+          setIsFieldReviewOpen(false);
           data.setIsHistoryOpen((v) => sheetOpen ? !v : true);
+        }}
+        fieldReviewCount={fieldReviewRows.length > 0 ? fieldReviewSummary.unapplied : null}
+        onToggleFieldReview={() => {
+          data.setIsHistoryOpen(false);
+          setSelection(null);
+          setSheetOpen(true);
+          setIsFieldReviewOpen((v) => (sheetOpen ? !v : true));
         }}
         hasUnsavedChanges={hasUnsavedChanges}
         isSaving={data.isSaving}
@@ -421,6 +459,7 @@ export default function MapEditClientV3() {
               roads={roads}
               landmarks={landmarks}
               draft={draft}
+              fieldLine={fieldLine}
               search={search}
               zoomIdx={zoomIdx}
               setZoomIdx={setZoomIdx}
@@ -468,7 +507,7 @@ export default function MapEditClientV3() {
         </div>
 
         <aside id="map-editor-aside" className={`map-editor-aside ${sheetOpen ? "" : "is-closed"}`} aria-label="地図の詳細と操作">
-          <div className="map-editor-aside-header"><div><p>MAP EDITOR</p><h2>{data.isHistoryOpen ? "保存履歴" : selectedShop ? "区画の詳細" : selectedRoad ? "道の詳細" : selectedLandmark ? "建物の詳細" : "地図の詳細と操作"}</h2></div><button type="button" className="map-editor-sheet-close" onClick={() => { setSheetOpen(false); data.setIsHistoryOpen(false); }}>地図に戻る</button></div>
+          <div className="map-editor-aside-header"><div><p>MAP EDITOR</p><h2>{data.isHistoryOpen ? "保存履歴" : isFieldReviewOpen ? "現場記録" : selectedShop ? "区画の詳細" : selectedRoad ? "道の詳細" : selectedLandmark ? "建物の詳細" : "地図の詳細と操作"}</h2></div><button type="button" className="map-editor-sheet-close" onClick={() => { setSheetOpen(false); data.setIsHistoryOpen(false); }}>地図に戻る</button></div>
           {data.isHistoryOpen ? (
             <SnapshotHistoryPanel
               snapshots={data.snapshots}
@@ -480,7 +519,7 @@ export default function MapEditClientV3() {
             />
           ) : (
             <>
-              {!selection && unanchoredCount > 0 && data.schemaReady && (
+              {!selection && !isFieldReviewOpen && unanchoredCount > 0 && data.schemaReady && (
                 <SlotMigrationPanel
                   unanchoredCount={unanchoredCount}
                   hasUnsavedChanges={hasUnsavedChanges}
@@ -489,7 +528,16 @@ export default function MapEditClientV3() {
                   }}
                 />
               )}
-              {(!selection || selection.kind === "road") && (
+              {isFieldReviewOpen && (
+                <FieldObservationPanel
+                  rows={fieldReviewRows}
+                  unavailable={data.fieldObservationsUnavailable}
+                  selectedVendorId={null}
+                  onSelect={selectFieldReviewRow}
+                  onClose={() => setIsFieldReviewOpen(false)}
+                />
+              )}
+              {!isFieldReviewOpen && (!selection || selection.kind === "road") && (
                 <RoadListPanel
                   roads={roads}
                   selectedRoadId={selectedRoad?.id ?? null}
@@ -497,7 +545,7 @@ export default function MapEditClientV3() {
                   onSelectRoad={selectRoadFromList}
                 />
               )}
-              {!selection && (
+              {!selection && !isFieldReviewOpen && (
                 <p style={{ margin: 0, padding: 16, fontSize: 12.5, color: "#9A8A6A" }}>
                   地図上の道・区画・建物をクリックすると、ここに詳細が出ます。
                 </p>
