@@ -1282,8 +1282,10 @@ export type Database = {
           id: string
           image_url: string | null
           is_available: boolean | null
+          is_signature: boolean
           name: string
           price: number | null
+          sort_order: number | null
           updated_at: string | null
           vendor_id: string
         }
@@ -1294,8 +1296,10 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_available?: boolean | null
+          is_signature?: boolean
           name: string
           price?: number | null
+          sort_order?: number | null
           updated_at?: string | null
           vendor_id: string
         }
@@ -1306,8 +1310,10 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_available?: boolean | null
+          is_signature?: boolean
           name?: string
           price?: number | null
+          sort_order?: number | null
           updated_at?: string | null
           vendor_id?: string
         }
