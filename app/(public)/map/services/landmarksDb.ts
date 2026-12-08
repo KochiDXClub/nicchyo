@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { createAnonClient } from "@/lib/supabase/anonClient";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { Landmark, LandmarkCategory, LandmarkTransitMode } from "../types/landmark";
@@ -123,3 +125,19 @@ export async function fetchLandmarksFromDb(
     })
     .filter((row): row is Landmark => row !== null);
 }
+
+/**
+ * 地図ページ用。公開の建物データ（map_landmarks、閲覧は全員可）を短い間隔（30秒）で全員に共有する。
+ * 表示のたびに読んでいたのを置き換える。読めなかったとき（空）はキャッシュさせない。
+ */
+export const fetchPublicLandmarksCached = unstable_cache(
+  async (): Promise<Landmark[]> => {
+    const anon = createAnonClient();
+    if (!anon) throw new Error("Supabase の環境変数が未設定です");
+    const landmarks = await fetchLandmarksFromDb(anon as unknown as SupabaseClient<Database>);
+    if (landmarks.length === 0) throw new Error("公開の建物データが空です");
+    return landmarks;
+  },
+  ["public-map-landmarks-v1"],
+  { revalidate: 30 }
+);

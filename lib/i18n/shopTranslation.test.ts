@@ -201,6 +201,7 @@ describe("buildVendorTranslationSource", () => {
     business_hours_start: null,
     business_hours_end: null,
     introduction: null,
+    closed_dates: null,
   };
   const products = [
     { id: "p1", vendor_id: "v1", name: "トマト", image_url: "https://example.supabase.co/a.webp" },
@@ -220,6 +221,7 @@ describe("buildVendorTranslationSource", () => {
         ownerProfiles: [],
         categories: [],
         products,
+        areas: [],
         locations: [{ id: "l1", store_number: 12, latitude: 33.5, longitude: 133.5, district: "三丁目" }],
         assignments: [{ vendor_id: "v1", location_id: "l1", market_date: "2026-10-11" }],
       },

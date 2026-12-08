@@ -8,7 +8,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Heart,
   ChevronRight,
   X as XIcon,
   Sparkles,
@@ -26,6 +25,7 @@ import {
   toggleFavoriteProduct,
 } from "../../../../lib/favoriteShops";
 import { useFavoriteEntries } from "../../../../lib/hooks/useFavorites";
+import { FavoriteHeartButton } from "@/components/ui";
 import { useShopFavoriteToggle } from "../../../components/favorites/useShopFavoriteToggle";
 import { incrementBannerOpens } from "../../../../lib/storage/marketStats";
 import { useCenterBounceTrigger } from "../../../../lib/hooks/useCenterBounceTrigger";
@@ -65,7 +65,7 @@ type ShopDetailBannerProps = {
 const BOTTOM_NAV_HEIGHT = 56;
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-[15px] font-bold text-nicchyo-ink">{children}</h3>;
+  return <h3 className="text-sm font-bold text-nicchyo-ink">{children}</h3>;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -449,10 +449,10 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           ${isDesktopDialog ? "" : "w-full"}
           ${isMobileOverlay ? "will-change-transform" : ""}
           ${isInline
-            ? "h-[100vh] border-l border-slate-100 shadow-sm"
+            ? "h-[100vh] border-l border-nicchyo-ink "
             : isMobileOverlay
               ? "rounded-t-3xl shadow-2xl"
-              : "w-[min(1040px,calc(100%-3rem))] rounded-sheet shadow-[0_32px_80px_-24px_rgba(58,58,58,0.55)] ring-1 ring-nicchyo-ink/[0.08]"
+              : "w-[min(1040px,calc(100%-3rem))] rounded-tile shadow-[0_32px_80px_-24px_rgba(58,58,58,0.55)] ring-1 ring-nicchyo-ink/[0.08]"
           }
         `}
         style={isInline ? undefined : isMobileOverlay
@@ -476,7 +476,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
 
           {showMobileSummaryHeader && (
             <div
-              className="relative shrink-0 overflow-hidden border-b border-slate-100 bg-white px-4 pb-3 pt-2 touch-none"
+              className="relative shrink-0 overflow-hidden border-b border-nicchyo-ink bg-white px-4 pb-3 pt-2 touch-none"
               style={{ height: `${drawerHeights.peek}px` }}
               onTouchStart={handleDrawerTouchStart}
               onTouchMove={handleDrawerTouchMove}
@@ -495,7 +495,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               </div>
               <button
                 onClick={onClose}
-                className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200"
+                className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
                 type="button"
                 aria-label="閉じる"
               >
@@ -592,7 +592,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               type="button"
               onClick={onNavigate}
               whileTap={{ scale: 0.96 }}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-[14px] font-black text-nicchyo-ink shadow-pop"
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-sm font-black text-nicchyo-ink sticker"
             >
               <Navigation className="h-4 w-4" aria-hidden />
               ここへ案内
@@ -604,7 +604,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             onClick={handleShare}
             whileTap={{ scale: 0.96 }}
             aria-label="このお店を共有する"
-            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-[14px] font-bold text-nicchyo-ink shadow-chip ring-1 ring-line active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
+            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-sm font-bold text-nicchyo-ink  border-3 border-nicchyo-ink active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
           >
             <Share2 className="h-4 w-4" aria-hidden />
             共有
@@ -642,14 +642,13 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             <div className="mb-2.5 flex items-center justify-between gap-3">
               <SectionTitle>商品</SectionTitle>
               {shop.products.length > 0 && (
-                <button
-                  type="button"
+                <FavoriteHeartButton
+                  label="お気に入り"
+                  text="お気に入り"
+                  pressed={false}
                   onClick={handleFavoritesClick}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-chip px-3 text-xs font-semibold text-nicchyo-ink/70 ring-1 ring-line transition hover:bg-nicchyo-ink/[0.03]"
-                >
-                  <Heart className="h-3.5 w-3.5" aria-hidden />
-                  お気に入り
-                </button>
+                  className="min-h-0 py-0.5 text-xs"
+                />
               )}
             </div>
             <ShopProductGrid

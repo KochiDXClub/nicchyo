@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
+  countFavoritesOnVisibleShops,
   loadFavoriteShopIds,
   saveFavoriteShopIds,
   toggleFavoriteShopId,
@@ -38,6 +39,16 @@ function seed(entries: Array<Pick<FavoriteEntry, 'shopId' | 'product'>>) {
     JSON.stringify(entries.map((entry, i) => ({ ...entry, addedAt: 1000 + i }))),
   );
 }
+
+describe('countFavoritesOnVisibleShops', () => {
+  it('地図で開ける店のお気に入りだけを数える（非公開・削除の店は数えない）', () => {
+    expect(countFavoritesOnVisibleShops([1001, 1002, 9999], [1001, 1002, 1003])).toBe(2);
+  });
+
+  it('お気に入りがなければ 0', () => {
+    expect(countFavoritesOnVisibleShops([], [1001])).toBe(0);
+  });
+});
 
 describe('favoriteShops', () => {
   beforeEach(() => {
@@ -431,5 +442,22 @@ describe('favoriteShops', () => {
       expect(toggleFavoriteShopId(100)).toEqual([100]);
       expect(loadFavoriteShopIds()).toEqual([100]);
     });
+  });
+});
+
+describe('localStorage が使えないとき', () => {
+  it('読み込みで例外が出ても落とさず「なし」にし、保存でも落とさない', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+
+    expect(loadFavoriteEntries()).toEqual([]);
+    expect(() => saveFavoriteEntries([{ shopId: 1001, product: null, addedAt: 1 }])).not.toThrow();
+
+    getItem.mockRestore();
+    setItem.mockRestore();
   });
 });

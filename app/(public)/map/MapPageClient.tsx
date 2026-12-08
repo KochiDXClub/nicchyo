@@ -7,6 +7,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { Navigation } from "lucide-react";
 import type { MapCamera } from "./types/mapCamera";
+import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { clearSearchMapPayload, loadAiMapPayload, loadSearchMapPayload } from "../../../lib/searchMapStorage";
 import { getShopPreviewImage } from "../../../lib/shopImages";
 import { useAuth } from "../../../lib/auth/AuthContext";
@@ -25,6 +26,7 @@ import { grandmaEvents } from "./data/grandmaEvents";
 import { recordMarketEnter, recordMarketExit } from "../../../lib/storage/marketStats";
 import { recordFeatureUsage } from "@/lib/analytics/featureUsage";
 import { useMapSearchFilter } from "./hooks/useMapSearchFilter";
+import { SymbolSearch } from "@/components/ui";
 import { GenreFilter } from "./components/GenreFilter";
 import { VendorShopPrompt } from "./components/VendorShopPrompt";
 import MarketStatusBar from "../../components/market/MarketStatusBar";
@@ -63,6 +65,7 @@ import {
   selectNearbyRecommendations,
 } from "./utils/nearbyRecommendations";
 import {
+  countFavoritesOnVisibleShops,
   loadFavoriteShopIds,
 } from "../../../lib/favoriteShops";
 import { useFavoriteShopIds } from "../../../lib/hooks/useFavorites";
@@ -162,7 +165,8 @@ export default function MapPageClient({
   const initialShopIdParam = searchParams?.get("shop");
   const isAiFocusMode = searchParams?.get("ai") === "1";
   const searchParamsKey = searchParams?.toString() ?? "";
-  const requestedShopId = initialShopIdParam ? Number(initialShopIdParam) : undefined;
+  // 数字だけを受け付ける（Number() だと 1e3・0x3E8 なども 1000 番として開いてしまう）
+  const requestedShopId = initialShopIdParam ? normalizeShopCodeToId(initialShopIdParam) ?? undefined : undefined;
   // 001 形式の旧番号は店舗を指さないので、開く店としては使わない
   const initialShopId = requestedShopId && requestedShopId >= 1000 ? requestedShopId : undefined;
   // /map?shop=1000&navigate=1: 店舗ページの「ここへ案内」から来た。着いたらその店への道案内を始める
@@ -373,6 +377,12 @@ export default function MapPageClient({
   const favoriteShopIds = useFavoriteShopIds();
   const searchableCatalog = useMemo<ShopProfile[]>(() => [...sourceShops, ...(profiles ?? [])], [sourceShops, profiles]);
   const searchProfiles = useCategorizedShops(searchableCatalog);
+  // ハートの件数は、地図・一覧で開ける店のお気に入りだけを数える。
+  // 非公開・削除された店のお気に入りは地図の一覧に出ないので、数えると件数が合わなくなる。
+  const visibleFavoriteCount = useMemo(
+    () => countFavoritesOnVisibleShops(favoriteShopIds, searchableCatalog.map((shop) => shop.id)),
+    [favoriteShopIds, searchableCatalog],
+  );
   const {
     query: mapSearchQuery,
     setQuery: setMapSearchQuery,
@@ -899,7 +909,7 @@ export default function MapPageClient({
       */}
       <main
         className={`relative z-10 flex-1 overflow-hidden ${
-          shouldShowNavigationBar ? 'pb-[calc(3.5rem+var(--safe-bottom,0px))] lg:pb-0' : ''
+          shouldShowNavigationBar ? 'pb-[calc(4rem+var(--safe-bottom,0px))] lg:pb-0' : ''
         }`}
       >
         <div className="relative h-full overflow-hidden">
@@ -949,11 +959,11 @@ export default function MapPageClient({
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-accent text-nicchyo-ink" aria-hidden="true">
                     <Navigation size={15} />
                   </span>
-                  <p className="flex-1 text-[14px] font-bold text-nicchyo-ink">おでかけサポート</p>
+                  <p className="flex-1 text-sm font-bold text-nicchyo-ink">おでかけサポート</p>
                   <button
                     type="button"
                     onClick={closeGuide}
-                    className="rounded-chip bg-nicchyo-ink/[0.06] px-3 py-1.5 text-[12px] font-semibold text-nicchyo-ink/70 active:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    className="min-h-tap rounded-chip bg-nicchyo-ink/[0.06] px-4 text-sm font-bold text-nicchyo-ink active:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
                     とじる
                   </button>
@@ -977,27 +987,22 @@ export default function MapPageClient({
                 <AnnouncementBanner />
 
                 {/* 開催ステータス（例外時のみ表示。平常時は null を返すので検索バーは動かない） */}
-                {marketCalendarError ? <p role="status" className="rounded-full bg-white px-4 py-2 text-sm">開催状況を取得できませんでした。</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
+                {marketCalendarError ? <p role="status" className="sticker rounded-chip bg-sun-soft px-4 py-2 text-sm font-bold">開催状況を取得できません</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
 
                 {/* 検索バー */}
-                <div className={`flex items-center gap-2 rounded-full px-4 py-2.5 shadow-lg ring-1 backdrop-blur-sm transition-all duration-200 lg:rounded-btn lg:shadow-none ${
-                  hasMapFilter
-                    ? 'bg-gradient-to-r from-amber-100/95 to-orange-50/95 ring-amber-400/50'
-                    : 'bg-white ring-line lg:bg-nicchyo-base'
+                <div className={`sticker flex min-h-[3.5rem] items-center gap-2 rounded-chip py-1 pl-2 pr-3 lg:rounded-btn ${
+                  hasMapFilter ? 'bg-sun' : 'bg-white'
                 }`}>
-                  <svg className="w-4 h-4 shrink-0 text-nicchyo-ink/40" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
-                    <circle cx="11" cy="11" r="6.5" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 16.5 20 20" />
-                  </svg>
+                  <SymbolSearch className="h-9 w-9 shrink-0" />
                   <input
                     type="text"
-                    placeholder="お店を検索…"
+                    placeholder="お店をさがす"
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink lg:text-sm outline-none placeholder:text-nicchyo-ink/40"
+                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
                   />
                   {hasMapFilter && (
-                    <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                    <span className="shrink-0 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white">
                       {mapResultCount + unplacedResults.length}件
                     </span>
                   )}
@@ -1010,10 +1015,10 @@ export default function MapPageClient({
                         setFavoritesOnly(false);
                       }}
                       // 指で押せるよう 28px の円にする（以前は 21px で押し損ねやすかった）
-                      className="-my-1 -mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink/55 transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      className="flex h-tap w-tap shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       aria-label="検索をクリア"
                     >
-                      <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                      <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
                         <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
                       </svg>
                     </button>
@@ -1029,7 +1034,7 @@ export default function MapPageClient({
                   selected={mapSearchCategory}
                   onSelect={(cat) => setMapSearchCategory(mapSearchCategory === cat ? null : cat)}
                   favoritesActive={favoritesOnly}
-                  favoriteCount={favoriteShopIds.length}
+                  favoriteCount={visibleFavoriteCount}
                   onToggleFavorites={() => setFavoritesOnly((prev) => !prev)}
                 />
               </div>

@@ -5,7 +5,7 @@ import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
 import { applyEnvironmentDefaults, normalizeForSave, parsePageVisibilitySettings } from "@/lib/pageVisibility";
 import { normalizeMapFeatureFlags } from "@/lib/mapFeatureFlags";
 import { createAdminClientOrThrow } from "@/lib/supabase/adminClient";
-import { MAP_FLAGS_SETTINGS_KEY } from "@/lib/mapFeatureFlags.server";
+import { MAP_FLAGS_SETTINGS_KEY, revalidateMapFeatureFlags } from "@/lib/mapFeatureFlags.server";
 import { DEFAULT_MAX_LANDMARKS, DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS } from "@/lib/map/mapSettingsDefaults";
 
 export const runtime = "nodejs";
@@ -178,6 +178,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Failed to save settings" }, { status: 500 });
     }
 
+    revalidateMapFeatureFlags();
     return NextResponse.json({ ok: true, public: publicSettings, map: mapSettings, mapFlags });
   } catch {
     return NextResponse.json({ error: "Failed to save settings" }, { status: 500 });

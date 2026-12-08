@@ -144,7 +144,7 @@ function ZoomStepButton({
         e.stopPropagation();
         onClick();
       }}
-      className="flex h-10 w-11 items-center justify-center text-amber-700 transition-colors hover:bg-amber-50 active:bg-amber-100 disabled:text-nicchyo-ink/25 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
+      className="flex h-11 w-11 items-center justify-center text-amber-700 transition-colors hover:bg-amber-50 active:bg-amber-100 disabled:text-nicchyo-ink/25 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
     >
       {children}
     </button>

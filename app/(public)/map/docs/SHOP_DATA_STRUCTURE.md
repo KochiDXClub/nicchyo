@@ -167,7 +167,6 @@ async function VisibilityToggle({ shopId, userId, currentVisible }) {
     type?: 'tent' | 'stall' | 'custom';
     size?: 'small' | 'medium' | 'large';  // large は運営承認必要
     color?: string;          // 運営承認必要
-    customSvg?: string;      // 運営承認必要
   };
 }
 ```

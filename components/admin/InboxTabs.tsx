@@ -28,7 +28,7 @@ export function InboxTabs() {
   const { permissions } = useAuth();
   const tabs = INBOX_TABS.filter((tab) => tab.visible(permissions));
   // 新着（未読の通知・未対応の通報・未対応の問い合わせ）を、タブごとに赤い数字で示す
-  const { counts } = useAdminInboxCounts(permissions.isAdmin || permissions.canModerateContent, pathname);
+  const { counts } = useAdminInboxCounts(permissions.isAdmin || permissions.canModerateContent);
 
   return (
     <nav aria-label="受信トレイの種類" className="border-b border-line bg-white">

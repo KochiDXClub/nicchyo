@@ -1,21 +1,15 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient as createServerClient } from "@/utils/supabase/server";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
-import { getRole, isModerator } from "@/lib/auth/permissions";
-import { createAdminServiceClientOrNull as createAdminClient } from "@/lib/auth/requireAdminApi";
+import { authorizeModerator, createAdminServiceClientOrNull as createAdminClient } from "@/lib/auth/requireAdminApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // 通知一覧取得
 export async function GET(_req: Request) {
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !isModerator(getRole(user))) {
+  const { user } = await authorizeModerator();
+  if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -46,11 +40,8 @@ export async function PATCH(req: Request) {
   });
   if (rateLimited) return rateLimited;
 
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !isModerator(getRole(user))) {
+  const { user } = await authorizeModerator();
+  if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

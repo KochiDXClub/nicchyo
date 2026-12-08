@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient as createServerClient } from "@/utils/supabase/server";
-import { getRole, isModerator } from "@/lib/auth/permissions";
-import { createAdminServiceClientOrNull as createAdminClient } from "@/lib/auth/requireAdminApi";
+import { authorizeModerator, createAdminServiceClientOrNull as createAdminClient } from "@/lib/auth/requireAdminApi";
 import { VENDOR_INQUIRY_OPEN_STATUSES } from "@/lib/vendorInquiries/constants";
 
 export const runtime = "nodejs";
@@ -25,11 +22,8 @@ export type InboxCounts = {
  * 数えられなかった種類は 0 にする（バッジが出ないだけで、画面は止めない）。
  */
 export async function GET() {
-  const supabase = createServerClient(await cookies());
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !isModerator(getRole(user))) {
+  const { user } = await authorizeModerator();
+  if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

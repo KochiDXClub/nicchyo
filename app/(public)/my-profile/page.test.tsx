@@ -8,7 +8,8 @@ const keepOnlyAvatar = vi.fn();
 const discardAvatar = vi.fn();
 const canDecodeImage = vi.fn();
 const updateProfile = vi.fn();
-let currentUser: User;
+let currentUser: User | null;
+let authLoading = false;
 
 vi.mock("@/lib/auth/accountAvatar", () => ({
   AVATAR_PICK_MAX_BYTES: 10 * 1024 * 1024,
@@ -22,7 +23,7 @@ vi.mock("@/lib/image/clientCompression", () => ({
   IMAGE_DECODE_ERROR_MESSAGE: "この形式の写真は読み込めませんでした。",
 }));
 vi.mock("../../../lib/auth/AuthContext", () => ({
-  useAuth: () => ({ isLoggedIn: true, user: currentUser, updateProfile, logout: vi.fn() }),
+  useAuth: () => ({ isLoggedIn: !!currentUser, isLoading: authLoading, user: currentUser, updateProfile, logout: vi.fn() }),
 }));
 vi.mock("../../components/NavigationBar", () => ({ default: () => null }));
 
@@ -38,6 +39,7 @@ const saveButton = () => screen.getByRole("button", { name: "変更を保存" })
 beforeEach(() => {
   vi.clearAllMocks();
   currentUser = user();
+  authLoading = false;
   canDecodeImage.mockResolvedValue(true);
   uploadAccountAvatar.mockResolvedValue({ url: AVATAR_URL, path: "u-1/avatar-1.webp" });
   updateProfile.mockResolvedValue(true);
@@ -90,5 +92,25 @@ describe("MyProfilePage の写真", () => {
 
     expect(await screen.findByText("この形式の写真は読み込めませんでした。")).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
+  });
+});
+
+describe("MyProfilePage のログイン状態とメールアドレス", () => {
+  it("ログイン状態を確かめている間は「ログインが必要です」を出さない", () => {
+    currentUser = null;
+    authLoading = true;
+    render(<MyProfilePage />);
+
+    expect(screen.queryByText(/ログインが必要です/)).not.toBeInTheDocument();
+  });
+
+  it("メールアドレスを変えて保存すると、確認メールの案内を出す", async () => {
+    render(<MyProfilePage />);
+    fireEvent.change(screen.getByLabelText("メールアドレス"), { target: { value: "new@example.com" } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByRole("status")).toHaveTextContent("new@example.com に確認のメールを送りました");
+    expect(updateProfile).toHaveBeenCalledWith(expect.objectContaining({ email: "new@example.com" }));
+    expect(screen.getByLabelText("メールアドレス")).toHaveValue("taro@example.com");
   });
 });

@@ -351,6 +351,8 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
             src={story.image_url}
             alt={story.body ?? shopName}
             fill
+            // 枠は画面幅いっぱい（PC では高さの 9/16 幅）。sizes が無いと 100vw 扱いで最大 1920px を要求する
+            sizes="(min-width: 768px) 56.25vh, 100vw"
             className="object-contain select-none"
             draggable={false}
             priority

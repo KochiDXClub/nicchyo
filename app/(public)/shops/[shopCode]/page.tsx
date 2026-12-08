@@ -6,7 +6,7 @@ import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
 import { SITE_URL } from "@/lib/constants";
 import { resolveShopImage } from "@/lib/shopImages";
-import { fetchPublicShopProfiles } from "../../map/services/shopCache";
+import { fetchPublicShopProfilesShared } from "../../map/services/shopCache";
 import type { ShopProfile } from "../../map/types/shopData";
 import { getLocale } from "@/lib/i18n/server";
 import ReportButton from "./ReportButton";
@@ -25,7 +25,7 @@ type ShopPageProps = {
  */
 const fetchShop = cache(async (shopId: number): Promise<ShopProfile | null> => {
   try {
-    const shops = await fetchPublicShopProfiles(await getLocale(), shopId >= 1000);
+    const shops = await fetchPublicShopProfilesShared(await getLocale(), shopId >= 1000);
     return shops.find((shop) => shop.id === shopId) ?? null;
   } catch {
     return null;
@@ -103,14 +103,18 @@ export default async function ShopPage({ params }: ShopPageProps) {
   const normalizedCode = String(shopId);
 
   const shop = await fetchShop(shopId);
-  const shopName = shop?.name?.trim() || `店舗 ${normalizedCode}`;
+  // 公開店舗として登録のない番号は、空のページを出さず404にする（検索にも載せない）
+  if (!shop) {
+    notFound();
+  }
+  const shopName = shop.name?.trim() || `店舗 ${normalizedCode}`;
 
   const localBusinessJsonLd = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     name: shopName,
-    description: shop?.shopStrength ?? "高知・日曜市の出店者",
-    image: shop?.images?.main ?? undefined,
+    description: shop.shopStrength ?? "高知・日曜市の出店者",
+    image: shop.images?.main ?? undefined,
     address: {
       "@type": "PostalAddress",
       streetAddress: "追手筋",
@@ -123,29 +127,13 @@ export default async function ShopPage({ params }: ShopPageProps) {
 
   return (
     <>
-      {shop && <script
+      <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(localBusinessJsonLd) }}
-      />}
+      />
       <main className="mx-auto w-full max-w-2xl bg-nicchyo-base">
-        {shop ? (
-          // 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す
-          <ShopPageBanner shop={shop} shopCode={normalizedCode} />
-        ) : (
-          <section className="mx-4 my-10 rounded-2xl border border-amber-100 bg-white p-6 shadow-card">
-            <p className="text-xs font-semibold tracking-[0.12em] text-amber-700">日曜市の店舗情報</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">{shopName}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              このお店の情報はまだ登録されていません。地図で場所を確認できます。
-            </p>
-            <a
-              href={`/map?shop=${normalizedCode}`}
-              className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-white px-5 py-3 text-sm font-bold text-amber-800 shadow-chip transition hover:bg-amber-50"
-            >
-              マップで場所を確認する
-            </a>
-          </section>
-        )}
+        {/* 地図で屋台をタップしたときと同じバナーを、そのまま1ページとして出す */}
+        <ShopPageBanner shop={shop} shopCode={normalizedCode} />
 
         <div className="flex justify-end px-4 pb-8 pt-2">
           <ReportButton shopCode={normalizedCode} shopName={shopName} />

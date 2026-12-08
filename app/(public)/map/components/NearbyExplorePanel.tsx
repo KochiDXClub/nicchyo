@@ -17,9 +17,10 @@
  * - 地図が動いたときは親側の move リスナーで自動的に閉じる
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import { ChevronRight, X } from 'lucide-react';
+import { SymbolHeart } from '@/components/ui';
 import { cn } from '@/lib/utils/cn';
 import { motion, useDragControls } from 'framer-motion';
 import {
@@ -42,8 +43,8 @@ const NOTE_REVEAL_DELAY_MS = 1400;
 /** ジャンル内訳バーの色（積み上げバーと凡例で共通） */
 
 /** 選定理由の表示ラベル（なぜこの店が出ているかを説明する。discovery は何も出さない） */
-const REASON_LABELS: Partial<Record<NearbyRecommendationReason, string>> = {
-  favorite: '❤️ お気に入り',
+const REASON_LABELS: Partial<Record<NearbyRecommendationReason, ReactNode>> = {
+  favorite: <><SymbolHeart className="mr-0.5 inline-block h-4 w-4 align-[-3px]" aria-hidden /> お気に入り</>,
   interest: '好みに合いそう',
 };
 
@@ -65,10 +66,10 @@ function NearbyShopRow({
     <button
       type="button"
       onClick={() => onSelect(entry.shopId)}
-      className="flex w-full items-center gap-4 rounded-btn px-2 py-2.5 text-left transition-colors active:bg-nicchyo-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="sticker flex w-full items-center gap-3 rounded-tile bg-white p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep"
     >
       <span
-        className="block h-24 w-28 shrink-0 overflow-hidden rounded-btn border-2 bg-nicchyo-ink/[0.04]"
+        className="block h-24 w-28 shrink-0 overflow-hidden rounded-card border-3 bg-sun-soft"
         style={{ borderColor: color }}
       >
         {entry.imageUrl && (
@@ -83,21 +84,21 @@ function NearbyShopRow({
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[17px] font-bold leading-snug text-nicchyo-ink">
+        <span className="line-clamp-2 text-[17px] font-black leading-snug text-nicchyo-ink">
           {entry.name}
         </span>
-        <span className="mt-1.5 flex items-center gap-1.5 truncate text-[13px] text-nicchyo-ink/55">
+        <span className="mt-1.5 flex items-center gap-1.5 truncate text-sm font-bold text-nicchyo-ink/65">
           {/* ジャンルは写真の枠の色と同じ点で示す */}
           {entry.category && (
             <span className="flex shrink-0 items-center gap-1">
-              <span aria-hidden className="h-2.5 w-2.5 rounded-chip" style={{ backgroundColor: color }} />
+              <span aria-hidden className="h-2.5 w-2.5 rounded-chip border border-nicchyo-ink" style={{ backgroundColor: color }} />
               {entry.category}
             </span>
           )}
           {reason && <span className="truncate">{reason}</span>}
         </span>
       </span>
-      <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-nicchyo-ink/30" />
+      <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-nicchyo-ink" />
     </button>
   );
 }
@@ -107,9 +108,9 @@ const MAX_REPLY_SHOPS = 5;
 
 /** ジャンル絞り込みのボタン（押せる大きさの丸いチップ） */
 const GENRE_CHIP_CLASS =
-  'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip px-3.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
+  'sticker inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip px-4 text-sm font-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep';
 const GENRE_CHIP_ON = 'bg-nicchyo-ink text-white';
-const GENRE_CHIP_OFF = 'bg-white text-nicchyo-ink/70 ring-1 ring-line hover:bg-nicchyo-base';
+const GENRE_CHIP_OFF = 'bg-white text-nicchyo-ink';
 
 const ASK_ERROR_MESSAGE =
   'うまく聞こえんかった…通信状況を確認してからもう一度試してみてね。';
@@ -152,7 +153,7 @@ function getSheetHeight() {
 
 function CharacterAvatar({ character }: { character: ConsultCharacter }) {
   return (
-    <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-amber-200 bg-[#fff6e5]">
+    <div className="sticker h-11 w-11 shrink-0 overflow-hidden rounded-full bg-sun-soft">
       <Image
         src={character.image}
         alt={character.name}
@@ -172,7 +173,7 @@ function ThinkingDots() {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="block h-1.5 w-1.5 rounded-full bg-amber-400"
+          className="block h-2 w-2 rounded-full border-2 border-nicchyo-ink bg-sun"
           style={{
             animation: `dot-pulse 0.75s ease-in-out ${i * 0.18}s infinite`,
           }}
@@ -373,7 +374,7 @@ export default function NearbyExplorePanel({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1300]">
       <motion.div
-        className="pointer-events-auto relative mx-auto flex w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] border border-b-0 border-amber-200 bg-white shadow-[0_-24px_60px_rgba(15,23,42,0.2)]"
+        className="pointer-events-auto relative mx-auto flex w-full max-w-xl flex-col overflow-hidden rounded-t-sheet border-x-3 border-t-3 border-nicchyo-ink bg-nicchyo-base shadow-float"
         style={{ height: sheetHeight }}
         initial={{ opacity: 0, y: 48 }}
         animate={{ opacity: 1, y: 0 }}
@@ -397,7 +398,7 @@ export default function NearbyExplorePanel({
           type="button"
           onClick={onClose}
           aria-label="閉じる"
-          className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
+          className="sticker absolute right-3 top-3 z-10 flex h-tap w-tap items-center justify-center rounded-full bg-white text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
@@ -409,7 +410,7 @@ export default function NearbyExplorePanel({
           style={{ touchAction: 'none' }}
           aria-label="下にスワイプで閉じる"
         >
-          <div className="h-1 w-10 rounded-full bg-slate-300" />
+          <div className="h-1.5 w-12 rounded-chip bg-nicchyo-ink" />
         </div>
 
         {/* 縦スクロール領域 */}
@@ -419,11 +420,11 @@ export default function NearbyExplorePanel({
         >
           {/* 字幕1行 + ジャンル内訳バー */}
           <div>
-            <p className="pr-12 text-[15px] font-bold leading-tight text-slate-900">
+            <p className="pr-14 text-lg font-black leading-tight text-nicchyo-ink">
               {hasShops ? (
                 <>
                   {areaLabel}に{' '}
-                  <span className="text-amber-700">{summary.totalCount}店</span>
+                  <span className="sticker ml-0.5 inline-block rounded-chip bg-sun px-2.5 py-0.5 align-[1px] text-base">{summary.totalCount}店</span>
                 </>
               ) : (
                 `${areaLabel}にはお店が見当たりません`
@@ -431,7 +432,7 @@ export default function NearbyExplorePanel({
             </p>
             {hasShops && (
               <>
-                <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="sticker mt-3 flex h-3 overflow-hidden rounded-chip bg-white">
                   {summary.genres.map((genre) => (
                     <div
                       key={genre.category}
@@ -484,14 +485,14 @@ export default function NearbyExplorePanel({
           </div>
 
           {/* AIの一言（遅れてフェードイン） */}
-          <div className="flex min-h-[44px] items-start gap-2.5">
+          <div className="flex min-h-[44px] items-start gap-3">
             {noteCharacter && <CharacterAvatar character={noteCharacter} />}
             {noteVisible ? (
-              <p className="animate-in fade-in slide-in-from-bottom-1 pt-1 text-[13px] font-medium leading-relaxed text-slate-700 duration-500">
+              <p className="sticker animate-in fade-in slide-in-from-bottom-1 min-w-0 flex-1 rounded-tile bg-white px-4 py-3 text-sm font-bold leading-relaxed text-nicchyo-ink duration-500">
                 {note}
               </p>
             ) : (
-              <div className="pt-2.5">
+              <div className="sticker rounded-tile bg-white px-4 py-3">
                 <ThinkingDots />
               </div>
             )}
@@ -501,10 +502,10 @@ export default function NearbyExplorePanel({
               スマホと PC で同じ1列のリスト（左に写真、右に店名・ジャンル・おすすめの理由） */}
           {filteredShops.length > 0 && (
             <div>
-              <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-nicchyo-ink/55">
+              <p className="mb-3 inline-block rounded-chip bg-leaf-soft px-3 py-1 text-sm font-black text-nicchyo-ink ring-2 ring-nicchyo-ink">
                 {genreFilter ? `このへんの${genreFilter}（${filteredShops.length}店）` : 'このへんのおすすめ'}
               </p>
-              <ul className="-mx-2 flex flex-col">
+              <ul className="flex flex-col gap-3">
                 {filteredShops.map((entry) => (
                   <li key={entry.shopId}>
                     <NearbyShopRow
@@ -520,12 +521,12 @@ export default function NearbyExplorePanel({
 
           {/* 追い質問の会話（シート内で完結） */}
           {(thread.length > 0 || asking) && (
-            <div className="space-y-3 border-t border-slate-100 pt-4">
+            <div className="space-y-4 border-t-3 border-dashed border-nicchyo-ink/20 pt-4">
               {thread.map((message, index) => {
                 if (message.role === 'user') {
                   return (
                     <div key={index} className="flex justify-end">
-                      <p className="max-w-[80%] rounded-2xl rounded-br-md bg-amber-500 px-3.5 py-2 text-[13px] font-medium leading-relaxed text-white">
+                      <p className="sticker max-w-[80%] rounded-tile rounded-br-sm bg-sky px-4 py-2.5 text-sm font-bold leading-relaxed text-nicchyo-ink">
                         {message.text}
                       </p>
                     </div>
@@ -545,23 +546,23 @@ export default function NearbyExplorePanel({
                       {character && <CharacterAvatar character={character} />}
                       <div className="min-w-0 max-w-[80%]">
                         <p
-                          className={`rounded-2xl rounded-tl-md px-3.5 py-2 text-[13px] font-medium leading-relaxed ${
+                          className={`sticker rounded-tile rounded-tl-sm px-4 py-2.5 text-sm font-bold leading-relaxed ${
                             message.isError
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-slate-100 text-slate-800'
+                              ? 'bg-tomato-soft text-nicchyo-ink'
+                              : 'bg-white text-nicchyo-ink'
                           }`}
                         >
                           {message.text}
                         </p>
                         {(message.speakerName || character) && (
-                          <p className="mt-1 pl-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-700">
+                          <p className="mt-1.5 pl-1 text-xs font-black tracking-[0.08em] text-nicchyo-ink/65">
                             {message.speakerName ?? character?.name}
                           </p>
                         )}
                       </div>
                     </div>
                     {replyShops.length > 0 && (
-                      <ul className="-mx-2 mt-2 flex flex-col" aria-label="この返事で紹介したお店">
+                      <ul className="mt-3 flex flex-col gap-3" aria-label="この返事で紹介したお店">
                         {replyShops.map((shop) => (
                           <li key={shop.shopId}>
                             <NearbyShopRow
@@ -579,7 +580,7 @@ export default function NearbyExplorePanel({
               {asking && (
                 <div className="flex items-start gap-2.5">
                   {noteCharacter && <CharacterAvatar character={noteCharacter} />}
-                  <div className="rounded-2xl rounded-tl-md bg-slate-100 px-3.5 py-3">
+                  <div className="sticker rounded-tile rounded-tl-sm bg-white px-4 py-3">
                     <ThinkingDots />
                   </div>
                 </div>
@@ -589,8 +590,8 @@ export default function NearbyExplorePanel({
         </div>
 
         {/* 追い質問バー（下部固定） */}
-        <div className="shrink-0 border-t border-slate-100 px-4 py-3">
-          <div className="flex items-center gap-2">
+        <div className="shrink-0 border-t-3 border-nicchyo-ink bg-white px-4 py-3">
+          <div className="sticker flex items-center gap-2 rounded-chip bg-nicchyo-base py-1 pl-4 pr-1.5 focus-within:bg-white">
             <input
               type="text"
               value={question}
@@ -602,14 +603,14 @@ export default function NearbyExplorePanel({
                 }
               }}
               placeholder="このへんのことをAIに聞く…"
-              className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base text-nicchyo-ink outline-none placeholder:text-nicchyo-ink/40 lg:text-[14px]"
+              className="min-w-0 flex-1 bg-transparent py-2 text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/40 lg:text-sm"
             />
             <button
               type="button"
               onClick={handleSubmit}
               disabled={!question.trim() || asking}
               aria-label="AIに聞く"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[13px] font-bold text-white shadow-pop transition-all hover:bg-amber-600 active:scale-[0.98] disabled:bg-slate-200 disabled:shadow-none"
+              className="sticker inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-leaf text-lg font-black text-nicchyo-ink transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep disabled:opacity-40 disabled:shadow-none"
             >
               ↑
             </button>

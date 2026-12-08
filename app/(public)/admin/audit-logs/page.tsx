@@ -14,6 +14,7 @@ import {
   FilterChip,
   ReviewStats,
   ReviewToolbar,
+  SecuritySignalsCard,
   useListExport,
   type DataColumn,
 } from "@/components/admin";
@@ -230,6 +231,7 @@ export default function AuditLogsPage() {
       />
 
       <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
+        <SecuritySignalsCard />
         <ReviewStats
           items={[
             { label: "総ログ数", value: stats.total },

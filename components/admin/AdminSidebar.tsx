@@ -46,8 +46,8 @@ export const AdminSidebar = React.memo(function AdminSidebar({
   const { user, permissions, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  // 受信トレイの新着（未読の通知＋未対応の通報・問い合わせ）。ページを移るたびに取り直す
-  const { total: inboxCount } = useAdminInboxCounts(permissions.isAdmin || permissions.canModerateContent, pathname);
+  // 受信トレイの新着（未読の通知＋未対応の通報・問い合わせ）
+  const { total: inboxCount } = useAdminInboxCounts(permissions.isAdmin || permissions.canModerateContent);
 
   const accent = ROLE_ACCENT[user?.role ?? ""] ?? DEFAULT_ACCENT;
   // 見られるメインと、その配下（サブ）。PC の左列はメイン、サブは選んだメインの分だけ右に常に出す

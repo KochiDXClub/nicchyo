@@ -204,8 +204,7 @@ export async function DELETE(req: Request) {
   const { count, error: countError } = await dc
     .from("market_locations")
     .select("id", { count: "exact", head: true })
-    .eq("market_id", area.market_id)
-    .eq("district", area.label);
+    .eq("area_id", area.id);
   if (countError) return NextResponse.json({ error: "区画の確認に失敗しました" }, { status: 500 });
   if ((count ?? 0) > 0) {
     return NextResponse.json(

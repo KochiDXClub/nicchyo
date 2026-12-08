@@ -20,6 +20,7 @@ import SlotVendorPanel from "./components/SlotVendorPanel";
 import { SUNDAY_MARKET_MARKER_COLOR, markerColorForRoad } from "@/lib/market/markerColor";
 import PendingChangeLog from "./components/PendingChangeLog";
 import { buildLaneRoadGroups, type LaneRoadGroup } from "./laneGroups";
+import { orderedChomeLabels } from "@/lib/map/chomeLabel";
 import ToolPalette from "./components/ToolPalette";
 import ToolHint from "./components/ToolHint";
 import SlotMigrationPanel from "./components/SlotMigrationPanel";
@@ -52,6 +53,17 @@ export default function MapEditClientV3() {
     clearPending: () => setHistory(EMPTY_HISTORY),
   });
   const { shops, roads, landmarks, projection, setMessage, hasUnsavedChanges, setIsHistoryOpen } = data;
+
+  // 保存していない変更があるとき、再読み込みや画面を閉じるときに確認を出す
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedChanges]);
 
   const ops = useMapEditOperations({
     history,
@@ -119,9 +131,10 @@ export default function MapEditClientV3() {
 
   // 区画の並び順（道→丁目→北側/南側）。キーボード/WASDナビゲーションがこの並び順を参照する
   // （並び順と移動の向きが食い違わないようにするため）
+  const chomeOrder = useMemo(() => orderedChomeLabels(data.marketAreas), [data.marketAreas]);
   const laneGroups: LaneRoadGroup[] = useMemo(
-    () => buildLaneRoadGroups(displayShops, roads, ops.roadIdOf),
-    [displayShops, roads, ops.roadIdOf]
+    () => buildLaneRoadGroups(displayShops, roads, ops.roadIdOf, chomeOrder),
+    [displayShops, roads, ops.roadIdOf, chomeOrder]
   );
 
   const unanchoredCount = useMemo(() => shops.filter((s) => !s.roadId).length, [shops]);
@@ -156,8 +169,11 @@ export default function MapEditClientV3() {
     setSheetOpen(true);
   }, [setIsHistoryOpen]);
 
-  // 日付のない店舗移動は行わない。配置は開催日ごとの予定で管理する。
-  const dropVendor = useCallback(() => {}, []);
+  // 出店者を別の区画へ落としたときの処理。日付のない店舗移動は行わない（配置は開催日ごとの予定で管理する）。
+  // 何もしないと落とし先の強調だけが出て無反応に見えるため、理由を知らせる
+  const dropVendor = useCallback(() => {
+    setMessage("出店者の入れ替えはこの画面ではできません。区画の位置は道の上でドラッグして動かしてください。");
+  }, [setMessage]);
 
   // 下部の区画レーンで店舗名をタップした時・キーボードで移動した時は、選択に加えて
   // 地図側もその区画の位置へ移動する

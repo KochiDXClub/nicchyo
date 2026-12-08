@@ -92,7 +92,10 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   const dc = createAdminClient();
   if (!dc) return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
 
-  const parsed = UpdateStatusSchema.safeParse(await req.json().catch(() => null));
+  const json: unknown = await req.json().catch(() => null);
+  // JSON として読めなければ zod の英語のメッセージではなく、日本語で返す（#664）
+  if (json === null) return NextResponse.json({ error: "リクエストの形式が正しくありません" }, { status: 400 });
+  const parsed = UpdateStatusSchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }

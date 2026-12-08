@@ -16,6 +16,7 @@ const base: VendorShopBaseRows = {
   products: [],
   ownerProfiles: [],
   categories: [],
+  areas: [],
   locations: [sundaySlot, thursdaySlot],
   assignments: [{ vendor_id: vendor.id, location_id: sundaySlot.id, market_date: "2026-11-15" }],
 };
@@ -44,4 +45,46 @@ it("木曜が非公開になったら、キャッシュに木曜の区画や予�
   expect(shops).toHaveLength(1);
   expect(shops[0]).toMatchObject({ id: 12, lat: sundaySlot.latitude, position: 12 });
   expect(shops[0].otherMarketLocations).toBeUndefined();
+});
+
+it("次の日曜を出店しない日に登録した店は、日曜市ではお休みと出し、木曜市の予定には影響しない", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-17T12:00:00+09:00")); // 火曜。次の日曜は 11/22、次の木曜は 11/19
+  try {
+    const closed: VendorShopBaseRows = { ...base, vendors: [{ ...vendor, closed_dates: ["2026-11-22"] }] };
+    const legacySunday = await buildMarketShopData(closed, [], { markets: [sunday], initial: sunday }, plans, ids, new Set(), false, "ja");
+    expect(legacySunday.shops[0]).toMatchObject({ position: 12, nextMarketStatus: "vendor_closed", assignmentMarketDate: null });
+
+    const thursdayOnly = await buildMarketShopData(closed, [], { markets: [thursday], initial: thursday }, plans, ids, new Set(), true, "ja");
+    expect(thursdayOnly.profiles[0]).toMatchObject({ nextMarketStatus: "scheduled", nextMarketLabel: { name: "木曜市", weekday: 4 } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const emptySchedule: ScheduleAdminData = { vendors: [], places: [], memberships: [], periods: [], rules: [], overrides: [] };
+const sundayOnlyPlans = new Map([[sunday.id, { date: "2026-11-15", data: emptySchedule }]]);
+
+it("非公開の市にだけ登録された店でも、公開中の市に旧配置があれば地図とプロフィールに出す", async () => {
+  const { shops, profiles } = await buildMarketShopData(base, [], { markets: [sunday], initial: sunday }, sundayOnlyPlans, ids, new Set([vendor.id]), true, "ja");
+  expect(shops).toHaveLength(1);
+  expect(shops[0]).toMatchObject({ vendorId: vendor.id, lat: sundaySlot.latitude, position: 12 });
+  expect(profiles.map((profile) => profile.vendorId)).toEqual([vendor.id]);
+});
+
+it("非公開の市にだけ登録された店は、旧配置の日付と違う週や休市の日も、プロフィールは残す", async () => {
+  const otherWeek = new Map([[sunday.id, { date: "2026-11-22", data: emptySchedule }]]);
+  const cancelled = new Map([[sunday.id, { date: "2026-11-15", data: { ...emptySchedule, marketDays: [{ market_date: "2026-11-15", status: "cancelled" }] } }]]);
+  for (const plan of [otherWeek, cancelled]) {
+    const { shops, profiles } = await buildMarketShopData(base, [], { markets: [sunday], initial: sunday }, plan, ids, new Set([vendor.id]), true, "ja");
+    expect(shops).toHaveLength(0);
+    expect(profiles.map((profile) => profile.vendorId)).toEqual([vendor.id]);
+  }
+});
+
+it("非公開の市にだけ登録され、公開中の市に配置が無い店は出さない", async () => {
+  const unplaced = { ...base, assignments: [] };
+  const { shops, profiles } = await buildMarketShopData(unplaced, [], { markets: [sunday], initial: sunday }, sundayOnlyPlans, ids, new Set([vendor.id]), true, "ja");
+  expect(shops).toHaveLength(0);
+  expect(profiles).toHaveLength(0);
 });

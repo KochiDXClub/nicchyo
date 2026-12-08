@@ -1,7 +1,6 @@
 import { Shop } from '../data/shops';
 import { ILLUSTRATION_SIZES } from '../config/displayConfig';
 import { resolveStallColors } from '../config/shopCategories';
-import { sanitizeInlineSvg } from './svgSanitizer';
 import { generateStallSvg, resolveStallParts } from '../config/stallParts';
 
 type ShopIllustrationSize = 'small' | 'medium' | 'large';
@@ -56,18 +55,12 @@ export type StallRendererOption = 'svg' | 'div';
  * 屋台イラスト。
  * - svg（既定）: config/stallParts.ts のカタログから 1 つの inline SVG として描く
  * - div: div を 6 個積んで CSS で形を作る従来方式（比較実験用。globals.css の .shop-illustration-3d）
- * 出店者のカスタム SVG がある場合はどちらでもそれを優先する。
  */
 function generateShopIllustrationHtml(
   illustration: Shop['illustration'],
   size: ShopIllustrationSize = 'medium',
   renderer: StallRendererOption = 'svg'
 ): string {
-  const safeSvg = sanitizeInlineSvg(illustration?.customSvg);
-  if (safeSvg) {
-    return `<div class="shop-illustration">${safeSvg}</div>`;
-  }
-
   if (illustration?.type === 'custom') {
     return '';
   }

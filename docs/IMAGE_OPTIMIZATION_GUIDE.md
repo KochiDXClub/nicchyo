@@ -12,7 +12,7 @@
 | 地図の建物（ランドマーク）画像 | WebP だけを `public/` に置く（PNG は置かない）。DB の `map_landmarks.image_url` も `.webp`。古い `.png` が残っていても `map/utils/landmarkImages.ts` が `.webp` に読み替える | `public/images/maps/elements/buildings/*.webp` |
 | 地図の背景の色かぶせ | ズームのたびに CPU で描き直される SVG をやめ、WebP にしてある | `scripts/build-market-tint.mjs` → `public/images/maps/market-tint.webp` |
 | カテゴリ別バナー等の静的画像 | `public/images/` に WebP で置く（例: `public/images/shops/*.webp`） | `lib/shopImages.ts` |
-| 屋台のイラスト | 画像ではなく SVG / CSS で描く。画像を配るのは `illustration.customSvg` のときだけで、現在は DB から供給されていない | [ARCHITECTURE_SHOP_MARKERS.md](./ARCHITECTURE_SHOP_MARKERS.md) |
+| 屋台のイラスト | 画像ではなく SVG / CSS で描く（出店者独自の SVG は #355 で取り除いた） | [ARCHITECTURE_SHOP_MARKERS.md](./ARCHITECTURE_SHOP_MARKERS.md) |
 
 ## ルール
 

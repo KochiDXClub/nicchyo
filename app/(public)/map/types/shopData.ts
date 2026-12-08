@@ -195,7 +195,8 @@ export interface ShopSystemData {
   lng: number;
 
   /** 丁目セクション（日曜市の区画、変更不可） */
-  chome?: '一丁目' | '二丁目' | '三丁目' | '四丁目' | '五丁目' | '六丁目' | '七丁目';
+  /** 丁目の名前（市の丁目 market_areas.label をそのまま使う）。市ごとに決まり、固定の一覧は持たない */
+  chome?: string;
 
   /** 住所番号の本番号（「123-2」の 123）。運営管理。店舗詳細の住所表示に使う */
   officialNumber?: number;
@@ -247,8 +248,6 @@ export interface ShopDisplaySettings {
     roof?: 'gable' | 'flat' | 'arch' | 'parasol';
     /** ひさしの柄。config/stallParts.ts のカタログから選ぶ（未指定は stripe） */
     awning?: 'stripe' | 'plain' | 'scallop';
-    /** カスタムSVG（運営承認が必要） */
-    customSvg?: string;
   };
 
   /** 表示設定の承認ステータス（将来の実装用） */
@@ -281,12 +280,15 @@ export interface Shop
   categoryEn?: string;
   // 後方互換性のため、新しいフィールドはすべてオプション（?付き）
   roadSide?: "north" | "south";
+  /** 出店者が登録した「出店しない日」のうち今日以降（"YYYY-MM-DD"、昇順）。無ければ undefined */
+  closedDates?: string[];
   otherMarketLocations?: (Pick<Shop, "lat" | "lng" | "position" | "chome" | "roadSide" | "assignmentMarketDate"> & { marketId: string })[];
 }
 
 /** 位置が決まっていなくても公開できる店舗情報。地図座標は含まない。 */
 export type ShopProfile = Omit<Shop, "position" | "lat" | "lng" | "otherMarketLocations" | "roadSide"> & {
-  nextMarketStatus?: "scheduled" | "not_scheduled" | "unknown" | "market_closed";
+  /** vendor_closed: 出店者が次の開催日を「出店しない日」に登録している */
+  nextMarketStatus?: "scheduled" | "not_scheduled" | "unknown" | "market_closed" | "vendor_closed";
   /** nextMarketStatus を出した市（日曜市以外のときは、ラベルに市名を出す）。日曜市なら null */
   nextMarketLabel?: { name: string; weekday: number } | null;
   /** 次の日曜の出店場所が地図で確認できる。 */

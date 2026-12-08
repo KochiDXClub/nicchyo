@@ -132,10 +132,20 @@ jobs:
       - name: Check search term daily counts
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/search_term_daily.sql
 
+      # 言語の使われ方の日次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き。
+      # 詳しくは supabase/checks/locale_daily.sql
+      - name: Check locale daily counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/locale_daily.sql
+
       # 機能の利用回数の日次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き。
       # 詳しくは supabase/checks/usage_daily.sql
       - name: Check usage daily counts
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/usage_daily.sql
+
+      # お店の詳細が開かれた回数（時間ごとの表と日ごとの view）を、出店者が自店の分だけ読めることと、集計の動き。
+      # 詳しくは supabase/checks/shop_interest_hourly.sql
+      - name: Check shop interest hourly counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_interest_hourly.sql
 
       - name: Check private inquiry attachments
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql

@@ -52,7 +52,8 @@ export async function PATCH(
     .update({ status })
     .eq("id", id)
     .select("id, status")
-    .single();
+    // 存在しない id は 0 件。.single() だと 0 件がエラー（PGRST116）になり、下の 404 に届かず 500 になる
+    .maybeSingle();
 
   if (error) {
     console.error("[admin/content] patch failed:", error.message);

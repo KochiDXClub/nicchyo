@@ -128,17 +128,17 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
           const isSelected = cell.dateIso === selectedIso;
           const status: MarketDayStatus | null = info ? info.status : null;
           const tone = info ? info.tone : "none";
-          const base = `flex min-h-14 flex-col items-center gap-0.5 px-0.5 py-1 text-[13px] ${
+          const base = `flex min-h-14 flex-col items-center gap-0.5 px-0.5 py-1 text-sm ${
             cell.isMarketDay && known ? TONE_CLASS[tone] : "bg-white text-nicchyo-ink/45"
           }`;
           const content = (
             <>
               <span className={`font-bold ${isToday ? "underline underline-offset-2" : ""}`}>{cell.day}</span>
               {cell.isMarketDay && status && status !== "open" && (
-                <span className="text-[10px] font-semibold leading-tight">{getStatusPresentation(status).label}</span>
+                <span className="text-xs font-semibold leading-tight">{getStatusPresentation(status).label}</span>
               )}
               {count > 0 && (
-                <span className="rounded-full bg-white/90 px-1 text-[10px] font-bold leading-tight text-nicchyo-ink">
+                <span className="rounded-full bg-white/90 px-1 text-xs font-bold leading-tight text-nicchyo-ink">
                   予定{count}
                 </span>
               )}
@@ -176,7 +176,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
         })}
       </div>
 
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-nicchyo-ink/70">
+      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-nicchyo-ink/70">
         <li className="flex items-center gap-1">
           <span className="inline-block h-3 w-3 rounded-sm bg-nicchyo-soft-green/35 ring-1 ring-line" aria-hidden />
           開催

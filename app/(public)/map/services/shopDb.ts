@@ -1,14 +1,15 @@
-import { toKnownChomeLabel } from "@/lib/map/chomeLabel";
+import { chomeLabelOfLocation } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAssignmentRows, fetchLocationRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
+import { fetchAssignmentRows, fetchLocationRows, fetchMarketAreaRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import type { Database } from "@/types/database.types";
 import { normalizeShopImageKind } from "@/lib/shopImages";
+import { todayJstString } from "@/lib/time/jstDate";
 import type { Shop, ShopProfile } from "../types/shopData";
 
 // vendors から読む列。基本データの取得と差分の取得(fetchShopDelta)で同じ列を使う
 const VENDOR_COLUMNS =
-  "id, shop_name, strength, style, style_tags, category_id, categories(name), main_products, main_product_prices, payment_methods, rain_policy, schedule, shop_image_url, shop_image_kind, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, introduction" as const;
+  "id, shop_name, strength, style, style_tags, category_id, categories(name), main_products, main_product_prices, payment_methods, rain_policy, schedule, shop_image_url, shop_image_kind, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, introduction, closed_dates" as const;
 
 export type VendorRow = {
   id: string;
@@ -32,6 +33,7 @@ export type VendorRow = {
   introduction: string | null;
   business_hours_start: string | null;
   business_hours_end: string | null;
+  closed_dates: string[] | null;
 };
 
 // 出店者本人の氏名は vendors から分離済み。
@@ -68,6 +70,7 @@ type LocationRow = {
   latitude: number | null;
   longitude: number | null;
   district: string | null;
+  area_id?: string | null;
   market_id?: string;
   road_side?: "left" | "right" | null;
   official_number?: number | null;
@@ -96,8 +99,11 @@ export type VendorShopBaseRows = {
   categories: CategoryRow[];
   products: ProductRow[];
   locations: LocationRow[];
+  areas: MarketAreaRow[];
   assignments: AssignmentRow[];
 };
+
+type MarketAreaRow = { id: string; label: string };
 
 export async function fetchVendorShopBaseRows(
   supabase: SupabaseClient<Database>
@@ -110,6 +116,7 @@ export async function fetchVendorShopBaseRows(
     { data: categoriesData, error: categoriesError },
     { data: productsData, error: productsError },
     { data: locationsData, error: locationsError },
+    { data: areasData, error: areasError },
     { data: assignmentsData, error: assignmentsError },
   ] = await Promise.all([
     fetchAllRows<VendorRow>(
@@ -137,6 +144,7 @@ export async function fetchVendorShopBaseRows(
     ),
     fetchProductRows<ProductRow>(supabase),
     fetchLocationRows<LocationRow>(supabase),
+    fetchMarketAreaRows<MarketAreaRow>(supabase),
     fetchAssignmentRows<AssignmentRow>(supabase),
   ]);
 
@@ -149,6 +157,7 @@ export async function fetchVendorShopBaseRows(
     ["categories", categoriesError],
     ["products", productsError],
     ["market_locations", locationsError],
+    ["market_areas", areasError],
     ["location_assignments", assignmentsError],
   ] as const) {
     if (error) {
@@ -166,6 +175,7 @@ export async function fetchVendorShopBaseRows(
       categories: Array.isArray(categoriesData) ? (categoriesData as CategoryRow[]) : [],
       products: Array.isArray(productsData) ? (productsData as ProductRow[]) : [],
       locations: Array.isArray(locationsData) ? (locationsData as LocationRow[]) : [],
+      areas: Array.isArray(areasData) ? (areasData as MarketAreaRow[]) : [],
       assignments: Array.isArray(assignmentsData) ? (assignmentsData as AssignmentRow[]) : [],
     },
     failedTables,
@@ -322,6 +332,7 @@ export function buildVendorProfiles(
   idsByVendor: ReadonlyMap<string, number>,
 ): ShopProfile[] {
   const { vendors, categories, products } = base;
+  const today = todayJstString();
   const ownerNameByVendorId = new Map<string, string>();
   base.ownerProfiles.forEach((row) => {
     if (row.vendor_id && row.owner_name) {
@@ -428,8 +439,15 @@ export function buildVendorProfiles(
         } : undefined,
         businessHoursStart: vendor.business_hours_start ?? undefined,
         businessHoursEnd: vendor.business_hours_end ?? undefined,
+        closedDates: upcomingClosedDates(vendor.closed_dates, today),
       }];
   });
+}
+
+/** 過ぎた「出店しない日」は来訪者に要らないので落とす（配列が年々伸びて転送量が増えないように） */
+function upcomingClosedDates(dates: string[] | null, today: string): string[] | undefined {
+  const upcoming = (dates ?? []).filter((date) => date >= today).sort();
+  return upcoming.length > 0 ? upcoming : undefined;
 }
 
 /** 指定日付に実際に配置された店舗だけを、地図用の座標付きデータへ変換する。 */
@@ -439,6 +457,7 @@ export function buildVendorShops(
   options?: { stableIds?: boolean; useStoredRoadSide?: boolean }
 ): Shop[] {
   const locations = new Map(base.locations.map((location) => [location.id, location]));
+  const areaLabels = new Map(base.areas.map((area) => [area.id, area.label]));
   const latest = new Map<string, AssignmentRow>();
   for (const row of base.assignments) {
     if (!row.vendor_id || !row.location_id) continue;
@@ -467,7 +486,7 @@ export function buildVendorShops(
       position,
       lat: Number(location.latitude ?? 0),
       lng: Number(location.longitude ?? 0),
-      chome: toKnownChomeLabel(location.district),
+      chome: chomeLabelOfLocation(location, areaLabels),
       assignmentMarketDate: assignment.market_date ?? null,
       ...(location.official_number != null ? { officialNumber: Number(location.official_number) } : {}),
       ...(location.branch_number != null ? { branchNumber: Number(location.branch_number) } : {}),
