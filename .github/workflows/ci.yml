@@ -37,6 +37,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # docs/ に書かれたファイルパスが実在するか（#511）
+      - name: Check doc paths
+        run: npm run docs:check-paths
+
       - name: Type check
         run: npx tsc --noEmit
 

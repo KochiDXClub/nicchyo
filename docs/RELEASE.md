@@ -446,7 +446,7 @@ main にマージ（=リリース） Migrations Deploy  : 本番 Supabase が対
 |---|---|---|
 | 本番 | `yrypxygzqtkdwvasczsq` | `main` の適用先（Environment `production` / `production-dry-run`） |
 | 開発（`nicchyo-development`） | `dbaufykimgzfgoeyyxwz` | `develop` の適用先（Environment `development`） |
-- Supabase CLI は `migrations-deploy.yml` / `migrations-check.yml` の両方で**バージョン固定**（`supabase/setup-cli` もコミット SHA 固定）。
+- Supabase CLI は `migrations-deploy.yml` / `migrations-check.yml` の両方で**バージョン固定**（`supabase/setup-cli` もコミット SHA 固定）。<!-- doc-path-ignore -->
   上げるときは両方を同時に変え、dry-run で挙動を確かめる。
 - 適用後の `supabase/checks/*.sql` は本番に自動では流さない（Actions から本番DBへ psql を張っていない）。SQL Editor で手動実行する（§4.4 手順13）。
 
@@ -581,7 +581,7 @@ Remote の version に合わせる**（そうすれば消さずに一致させ�
 
 - `migrations-check.yml` は `supabase/migrations/**` を触ったPRでしか走らない。ブランチ保護の
   必須チェックには入れない（走らないPRで pending のままになるため）。
-- リポジトリに `supabase/config.toml` は置いていない。CI 内で `supabase init` して生成している。
+- リポジトリに `supabase/config.toml` は置いていない。CI 内で `supabase init` して生成している。<!-- doc-path-ignore -->
   ローカルで `npx supabase start` するときは各自の手元の config.toml が使われる。
 
 ### 準備中ページの公開
