@@ -78,6 +78,8 @@ export const RULES = [
     countMode: "unique",
     // #FFF と #fff は同じ色なので1種類と数える
     normalize: (m) => m.toLowerCase(),
+    // コメントの Issue 番号（`#868` など）を3桁の hex と数えない
+    ignoreComments: true,
   },
   {
     id: "neutralPalette",
