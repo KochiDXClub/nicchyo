@@ -147,6 +147,11 @@ jobs:
       - name: Check shop interest hourly counts
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_interest_hourly.sql
 
+      # 続けて開かれた 2 店の週次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き（週は日本時間の月曜始まり）。
+      # 詳しくは supabase/checks/shop_pair_weekly.sql
+      - name: Check shop pair weekly counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_pair_weekly.sql
+
       - name: Check private inquiry attachments
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql
 

@@ -35,13 +35,32 @@ function markOnce(shopId: number): boolean {
   return true;
 }
 
+const LAST_SENT_KEY = "nicchyo:shop-views:last";
+
+/**
+ * このタブで最後に閲覧を送ったお店を返し、今のお店に置き換える（続けて開いた 2 店の組を数えるため）。
+ * 送るときだけ呼ぶので、開き直して送らなかったお店は「最後」にならない。
+ * A→B→A→C と開くと、送るのは A・B・C だけで、組は (A,B) と (B,C) になる。
+ * sessionStorage が使えなければ、前のお店なしで送る。
+ */
+function swapLastSent(shopId: number): number | undefined {
+  try {
+    const prev = Number(window.sessionStorage.getItem(LAST_SENT_KEY));
+    window.sessionStorage.setItem(LAST_SENT_KEY, String(shopId));
+    return Number.isInteger(prev) && prev > 0 ? prev : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** お店が開かれたことを記録する。結果は待たず、失敗は無視する */
 export function recordShopView(shopId: number, source: ShopViewSource): void {
   if (typeof window === "undefined" || isAnalyticsOptedOut() || !markOnce(shopId)) return;
+  const prevShopId = swapLastSent(shopId);
   void fetch("/api/analytics/shop-view", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ shopId, source }),
+    body: JSON.stringify({ shopId, source, prevShopId }),
     keepalive: true,
   }).catch(() => {});
 }
