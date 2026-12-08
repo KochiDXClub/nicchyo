@@ -69,8 +69,8 @@ const getCachedShopBaseRows = unstable_cache(
     }
     return { rows, snapshotAt };
   },
-  // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻、v5: 住所番号の列、v7: closed_dates）
-  ["map-shop-base-rows-v7"],
+  // 行の形（取る列）を変えたら版を上げる。古い形のキャッシュを使い回さないため（v3: products.id・取得時刻、v5: 住所番号の列、v7: closed_dates、v8: 主な商品を products の sort_order・price から）
+  ["map-shop-base-rows-v8"],
   { revalidate: SHOP_BASE_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
 );
 
@@ -81,7 +81,8 @@ const getCachedShopDelta = unstable_cache(
     if (!supabase) throw new Error("Supabase の環境変数が未設定です");
     return fetchShopDelta(supabase, since);
   },
-  ["map-shop-delta-v1"],
+  // 行の形を変えたら版を上げる（v2: 商品の sort_order・price）
+  ["map-shop-delta-v2"],
   { revalidate: SHOP_DELTA_REVALIDATE_SECONDS, tags: [SHOP_BASE_CACHE_TAG] }
 );
 

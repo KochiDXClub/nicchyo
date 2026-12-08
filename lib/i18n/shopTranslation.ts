@@ -6,6 +6,7 @@
  */
 import type { Shop, ShopProfile } from "@/app/(public)/map/types/shopData";
 import type { Locale } from "./config";
+import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 
 /** AIに訳させる原文。ここに入れた項目だけがAIへ送られる（店主の氏名などは入れない） */
 export type TranslationSource = {
@@ -62,17 +63,15 @@ export function buildVendorTranslationSource(
     shop_name: string | null;
     strength: string | null;
     style: string | null;
-    main_products: string[] | null;
-    main_product_prices: Record<string, number | null> | null;
   },
-  productRows: { name: string | null; image_url: string | null }[]
+  productRows: (ListedProductRow & { image_url: string | null })[]
 ): TranslationSource {
-  const named = productRows.filter((row): row is { name: string; image_url: string | null } => Boolean(row.name));
-  const products = (vendor.main_products ?? []).length > 0 ? (vendor.main_products as string[]) : named.map((row) => row.name);
+  const named = productRows.filter((row): row is ListedProductRow & { name: string; image_url: string | null } => Boolean(row.name));
+  const listed = listedProducts(named);
   return buildTranslationSource({
     name: vendor.shop_name ?? "",
-    products,
-    productPrices: (vendor.main_product_prices ?? undefined) as Record<string, number | null> | undefined,
+    products: listed.names,
+    productPrices: listed.names.length > 0 ? listed.prices : undefined,
     productDetails: named.filter((row) => row.image_url).map((row) => ({ name: row.name, imageUrl: row.image_url as string })),
     stallStyle: vendor.style ?? undefined,
     shopStrength: vendor.strength ?? undefined,

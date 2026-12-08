@@ -188,8 +188,6 @@ describe("buildVendorTranslationSource", () => {
     style_tags: null,
     category_id: null,
     categories: null,
-    main_products: ["トマト", "きゅうり"] as string[] | null,
-    main_product_prices: { トマト: 300, きゅうり: null, なす: 100 } as Record<string, number | null> | null,
     payment_methods: null,
     rain_policy: null,
     schedule: null,
@@ -203,21 +201,28 @@ describe("buildVendorTranslationSource", () => {
     introduction: null,
     closed_dates: null,
   };
-  const products = [
-    { id: "p1", vendor_id: "v1", name: "トマト", image_url: "https://example.supabase.co/a.webp" },
-    { id: "p2", vendor_id: "v1", name: "ししとう", image_url: "https://example.supabase.co/b.webp" },
-    { id: "p3", vendor_id: "v1", name: "ゴーヤ", image_url: null },
+  const listedRows = [
+    { id: "p1", vendor_id: "v1", name: "トマト", image_url: "https://example.supabase.co/a.webp", sort_order: 1, price: 300 },
+    { id: "p4", vendor_id: "v1", name: "きゅうり", image_url: null, sort_order: 2, price: null },
+  ];
+  // 一覧に出さない行（sort_order が null）。写真のある行は原文に入り、写真の無い行は入らない
+  const unlistedRows = [
+    { id: "p2", vendor_id: "v1", name: "ししとう", image_url: "https://example.supabase.co/b.webp", sort_order: null, price: null },
+    { id: "p3", vendor_id: "v1", name: "ゴーヤ", image_url: null, sort_order: null, price: null },
   ];
 
+  type Row = (typeof listedRows)[number] | (typeof unlistedRows)[number];
+
   // 地図の店舗から作った原文と、行から作った原文が同じ（＝ハッシュも同じ）でなければ、保存した訳が古い扱いで隠れる
-  test.each([
-    ["main_products がある", vendor],
-    ["main_products が空で、products テーブルの商品を使う", { ...vendor, main_products: [] as string[] }],
-    ["main_products が null", { ...vendor, main_products: null, main_product_prices: null }],
-  ])("%s とき、地図の店舗から作った原文と一致する", (_label, v) => {
+  test.each<[string, Row[]]>([
+    ["主な商品と一覧に出さない行がある", [...listedRows, ...unlistedRows]],
+    ["主な商品だけ", listedRows],
+    ["一覧に出さない行だけ", unlistedRows],
+    ["商品が無い", []],
+  ])("%s とき、地図の店舗から作った原文と一致する", (_label, products) => {
     const [shop] = buildVendorShops(
       {
-        vendors: [v],
+        vendors: [vendor],
         ownerProfiles: [],
         categories: [],
         products,
@@ -227,6 +232,6 @@ describe("buildVendorTranslationSource", () => {
       },
       []
     );
-    expect(buildVendorTranslationSource(v, products)).toEqual(buildTranslationSource(shop));
+    expect(buildVendorTranslationSource(vendor, products)).toEqual(buildTranslationSource(shop));
   });
 });

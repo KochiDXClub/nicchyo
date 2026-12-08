@@ -49,8 +49,6 @@ function baseRows(overrides: Partial<VendorShopBaseRows> = {}): VendorShopBaseRo
         style_tags: null,
         category_id: null,
         categories: null,
-        main_products: ["トマト", "きゅうり"],
-        main_product_prices: { トマト: 300, きゅうり: null },
         payment_methods: null,
         rain_policy: null,
         schedule: null,
@@ -67,7 +65,10 @@ function baseRows(overrides: Partial<VendorShopBaseRows> = {}): VendorShopBaseRo
     ],
     ownerProfiles: [],
     categories: [],
-    products: [],
+    products: [
+      { id: "p1", vendor_id: "v1", name: "トマト", image_url: null, sort_order: 1, price: 300 },
+      { id: "p2", vendor_id: "v1", name: "きゅうり", image_url: null, sort_order: 2, price: null },
+    ],
     locations: [{ id: "l1", store_number: 12, latitude: 33.56, longitude: 133.53, district: "三丁目" }],
     assignments: [{ vendor_id: "v1", location_id: "l1", market_date: "2026-10-11" }],
     ...overrides,
@@ -93,8 +94,8 @@ describe("buildVendorShops", () => {
     const [shop] = buildVendorShops(
       baseRows({
         products: [
-          { id: "p44", vendor_id: "v1", name: "トマト", image_url: IMAGE_URL },
-          { id: "p45", vendor_id: "v1", name: "きゅうり", image_url: null },
+          { id: "p44", vendor_id: "v1", name: "トマト", image_url: IMAGE_URL, sort_order: 1, price: 300 },
+          { id: "p45", vendor_id: "v1", name: "きゅうり", image_url: null, sort_order: 2, price: null },
         ],
       }),
       []
@@ -105,9 +106,25 @@ describe("buildVendorShops", () => {
     expect(shop.productDetails).toEqual([{ name: "トマト", imageUrl: IMAGE_URL }]);
   });
 
+  it("主な商品は sort_order の順で、一覧に出さない行（sort_order が null）は外す。値段も行から渡す", () => {
+    const [shop] = buildVendorShops(
+      baseRows({
+        products: [
+          { id: "p2", vendor_id: "v1", name: "きゅうり", image_url: null, sort_order: 2, price: null },
+          { id: "p3", vendor_id: "v1", name: "今週だけの写真", image_url: IMAGE_URL, sort_order: null, price: null },
+          { id: "p1", vendor_id: "v1", name: "トマト", image_url: null, sort_order: 1, price: 300 },
+        ],
+      }),
+      []
+    );
+
+    expect(shop.products).toEqual(["トマト", "きゅうり"]);
+    expect(shop.productPrices).toEqual({ トマト: 300, きゅうり: null });
+  });
+
   it("写真のある商品が1つも無ければ productDetails を持たせない", () => {
     const [shop] = buildVendorShops(
-      baseRows({ products: [{ id: "p58", vendor_id: "v1", name: "トマト", image_url: null }] }),
+      baseRows({ products: [{ id: "p58", vendor_id: "v1", name: "トマト", image_url: null, sort_order: 1, price: null }] }),
       []
     );
 
@@ -116,7 +133,7 @@ describe("buildVendorShops", () => {
 
   it("他の店舗の商品の写真は混ぜない", () => {
     const [shop] = buildVendorShops(
-      baseRows({ products: [{ id: "p9", vendor_id: "v2", name: "トマト", image_url: IMAGE_URL }] }),
+      baseRows({ products: [{ id: "p9", vendor_id: "v2", name: "トマト", image_url: IMAGE_URL, sort_order: 1, price: null }] }),
       []
     );
 
@@ -149,6 +166,8 @@ describe("applyShopDelta", () => {
     vendor_id: "v1",
     name,
     image_url: imageUrl,
+    sort_order: null,
+    price: null,
   });
   const empty = { vendors: [], products: [], deletedProductIds: [], visibleVendorCount: 0 };
 
@@ -193,7 +212,7 @@ describe("applyShopDelta", () => {
 
 describe("pruneInvisibleVendors", () => {
   const vendor = (id: string) => ({ ...baseRows().vendors[0], id });
-  const product = (id: string, vendorId: string) => ({ id, vendor_id: vendorId, name: id, image_url: null });
+  const product = (id: string, vendorId: string) => ({ id, vendor_id: vendorId, name: id, image_url: null, sort_order: null, price: null });
 
   it("来訪者に見えなくなった店舗と、その商品を外す。元のデータは変えない", () => {
     const base = baseRows({
