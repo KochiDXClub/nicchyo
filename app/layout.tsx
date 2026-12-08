@@ -12,6 +12,7 @@ import { PageVisibilityProvider } from "@/lib/pageVisibility/PageVisibilityConte
 import { fetchEffectivePageVisibility } from "@/lib/pageVisibility/server";
 import AppHeader from "./components/AppHeader";
 import MapLoadingProvider from "./components/MapLoadingProvider";
+import ClientErrorReporter from "./components/ClientErrorReporter";
 import PageVisitTracker from "./components/PageVisitTracker";
 import ViewportHeightUpdater from "./components/ViewportHeightUpdater";
 import { Toaster } from "@/components/admin";
@@ -140,6 +141,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="bg-nicchyo-base text-nicchyo-ink">
         <ViewportHeightUpdater />
+        <ClientErrorReporter />
         <SiteCopyProvider initial={resolveSiteTexts(siteCopy, locale)}>
         <LocaleProvider locale={locale}>
         <CategoryProvider initial={categories}>

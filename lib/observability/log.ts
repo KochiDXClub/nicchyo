@@ -25,6 +25,9 @@ export type LogRecord = {
 };
 
 const RECENT_LIMIT = 50;
+// 1つの領域（event 名の先頭、`client.` など）が直近一覧を占めてよい件数。
+// 公開の入口（/api/client-errors）から誰でも増やせるため、他の領域のエラーが押し出されないようにする
+const RECENT_PER_DOMAIN_LIMIT = 15;
 const MAX_STRING = 300;
 const SENSITIVE_KEY = /key|token|secret|password|authorization|cookie/i;
 
@@ -73,6 +76,15 @@ export function logEvent(level: LogLevel, event: string, fields?: LogFields): vo
     // security.* は未ログインのボットのアクセスでも出るため、直近一覧には入れず回数だけ数える
     // （直近の警告・エラーが押し出されて見えなくなるのを防ぐ）。詳細は Vercel のログで見る
     if (level !== "info" && !event.startsWith("security.")) {
+      const domain = event.split(".")[0];
+      let sameDomain = recent.filter((r) => r.event.split(".")[0] === domain).length;
+      for (let i = 0; i < recent.length && sameDomain >= RECENT_PER_DOMAIN_LIMIT; i++) {
+        if (recent[i].event.split(".")[0] === domain) {
+          recent.splice(i, 1);
+          i--;
+          sameDomain--;
+        }
+      }
       recent.push(record);
       if (recent.length > RECENT_LIMIT) recent.shift();
     }
