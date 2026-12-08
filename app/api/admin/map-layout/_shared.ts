@@ -24,6 +24,8 @@ import {
 import { projectOntoRoad, roadIdOfSlot, type RoadSide } from "@/lib/map/roadSlotPosition";
 import { formatMarkerCode } from "@/lib/market/markerCode";
 import { withPrimaryMarket } from "./roadMarkets";
+import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
+import { groupRowsByVendor, listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import { DEFAULT_MAX_LANDMARKS, DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS } from "@/lib/map/mapSettingsDefaults";
 
 export type { EditableShop, EditableVendor, VendorCategory };
@@ -234,17 +236,36 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
 
 /** マップ編集画面で扱う出店者の一覧（店名順） */
 export async function loadEditableVendors(supabase: ReturnType<typeof createServerClient>): Promise<EditableVendor[]> {
-  const { data, error } = await supabase
-    .from("vendors")
-    .select("id, shop_name, category_id, strength, main_products")
-    .order("shop_name", { ascending: true });
+  const [{ data, error }, products] = await Promise.all([
+    supabase
+      .from("vendors")
+      .select("id, shop_name, category_id, strength")
+      .order("shop_name", { ascending: true }),
+    // 主な商品は products の sort_order のある行。地図の保存で店舗の商品として書き戻すので、
+    // 欠けた一覧で編集させないよう全件を読み切り、読めなければ画面ごと失敗にする
+    fetchAllRows<ListedProductRow & { vendor_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from("products")
+          .select("vendor_id, name, sort_order, price")
+          .not("sort_order", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: (ListedProductRow & { vendor_id: string | null })[] | null;
+          error: { message: string } | null;
+        }>,
+      { label: "products(map-layout)" }
+    ),
+  ]);
   if (error) throw new Error("Failed to load vendors");
+  if (products.error || products.truncated) throw new Error("Failed to load products");
+  const productsByVendor = groupRowsByVendor(products.data);
   return (data ?? []).map((row) => ({
     id: row.id,
     name: (row.shop_name || "名称未設定").trim(),
     categoryId: row.category_id ?? null,
     strength: row.strength ?? "",
-    mainProducts: Array.isArray(row.main_products) ? row.main_products : [],
+    mainProducts: listedProducts(productsByVendor.get(row.id) ?? []).names,
   }));
 }
 

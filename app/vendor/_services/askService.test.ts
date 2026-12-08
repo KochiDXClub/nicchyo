@@ -358,13 +358,20 @@ describe("fetchAskSnapshot", () => {
     await expect(fetchAskSnapshot("v1", "2026-10-04")).rejects.toBeInstanceOf(AskUserFacingError);
   });
 
-  it("主な商品に、同じ名前の商品の写真をつけて返す", async () => {
+  it("主な商品（sort_order のある行）を並び順に、写真と値段をつけて返す。看板は is_signature の行", async () => {
     respond = (call) => {
       if (call.table === "vendors") {
-        return { data: { shop_name: "店", main_products: ["トマト", "なす"], main_product_prices: { トマト: 300 } }, error: null };
+        return { data: { shop_name: "店" }, error: null };
       }
       if (call.table === "products") {
-        return { data: [{ id: "p1", name: "トマト", image_url: "https://example.supabase.co/t.webp", description: null }], error: null };
+        return {
+          data: [
+            { id: "p2", name: "なす", image_url: null, description: null, sort_order: 2, price: null, is_signature: false },
+            { id: "p1", name: "トマト", image_url: "https://example.supabase.co/t.webp", description: "甘い", sort_order: 1, price: 300, is_signature: true },
+            { id: "p3", name: "今週だけ", image_url: null, description: null, sort_order: null, price: null, is_signature: false },
+          ],
+          error: null,
+        };
       }
       return { data: call.table === "vendor_weekly_status" || call.table === "vendor_owner_profiles" ? null : [], error: null };
     };
@@ -376,5 +383,6 @@ describe("fetchAskSnapshot", () => {
       { name: "トマト", price: 300, imageUrl: "https://example.supabase.co/t.webp", seasons: [] },
       { name: "なす", price: null, imageUrl: undefined, seasons: [] },
     ]);
+    expect(snapshot.signatureProduct?.name).toBe("トマト");
   });
 });
