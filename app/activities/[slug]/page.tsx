@@ -107,7 +107,6 @@ export default async function ActivityDetailPage({ params }: ActivityDetailPageP
                 {activity.externalLink.image ? (
                   <Image
                     src={activity.externalLink.image}
-                    unoptimized={isExternalActivityImage(activity.externalLink.image)}
                     alt=""
                     width={120}
                     height={32}
