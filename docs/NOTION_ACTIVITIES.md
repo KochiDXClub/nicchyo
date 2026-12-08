@@ -66,7 +66,7 @@ Notion の `nicchyo` ページに「サイトを更新する」リンクがあ�
 | `VERCEL_DEPLOY_HOOK` | Vercel の Settings → Git → Deploy Hooks で `main` 用に作った URL |
 
 - Deploy Hook の URL はコードや Notion に書かない（URL を知っていれば誰でもビルドを起こせるため）
-- 10分に3回までしか押せません（連打対策）
+- 押せるのはサイト全体で **1時間に3回・1日に10回** まで（Vercel の「1日100デプロイ」の上限を外から使い切られないため。誰が押しても同じ枠を使う）
 - ボタンが使えないときは、Vercel のダッシュボードで最新のデプロイを「Redeploy」しても同じです
 
 ## 取り込みがうまくいかないとき

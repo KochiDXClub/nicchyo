@@ -10,8 +10,11 @@ export const dynamic = "force-dynamic";
  * - GET  /api/rebuild : 確認ページを出すだけ（リンクのプレビュー等で誤ってビルドしないため）
  * - POST /api/rebuild : 確認ページのフォームから送られ、Vercel の Deploy Hook を叩いて再ビルドする
  *
- * 参考（technosemi-practice-portal）と同じく合言葉は付けない。再ビルドは何度走っても内容は壊れないため。
- * 連打だけはレート制限で止める。
+ * 手軽に更新できるよう、ログインや合言葉は求めない（参考: technosemi-practice-portal）。
+ * そのかわり、Vercel の「1日100デプロイ」の上限を外から使い切られないよう、
+ * IP に関係なくサイト全体で回数を絞る（1時間3回・1日10回）。悪用されても失うのは
+ * 「その日のボタンが押せなくなる」ことだけで、チームの通常のデプロイは止まらない。
+ * 全体の回数は Upstash で数える（未設定だとインスタンスごとの数え方になり、上限が甘くなる）。
  * このリポジトリは公開なので、Deploy Hook の URL はコードに書かず環境変数にだけ置く
  * （URL が知られると、このページを通さずに直接ビルドを起こせるため）。
  *
@@ -74,6 +77,21 @@ ${body}
   });
 }
 
+const REBUILD_LIMITS = [
+  {
+    bucket: "rebuild-hour",
+    limit: 3,
+    windowMs: 60 * 60 * 1000,
+    message: "この1時間に何度も更新されたため止めました。しばらく待ってからやり直してください。",
+  },
+  {
+    bucket: "rebuild-day",
+    limit: 10,
+    windowMs: 24 * 60 * 60 * 1000,
+    message: "今日の更新の回数の上限に達しました。明日になるとまた押せます。急ぐときは Vercel の Redeploy を使ってください。",
+  },
+];
+
 const NOT_CONFIGURED = "サーバーに VERCEL_DEPLOY_HOOK が設定されていません。docs/NOTION_ACTIVITIES.md を見て設定してください。";
 
 export async function GET() {
@@ -85,14 +103,11 @@ export async function POST(request: Request) {
   const origin = requireSameOrigin(request);
   if (!origin.ok) return origin.response;
 
-  // 連打を止める（ビルドは数分かかるので、10分に3回あれば足りる）
-  const rateLimited = await enforceRateLimit(request, {
-    bucket: "rebuild-post",
-    limit: 3,
-    windowMs: 10 * 60 * 1000,
-  });
-  if (rateLimited) {
-    return page({ kind: "error", message: "続けて押されたため止めました。数分待ってからやり直してください。" }, 429);
+  // IP を変えても回数が増えないよう、identity でサイト全体を1つとして数える。
+  // ビルドは数分かかるので1時間3回あれば足り、1日10回なら上限（100）をほとんど使わない
+  for (const limit of REBUILD_LIMITS) {
+    const rateLimited = await enforceRateLimit(request, { ...limit, identity: "global" });
+    if (rateLimited) return page({ kind: "error", message: limit.message }, 429);
   }
 
   if (!hook()) return page({ kind: "error", message: NOT_CONFIGURED }, 503);
