@@ -12,6 +12,7 @@ import {
   type PathMetricRow,
 } from "@/lib/observability/webVitalsSummary";
 import { todayJstString } from "@/lib/time/jstDate";
+import WebVitalsSamplingForm from "./components/WebVitalsSamplingForm";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ export default async function AdminWebVitalsPage() {
   const metrics = buildMetricSummaries(metricRows);
   const paths = buildPathTable(pathRows);
   const topSamples = Math.max(0, ...metrics.map((metric) => metric.samples));
+  const topEstimated = Math.max(0, ...metrics.map((metric) => metric.estimated));
 
   return (
     <AdminLayout>
@@ -80,13 +82,18 @@ export default async function AdminWebVitalsPage() {
 
         <Surface className="space-y-2">
           <p className="text-sm text-nicchyo-ink/80">
-            期間: {from} 〜 {to} ／ 記録数（最も多い指標）: {topSamples.toLocaleString("ja-JP")} 件
+            期間: {from} 〜 {to} ／ 記録数（最も多い指標）: {topSamples.toLocaleString("ja-JP")} 件（全来訪者の推定 約{" "}
+            {Math.round(topEstimated).toLocaleString("ja-JP")} 件）
           </p>
           <p className="text-xs text-nicchyo-ink/60">
             各指標は 75% 点（p75）で評価します。Google の閾値を使っています。INP は操作の遅さの最大値で近似しています。
+            計測は一部の来訪者（抽出の割合）だけが対象で、推定件数は記録数を抽出の割合で割った値です。
+            p75 は抽出でも大きくは変わりませんが、少ない件数のページでは誤差が大きくなります。
             端末の計測を拒否した来訪者の表示は含みません。
           </p>
         </Surface>
+
+        <WebVitalsSamplingForm />
 
         <section aria-labelledby="metrics" className="space-y-3">
           <h2 id="metrics" className="text-lg font-semibold text-nicchyo-ink">指標ごとの p75</h2>
@@ -105,7 +112,8 @@ export default async function AdminWebVitalsPage() {
                   {metric.p75 === null ? "—" : formatWebVitalValue(metric.metric, metric.p75)}
                 </p>
                 <p className="text-xs text-nicchyo-ink/65">
-                  {WEB_VITAL_LABELS[metric.metric].description}（{metric.samples.toLocaleString("ja-JP")} 件）
+                  {WEB_VITAL_LABELS[metric.metric].description}（{metric.samples.toLocaleString("ja-JP")} 件・推定 約{" "}
+                  {Math.round(metric.estimated).toLocaleString("ja-JP")} 件）
                 </p>
                 <p className="text-xs text-nicchyo-ink/55">{thresholdText(metric.metric)}</p>
               </Surface>
@@ -127,7 +135,7 @@ export default async function AdminWebVitalsPage() {
                 <thead className="border-b border-nicchyo-ink/10 text-xs text-nicchyo-ink/65">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">パス</th>
-                    <th scope="col" className="px-4 py-3 font-medium">件数</th>
+                    <th scope="col" className="px-4 py-3 font-medium">推定件数</th>
                     {WEB_VITAL_METRICS.map((metric) => (
                       <th key={metric} scope="col" className="px-4 py-3 font-medium">{metric}</th>
                     ))}
@@ -137,7 +145,10 @@ export default async function AdminWebVitalsPage() {
                   {paths.map((row) => (
                     <tr key={row.path} className="border-b border-nicchyo-ink/5 last:border-0">
                       <th scope="row" className="px-4 py-3 font-mono text-xs font-normal text-nicchyo-ink">{row.path}</th>
-                      <td className="px-4 py-3 text-nicchyo-ink/80">{row.samples.toLocaleString("ja-JP")}</td>
+                      <td className="px-4 py-3 text-nicchyo-ink/80">
+                        {Math.round(row.estimated).toLocaleString("ja-JP")}
+                        <span className="ml-1 text-xs text-nicchyo-ink/55">（実測 {row.samples.toLocaleString("ja-JP")}）</span>
+                      </td>
                       {WEB_VITAL_METRICS.map((metric) => {
                         const value = row.values[metric];
                         return (

@@ -11,12 +11,14 @@ import {
   type WebVitalRating,
 } from "@/lib/observability/webVitals";
 
-export type MetricSummaryRow = { metric: string; samples: number; p75: number };
-export type PathMetricRow = { path: string; metric: string; samples: number; p75: number };
+/** estimated は「実測の件数 ÷ 抽出の割合」の推定値（全来訪者の件数の目安） */
+export type MetricSummaryRow = { metric: string; samples: number; estimated: number; p75: number };
+export type PathMetricRow = { path: string; metric: string; samples: number; estimated: number; p75: number };
 
 export type MetricSummary = {
   metric: WebVitalMetric;
   samples: number;
+  estimated: number;
   p75: number | null;
   rating: WebVitalRating | null;
 };
@@ -24,7 +26,8 @@ export type MetricSummary = {
 export type PathTableRow = {
   path: string;
   samples: number;
-  values: Partial<Record<WebVitalMetric, { p75: number; samples: number; rating: WebVitalRating }>>;
+  estimated: number;
+  values: Partial<Record<WebVitalMetric, { p75: number; samples: number; estimated: number; rating: WebVitalRating }>>;
 };
 
 function isWebVitalMetric(value: string): value is WebVitalMetric {
@@ -35,8 +38,10 @@ function isWebVitalMetric(value: string): value is WebVitalMetric {
 export function buildMetricSummaries(rows: MetricSummaryRow[]): MetricSummary[] {
   return WEB_VITAL_METRICS.map((metric) => {
     const row = rows.find((candidate) => candidate.metric === metric);
-    if (!row || !Number.isFinite(row.p75)) return { metric, samples: row?.samples ?? 0, p75: null, rating: null };
-    return { metric, samples: row.samples, p75: row.p75, rating: rateWebVital(metric, row.p75) };
+    const samples = row?.samples ?? 0;
+    const estimated = row?.estimated ?? 0;
+    if (!row || !Number.isFinite(row.p75)) return { metric, samples, estimated, p75: null, rating: null };
+    return { metric, samples, estimated, p75: row.p75, rating: rateWebVital(metric, row.p75) };
   });
 }
 
@@ -48,9 +53,17 @@ export function buildPathTable(rows: PathMetricRow[]): PathTableRow[] {
   const byPath = new Map<string, PathTableRow>();
   for (const row of rows) {
     if (!isWebVitalMetric(row.metric) || !Number.isFinite(row.p75)) continue;
-    const entry = byPath.get(row.path) ?? { path: row.path, samples: 0, values: {} };
-    entry.values[row.metric] = { p75: row.p75, samples: row.samples, rating: rateWebVital(row.metric, row.p75) };
-    entry.samples = Math.max(entry.samples, row.samples);
+    const entry = byPath.get(row.path) ?? { path: row.path, samples: 0, estimated: 0, values: {} };
+    entry.values[row.metric] = {
+      p75: row.p75,
+      samples: row.samples,
+      estimated: row.estimated,
+      rating: rateWebVital(row.metric, row.p75),
+    };
+    if (row.samples >= entry.samples) {
+      entry.samples = row.samples;
+      entry.estimated = row.estimated;
+    }
     byPath.set(row.path, entry);
   }
   return [...byPath.values()].sort((a, b) => b.samples - a.samples || a.path.localeCompare(b.path));

@@ -7,7 +7,9 @@
 -- （app/api/analytics/web-vitals、管理画面）だけが行う。anon / authenticated からは見えない。
 --
 -- 集計は service role だけが実行できる関数で行う（p75 は percentile_cont）。
--- 保存期間は web_vitals_purge で消す。定期実行（cron）はまだ設定していない。
+-- 計測は来訪者単位の抽出（サンプリング）で行うので、1 行には使った割合（sample_rate）を入れる。
+-- 集計の estimated は「件数 ÷ 割合」の推定値（行ごとに 1 / sample_rate を足す）。
+-- 保存期間は web_vitals_purge で消す。定期実行（cron）は pg_cron があるときだけ設定する。
 
 create table if not exists web_vitals_samples (
   id bigserial primary key,
@@ -18,6 +20,7 @@ create table if not exists web_vitals_samples (
   fcp_ms double precision check (fcp_ms is null or (fcp_ms >= 0 and fcp_ms <= 60000)),
   ttfb_ms double precision check (ttfb_ms is null or (ttfb_ms >= 0 and ttfb_ms <= 60000)),
   cls double precision check (cls is null or (cls >= 0 and cls <= 10)),
+  sample_rate double precision not null check (sample_rate > 0 and sample_rate <= 1),
   created_at timestamptz not null default now(),
   check (
     lcp_ms is not null or inp_ms is not null or fcp_ms is not null
@@ -35,9 +38,10 @@ alter table web_vitals_samples enable row level security;
 
 revoke all on web_vitals_samples from anon, authenticated;
 
--- 指標ごとの件数と p75（Google の評価は p75 で行うため）
+-- 指標ごとの件数・推定件数・p75（Google の評価は p75 で行うため）
+drop function if exists public.web_vitals_summary(date, date);
 create or replace function public.web_vitals_summary(p_from date, p_to date)
-returns table (metric text, samples bigint, p75 double precision)
+returns table (metric text, samples bigint, estimated double precision, p75 double precision)
 language sql
 stable
 set search_path = public
@@ -45,6 +49,7 @@ as $$
   select
     v.metric,
     count(v.value),
+    sum(1.0 / s.sample_rate),
     percentile_cont(0.75) within group (order by v.value)
   from web_vitals_samples s
   cross join lateral (values
@@ -60,8 +65,9 @@ as $$
 $$;
 
 -- 表示回数の多いパスごとの p75（上位 p_limit 件）
+drop function if exists public.web_vitals_by_path(date, date, int);
 create or replace function public.web_vitals_by_path(p_from date, p_to date, p_limit int default 20)
-returns table (path text, metric text, samples bigint, p75 double precision)
+returns table (path text, metric text, samples bigint, estimated double precision, p75 double precision)
 language sql
 stable
 set search_path = public
@@ -78,6 +84,7 @@ as $$
     s.path,
     v.metric,
     count(v.value),
+    sum(1.0 / s.sample_rate),
     percentile_cont(0.75) within group (order by v.value)
   from web_vitals_samples s
   join top_paths t on t.path = s.path

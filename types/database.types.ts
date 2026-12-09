@@ -1865,6 +1865,7 @@ export type Database = {
           lcp_ms: number | null
           measured_on: string
           path: string
+          sample_rate: number
           ttfb_ms: number | null
         }
         Insert: {
@@ -1876,6 +1877,7 @@ export type Database = {
           lcp_ms?: number | null
           measured_on: string
           path: string
+          sample_rate: number
           ttfb_ms?: number | null
         }
         Update: {
@@ -1887,6 +1889,7 @@ export type Database = {
           lcp_ms?: number | null
           measured_on?: string
           path?: string
+          sample_rate?: number
           ttfb_ms?: number | null
         }
         Relationships: []
@@ -2061,7 +2064,7 @@ export type Database = {
       }
       web_vitals_by_path: {
         Args: { p_from: string; p_limit?: number; p_to: string }
-        Returns: { metric: string; p75: number; path: string; samples: number }[]
+        Returns: { estimated: number; metric: string; p75: number; path: string; samples: number }[]
       }
       web_vitals_purge: {
         Args: { p_keep_days?: number }
@@ -2069,7 +2072,7 @@ export type Database = {
       }
       web_vitals_summary: {
         Args: { p_from: string; p_to: string }
-        Returns: { metric: string; p75: number; samples: number }[]
+        Returns: { estimated: number; metric: string; p75: number; samples: number }[]
       }
     }
     Enums: {
