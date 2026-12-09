@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { AdminTabs, type AdminTab } from "@/components/admin/AdminTabs";
 import { PageVisibilitySection } from "./components/PageVisibilitySection";
+import AnalyticsCollectionSection from "./components/AnalyticsCollectionSection";
 import { PillSelect } from "@/components/admin/PillSelect";
 import {
   DEFAULT_MAP_FEATURE_FLAGS,
@@ -17,12 +18,13 @@ import {
 import { DEFAULT_MAX_LANDMARKS, DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS } from "@/lib/map/mapSettingsDefaults";
 
 /** 設定タブ。分散していた設定の入口をここに一本化する */
-type SettingsTabKey = "general" | "visibility" | "flags" | "email" | "danger";
+type SettingsTabKey = "general" | "visibility" | "flags" | "collection" | "email" | "danger";
 
 const SETTINGS_TABS: readonly AdminTab<SettingsTabKey>[] = [
   { key: "general", label: "全般" },
   { key: "visibility", label: "公開範囲" },
   { key: "flags", label: "機能フラグ" },
+  { key: "collection", label: "計測" },
   { key: "email", label: "通知メール" },
   { key: "danger", label: "危険な操作", tone: "danger" },
 ];
@@ -322,7 +324,7 @@ export default function AdminSettingsPage() {
       <AdminPageHeader
         eyebrow="Settings"
         title="設定"
-        description="公開範囲・機能フラグ・通知メール・危険な操作をここでまとめて管理します。"
+        description="公開範囲・機能フラグ・計測の取得・通知メール・危険な操作をここでまとめて管理します。"
       />
       <AdminTabs tabs={SETTINGS_TABS} value={tab} onChange={handleTabChange} />
 
@@ -524,6 +526,7 @@ export default function AdminSettingsPage() {
         </div>
         )}
 
+        {tab === "collection" && <AnalyticsCollectionSection />}
         {tab === "email" && <EmailNotificationSection />}
 
         {tab === "danger" && (
