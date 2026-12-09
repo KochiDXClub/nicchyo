@@ -39,7 +39,6 @@
     "@tanstack/react-virtual": "^3.13.23",
     "@upstash/ratelimit": "^2.0.8",
     "@upstash/redis": "^1.38.0",
-    "@vercel/speed-insights": "^2.1.1",
     "clsx": "^2.1.1",
     "framer-motion": "^11.18.2",
     "lucide-react": "^0.577.0",
