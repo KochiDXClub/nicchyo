@@ -1,7 +1,7 @@
 import { revalidateCategories } from "@/lib/categories/server";
 import { NextResponse } from "next/server";
-import { getRole } from "@/lib/auth/permissions";
 import { createAdminClient, authorizeAdmin } from "./_helpers";
+import { guardAdminWrite } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
 import { revalidateShopTranslations } from "@/lib/i18n/shopTranslation.server";
@@ -33,13 +33,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { user, error } = await authorizeAdmin();
-  if (error || !user) return NextResponse.json({ error }, { status: 403 });
+  // 同一オリジン → 管理者の認可 → 管理者ごとの回数制限 → JSON の読み取り（ほかの管理 API の書き込みと同じ入口）
+  const guard = await guardAdminWrite(req, { bucket: "admin-categories-create", limit: 30, json: true });
+  if ("error" in guard) return guard.error;
+  const { user, role, adminClient: dc, ip } = guard.ctx;
 
-  const dc = createAdminClient();
-  if (!dc) return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
-
-  const body = await req.json() as { name?: string; nameEn?: unknown };
+  const body = (guard.body ?? {}) as { name?: string; nameEn?: unknown };
   const parsed = parseCategoryInput(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { name, nameEn } = parsed;
@@ -67,12 +66,13 @@ export async function POST(req: Request) {
 
   await logAdminAudit(
     dc,
-    { id: user.id, email: user.email, role: getRole(user) },
+    { id: user.id, email: user.email, role },
     {
       action: "category_created",
       targetType: "category",
       targetId: (data as Category).id,
       details: JSON.stringify({ name, nameEn }),
+      ipAddress: ip,
     }
   );
 
