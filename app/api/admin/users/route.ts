@@ -9,6 +9,7 @@ import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import type { UserRole } from "@/lib/auth/types";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
+import { formatJstYmd, formatJstYmdHm } from "@/lib/utils/date";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,30 +31,6 @@ type AdminUserRecord = {
   lastLogin: string;
   status: "active" | "suspended";
 };
-
-function formatDate(value?: string | null) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
-
-function formatDateTime(value?: string | null) {
-  if (!value) return "未ログイン";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "未ログイン";
-  return new Intl.DateTimeFormat("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
 
 export async function GET() {
   try {
@@ -123,8 +100,8 @@ export async function GET() {
         role,
         avatarUrl: resolveAvatarUrl(authUser),
         vendorId: vendor?.id,
-        registeredDate: formatDate(authUser.created_at),
-        lastLogin: formatDateTime(authUser.last_sign_in_at),
+        registeredDate: formatJstYmd(authUser.created_at),
+        lastLogin: formatJstYmdHm(authUser.last_sign_in_at, "未ログイン"),
         status: isSuspended ? "suspended" : "active",
       };
     });

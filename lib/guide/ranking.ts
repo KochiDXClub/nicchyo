@@ -14,6 +14,7 @@
 import type { MapSpot, SpotKind } from '@/lib/spots';
 import { findGuideRoute } from './routing';
 import type { GuideNetwork, GuideOrigin, GuideRoute } from './types';
+import { jstMinutesOfDay } from '@/lib/time/jstDate';
 
 export type RankOptions = {
   origin: GuideOrigin | null;
@@ -58,7 +59,8 @@ export function isSpotOpen(spot: Pick<MapSpot, 'openFrom' | 'openUntil'>, now: D
   const from = spot.openFrom ? toMinutes(spot.openFrom) : null;
   const until = spot.openUntil ? toMinutes(spot.openUntil) : null;
   if (from === null && until === null) return null;
-  const current = now.getHours() * 60 + now.getMinutes();
+  // 会場は日本にあるので、サーバー（UTC）でも端末の設定によらず日本時間で判定する
+  const current = jstMinutesOfDay(now);
   if (from !== null && current < from) return false;
   if (until !== null && current >= until) return false;
   return true;
