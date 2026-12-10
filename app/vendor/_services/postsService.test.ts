@@ -23,7 +23,7 @@ describe("postTitle（管理画面などの見出しに使う title）", () => {
 
 describe("createPost", () => {
   it("投稿を保存できなかったら、今回上げた画像を消す（使われない画像を Storage に残さない）", async () => {
-    const remove = vi.fn(async () => ({ error: null }));
+    const remove = vi.fn(async (_paths: string[]) => ({ error: null }));
     const storageBucket = {
       upload: async () => ({ error: null }),
       getPublicUrl: (path: string) => ({ data: { publicUrl: `https://example.supabase.co/${path}` } }),
