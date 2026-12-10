@@ -210,6 +210,8 @@ export async function fetchShopsByVendorIds(
       .from("vendor_contents")
       .select("vendor_id, body, image_url, expires_at, created_at")
       .in("vendor_id", vendorIds)
+      // service_role は RLS を通らないので、運営が非表示・削除にした投稿を明示的に除く（地図の fetchActiveContentRows と同じ条件）
+      .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }),
   ]);
