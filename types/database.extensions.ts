@@ -20,14 +20,6 @@ export type AdminNotificationRow = {
   link: string | null;
 };
 
-export type ShopInteractionInsert = {
-  visitor_key?: string | null;
-  shop_id: string;
-  event_type: string;
-  meta?: Record<string, unknown> | null;
-  ip_address?: string | null;
-};
-
 // vendor_inquiries / vendor_inquiry_replies
 // supabase/migrations/20260830100000_create_vendor_inquiries.sql 参照。
 // `supabase gen types` を再実行した時点で、生成される型に置き換える。
@@ -77,6 +69,8 @@ export type AiModelRow = {
   price_output_per_mtok: number;
   is_selectable: boolean;
   sort_order: number;
+  /** 手で能力の列を変えたときの記録。通常はマイグレーションが入れるので null */
+  updated_by: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -208,12 +202,6 @@ type ExtendedPublicSchema = Omit<Database["public"], "Tables" | "Functions"> & {
       Row: AdminNotificationRow;
       Insert: Omit<AdminNotificationRow, "id" | "created_at" | "is_read"> & { is_read?: boolean };
       Update: Partial<Omit<AdminNotificationRow, "id" | "created_at">>;
-      Relationships: never[];
-    };
-    shop_interactions: {
-      Row: ShopInteractionInsert & { id: string; created_at: string };
-      Insert: ShopInteractionInsert;
-      Update: Partial<ShopInteractionInsert>;
       Relationships: never[];
     };
     vendor_inquiries: {
