@@ -186,5 +186,10 @@ jobs:
             psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/atomic_admin_shop_edit.sql
           fi
 
+      # 商品の移行期間の橋渡し（vendors の配列 → products）。配列が空の店舗で並び順を消さないこと。
+      # 詳しくは supabase/tests/products_sync_from_vendor.sql
+      - name: Check products sync from vendor arrays
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/products_sync_from_vendor.sql
+
       - name: Show applied migrations
         run: supabase migration list --local
