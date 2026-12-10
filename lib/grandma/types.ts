@@ -11,8 +11,6 @@ export type VendorRow = {
   style_tags: string[] | null;
   category_id: string | null;
   categories: { name: string | null }[] | { name: string | null } | null;
-  main_products: string[] | null;
-  main_product_prices: Record<string, number | null> | null;
   payment_methods: string[] | null;
   rain_policy: string | null;
   schedule: string[] | null;
@@ -21,6 +19,9 @@ export type VendorRow = {
 export type ProductRow = {
   vendor_id: string | null;
   name: string | null;
+  /** 主な商品の並び順。null は一覧に出さない行 */
+  sort_order: number | null;
+  price: number | null;
 };
 
 export type LocationRow = {

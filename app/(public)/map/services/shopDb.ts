@@ -2,6 +2,7 @@ import { chomeLabelOfLocation } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAssignmentRows, fetchLocationRows, fetchMarketAreaRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
+import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 import type { Database } from "@/types/database.types";
 import { normalizeShopImageKind } from "@/lib/shopImages";
 import { todayJstString } from "@/lib/time/jstDate";
@@ -9,7 +10,7 @@ import type { Shop, ShopProfile } from "../types/shopData";
 
 // vendors から読む列。基本データの取得と差分の取得(fetchShopDelta)で同じ列を使う
 const VENDOR_COLUMNS =
-  "id, shop_name, strength, style, style_tags, category_id, categories(name), main_products, main_product_prices, payment_methods, rain_policy, schedule, shop_image_url, shop_image_kind, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, introduction, closed_dates" as const;
+  "id, shop_name, strength, style, style_tags, category_id, categories(name), payment_methods, rain_policy, schedule, shop_image_url, shop_image_kind, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, introduction, closed_dates" as const;
 
 export type VendorRow = {
   id: string;
@@ -20,8 +21,6 @@ export type VendorRow = {
   style_tags: string[] | null;
   category_id: string | null;
   categories: { name: string | null }[] | { name: string | null } | null;
-  main_products: string[] | null;
-  main_product_prices: Record<string, number | null> | null;
   payment_methods: string[] | null;
   rain_policy: string | null;
   schedule: string[] | null;
@@ -62,6 +61,9 @@ export type ProductRow = {
   vendor_id: string | null;
   name: string | null;
   image_url: string | null;
+  /** 主な商品の並び順。null は一覧に出さない行 */
+  sort_order: number | null;
+  price: number | null;
 };
 
 type LocationRow = {
@@ -215,7 +217,7 @@ export async function fetchShopDelta(supabase: SupabaseClient<Database>, since: 
       (from, to) =>
         supabase
           .from("products")
-          .select("id, vendor_id, name, image_url")
+          .select("id, vendor_id, name, image_url, sort_order, price")
           .gt("updated_at", since)
           .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{ data: ProductRow[] | null; error: { message: string } | null }>,
@@ -347,15 +349,13 @@ export function buildVendorProfiles(
     }
   });
 
-  const productsByVendor = new Map<string, string[]>();
+  // 主な商品（名前・並び順・値段）は products の行が正本（sort_order のある行）
+  const productRowsByVendor = groupRowsByVendor(products);
   // 商品の写真は products テーブルの「同じ名前の商品」の行に置かれる（出店者の保存・現場登録とも）。
   // バナーは商品名で引き当てるので、写真のある行だけを名前と組にして持たせる
   const productDetailsByVendor = new Map<string, NonNullable<Shop["productDetails"]>>();
   products.forEach((row) => {
     if (!row.vendor_id || !row.name) return;
-    const list = productsByVendor.get(row.vendor_id) ?? [];
-    list.push(row.name);
-    productsByVendor.set(row.vendor_id, list);
     if (row.image_url) {
       const details = productDetailsByVendor.get(row.vendor_id) ?? [];
       details.push({ name: row.name, imageUrl: row.image_url });
@@ -385,11 +385,7 @@ export function buildVendorProfiles(
         joinedCategoryName ||
         "";
 
-      // main_products が設定されていればそちらを優先、なければ products テーブルから
-      const displayProducts =
-        (vendor.main_products ?? []).length > 0
-          ? (vendor.main_products as string[])
-          : (productsByVendor.get(vendor.id) ?? []);
+      const listed = listedProducts(productRowsByVendor.get(vendor.id) ?? []);
 
       // 出店予定日: text[] を '、' で結合
       const scheduleStr = (vendor.schedule ?? []).join("、");
@@ -415,8 +411,8 @@ export function buildVendorProfiles(
         ownerName: ownerNameByVendorId.get(vendor.id) ?? "",
         category: categoryName,
         categoryId: vendor.category_id ?? undefined,
-        products: displayProducts,
-        productPrices: (vendor.main_product_prices ?? undefined) as Record<string, number | null> | undefined,
+        products: listed.names,
+        productPrices: listed.names.length > 0 ? listed.prices : undefined,
         productDetails: productDetailsByVendor.get(vendor.id),
         description: "",
         stallStyle: vendor.style ?? undefined,

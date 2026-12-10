@@ -2,6 +2,7 @@ import type { AdminApiContext } from "@/lib/auth/requireAdminApi";
 import { requestEmbeddings } from "@/lib/ai/openaiFetch";
 import { fetchAssignmentRows, fetchLocationRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
+import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 
 // ---- 型定義 ----
 
@@ -12,7 +13,6 @@ interface VendorRow {
   style: string | null;
   style_tags: string[] | null;
   schedule: string[] | null;
-  main_products: string[] | null;
   categories: { name: string }[] | { name: string } | null;
 }
 
@@ -33,6 +33,8 @@ interface AssignmentRow {
 interface ProductRow {
   vendor_id: string;
   name: string;
+  sort_order: number | null;
+  price: number | null;
 }
 
 interface ContentRow {
@@ -135,7 +137,7 @@ export async function syncVendorEmbeddings({ supabase, apiKey, runId, signal, re
       (from, to) =>
         supabase
           .from("vendors")
-          .select("id, shop_name, strength, style, style_tags, schedule, main_products, categories(name)")
+          .select("id, shop_name, strength, style, style_tags, schedule, categories(name)")
           // service_role は RLS を通らない。掲載を許可された店舗だけを埋め込む。
           .eq("listing_status", "allowed")
           .order("id", { ascending: true })
@@ -165,13 +167,8 @@ export async function syncVendorEmbeddings({ supabase, apiKey, runId, signal, re
   }
 
   // インデックス構築
-  const productsByVendorId = new Map<string, string[]>();
-  for (const row of products.data) {
-    if (!row?.vendor_id || !row.name) continue;
-    const list = productsByVendorId.get(row.vendor_id) ?? [];
-    list.push(row.name);
-    productsByVendorId.set(row.vendor_id, list);
-  }
+  // 主な商品（main_products）は products の sort_order のある行。products は店の全部の行の名前
+  const productRowsByVendorId = groupRowsByVendor(products.data.filter((row) => row?.vendor_id && row.name));
 
   const latestAssignmentByVendorId = new Map<string, AssignmentRow>();
   for (const row of assignments.data) {
@@ -211,8 +208,8 @@ export async function syncVendorEmbeddings({ supabase, apiKey, runId, signal, re
       style: vendor.style ?? "",
       style_tags: vendor.style_tags ?? [],
       schedule: vendor.schedule ?? [],
-      main_products: vendor.main_products ?? [],
-      products: productsByVendorId.get(vendor.id) ?? [],
+      main_products: listedProducts(productRowsByVendorId.get(vendor.id) ?? []).names,
+      products: (productRowsByVendorId.get(vendor.id) ?? []).map((row) => row.name),
       latest_content: latestContentByVendorId.get(vendor.id) ?? "",
       store_number: location?.store_number ?? null,
       latitude: location?.latitude ?? null,

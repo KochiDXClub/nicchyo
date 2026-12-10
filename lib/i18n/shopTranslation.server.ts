@@ -312,10 +312,10 @@ async function loadVendorSource(supabase: AdminSupabase, vendorId: string): Prom
   const [{ data: vendor, error }, { data: productRows, error: productsError }] = await Promise.all([
     supabase
       .from("vendors")
-      .select("shop_name, strength, style, main_products, main_product_prices, updated_at")
+      .select("shop_name, strength, style, updated_at")
       .eq("id", vendorId)
       .maybeSingle(),
-    supabase.from("products").select("name, image_url").eq("vendor_id", vendorId),
+    supabase.from("products").select("name, image_url, sort_order, price").eq("vendor_id", vendorId),
   ]);
   if (error) throw new Error(`vendors の読み込みに失敗しました: ${error.message}`);
   if (productsError) throw new Error(`products の読み込みに失敗しました: ${productsError.message}`);
@@ -325,10 +325,8 @@ async function loadVendorSource(supabase: AdminSupabase, vendorId: string): Prom
       shop_name: vendor.shop_name,
       strength: vendor.strength,
       style: vendor.style,
-      main_products: vendor.main_products,
-      main_product_prices: vendor.main_product_prices as Record<string, number | null> | null,
     },
-    (productRows ?? []) as { name: string | null; image_url: string | null }[]
+    (productRows ?? []) as { name: string | null; image_url: string | null; sort_order: number | null; price: number | null }[]
   );
   return { source, updatedAt: (vendor as { updated_at?: string | null }).updated_at ?? null };
 }
