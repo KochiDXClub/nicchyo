@@ -101,8 +101,6 @@ export function toVendorRow(row, categoryMap) {
       style: (row.stall_style || "").trim() || null,
       category_id: categoryMap.get(categoryName) || null,
       role: "vendor",
-      // 出店者はログインせずに紐づくので、「最初のパスワード変更」は要らない
-      must_change_password: false,
     },
     unknownCategory: categoryName && !categoryMap.get(categoryName) ? categoryName : null,
   };

@@ -1684,7 +1684,6 @@ export type Database = {
           photo_use_allowed: boolean
           main_product_prices: Json | null
           main_products: string[] | null
-          must_change_password: boolean | null
           payment_methods: string[] | null
           public_shop_id: number
           rain_policy: string | null
@@ -1715,7 +1714,6 @@ export type Database = {
           photo_use_allowed?: boolean
           main_product_prices?: Json | null
           main_products?: string[] | null
-          must_change_password?: boolean | null
           payment_methods?: string[] | null
           rain_policy?: string | null
           role?: string | null
@@ -1745,7 +1743,6 @@ export type Database = {
           photo_use_allowed?: boolean
           main_product_prices?: Json | null
           main_products?: string[] | null
-          must_change_password?: boolean | null
           payment_methods?: string[] | null
           rain_policy?: string | null
           role?: string | null
