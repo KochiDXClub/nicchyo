@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@/lib/auth/AuthContext";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   DEFAULT_REDIRECT_TO,
@@ -19,6 +19,7 @@ import {
   type VisibilityRole,
   type VisibilityState,
 } from "@/lib/pageVisibility";
+import { SETTINGS_LOAD_FAILED_MESSAGE, useAdminSettingsLoad } from "../useAdminSettingsLoad";
 
 const STATE_STYLE: Record<VisibilityState, { pill: string; dot: string; description: string }> = {
   public: {
@@ -124,32 +125,17 @@ export function PageVisibilitySection() {
   const { permissions, isLoading } = useAuth();
   const [settings, setSettings] = useState<PageVisibilitySettings>(EMPTY_PAGE_VISIBILITY_SETTINGS);
   const [initial, setInitial] = useState<PageVisibilitySettings>(EMPTY_PAGE_VISIBILITY_SETTINGS);
-  const [isFetching, setIsFetching] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isLoading || !permissions.isAdmin) return;
-    let active = true;
-    void fetch("/api/admin/settings")
-      .then(async (res) => {
-        if (!res.ok) throw new Error("failed");
-        const data = (await res.json()) as { pageVisibility?: unknown };
-        if (!active) return;
-        const parsed = parsePageVisibilitySettings(data.pageVisibility);
-        setSettings(parsed);
-        setInitial(parsed);
-      })
-      .catch(() => {
-        if (active) setMessage("設定の取得に失敗しました。");
-      })
-      .finally(() => {
-        if (active) setIsFetching(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isLoading, permissions.isAdmin]);
+  const applyLoaded = useCallback((data: { pageVisibility?: unknown }) => {
+    const parsed = parsePageVisibilitySettings(data.pageVisibility);
+    setSettings(parsed);
+    setInitial(parsed);
+  }, []);
+  // 読み込みに失敗したまま保存すると、既定値で全ページの公開状態を上書きしてしまうので、保存させない
+  const { isFetching, loadFailed } = useAdminSettingsLoad(!isLoading && permissions.isAdmin, applyLoaded);
+  const shownMessage = loadFailed ? SETTINGS_LOAD_FAILED_MESSAGE : message;
 
   const hasChanges = useMemo(
     () => JSON.stringify(parsePageVisibilitySettings(settings)) !== JSON.stringify(initial),
@@ -242,13 +228,13 @@ export function PageVisibilitySection() {
             <button
               type="button"
               onClick={() => void save()}
-              disabled={isFetching || isSaving || !hasChanges || invalidRedirects > 0}
+              disabled={isFetching || loadFailed || isSaving || !hasChanges || invalidRedirects > 0}
               className="inline-flex shrink-0 items-center justify-center rounded-btn bg-nicchyo-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-nicchyo-ink/30"
             >
               {isSaving ? "保存中..." : "設定を保存"}
             </button>
           </div>
-          {message ? <p className="mt-3 text-sm text-nicchyo-ink/70">{message}</p> : null}
+          {shownMessage ? <p className="mt-3 text-sm text-nicchyo-ink/70">{shownMessage}</p> : null}
           {invalidRedirects > 0 ? (
             <p className="mt-3 text-sm text-red-600">リダイレクト先は「/」または上記一覧にあるページのパス（例: /map）を入力してください。</p>
           ) : null}
