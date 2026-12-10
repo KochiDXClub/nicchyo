@@ -32,10 +32,13 @@ export async function fetchClosedDates(vendorId: string): Promise<string[]> {
 
 export async function saveClosedDates(vendorId: string, dates: string[]): Promise<void> {
   const supabase = untypedClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("vendors")
     .update({ closed_dates: dates, updated_at: new Date().toISOString() })
-    .eq("id", vendorId);
+    .eq("id", vendorId)
+    .select("id");
 
   if (error) throw error;
+  // RLS で弾かれた（権限が外れた等）・行が無いときはエラーにならず 0 件になるので、成功と取り違えない
+  if (!data || data.length === 0) throw new Error("休業日を保存できませんでした（店舗が見つからないか、権限がありません）。");
 }
