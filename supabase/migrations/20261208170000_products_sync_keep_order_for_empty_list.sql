@@ -10,9 +10,12 @@
 -- 直すこと:
 --   1. 配列に名前が1つも無いときは sort_order に触らない。値段だけを、同じ名前の今ある行に写す（看板の印は今までどおり）。
 --   2. トリガーの変化の判定で、値段・配列の null と空、看板の null と空白を同じとみなす。
+--   3. 20261208140000 だけが適用されていた間に、配列が空の店舗が保存されて並び順が全部消えていたら、振り直す。
+--      20261208140000 の移行と同じく、地図と同じ id 順に振る。行の一部にでも並び順が残っている店舗には触らない
+--      （どれが一覧に出る行か分からないので）。何度流しても同じ結果になる。
+--      本番（main）には 20261208140000 がまだ入っていないので、本番では対象は0件の見込み。
+--      develop のプレビューの DB など、20261208140000 だけが先に流れた DB のためのもの（#1362 のレビュー）。
 --
--- 関数の差し替えだけで、データは変えない（このマイグレーションより前に壊れた並び順は無い。
--- 読み取りを products に切り替えるのは、このマイグレーションと同じ PR）。
 -- 確かめ方: supabase/tests/products_sync_from_vendor.sql（Migrations Check で流す）。
 
 create or replace function public.sync_products_from_vendor(p_vendor_id uuid)
@@ -132,3 +135,20 @@ end;
 $$;
 
 revoke execute on function public.sync_products_from_vendor_trigger() from public, anon, authenticated;
+
+-- ── 3. 20261208140000 のトリガーで並び順が全部消えた、配列が空の店舗を直す ──────────────
+update public.products p
+   set sort_order = numbered.ord
+  from (
+    select p2.id, row_number() over (partition by p2.vendor_id order by p2.id) as ord
+    from public.products p2
+    join public.vendors v on v.id = p2.vendor_id
+    where cardinality(coalesce(v.main_products, '{}')) = 0
+      and not exists (
+        select 1 from public.products p3
+        where p3.vendor_id = p2.vendor_id
+          and p3.sort_order is not null
+      )
+  ) as numbered
+ where p.id = numbered.id
+   and p.sort_order is null;
