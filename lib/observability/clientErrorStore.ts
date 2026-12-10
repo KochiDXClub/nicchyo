@@ -8,6 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientErrorFingerprint, type ClientErrorReport } from "./clientError";
 import { logEvent } from "./log";
+import { addDaysToDateString, todayJstString } from "@/lib/time/jstDate";
 
 const THROTTLE_MS = 30_000;
 const MAX_TRACKED = 500;
@@ -87,7 +88,8 @@ export async function listClientErrorGroups(
   now: Date = new Date()
 ): Promise<{ groups: ClientErrorGroup[]; error: string | null }> {
   if (!client) return { groups: [], error: "未設定" };
-  const since = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  // day は日本時間の日付で記録している（record_client_error）。起点も日本時間の日付で作る
+  const since = addDaysToDateString(todayJstString(now), -days);
   const { data, error } = await client
     .from("client_error_groups")
     .select("day,fingerprint,kind,message,source,line,path,count,first_seen,last_seen,sample")
