@@ -84,9 +84,16 @@ if (process.env.VERCEL_ENV === "production" && !isUpstashConfigured) {
   );
 }
 
-let upstashRatelimit:
-  | ((key: string, limit: number, windowMs: number) => Promise<{ success: boolean; reset: number }>)
-  | null = null;
+type UpstashLimitFn = (
+  key: string,
+  limit: number,
+  windowMs: number
+) => Promise<{ success: boolean; reset: number; timedOut?: boolean }>;
+
+let upstashRatelimit: UpstashLimitFn | null = null;
+
+// Upstash の応答待ちの上限。既定（5 秒）だと、遅いときに全 API が毎回 5 秒待たされる
+const UPSTASH_TIMEOUT_MS = 1000;
 
 if (isUpstashConfigured) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -111,12 +118,14 @@ if (isUpstashConfigured) {
           redis,
           limiter: Ratelimit.slidingWindow(limit, `${windowMs} ms`),
           prefix: "nicchyo:rl",
+          timeout: UPSTASH_TIMEOUT_MS,
         })
       );
     }
     const limiter = limiterCache.get(cacheKey)!;
     const result = await limiter.limit(key);
-    return { success: result.success, reset: result.reset };
+    // 時間切れのとき、ライブラリは success: true（素通し）を返す。素通しにせず、呼び出し側で数え直す
+    return { success: result.success, reset: result.reset, timedOut: result.reason === "timeout" };
   };
 }
 
@@ -149,14 +158,31 @@ export async function enforceRateLimit(
   const defaultMessage = message ?? "リクエストが多すぎます。しばらくしてからお試しください。";
 
   if (upstashRatelimit) {
-    const { success, reset } = await upstashRatelimit(key, limit, windowMs);
-    if (success) return null;
-    const retryAfterSeconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-    return NextResponse.json(
-      { error: "Too Many Requests", message: defaultMessage },
-      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-    );
+    try {
+      const { success, reset, timedOut } = await upstashRatelimit(key, limit, windowMs);
+      if (!timedOut) {
+        if (success) return null;
+        const retryAfterSeconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+        return NextResponse.json(
+          { error: "Too Many Requests", message: defaultMessage },
+          { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+        );
+      }
+      console.error("[rateLimit] Upstash timed out; falling back to in-memory limit", { bucket });
+    } catch (error) {
+      // Upstash の障害で例外が上がると、レート制限を通る API（AI 相談・書き込み）がすべて 500 になる。
+      // 止めずに、インスタンス内の数え方で代わりに制限する（制限なしで素通しにはしない）
+      console.error("[rateLimit] Upstash failed; falling back to in-memory limit", {
+        bucket,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   return inMemoryRateLimit(key, limit, windowMs, defaultMessage);
+}
+
+/** テスト専用: Upstash の代わりの関数を差し込む（null で元に戻す） */
+export function setUpstashRatelimitForTests(fn: UpstashLimitFn | null): void {
+  upstashRatelimit = fn;
 }

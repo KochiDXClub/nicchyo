@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { enforceRateLimit, getClientIp, isUpstashConfigured } from './rateLimit';
+import { enforceRateLimit, getClientIp, isUpstashConfigured, setUpstashRatelimitForTests } from './rateLimit';
 
 describe('rateLimit', () => {
   beforeEach(() => {
@@ -170,5 +170,37 @@ describe('rateLimit', () => {
         await enforceRateLimit(lastReq, defaultOptions);
       }).not.toThrow();
     });
+  });
+});
+
+describe('enforceRateLimit（Upstash の障害時）', () => {
+  const options = { bucket: 'upstash-failure', limit: 1, windowMs: 60_000 };
+  const req = () => new Request('http://localhost', { headers: { 'x-real-ip': '7.7.7.7' } });
+
+  afterEach(() => setUpstashRatelimitForTests(null));
+
+  it('Upstash が例外を投げても 500 にせず、インスタンス内の数え方で制限する', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setUpstashRatelimitForTests(async () => {
+      throw new Error('connection refused');
+    });
+
+    expect(await enforceRateLimit(req(), options)).toBeNull();
+    expect((await enforceRateLimit(req(), options))?.status).toBe(429);
+  });
+
+  it('Upstash が時間切れのときも、素通しにせずインスタンス内の数え方で制限する', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setUpstashRatelimitForTests(async () => ({ success: true, reset: 0, timedOut: true }));
+    const timeoutOptions = { ...options, bucket: 'upstash-timeout' };
+
+    expect(await enforceRateLimit(req(), timeoutOptions)).toBeNull();
+    expect((await enforceRateLimit(req(), timeoutOptions))?.status).toBe(429);
+  });
+
+  it('Upstash が応答したら、その結果に従う', async () => {
+    setUpstashRatelimitForTests(async () => ({ success: false, reset: Date.now() + 5000 }));
+    const res = await enforceRateLimit(req(), { ...options, bucket: 'upstash-ok' });
+    expect(res?.status).toBe(429);
   });
 });
