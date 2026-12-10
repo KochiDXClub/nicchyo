@@ -155,6 +155,11 @@ jobs:
       - name: Check private inquiry attachments
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql
 
+      # 市の曜日を引く SECURITY DEFINER 関数を、来訪者・一般ユーザーが呼べないこと。
+      # 詳しくは supabase/checks/market_weekday_functions_closed.sql
+      - name: Check market weekday functions are closed
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/market_weekday_functions_closed.sql
+
       - name: Check atomic embedding version publication and retention
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_versions.sql
 
