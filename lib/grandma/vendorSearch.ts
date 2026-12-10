@@ -95,13 +95,15 @@ export async function fetchCandidateVendorIds(
   // 季節の質問では上限12件がそれで埋まり、意味の近い店が丸ごと切られる（#862）
   const embeddingVendorIds: string[] = [];
   if (embedding) {
-    const { data: embeddingMatches } = await supabase
+    const { data: embeddingMatches, error: embeddingError } = await supabase
       .rpc("match_vendor_embeddings", {
         query_embedding: embedding as unknown as string,
         match_count: 8,
         match_threshold: 0.45,
       })
       .returns<{ vendor_id: string; similarity: number }[]>();
+    // 失敗しても季節・キーワードの候補で続けるが、黙っておすすめの質が落ちないようログに残す
+    if (embeddingError) console.error("[vendorSearch] match_vendor_embeddings failed:", embeddingError.message);
     if (Array.isArray(embeddingMatches)) {
       embeddingMatches.forEach((row) => {
         if (row.vendor_id) embeddingVendorIds.push(row.vendor_id);
