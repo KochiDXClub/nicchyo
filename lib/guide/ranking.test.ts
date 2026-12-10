@@ -34,8 +34,9 @@ const spots: MapSpot[] = [
 ];
 
 const origin = geolocationOrigin({ lat: 33.5622, lng: 133.5345 });
-const daytime = new Date('2026-09-06T11:00:00');
-const evening = new Date('2026-09-06T19:00:00');
+// 時刻は日本時間で判定するので、テストの日時も +09:00 で書く（テストを動かす環境のタイムゾーンによらない）
+const daytime = new Date('2026-09-06T11:00:00+09:00');
+const evening = new Date('2026-09-06T19:00:00+09:00');
 
 describe('isSpotOpen', () => {
   it('時間の情報が無ければ null', () => {
@@ -46,6 +47,13 @@ describe('isSpotOpen', () => {
     expect(isSpotOpen({ openFrom: '10:00', openUntil: '18:00' }, evening)).toBe(false);
     expect(isSpotOpen({ openUntil: '18:00' }, evening)).toBe(false);
     expect(isSpotOpen({ openFrom: '06:00' }, evening)).toBe(true);
+  });
+  it('サーバー（UTC）で動いても日本時間で判定する', () => {
+    // UTC 0:30 = 日本時間 9:30。日曜市の朝に 9:00〜17:00 のお手洗いは開いている
+    const morningJst = new Date('2026-09-06T00:30:00Z');
+    expect(isSpotOpen({ openFrom: '09:00', openUntil: '17:00' }, morningJst)).toBe(true);
+    // UTC 22:00（前日）= 日本時間 7:00。6:00〜21:00 の休けい所は開いている
+    expect(isSpotOpen({ openFrom: '06:00', openUntil: '21:00' }, new Date('2026-09-05T22:00:00Z'))).toBe(true);
   });
 });
 

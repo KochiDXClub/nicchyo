@@ -47,3 +47,29 @@ export function formatJaDateTime(iso: string): string {
   const mm = String(date.getMinutes()).padStart(2, "0");
   return `${date.getMonth() + 1}月${date.getDate()}日 ${hh}:${mm}`;
 }
+
+const jstYmd = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" });
+const jstYmdHm = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** 「2026/12/10」の形（日本時間）。サーバー（UTC）で整形しても日本の日付になる。空・不正な値は fallback */
+export function formatJstYmd(value: string | null | undefined, fallback = "-"): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return jstYmd.format(date);
+}
+
+/** 「2026/12/10 14:05」の形（日本時間）。空・不正な値は fallback */
+export function formatJstYmdHm(value: string | null | undefined, fallback = "-"): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return jstYmdHm.format(date);
+}

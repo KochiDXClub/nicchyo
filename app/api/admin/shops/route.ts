@@ -10,6 +10,7 @@ import { loadShopAccountLinks } from "@/lib/admin/shopAccounts.server";
 import { parseShopEdit, type ListingStatus } from "@/lib/admin/shopEdit";
 import { findSameNameShops } from "@/lib/admin/shopName";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
+import { formatJstYmd } from "@/lib/utils/date";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,17 +36,6 @@ export type AdminShop = {
   hasPhoto: boolean;
   registeredDate: string;
 };
-
-function formatDate(value?: string | null) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
 
 export async function GET() {
   try {
@@ -161,7 +151,7 @@ export async function GET() {
           fieldRows.get(vendor.id)?.store_number != null ||
           storeNumberByVendor.has(vendor.id),
         hasPhoto: !!vendor.shop_image_url,
-        registeredDate: formatDate(authUser?.created_at ?? vendor.created_at),
+        registeredDate: formatJstYmd(authUser?.created_at ?? vendor.created_at),
       };
     });
 

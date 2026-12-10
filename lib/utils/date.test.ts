@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getNextSundayExpiry, getNextSundayLabel } from "./date";
+import { formatJstYmd, formatJstYmdHm, getNextSundayExpiry, getNextSundayLabel } from "./date";
 
 describe("getNextSundayExpiry", () => {
   beforeEach(() => {
@@ -84,5 +84,19 @@ describe("formatJaDate", () => {
     expect(formatJaDate("2026-10-01T00:00:00Z")).toBe("2026年10月1日");
     expect(formatJaDate("2026-09-30T15:30:00Z")).toBe("2026年10月1日");
     expect(formatJaDate("nope")).toBe("");
+  });
+});
+
+describe("formatJstYmd / formatJstYmdHm", () => {
+  it("UTC の時刻を日本時間の日付・時刻で出す（サーバーが UTC でも前日にならない）", () => {
+    // UTC 12/9 16:30 = 日本時間 12/10 1:30
+    expect(formatJstYmd("2026-12-09T16:30:00Z")).toBe("2026/12/10");
+    expect(formatJstYmdHm("2026-12-09T16:30:00Z")).toBe("2026/12/10 01:30");
+  });
+
+  it("空・不正な値は fallback を返す", () => {
+    expect(formatJstYmd(null)).toBe("-");
+    expect(formatJstYmd("not-a-date")).toBe("-");
+    expect(formatJstYmdHm(undefined, "未ログイン")).toBe("未ログイン");
   });
 });
