@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient as createServerClient } from "@/utils/supabase/server";
+import { authorizeContentAdmin } from "../_auth";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
-import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
 import { isPatchableStatus } from "../_helpers";
-import { createAdminClient } from "@/lib/supabase/adminClient";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,12 +25,9 @@ export async function PATCH(
   if (rateLimited) return rateLimited;
 
   const { id } = await params;
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  const auth = await authorizeAdmin(supabase);
-  if (!auth.user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const authorized = await authorizeContentAdmin();
+  if (!authorized.ok) return authorized.response;
+  const { dc } = authorized;
 
   let body: unknown;
   try {
@@ -46,7 +40,6 @@ export async function PATCH(
     return NextResponse.json({ error: "status must be 'active' or 'hidden'" }, { status: 400 });
   }
 
-  const dc = createAdminClient() ?? supabase;
   const { data, error } = await dc
     .from("vendor_contents")
     .update({ status })
@@ -80,19 +73,18 @@ export async function DELETE(
   if (rateLimited) return rateLimited;
 
   const { id } = await params;
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  const auth = await authorizeAdmin(supabase);
-  if (!auth.user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const dc = createAdminClient() ?? supabase;
-  const { error } = await dc.from("vendor_contents").delete().eq("id", id);
+  const authorized = await authorizeContentAdmin();
+  if (!authorized.ok) return authorized.response;
+  const { dc } = authorized;
+  const { data, error } = await dc.from("vendor_contents").delete().eq("id", id).select("id");
 
   if (error) {
     console.error("[admin/content] delete failed:", error.message);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+  // 存在しない id は 0 件。成功と返さない（PATCH と同じ扱い）
+  if (!data || data.length === 0) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   return NextResponse.json({ success: true });
 }

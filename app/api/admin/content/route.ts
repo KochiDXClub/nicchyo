@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createClient as createServerClient } from "@/utils/supabase/server";
+import { authorizeContentAdmin } from "./_auth";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
-import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
-import { createAdminClient } from "@/lib/supabase/adminClient";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,14 +16,9 @@ export async function GET(req: Request) {
     windowMs: 10 * 60 * 1000,
   });
   if (rateLimited) return rateLimited;
-  const cookieStore = await cookies();
-  const supabase = createServerClient(cookieStore);
-  const auth = await authorizeAdmin(supabase);
-  if (!auth.user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const dc = createAdminClient() ?? supabase;
+  const authorized = await authorizeContentAdmin();
+  if (!authorized.ok) return authorized.response;
+  const { dc } = authorized;
   const { data, error } = await dc
     .from("vendor_contents")
     .select("id, vendor_id, title, body, image_url, expires_at, created_at, status, vendors(shop_name)")
