@@ -1,70 +1,48 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { formatJstYmd, formatJstYmdHm, getNextSundayExpiry, getNextSundayLabel } from "./date";
 
+// 時刻は +09:00（日本時間）で固定して渡す。テストを動かす端末のタイムゾーンに左右されない
 describe("getNextSundayExpiry", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("日曜日に呼ばれた場合は当日の23:59:59.999を返す", () => {
-    // 2026-07-05 は日曜日（10:00）
-    vi.setSystemTime(new Date(2026, 6, 5, 10, 0, 0));
-    const expiry = getNextSundayExpiry();
-    expect(expiry.getFullYear()).toBe(2026);
-    expect(expiry.getMonth()).toBe(6); // 7月
-    expect(expiry.getDate()).toBe(5); // 当日
-    expect(expiry.getHours()).toBe(23);
-    expect(expiry.getMinutes()).toBe(59);
-    expect(expiry.getSeconds()).toBe(59);
-    expect(expiry.getMilliseconds()).toBe(999);
+  it("日本時間の日曜日に呼ばれた場合は、その日の 23:59:59.999（日本時間）を返す", () => {
+    // 2026-07-05 は日曜日
+    expect(getNextSundayExpiry(new Date("2026-07-05T10:00:00+09:00")).toISOString()).toBe("2026-07-05T14:59:59.999Z");
   });
 
   it("平日（水曜）に呼ばれた場合は次の日曜を返す", () => {
-    // 2026-07-01 は水曜日
-    vi.setSystemTime(new Date(2026, 6, 1, 12, 0, 0));
-    const expiry = getNextSundayExpiry();
-    expect(expiry.getDate()).toBe(5); // 次の日曜（7/5）
-    expect(expiry.getDay()).toBe(0);
-    expect(expiry.getHours()).toBe(23);
+    expect(getNextSundayExpiry(new Date("2026-07-01T12:00:00+09:00")).toISOString()).toBe("2026-07-05T14:59:59.999Z");
   });
 
   it("土曜に呼ばれた場合は翌日の日曜を返す", () => {
-    // 2026-07-04 は土曜日
-    vi.setSystemTime(new Date(2026, 6, 4, 20, 0, 0));
-    const expiry = getNextSundayExpiry();
-    expect(expiry.getDate()).toBe(5); // 翌日（7/5）
-    expect(expiry.getDay()).toBe(0);
+    expect(getNextSundayExpiry(new Date("2026-07-04T20:00:00+09:00")).toISOString()).toBe("2026-07-05T14:59:59.999Z");
   });
 
   it("月末をまたぐ場合も正しく次の日曜を返す", () => {
     // 2026-06-30 は火曜日 → 次の日曜は 2026-07-05
-    vi.setSystemTime(new Date(2026, 5, 30, 9, 0, 0));
-    const expiry = getNextSundayExpiry();
-    expect(expiry.getMonth()).toBe(6); // 7月
-    expect(expiry.getDate()).toBe(5);
-    expect(expiry.getDay()).toBe(0);
+    expect(getNextSundayExpiry(new Date("2026-06-30T09:00:00+09:00")).toISOString()).toBe("2026-07-05T14:59:59.999Z");
+  });
+
+  it("UTC ではまだ土曜でも、日本時間で日曜になっていれば、その日曜の夜を返す", () => {
+    // UTC 7/4（土）16:00 = 日本時間 7/5（日）1:00
+    expect(getNextSundayExpiry(new Date("2026-07-04T16:00:00Z")).toISOString()).toBe("2026-07-05T14:59:59.999Z");
+  });
+
+  it("UTC ではまだ日曜でも、日本時間で月曜になっていれば、次の週の日曜を返す", () => {
+    // UTC 7/5（日）16:00 = 日本時間 7/6（月）1:00
+    expect(getNextSundayExpiry(new Date("2026-07-05T16:00:00Z")).toISOString()).toBe("2026-07-12T14:59:59.999Z");
   });
 });
 
 describe("getNextSundayLabel", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("平日は次の日曜の M/D（日）ラベルを返す", () => {
-    vi.setSystemTime(new Date(2026, 6, 1, 12, 0, 0)); // 水曜
-    expect(getNextSundayLabel()).toBe("7/5（日）");
+    expect(getNextSundayLabel(new Date("2026-07-01T12:00:00+09:00"))).toBe("7/5（日）");
   });
 
   it("日曜は当日のラベルを返す", () => {
-    vi.setSystemTime(new Date(2026, 6, 5, 10, 0, 0)); // 日曜
-    expect(getNextSundayLabel()).toBe("7/5（日）");
+    expect(getNextSundayLabel(new Date("2026-07-05T10:00:00+09:00"))).toBe("7/5（日）");
+  });
+
+  it("日本時間で月曜になっていれば、UTC ではまだ日曜でも次の週の日曜を返す", () => {
+    expect(getNextSundayLabel(new Date("2026-07-05T16:00:00Z"))).toBe("7/12（日）");
   });
 });
 
@@ -72,7 +50,10 @@ describe("formatJaDateTime", () => {
   it("月日と時刻を日本語の形で返す。日時として読めない文字は空にする", async () => {
     const { formatJaDateTime } = await import("./date");
 
-    expect(formatJaDateTime("2026-10-03T05:05:00Z")).toMatch(/^10月3日 \d{2}:\d{2}$/);
+    // 日本時間で出す（UTC 5:05 = 日本時間 14:05。UTC 20:30 は日本時間では翌日の 5:30）
+    expect(formatJaDateTime("2026-10-03T05:05:00Z")).toBe("10月3日 14:05");
+    expect(formatJaDateTime("2026-10-03T20:30:00Z")).toBe("10月4日 05:30");
+    expect(formatJaDateTime("2026-10-03T15:00:00Z")).toBe("10月4日 00:00");
     expect(formatJaDateTime("nope")).toBe("");
   });
 });
