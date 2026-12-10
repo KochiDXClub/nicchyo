@@ -58,7 +58,7 @@ export async function fetchAskSnapshot(
       .order("created_at", { ascending: true }),
     supabase
       .from("vendor_weekly_status")
-      .select("is_open, products")
+      .select("products")
       .eq("vendor_id", vendorId)
       .eq("week_date", weekDate)
       .maybeSingle(),
@@ -168,7 +168,6 @@ export async function fetchAskSnapshot(
     ),
     weekly: weekly
       ? {
-          isOpen: weekly.is_open ?? null,
           products: (weekly.products as string[] | null) ?? [],
         }
       : null,

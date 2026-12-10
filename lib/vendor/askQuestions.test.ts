@@ -33,7 +33,7 @@ const URGENT_DONE: VendorAskSnapshot = {
   website: "https://example.com",
   rainPolicy: "outdoor",
   rainAnswered: true,
-  weekly: { isOpen: true, products: ["トマト"] },
+  weekly: { products: ["トマト"] },
 };
 
 const ids = (snapshot: VendorAskSnapshot) => pendingQuestions(snapshot).map((question) => question.id);
@@ -46,7 +46,7 @@ describe("pendingQuestions", () => {
   });
 
   it("今週の商品に答え済みなら、いつもの質問は出さない", () => {
-    const picked = ids({ ...EMPTY, weekly: { isOpen: null, products: ["トマト"] } });
+    const picked = ids({ ...EMPTY, weekly: { products: ["トマト"] } });
     expect(picked).not.toContain("weekly-products");
     expect(picked[0]).toBe("hours");
   });
