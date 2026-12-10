@@ -7,6 +7,7 @@ import { consentDateOnAllow, parseShopEdit } from "@/lib/admin/shopEdit";
 import { isSupabaseStorageUrl, purgeRemovedProducts } from "@/lib/admin/productImages";
 import { isMissingTableError } from "@/lib/admin/fieldShopLocation";
 import { isEndAfterStart } from "@/lib/vendor/businessHours";
+import { listedProducts } from "@/lib/shops/productList";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 // select の列は文字列リテラルで渡す（連結すると、Supabase の型推論が効かなくなる）
 const DETAIL_COLUMNS =
-  "id, public_shop_id, shop_name, category_id, categories(name), style, strength, main_products, main_product_prices, payment_methods, rain_policy, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, shop_image_url, shop_image_kind, listing_status, photo_use_allowed, listing_consented_on, listing_consent_note, updated_at" as const;
+  "id, public_shop_id, shop_name, category_id, categories(name), style, strength, payment_methods, rain_policy, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, shop_image_url, shop_image_kind, listing_status, photo_use_allowed, listing_consented_on, listing_consent_note, updated_at" as const;
 
 /**
  * 運営が現地で店舗を代理編集するための、店舗 1 件の取得。
@@ -38,9 +39,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const [{ data: owner }, productRows] = await Promise.all([
     adminClient.from("vendor_owner_profiles").select("owner_name").eq("vendor_id", id).maybeSingle(),
-    // 商品の写真（products の同じ名前の商品の行）。読めなくても店舗の取得は止めない
-    adminClient.from("products").select("name, image_url").eq("vendor_id", id).not("image_url", "is", null),
+    // 主な商品（sort_order のある行）と商品の写真（同じ名前の商品の行）
+    adminClient.from("products").select("name, image_url, sort_order, price").eq("vendor_id", id),
   ]);
+  // 読めなかったときに空の一覧で編集させると、保存で商品が全部消えるので、取得ごと失敗にする
+  if (productRows.error) return NextResponse.json({ error: "店舗を取得できませんでした" }, { status: 500 });
+  const listed = listedProducts(productRows.data ?? []);
   const productImages: Record<string, string> = {};
   // image_url は店舗側の権限でも書き換えられる列。管理画面の <img> に外部の URL を出さない（開いた管理者の IP などが漏れる）
   for (const row of productRows.data ?? []) if (row.image_url && isSupabaseStorageUrl(row.image_url)) productImages[row.name] = row.image_url;
@@ -64,6 +68,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   return NextResponse.json({
     shop: {
       ...fields,
+      // 画面は今までどおりの名前で受け取る（正本は products）
+      main_products: listed.names,
+      main_product_prices: listed.prices,
       category_name: (category as { name: string | null } | null | undefined)?.name ?? null,
       owner_name: owner?.owner_name ?? null,
       store_number: fieldRecord?.store_number ?? null,

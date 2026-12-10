@@ -160,8 +160,8 @@ function summariseRecent(todayIso: string, byDate: Map<string, number>, days: nu
 // ── データ取得 ──────────────────────────────────────────────────────────
 
 type VendorRow = {
+  id: string;
   category_id: string | null;
-  main_products: string[] | null;
   payment_methods: string[] | null;
   rain_policy: string | null;
   business_hours_start: string | null;
@@ -205,12 +205,12 @@ async function fetchAnalysisData(todayIso: string, historyStartIso: string): Pro
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
-  const [categoriesResult, vendorsResult, visitorsResult, marketDaysResult, landmarksResult] =
+  const [categoriesResult, vendorsResult, visitorsResult, marketDaysResult, landmarksResult, listedResult] =
     await Promise.allSettled([
       supabase.from("categories").select("id, name"),
       supabase
         .from("vendors")
-        .select("category_id, main_products, payment_methods, rain_policy, business_hours_start"),
+        .select("id, category_id, payment_methods, rain_policy, business_hours_start"),
       supabase
         .from("web_visitor_stats")
         .select("visit_date, visitor_count")
@@ -222,6 +222,8 @@ async function fetchAnalysisData(todayIso: string, historyStartIso: string): Pro
         .gte("market_date", historyStartIso)
         .order("market_date", { ascending: true }),
       supabase.from("map_landmarks").select("key, verified"),
+      // 主な商品がある店舗（主な商品は products の sort_order のある行。並び順 1 の行は店舗ごとに1件）
+      supabase.from("products").select("vendor_id").eq("sort_order", 1),
     ]);
 
   const data: FetchedData = { ...EMPTY, coverage: { ...EMPTY.coverage }, visitorsByDate: new Map() };
@@ -235,6 +237,12 @@ async function fetchAnalysisData(todayIso: string, historyStartIso: string): Pro
     data.categoryTotal = rows.length;
   }
 
+  const vendorIdsWithProducts = new Set(
+    listedResult.status === "fulfilled" && !listedResult.value.error
+      ? ((listedResult.value.data ?? []) as { vendor_id: string | null }[]).map((row) => row.vendor_id)
+      : []
+  );
+
   if (vendorsResult.status === "fulfilled" && !vendorsResult.value.error) {
     const vendors = (vendorsResult.value.data ?? []) as VendorRow[];
     data.vendorTotal = vendors.length;
@@ -245,7 +253,7 @@ async function fetchAnalysisData(todayIso: string, historyStartIso: string): Pro
         ? categoryNameById.get(vendor.category_id) ?? "未分類"
         : "未分類";
       countByName.set(name, (countByName.get(name) ?? 0) + 1);
-      if (vendor.main_products && vendor.main_products.length > 0) data.coverage.mainProducts += 1;
+      if (vendorIdsWithProducts.has(vendor.id)) data.coverage.mainProducts += 1;
       if (vendor.business_hours_start) data.coverage.hours += 1;
       if (vendor.payment_methods && vendor.payment_methods.length > 0) data.coverage.payment += 1;
       if (vendor.rain_policy) data.coverage.rainPolicy += 1;

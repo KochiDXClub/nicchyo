@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { imageUploadInfo, resizeImageToBlob, STORE_IMAGE_CONFIG } from "@/lib/image/clientCompression";
 import { normalizeShopImageKind } from "@/lib/shopImages";
+import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import { recropStoreThumbnail, uploadStoreImage } from "./storeService";
 import { SEASON_ID_BY_KEY, type AskAnswer, type SeasonKey, type VendorAskSnapshot } from "@/lib/vendor/askQuestions";
 
@@ -46,13 +47,13 @@ export async function fetchAskSnapshot(
     supabase
       .from("vendors")
       .select(
-        "shop_name, shop_image_url, shop_image_kind, category_id, style, style_tags, main_products, main_product_prices, schedule, introduction, sns_x, business_hours_start, business_hours_end, payment_methods, payment_note, sns_instagram, sns_hp, rain_policy, rain_note, rain_answered_at, signature_product_name, strength, motivation, years_running, sunday_love"
+        "shop_name, shop_image_url, shop_image_kind, category_id, style, style_tags, schedule, introduction, sns_x, business_hours_start, business_hours_end, payment_methods, payment_note, sns_instagram, sns_hp, rain_policy, rain_note, rain_answered_at, strength, motivation, years_running, sunday_love"
       )
       .eq("id", vendorId)
       .single(),
     supabase
       .from("products")
-      .select("id, name, image_url, description")
+      .select("id, name, image_url, description, sort_order, price, is_signature")
       .eq("vendor_id", vendorId)
       .order("created_at", { ascending: true }),
     supabase
@@ -88,6 +89,9 @@ export async function fetchAskSnapshot(
     name: string;
     image_url: string | null;
     description: string | null;
+    sort_order: number | null;
+    price: number | null;
+    is_signature: boolean;
   }[];
   // 旬は商品の行ごとに持つ（product_seasons）。商品が無ければ問い合わせない
   const seasonsByProductId = new Map<string, SeasonKey[]>();
@@ -107,12 +111,11 @@ export async function fetchAskSnapshot(
   const owner = ownerResult.data as { owner_name: string | null; is_public: boolean | null } | null;
   const categories = (categoryResult.data ?? []) as { id: string; name: string }[];
   const categoryId = (vendor.category_id as string | null) ?? undefined;
-  const mainProducts = (vendor.main_products as string[] | null) ?? [];
-  const prices = (vendor.main_product_prices as Record<string, number | null> | null) ?? {};
-  // 看板商品は vendors.signature_product_name と同じ名前の商品。
+  // 主な商品（名前・並び順・値段）は products の sort_order のある行
+  const listed = listedProducts(products);
+  // 看板商品は is_signature の行（vendors.signature_product_name から写している）。
   // 「登録順の先頭」で決めると、別の商品名を答えたときに先頭の商品を書き換えてしまう
-  const signatureName = (vendor.signature_product_name as string | null)?.trim();
-  const product = signatureName ? products.find((item) => item.name === signatureName) : undefined;
+  const product = products.find((item) => item.is_signature);
 
   return {
     shopName: vendor.shop_name ?? undefined,
@@ -125,10 +128,9 @@ export async function fetchAskSnapshot(
     styleTags: (vendor.style_tags as string[] | null) ?? [],
     ownerName: owner?.owner_name ?? undefined,
     ownerNamePublic: owner?.is_public ?? false,
-    // 「商品」ページだけで登録した人にも、商品名を補って見せる
-    products: (mainProducts.length > 0 ? mainProducts : products.map((item) => item.name)).map((name) => ({
+    products: listed.names.map((name) => ({
       name,
-      price: prices[name] ?? null,
+      price: listed.prices[name] ?? null,
       imageUrl: products.find((item) => item.name === name)?.image_url ?? undefined,
       seasons: seasonsByProductId.get(products.find((item) => item.name === name)?.id ?? "") ?? [],
     })),
@@ -144,7 +146,7 @@ export async function fetchAskSnapshot(
         }
       : undefined,
     // まだ看板商品を決めていない人には、登録済みの先頭の商品名を入力欄の初期値として出す
-    signatureNameHint: products[0]?.name,
+    signatureNameHint: listed.names[0] ?? products[0]?.name,
     paymentMethods: ((vendor.payment_methods as string[] | null) ?? []) as PaymentMethod[],
     paymentNote: vendor.payment_note ?? undefined,
     instagram: vendor.sns_instagram ?? undefined,
@@ -330,18 +332,22 @@ async function saveSignature(
     if (error) throw error;
   }
 
-  // 店舗情報の編集画面・AI案内は main_products（商品名の一覧）を読むので、そちらにも入れておく
-  const { data: vendor, error: vendorError } = await supabase
-    .from("vendors")
-    .select("main_products")
-    .eq("id", vendorId)
-    .single();
-  if (vendorError) throw vendorError;
-  const mainProducts = (vendor?.main_products as string[] | null) ?? [];
+  // 看板商品は主な商品の一覧にも入れる。一覧は出店者が画面で見ているもの（products の並び順のある行）を元にする。
+  // vendors の配列を元にすると、配列が空の店舗（移行で products の行に並び順を振った店舗）で、
+  // 一覧が看板の1件だけに置き換わってしまう（#1363 のレビュー）。
+  // 配列を書くときは値段も一緒に書く（配列だけ書くと、同期で値段が消える）
+  const { data: listedRows, error: listedError } = await supabase
+    .from("products")
+    .select("name, sort_order, price")
+    .eq("vendor_id", vendorId);
+  if (listedError) throw listedError;
+  const listed = listedProducts((listedRows ?? []) as ListedProductRow[]);
 
   await updateVendor(supabase, vendorId, {
     signature_product_name: trimmed,
-    ...(mainProducts.includes(trimmed) ? {} : { main_products: [...mainProducts, trimmed] }),
+    ...(listed.names.includes(trimmed)
+      ? {}
+      : { main_products: [...listed.names, trimmed], main_product_prices: { ...listed.prices, [trimmed]: null } }),
   });
 }
 
