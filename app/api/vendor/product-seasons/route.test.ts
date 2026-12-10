@@ -5,6 +5,10 @@ const inserted = vi.fn();
 const deleted = vi.fn();
 /** 商品の持ち主の確認に使う。null なら「自店の商品が無い」 */
 let ownedProduct: { id: string } | null = null;
+/** 書き込みの順番（upsert → delete になっているか） */
+let calls: string[] = [];
+let upsertError: unknown = null;
+let deleteError: unknown = null;
 
 vi.mock("@/lib/security/requestGuards", () => ({ requireSameOrigin: () => ({ ok: true }) }));
 vi.mock("@/lib/vendor/shopContext.server", () => ({
@@ -21,10 +25,27 @@ vi.mock("@supabase/supabase-js", () => ({
         };
       }
       return {
+        // 外した旬だけを消す: delete().eq(product_id)[.not(season_id, in, (…))]
         delete: () => ({
-          eq: async (_col: string, id: string) => (deleted(id), { error: null }),
+          eq: (_col: string, id: string) => {
+            const run = (keep: string | null) => {
+              calls.push("delete");
+              deleted(id, keep);
+              return Promise.resolve({ error: deleteError });
+            };
+            const query = {
+              not: (_c: string, _op: string, list: string) => run(list),
+              then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+                run(null).then(resolve, reject),
+            };
+            return query;
+          },
         }),
-        insert: async (rows: unknown) => (inserted(rows), { error: null }),
+        upsert: async (rows: unknown, options: unknown) => {
+          calls.push("upsert");
+          inserted(rows, options);
+          return { error: upsertError };
+        },
       };
     },
   }),
@@ -48,23 +69,38 @@ describe("POST /api/vendor/product-seasons", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role");
     ownedProduct = { id: UUID };
+    calls = [];
+    upsertError = null;
+    deleteError = null;
   });
 
-  it("自店の商品なら、旬を置き換えて保存する", async () => {
+  it("自店の商品なら、選んだ旬を足してから、外した旬だけを消す", async () => {
     const res = await post({ productId: UUID, seasons: ["spring_summer", "winter_spring"] });
     expect(res.status).toBe(200);
-    expect(deleted).toHaveBeenCalledWith(UUID);
-    expect(inserted).toHaveBeenCalledWith([
-      { product_id: UUID, season_id: 0 },
-      { product_id: UUID, season_id: 3 },
-    ]);
+    expect(inserted).toHaveBeenCalledWith(
+      [
+        { product_id: UUID, season_id: 0 },
+        { product_id: UUID, season_id: 3 },
+      ],
+      { onConflict: "product_id,season_id", ignoreDuplicates: true }
+    );
+    expect(deleted).toHaveBeenCalledWith(UUID, "(0,3)");
+    expect(calls).toEqual(["upsert", "delete"]);
   });
 
-  it("旬を全部外したときは、消すだけで挿入しない", async () => {
+  it("旬を全部外したときは、その商品の旬を消すだけで足さない", async () => {
     const res = await post({ productId: UUID, seasons: [] });
     expect(res.status).toBe(200);
-    expect(deleted).toHaveBeenCalledWith(UUID);
+    expect(deleted).toHaveBeenCalledWith(UUID, null);
     expect(inserted).not.toHaveBeenCalled();
+  });
+
+  it("旬を足すのに失敗したら、元の旬を消さない（全部消えたままにならない）", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    upsertError = { message: "insert failed" };
+    const res = await post({ productId: UUID, seasons: ["summer_autumn"] });
+    expect(res.status).toBe(500);
+    expect(deleted).not.toHaveBeenCalled();
   });
 
   it("他店の商品（自店のものとして見つからない）には旬を付けられない", async () => {

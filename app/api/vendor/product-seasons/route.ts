@@ -54,17 +54,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "商品が見つかりません" }, { status: 404 });
     }
 
-    const { error: deleteError } = await admin.from("product_seasons").delete().eq("product_id", productId);
-    if (deleteError) throw deleteError;
-    if (seasons.length > 0) {
-      const { error: insertError } = await admin.from("product_seasons").insert(
-        seasons.map((season) => ({
-          product_id: productId,
-          season_id: SEASON_ID_BY_KEY[season as keyof typeof SEASON_ID_BY_KEY],
-        }))
-      );
-      if (insertError) throw insertError;
+    // 「全部消してから入れ直す」だと、消したあとの追加が失敗したときに旬が全部消えたままになる。
+    // 先に足りない旬を足し（既にある組は主キーで重なるので無視する）、そのあと外した旬だけを消す。
+    // 途中で失敗しても、元の旬は残る（足した分が残ることはある）。
+    const seasonIds = seasons.map((season) => SEASON_ID_BY_KEY[season as keyof typeof SEASON_ID_BY_KEY]);
+    if (seasonIds.length > 0) {
+      const { error: upsertError } = await admin
+        .from("product_seasons")
+        .upsert(
+          seasonIds.map((seasonId) => ({ product_id: productId, season_id: seasonId })),
+          { onConflict: "product_id,season_id", ignoreDuplicates: true }
+        );
+      if (upsertError) throw upsertError;
     }
+
+    let removeQuery = admin.from("product_seasons").delete().eq("product_id", productId);
+    if (seasonIds.length > 0) removeQuery = removeQuery.not("season_id", "in", `(${seasonIds.join(",")})`);
+    const { error: deleteError } = await removeQuery;
+    if (deleteError) throw deleteError;
 
     return NextResponse.json({ ok: true, seasons });
   } catch {
