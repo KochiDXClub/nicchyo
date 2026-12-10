@@ -36,11 +36,30 @@ describe("classifyLocationType", () => {
     expect(classifyLocationType(null)).toBe("unknown");
   });
 
-  it("日曜市中心付近は on_site", () => {
-    expect(classifyLocationType({ lat: 33.565, lng: 133.531 })).toBe("on_site");
+  // 会場の道（追手筋）の西端・中央・東端。どこにいても会場にいると判定する
+  it.each([
+    ["西端（高知城前）", { lat: 33.56047, lng: 133.53368 }],
+    ["中央", { lat: 33.5614118, lng: 133.5379706 }],
+    ["東端", { lat: 33.56231, lng: 133.54332 }],
+  ])("会場の道の%sは on_site", (_label, location) => {
+    expect(classifyLocationType(location)).toBe("on_site");
   });
 
-  it("離れた場所は pre_visit", () => {
+  it("道から少し外れた横道（北へ約100m）も on_site", () => {
+    expect(classifyLocationType({ lat: 33.5623, lng: 133.5379706 })).toBe("on_site");
+  });
+
+  it("道から約300m離れた場所は pre_visit", () => {
+    // 道の中央から南へ約300m・北へ約300m
+    expect(classifyLocationType({ lat: 33.5587, lng: 133.5379706 })).toBe("pre_visit");
+    expect(classifyLocationType({ lat: 33.5641, lng: 133.5379706 })).toBe("pre_visit");
+  });
+
+  it("以前の判定の中心点（道の西端から約560m）は会場とみなさない", () => {
+    expect(classifyLocationType({ lat: 33.565, lng: 133.531 })).toBe("pre_visit");
+  });
+
+  it("遠く離れた場所は pre_visit", () => {
     expect(classifyLocationType({ lat: 34.0, lng: 134.0 })).toBe("pre_visit");
   });
 });
@@ -53,7 +72,7 @@ describe("describeLocationForPrompt", () => {
   });
 
   it("会場のあたりにいることを伝える", () => {
-    expect(describeLocationForPrompt({ lat: 33.565, lng: 133.531 })).toContain("会場のあたり");
+    expect(describeLocationForPrompt({ lat: 33.5614118, lng: 133.5379706 })).toContain("会場のあたり");
   });
 
   it("離れているときは、向かう途中であることが分かる言い方にする", () => {

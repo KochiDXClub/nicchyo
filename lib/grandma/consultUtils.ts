@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { untrustedDataBlock } from "@/lib/grandma/prompts/dataBlock";
 import { todayJstString } from "@/lib/time/jstDate";
+import { getDefaultMapRoutePoints, projectPointOntoRoute } from "@/app/(public)/map/utils/mapRouteGeometry";
 import type { ConsultCharacter, ConsultCharacterId } from "@/app/(public)/consult/data/consultCharacters";
 import type {
   ConsultAskResponse,
@@ -9,8 +10,11 @@ import type {
   ConsultTurn,
 } from "@/app/(public)/consult/types/consultConversation";
 
-export const MARKET_CENTER = { lat: 33.565, lng: 133.531 };
-export const ON_SITE_RADIUS_KM = 0.5;
+/**
+ * 会場の道（追手筋の中心線）からこの距離以内なら「会場にいる」とみなす。
+ * GPS の誤差と、屋台の裏・横道にいる人を含める幅。地図の現在地マーカー（道から 18〜42m）より広い。
+ */
+export const ON_SITE_DISTANCE_METERS = 150;
 
 export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const toRad = (value: number) => (value * Math.PI) / 180;
@@ -28,9 +32,9 @@ export function classifyLocationType(
   if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng)) {
     return "unknown";
   }
-  return haversineKm(location, MARKET_CENTER) <= ON_SITE_RADIUS_KM
-    ? "on_site"
-    : "pre_visit";
+  // 1点からの半径ではなく、東西に約1kmある道そのものまでの距離で見る（会場のどこにいても同じ判定になる）
+  const projection = projectPointOntoRoute(location, getDefaultMapRoutePoints());
+  return projection && projection.distanceMeters <= ON_SITE_DISTANCE_METERS ? "on_site" : "pre_visit";
 }
 
 /**
