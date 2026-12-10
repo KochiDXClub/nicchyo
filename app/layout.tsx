@@ -14,6 +14,7 @@ import AppHeader from "./components/AppHeader";
 import MapLoadingProvider from "./components/MapLoadingProvider";
 import ClientErrorReporter from "./components/ClientErrorReporter";
 import PageVisitTracker from "./components/PageVisitTracker";
+import WebVitalsReporter from "./components/WebVitalsReporter";
 import ViewportHeightUpdater from "./components/ViewportHeightUpdater";
 import { Toaster } from "@/components/admin";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
@@ -24,7 +25,6 @@ import { SiteCopyProvider } from "@/lib/site-copy/Context";
 import { getPublishedSiteCopy } from "@/lib/site-copy/server";
 import { resolveSiteTexts } from "@/lib/siteCopy";
 import { LocaleProvider } from "@/lib/i18n/LocaleContext";
-import SpeedInsightsTracker from "./components/SpeedInsightsTracker";
 
 // 見出し用の丸文字。以前は globals.css の @import で Google Fonts から読んでいたが、
 // それだと「ページの CSS → Google の CSS（約110KB）」を読み終えるまで画面が描かれず、
@@ -143,6 +143,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-nicchyo-base text-nicchyo-ink">
         <ViewportHeightUpdater />
         <ClientErrorReporter />
+        <WebVitalsReporter />
         <SiteCopyProvider initial={resolveSiteTexts(siteCopy, locale)}>
         <LocaleProvider locale={locale}>
         <CategoryProvider initial={categories}>
@@ -157,7 +158,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Suspense>
                 {children}
                 <Toaster />
-                <SpeedInsightsTracker />
               </MapLoadingProvider>
             </MenuProvider>
           </PageVisibilityProvider>

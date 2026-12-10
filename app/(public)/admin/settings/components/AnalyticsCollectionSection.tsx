@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ANALYTICS_COLLECTION_ITEMS, type AnalyticsCollectionSettings } from "@/lib/analytics/collectionSettings";
 import { Button } from "@/components/ui";
 
-export default function AnalyticsCollectionSettings() {
+export default function AnalyticsCollectionSection() {
   const [settings, setSettings] = useState<AnalyticsCollectionSettings | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);

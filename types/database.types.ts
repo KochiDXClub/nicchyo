@@ -1823,6 +1823,45 @@ export type Database = {
         }
         Relationships: []
       }
+      web_vitals_samples: {
+        Row: {
+          created_at: string
+          cls: number | null
+          fcp_ms: number | null
+          id: number
+          inp_ms: number | null
+          lcp_ms: number | null
+          measured_on: string
+          path: string
+          sample_rate: number
+          ttfb_ms: number | null
+        }
+        Insert: {
+          created_at?: string
+          cls?: number | null
+          fcp_ms?: number | null
+          id?: number
+          inp_ms?: number | null
+          lcp_ms?: number | null
+          measured_on: string
+          path: string
+          sample_rate: number
+          ttfb_ms?: number | null
+        }
+        Update: {
+          created_at?: string
+          cls?: number | null
+          fcp_ms?: number | null
+          id?: number
+          inp_ms?: number | null
+          lcp_ms?: number | null
+          measured_on?: string
+          path?: string
+          sample_rate?: number
+          ttfb_ms?: number | null
+        }
+        Relationships: []
+      }
       web_visitor_daily_uniques: {
         Row: {
           created_at: string | null
@@ -1975,6 +2014,18 @@ export type Database = {
       track_home_visit: {
         Args: { p_visit_date: string; p_visitor_key: string }
         Returns: boolean
+      }
+      web_vitals_by_path: {
+        Args: { p_from: string; p_limit?: number; p_to: string }
+        Returns: { estimated: number; metric: string; p75: number; path: string; samples: number }[]
+      }
+      web_vitals_purge: {
+        Args: { p_keep_days?: number }
+        Returns: number
+      }
+      web_vitals_summary: {
+        Args: { p_from: string; p_to: string }
+        Returns: { estimated: number; metric: string; p75: number; samples: number }[]
       }
     }
     Enums: {
