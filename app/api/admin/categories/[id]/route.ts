@@ -1,6 +1,6 @@
 import { revalidateCategories } from "@/lib/categories/server";
 import { NextResponse } from "next/server";
-import { guardAdminWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
+import { guardAdminWriteById } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
 import { revalidateShopTranslations } from "@/lib/i18n/shopTranslation.server";
@@ -11,20 +11,11 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** 同一オリジン → 管理者の認可 → 管理者ごとの回数制限 → id の形（ほかの管理 API の書き込みと同じ入口） */
-async function guardCategoryWrite(req: Request, params: Params["params"], bucket: string, json: boolean) {
-  const guard = await guardAdminWrite(req, { bucket, limit: 30, json });
-  if ("error" in guard) return guard;
-  const { id } = await params;
-  if (!UUID_RE.test(id)) return { error: NextResponse.json({ error: "Invalid id" }, { status: 400 }) };
-  return { ...guard, id };
-}
-
 export async function PATCH(req: Request, { params }: Params) {
-  const guard = await guardCategoryWrite(req, params, "admin-categories-update", true);
+  // 同一オリジン → 管理者の認可 → 管理者ごとの回数制限 → id の形 → JSON の読み取り（ほかの管理 API の書き込みと同じ入口）
+  const guard = await guardAdminWriteById(req, params, { bucket: "admin-categories-update", limit: 30, json: true });
   if ("error" in guard) return guard.error;
-  const { id } = guard;
-  const { user, role, adminClient: dc, ip } = guard.ctx;
+  const { id, user, role, adminClient: dc, ip } = guard.ctx;
 
   const body = (guard.body ?? {}) as { name?: string; nameEn?: unknown };
   const parsed = parseCategoryInput(body);
@@ -67,10 +58,9 @@ export async function PATCH(req: Request, { params }: Params) {
 }
 
 export async function DELETE(req: Request, { params }: Params) {
-  const guard = await guardCategoryWrite(req, params, "admin-categories-delete", false);
+  const guard = await guardAdminWriteById(req, params, { bucket: "admin-categories-delete", limit: 30 });
   if ("error" in guard) return guard.error;
-  const { id } = guard;
-  const { user, role, adminClient: dc, ip } = guard.ctx;
+  const { id, user, role, adminClient: dc, ip } = guard.ctx;
 
   const { data: deleted, error: dbError } = await dc
     .from("categories")

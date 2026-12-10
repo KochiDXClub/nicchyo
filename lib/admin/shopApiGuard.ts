@@ -58,17 +58,21 @@ export async function guardAdminWrite(
 }
 
 /**
+ * URL の id（UUID）で対象を指定する書き込みの入口。店舗に限らず、カテゴリー・お知らせなどにも使う。
  * @param json true のとき、本文を JSON として読んで body に入れる（読めなければ 400）。写真など JSON でないものは false
  */
-export async function guardAdminShopWrite(
+export async function guardAdminWriteById(
   request: Request,
   params: Promise<{ id: string }>,
   rate: { bucket: string; limit: number; json?: boolean; authorize?: AuthorizeFn },
 ): Promise<{ ctx: AdminShopWriteContext; body: unknown } | { error: NextResponse }> {
-  // 店舗の ID の形は、本文を読む前に確かめる（認可・回数の確認は guardAdminWrite と同じ）
+  // ID の形は、本文を読む前に確かめる（認可・回数の確認は guardAdminWrite と同じ）
   const guard = await guardAdminWrite(request, rate);
   if ("error" in guard) return guard;
   const { id } = await params;
   if (!UUID_RE.test(id)) return { error: NextResponse.json({ error: "Invalid id" }, { status: 400 }) };
   return { ctx: { ...guard.ctx, id }, body: guard.body };
 }
+
+/** 店舗（/api/admin/shops/[id]/**）向けの呼び名。中身は guardAdminWriteById と同じ */
+export const guardAdminShopWrite = guardAdminWriteById;
