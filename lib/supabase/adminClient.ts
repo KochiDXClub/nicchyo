@@ -1,3 +1,5 @@
+// サービスロールキー（RLS を回避する）を使う。クライアントコンポーネントから誤って import したら、ビルドで止める
+import "server-only";
 import { createClient as createServiceClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { DatabaseWithExtensions } from "@/types/database.extensions";
 
