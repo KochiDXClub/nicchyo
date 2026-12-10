@@ -9,6 +9,7 @@ import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { AdminTabs, type AdminTab } from "@/components/admin/AdminTabs";
 import { PageVisibilitySection } from "./components/PageVisibilitySection";
 import AnalyticsCollectionSection from "./components/AnalyticsCollectionSection";
+import { SETTINGS_LOAD_FAILED_MESSAGE, useAdminSettingsLoad } from "./useAdminSettingsLoad";
 import { PillSelect } from "@/components/admin/PillSelect";
 import {
   DEFAULT_MAP_FEATURE_FLAGS,
@@ -175,7 +176,6 @@ export default function AdminSettingsPage() {
   const [initialMapFlags, setInitialMapFlags] = useState<MapFeatureFlags>(DEFAULT_MAP_FEATURE_FLAGS);
   const [initialPublicSettings, setInitialPublicSettings] = useState<PublicSettings>(DEFAULT_PUBLIC_SETTINGS);
   const [initialMapSettings, setInitialMapSettings] = useState<MapSettings>(DEFAULT_MAP_SETTINGS);
-  const [isFetching, setIsFetching] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [dangerPassword, setDangerPassword] = useState("");
@@ -202,39 +202,23 @@ export default function AdminSettingsPage() {
     router.replace(`/admin/settings?${params.toString()}`, { scroll: false });
   };
 
-  useEffect(() => {
-    if (isLoading || !permissions.isAdmin) return;
-    let active = true;
-    void fetch("/api/admin/settings")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("failed");
-        const data = (await response.json()) as {
-          public?: Partial<PublicSettings>;
-          map?: Partial<MapSettings>;
-          mapFlags?: Partial<MapFeatureFlags>;
-        };
-        if (!active) return;
-        const nextPublic = { ...DEFAULT_PUBLIC_SETTINGS, ...(data.public ?? {}) };
-        const nextMap = { ...DEFAULT_MAP_SETTINGS, ...(data.map ?? {}) };
-        const nextFlags = { ...DEFAULT_MAP_FEATURE_FLAGS, ...(data.mapFlags ?? {}) };
-        setPublicSettings(nextPublic);
-        setMapSettings(nextMap);
-        setMapFlags(nextFlags);
-        setInitialPublicSettings(nextPublic);
-        setInitialMapSettings(nextMap);
-        setInitialMapFlags(nextFlags);
-      })
-      .catch(() => {
-        if (!active) return;
-        setMessage("設定の取得に失敗しました。");
-      })
-      .finally(() => {
-        if (active) setIsFetching(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isLoading, permissions.isAdmin]);
+  const applyLoaded = useCallback(
+    (data: { public?: Partial<PublicSettings>; map?: Partial<MapSettings>; mapFlags?: Partial<MapFeatureFlags> }) => {
+      const nextPublic = { ...DEFAULT_PUBLIC_SETTINGS, ...(data.public ?? {}) };
+      const nextMap = { ...DEFAULT_MAP_SETTINGS, ...(data.map ?? {}) };
+      const nextFlags = { ...DEFAULT_MAP_FEATURE_FLAGS, ...(data.mapFlags ?? {}) };
+      setPublicSettings(nextPublic);
+      setMapSettings(nextMap);
+      setMapFlags(nextFlags);
+      setInitialPublicSettings(nextPublic);
+      setInitialMapSettings(nextMap);
+      setInitialMapFlags(nextFlags);
+    },
+    []
+  );
+  // 読み込みに失敗したまま保存すると、既定値で公開・マップ・機能フラグの設定を上書きしてしまうので、保存させない
+  const { isFetching, loadFailed } = useAdminSettingsLoad(!isLoading && permissions.isAdmin, applyLoaded);
+  const shownMessage = loadFailed ? SETTINGS_LOAD_FAILED_MESSAGE : message;
 
   const hasChanges = useMemo(
     () =>
@@ -345,13 +329,13 @@ export default function AdminSettingsPage() {
             <button
               type="button"
               onClick={saveSettings}
-              disabled={isFetching || isSaving || !hasChanges}
+              disabled={isFetching || loadFailed || isSaving || !hasChanges}
               className="inline-flex items-center justify-center rounded-btn bg-nicchyo-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-nicchyo-ink/30"
             >
               {isSaving ? "保存中..." : "設定を保存"}
             </button>
           </div>
-          {message ? <p className="mt-3 text-sm text-nicchyo-ink/70">{message}</p> : null}
+          {shownMessage ? <p className="mt-3 text-sm text-nicchyo-ink/70">{shownMessage}</p> : null}
         </div>
         )}
 
