@@ -148,6 +148,7 @@ npm run build                    # 通ること
 | `20261204120000_harden_operator_role_helpers.sql` | `current_user_role()` / `is_operator()` の EXECUTE を anon から REVOKE、`search_path` を `''` に | なし（この2関数を使うポリシーはすべて `to authenticated`。適用後にログアウト状態で地図・近況・カレンダーが開けることだけ確かめる） |
 | `20261208120000_cleanup_product_seasons_fk_and_unused_objects.sql` | `product_seasons` のうち存在しない商品を指す行を DELETE（本番は 2026-12-08 時点で全5874行）してから外部キーを付ける。`market_locations_backup_20261010` / `_20261010b` / `security_reports` を DROP、`match_store_notes` を DROP | 旬の行は指す商品が無いので画面では使われていない。退避用の2テーブル（本番で手作り）を残す必要がないか |
 | `20261208130000_drop_vendors_must_change_password.sql` | `vendors.must_change_password` を DROP（先にトリガー関数 `prevent_vendor_privilege_escalation` から参照を外す） | なし（アプリは develop / main とも読み書きしていない。本番は全行 true） |
+| `20261210100000_harden_market_weekday_functions.sql` | `market_weekday_for_location` / `market_day_matches_location` の EXECUTE を anon・authenticated から REVOKE、`notify_kotodute_reported()` を DROP | なし（2関数を呼ぶのは SECURITY DEFINER の関数だけ。適用後に管理画面の出店予定で、予定の追加・終了と臨時の出店・休みの設定ができることだけ確かめる） |
 | ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
 
 ```bash
