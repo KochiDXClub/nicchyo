@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
+import { getForwardedClientIp } from "@/lib/security/clientIp";
 import { getRole } from "@/lib/auth/permissions";
 import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
 import { createAdminClient } from "@/lib/supabase/adminClient";
@@ -59,8 +60,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "action is required" }, { status: 400 });
   }
 
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  const ip = forwardedFor ? forwardedFor.split(",")[0].trim() : null;
+  // x-forwarded-for の先頭はクライアントが偽装できるので、共通の取り方（エッジが追記した末尾）を使う
+  const ip = getForwardedClientIp(req);
 
   const dc = createAdminClient();
   if (!dc) {

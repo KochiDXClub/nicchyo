@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getForwardedClientIp } from "./clientIp";
 
 type RateLimitEntry = {
   count: number;
@@ -131,13 +132,8 @@ if (isUpstashConfigured) {
  * すり抜けられてしまうため、ここも見直すこと
  */
 export function getClientIp(request: Request): string {
-  const realIp = request.headers.get("x-real-ip");
-  if (realIp) return realIp;
-
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (!forwardedFor) return "unknown";
-
-  return forwardedFor.split(",")[0]?.trim() || "unknown";
+  // 取り方は不正検知・監査ログと同じ（x-forwarded-for は先頭ではなく、エッジが追記した末尾を使う）
+  return getForwardedClientIp(request) ?? "unknown";
 }
 
 export async function enforceRateLimit(

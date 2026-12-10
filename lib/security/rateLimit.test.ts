@@ -69,11 +69,11 @@ describe('rateLimit', () => {
       expect(getClientIp(req)).toBe('1.2.3.4');
     });
 
-    it('returns x-forwarded-for if x-real-ip is absent', () => {
+    it('x-real-ip が無ければ、x-forwarded-for の末尾（エッジが追記した値。先頭はクライアントが偽装できる）を使う', () => {
       const req = new Request('http://localhost', {
         headers: { 'x-forwarded-for': '5.6.7.8, 9.10.11.12' }
       });
-      expect(getClientIp(req)).toBe('5.6.7.8');
+      expect(getClientIp(req)).toBe('9.10.11.12');
     });
 
     it('returns unknown if neither header is present', () => {
