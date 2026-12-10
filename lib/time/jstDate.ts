@@ -52,3 +52,22 @@ export function nextWeekdayJstString(weekday: number, baseDate: Date = new Date(
 export function nextSundayJstString(baseDate: Date = new Date()): string {
   return nextWeekdayJstString(0, baseDate);
 }
+
+/**
+ * JST の「0時からの分数」（0〜1439）を返す。
+ * `date.getHours()` は動いている環境のタイムゾーン（サーバーは UTC）になるので、時刻の判定にはこちらを使う。
+ */
+export function jstMinutesOfDay(baseDate: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(baseDate);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
+    throw new Error("Failed to format JST time");
+  }
+  return hour * 60 + minute;
+}

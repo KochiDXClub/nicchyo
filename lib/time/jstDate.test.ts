@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { todayJstString, addDaysToDateString, monthStartJstString, nextSundayJstString } from './jstDate';
+import { todayJstString, addDaysToDateString, monthStartJstString, nextSundayJstString, jstMinutesOfDay } from './jstDate';
 
 describe('todayJstString', () => {
   afterEach(() => {
@@ -73,5 +73,14 @@ describe('JST 日付の境界（JST 0:00〜8:59 は UTC ではまだ前日）', 
     expect(nextSundayJstString(new Date('2026-10-04T15:30:00Z'))).toBe('2026-10-11');
     // JST 水曜
     expect(nextSundayJstString(new Date('2026-10-07T03:00:00Z'))).toBe('2026-10-11');
+  });
+});
+
+describe('jstMinutesOfDay', () => {
+  it('UTC の時刻を、日本時間の0時からの分数で返す', () => {
+    expect(jstMinutesOfDay(new Date('2026-09-06T00:30:00Z'))).toBe(9 * 60 + 30);
+    // UTC 15:00 = 日本時間の翌日 0:00
+    expect(jstMinutesOfDay(new Date('2026-09-06T15:00:00Z'))).toBe(0);
+    expect(jstMinutesOfDay(new Date('2026-09-06T14:59:00Z'))).toBe(23 * 60 + 59);
   });
 });
