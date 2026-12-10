@@ -144,6 +144,8 @@ supabase_backup_*.sql
 
 # Playwright テスト結果
 test-results/
+playwright-report/
+blob-report/
 *.pdf
 
 # Claude Code local settings (machine-specific, not for sharing)
@@ -155,3 +157,6 @@ test-results/
 
 # コード健康診断の出力（npm run code-health）
 .code-health/
+
+# Vercel CLI のリンク情報（vercel link で作られる。プロジェクト ID などを含む）
+.vercel
