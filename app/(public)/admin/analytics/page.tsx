@@ -6,7 +6,6 @@ import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { getRole, isAdmin } from "@/lib/auth/permissions";
 import { addDaysToDateString, monthStartJstString, todayJstString } from "@/lib/time/jstDate";
 import AnalyticsExportButton from "./AnalyticsExportButton";
-import AnalyticsCollectionSettings from "./AnalyticsCollectionSettings";
 import { TrafficOverview } from "@/components/admin/TrafficOverview";
 
 export const dynamic = "force-dynamic";
@@ -240,7 +239,6 @@ export default async function AdminAnalyticsPage() {
 
   return (
     <AdminLayout>
-      <AnalyticsCollectionSettings />
       <AdminPageHeader
         eyebrow="Analytics"
         title="アクセス分析"
@@ -249,6 +247,8 @@ export default async function AdminAnalyticsPage() {
       />
 
       <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
+
+        <p className="mb-6 text-sm">計測の取得を止めたり再開したりする設定は、<a className="font-bold underline" href="/admin/settings?tab=collection">設定の「計測」タブ</a>にあります。</p>
 
         {/* 訪問者の推移・滞在時間・URL別集計（旧ダッシュボードから集約） */}
         <TrafficOverview />

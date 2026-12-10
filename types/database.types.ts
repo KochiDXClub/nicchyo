@@ -1259,6 +1259,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "product_seasons_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "product_seasons_season_id_fkey"
             columns: ["season_id"]
             isOneToOne: false
@@ -1390,51 +1397,6 @@ export type Database = {
         Update: {
           id?: number
           name?: string
-        }
-        Relationships: []
-      }
-      security_reports: {
-        Row: {
-          anomaly_count: number
-          created_at: string
-          html_content: string
-          id: string
-          report_date: string
-          risk_level: string
-          summary: string
-          total_coupon_actions: number
-          total_page_visits: number
-          total_visitors: number
-          week_end: string
-          week_start: string
-        }
-        Insert: {
-          anomaly_count?: number
-          created_at?: string
-          html_content: string
-          id?: string
-          report_date: string
-          risk_level?: string
-          summary?: string
-          total_coupon_actions?: number
-          total_page_visits?: number
-          total_visitors?: number
-          week_end: string
-          week_start: string
-        }
-        Update: {
-          anomaly_count?: number
-          created_at?: string
-          html_content?: string
-          id?: string
-          report_date?: string
-          risk_level?: string
-          summary?: string
-          total_coupon_actions?: number
-          total_page_visits?: number
-          total_visitors?: number
-          week_end?: string
-          week_start?: string
         }
         Relationships: []
       }
@@ -1861,6 +1823,45 @@ export type Database = {
         }
         Relationships: []
       }
+      web_vitals_samples: {
+        Row: {
+          created_at: string
+          cls: number | null
+          fcp_ms: number | null
+          id: number
+          inp_ms: number | null
+          lcp_ms: number | null
+          measured_on: string
+          path: string
+          sample_rate: number
+          ttfb_ms: number | null
+        }
+        Insert: {
+          created_at?: string
+          cls?: number | null
+          fcp_ms?: number | null
+          id?: number
+          inp_ms?: number | null
+          lcp_ms?: number | null
+          measured_on: string
+          path: string
+          sample_rate: number
+          ttfb_ms?: number | null
+        }
+        Update: {
+          created_at?: string
+          cls?: number | null
+          fcp_ms?: number | null
+          id?: number
+          inp_ms?: number | null
+          lcp_ms?: number | null
+          measured_on?: string
+          path?: string
+          sample_rate?: number
+          ttfb_ms?: number | null
+        }
+        Relationships: []
+      }
       web_visitor_daily_uniques: {
         Row: {
           created_at: string | null
@@ -1964,21 +1965,6 @@ export type Database = {
           store_id: string
         }[]
       }
-      match_store_notes: {
-        Args: {
-          audience: string
-          match_count?: number
-          match_threshold?: number
-          query_embedding: string
-          target_store_id: string
-        }
-        Returns: {
-          content: string
-          id: string
-          similarity: number
-          title: string
-        }[]
-      }
       match_vendor_embeddings: {
         Args: {
           match_count: number
@@ -2028,6 +2014,18 @@ export type Database = {
       track_home_visit: {
         Args: { p_visit_date: string; p_visitor_key: string }
         Returns: boolean
+      }
+      web_vitals_by_path: {
+        Args: { p_from: string; p_limit?: number; p_to: string }
+        Returns: { estimated: number; metric: string; p75: number; path: string; samples: number }[]
+      }
+      web_vitals_purge: {
+        Args: { p_keep_days?: number }
+        Returns: number
+      }
+      web_vitals_summary: {
+        Args: { p_from: string; p_to: string }
+        Returns: { estimated: number; metric: string; p75: number; samples: number }[]
       }
     }
     Enums: {

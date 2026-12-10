@@ -19,6 +19,7 @@
 
 import {
   Activity,
+  Timer,
   BarChart3,
   Bot,
   CalendarDays,
@@ -244,6 +245,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/status",
         icon: Activity,
         description: "設定・接続・データの新しさ・最近の警告を見る",
+      },
+      {
+        label: "表示速度",
+        href: "/admin/web-vitals",
+        icon: Timer,
+        description: "来訪者の端末で測った表示速度（Web Vitals）をページごとに見る",
       },
     ],
   },

@@ -14,6 +14,7 @@ import AppHeader from "./components/AppHeader";
 import MapLoadingProvider from "./components/MapLoadingProvider";
 import ClientErrorReporter from "./components/ClientErrorReporter";
 import PageVisitTracker from "./components/PageVisitTracker";
+import WebVitalsReporter from "./components/WebVitalsReporter";
 import ViewportHeightUpdater from "./components/ViewportHeightUpdater";
 import { Toaster } from "@/components/admin";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
@@ -142,6 +143,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-nicchyo-base text-nicchyo-ink">
         <ViewportHeightUpdater />
         <ClientErrorReporter />
+        <WebVitalsReporter />
         <SiteCopyProvider initial={resolveSiteTexts(siteCopy, locale)}>
         <LocaleProvider locale={locale}>
         <CategoryProvider initial={categories}>
