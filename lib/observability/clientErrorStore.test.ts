@@ -33,10 +33,13 @@ describe("recordClientError", () => {
   });
 });
 
-function listClient(data: unknown, error: unknown = null) {
+function listClient(data: unknown, error: unknown = null, gteCalls: unknown[][] = []) {
   const chain: Record<string, unknown> = {};
   chain.select = () => chain;
-  chain.gte = () => chain;
+  chain.gte = (...args: unknown[]) => {
+    gteCalls.push(args);
+    return chain;
+  };
   chain.order = () => chain;
   chain.limit = () => Promise.resolve({ data, error });
   return { from: () => chain } as never;
@@ -64,6 +67,13 @@ describe("listClientErrorGroups", () => {
     expect(error).toBeNull();
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ count: 5, days: 2, lastSeen: "2026-12-08T05:00:00Z" });
+  });
+
+  it("期間の起点を日本時間の日付で作る（day は日本時間で記録している）", async () => {
+    const gteCalls: unknown[][] = [];
+    // UTC 12/9 16:00 = 日本時間 12/10 1:00。14 日前の起点は日本時間で 11/26
+    await listClientErrorGroups(listClient([], null, gteCalls), 14, 30, new Date("2026-12-09T16:00:00Z"));
+    expect(gteCalls).toEqual([["day", "2026-11-26"]]);
   });
 
   it("エラー時は空とメッセージ", async () => {
