@@ -14,8 +14,9 @@ describe("upcomingClosedDayLabel", () => {
 
   it("次の日曜（お店のお休み・市の中止とも状況の行が出す）は繰り返さない", () => {
     const withNextSunday = { ...shop, closedDates: ["2026-12-13", "2027-01-03"] };
-    expect(upcomingClosedDayLabel({ ...withNextSunday, nextMarketStatus: "vendor_closed" }, "ja", now)).toBe("次のお休みは1月3日（日）");
-    expect(upcomingClosedDayLabel({ ...withNextSunday, nextMarketStatus: "market_closed" }, "ja", now)).toBe("次のお休みは1月3日（日）");
+    expect(upcomingClosedDayLabel({ ...withNextSunday, nextMarketStatus: "vendor_closed" }, "ja", now)).toBe("その次のお休みは1月3日（日）");
+    expect(upcomingClosedDayLabel({ ...withNextSunday, nextMarketStatus: "market_closed" }, "ja", now)).toBe("その次のお休みは1月3日（日）");
+    expect(upcomingClosedDayLabel({ ...withNextSunday, nextMarketStatus: "vendor_closed" }, "en", now)).toBe("The day off after that: Jan 3 (Sun)");
     expect(upcomingClosedDayLabel({ ...shop, closedDates: ["2026-12-13"] }, "ja", now)).toBeNull();
   });
 
