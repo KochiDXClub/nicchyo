@@ -81,6 +81,7 @@ export async function createPost(
 
   const supabase = createClient();
   let imageUrl: string | null = existingImageUrl ?? null;
+  let uploadedPath: string | null = null;
 
   if (imageFile) {
     const imageBlob = await createPostImage(imageFile);
@@ -97,6 +98,7 @@ export async function createPost(
         .from("vendor-images")
         .getPublicUrl(path);
       imageUrl = urlData.publicUrl;
+      uploadedPath = path;
     } else {
       console.warn("[createPost] 画像のアップロードに失敗しました:", uploadError.message);
       throw uploadError;
@@ -116,7 +118,14 @@ export async function createPost(
     .select("id, vendor_id, body, image_url, expires_at, created_at")
     .single();
 
-  if (error || !data) throw error ?? new Error("投稿の保存に失敗しました");
+  if (error || !data) {
+    // 投稿を保存できなかったら、今回上げた画像は使われないので消す（Storage に溜めない）
+    if (uploadedPath) {
+      const { error: removeError } = await supabase.storage.from("vendor-images").remove([uploadedPath]);
+      if (removeError) console.warn("[createPost] 使われない画像の削除に失敗しました:", removeError.message);
+    }
+    throw error ?? new Error("投稿の保存に失敗しました");
+  }
   return contentToPost(data as DbContent);
 }
 

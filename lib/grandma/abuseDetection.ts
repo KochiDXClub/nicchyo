@@ -42,7 +42,7 @@ export async function handleAbuseDetection(
   const abuse = detectAbuse(text);
   if (abuse) {
     const shouldBlock = abuse.severity >= 3;
-    await supabase.from("ai_abuse_events").insert({
+    const { error: eventError } = await supabase.from("ai_abuse_events").insert({
       ip_address: ip,
       visitor_key: visitorKey ?? null,
       event_type: abuse.type,
@@ -50,21 +50,25 @@ export async function handleAbuseDetection(
       severity: abuse.severity,
       blocked: shouldBlock,
     });
+    if (eventError) console.error("[abuseDetection] ai_abuse_events insert failed:", eventError.message);
     if (shouldBlock) {
       if (ip || visitorKey) {
         const recent = await countRecentBlockedEvents(supabase, ip, visitorKey, since);
         if (recent >= ABUSE_BLOCK_THRESHOLD) {
-          await supabase.from("ai_abuse_blocks").insert({
+          const { error: blockError } = await supabase.from("ai_abuse_blocks").insert({
             ip_address: ip ?? null,
             visitor_key: visitorKey ?? null,
             reason: `${abuse.reason}（${recent}回検知）`,
           });
-          await supabase.from("admin_notifications").insert({
+          // ブロックを登録できないと、しきい値を超えた相手を次から止められない。気づけるよう警告として残す
+          if (blockError) console.error("[abuseDetection] ai_abuse_blocks insert failed (block not registered):", blockError.message);
+          const { error: notifyError } = await supabase.from("admin_notifications").insert({
             type: "ai_abuse",
             title: `AI不正アクセスをブロック（${abuse.type}）`,
             body: `IP: ${ip ?? "不明"} | visitor: ${visitorKey ?? "不明"} | ${abuse.reason}`,
             link: "/admin/audit-logs",
           });
+          if (notifyError) console.error("[abuseDetection] admin_notifications insert failed:", notifyError.message);
         }
       }
       return "blocked";
