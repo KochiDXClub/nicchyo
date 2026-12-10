@@ -8,13 +8,16 @@ import type { Database } from "@/types/database.types";
  * どちらも PostgREST の max_rows (1000) で黙って切り詰められないよう range ページングで読み切る。
  */
 
-/** image_url は地図の店舗バナーで商品の写真を出すため（埋め込み同期では使わない） */
+/**
+ * image_url は地図の店舗バナーで商品の写真を出すため（埋め込み同期では使わない）。
+ * sort_order・price は主な商品の一覧（lib/shops/productList.ts）を作るため
+ */
 export function fetchProductRows<T>(supabase: SupabaseClient<Database>) {
   return fetchAllRows<T>(
     (from, to) =>
       supabase
         .from("products")
-        .select("id, vendor_id, name, image_url")
+        .select("id, vendor_id, name, image_url, sort_order, price")
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
     { label: "products" }

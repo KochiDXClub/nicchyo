@@ -118,6 +118,7 @@ export default async function AdminDashboardPage() {
     dataClient
       .from("vendor_contents")
       .select("*", { count: "exact", head: true })
+      .eq("status", "active")
       .gt("expires_at", now.toISOString()),
     dataClient.from("map_landmarks").select("*", { count: "exact", head: true }),
     dataClient

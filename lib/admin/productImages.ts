@@ -97,6 +97,8 @@ export async function purgeRemovedProducts(
       client.from("vendors").select("signature_product_name").eq("id", vendorId).maybeSingle(),
     ]);
     if (rowsResult.error) throw rowsResult.error;
+    // 看板商品名が読めないまま進むと、看板商品まで削除の対象に入ってしまう
+    if (vendorResult.error) throw vendorResult.error;
     const rows = (rowsResult.data ?? []) as {
       id: string;
       name: string;

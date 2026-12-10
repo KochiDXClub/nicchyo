@@ -21,22 +21,29 @@ vi.mock("@/app/(public)/map/services/shopCache", () => ({
   fetchPublicShopData: async () => ({ shops: publicState.placed, profiles: [] }),
 }));
 
-/** テーブル名・RPC名ごとに決まった行を返す supabase の代役。絞り込み条件は見ない */
+/**
+ * テーブル名・RPC名ごとに決まった行を返す supabase の代役。絞り込み条件は見ない。
+ * calls を渡すと、テーブルごとに呼ばれたメソッドと引数を記録する（絞り込みが付いているかの確認用）
+ */
 function fakeSupabase(
   tables: Record<string, unknown[]>,
-  rpcs: Record<string, unknown[]> = {}
+  rpcs: Record<string, unknown[]> = {},
+  calls?: Array<{ table: string; method: string; args: unknown[] }>
 ) {
-  const query = (data: unknown[]) => {
+  const query = (data: unknown[], table = "") => {
     const q: Record<string, unknown> = {};
     for (const method of ["select", "in", "eq", "gt", "order", "ilike", "or", "limit", "returns"]) {
-      q[method] = () => q;
+      q[method] = (...args: unknown[]) => {
+        calls?.push({ table, method, args });
+        return q;
+      };
     }
     q.then = (resolve: (value: { data: unknown[]; error: null }) => unknown) =>
       resolve({ data, error: null });
     return q;
   };
   return {
-    from: (table: string) => query(tables[table] ?? []),
+    from: (table: string) => query(tables[table] ?? [], table),
     rpc: (name: string) => query(rpcs[name] ?? []),
   } as unknown as SupabaseClient<Database>;
 }
@@ -178,6 +185,18 @@ describe("fetchShopsByVendorIds", () => {
     const shops = await fetchShopsByVendorIds(supabase, ["v-large", "v-small"]);
 
     expect(shops.map((shop) => shop.id)).toEqual([300, 5]);
+  });
+});
+
+describe("fetchShopsByVendorIds（近況投稿）", () => {
+  it("運営が非表示・削除にした投稿を AI に渡さないよう、公開中（status = active）の投稿だけを取る", async () => {
+    const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
+    const supabase = fakeSupabase({ vendors: [{ id: "v-1", shop_name: "店" }] }, {}, calls);
+
+    await fetchShopsByVendorIds(supabase, ["v-1"]);
+
+    const contentFilters = calls.filter((call) => call.table === "vendor_contents" && call.method === "eq");
+    expect(contentFilters).toContainEqual({ table: "vendor_contents", method: "eq", args: ["status", "active"] });
   });
 });
 

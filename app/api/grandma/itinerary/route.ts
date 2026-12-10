@@ -152,13 +152,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "embedding not found" }, { status: 500 });
     }
 
-    const { data: vectorMatches } = await supabase
+    const { data: vectorMatches, error: vectorError } = await supabase
       .rpc("match_vendor_embeddings", {
         query_embedding: embedding as unknown as string,
         match_count: 10,
         match_threshold: 0.35,
       })
       .returns<VectorMatch[]>();
+    // 失敗しても「一致なし」として続けるが、黙っておすすめの質が落ちないようログに残す
+    if (vectorError) console.error("[grandma/itinerary] match_vendor_embeddings failed:", vectorError.message);
     const safeMatches = Array.isArray(vectorMatches) ? vectorMatches : [];
     const vendorIds = safeMatches.map((m) => m.vendor_id).filter(Boolean);
     const shops = await fetchShopsByVendorIds(supabase, vendorIds);

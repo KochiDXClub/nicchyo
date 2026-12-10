@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { sanitizeLikeKeyword, getCurrentSeasonInfo, haversineKm } from "./consultUtils";
 import { toChomeLabel } from "@/lib/map/chomeLabel";
+import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
 
@@ -94,13 +95,15 @@ export async function fetchCandidateVendorIds(
   // 季節の質問では上限12件がそれで埋まり、意味の近い店が丸ごと切られる（#862）
   const embeddingVendorIds: string[] = [];
   if (embedding) {
-    const { data: embeddingMatches } = await supabase
+    const { data: embeddingMatches, error: embeddingError } = await supabase
       .rpc("match_vendor_embeddings", {
         query_embedding: embedding as unknown as string,
         match_count: 8,
         match_threshold: 0.45,
       })
       .returns<{ vendor_id: string; similarity: number }[]>();
+    // 失敗しても季節・キーワードの候補で続けるが、黙っておすすめの質が落ちないようログに残す
+    if (embeddingError) console.error("[vendorSearch] match_vendor_embeddings failed:", embeddingError.message);
     if (Array.isArray(embeddingMatches)) {
       embeddingMatches.forEach((row) => {
         if (row.vendor_id) embeddingVendorIds.push(row.vendor_id);
@@ -196,12 +199,12 @@ export async function fetchShopsByVendorIds(
     supabase
       .from("vendors")
       .select(
-        "id, public_shop_id, shop_name, strength, style, style_tags, category_id, categories(name), main_products, main_product_prices, payment_methods, rain_policy, schedule"
+        "id, public_shop_id, shop_name, strength, style, style_tags, category_id, categories(name), payment_methods, rain_policy, schedule"
       )
       .in("id", vendorIds)
       // このクライアントは service_role で RLS を通らない。掲載の許可がない店舗は、AI の回答にも出さない
       .eq("listing_status", "allowed"),
-    supabase.from("products").select("vendor_id, name").in("vendor_id", vendorIds),
+    supabase.from("products").select("vendor_id, name, sort_order, price").in("vendor_id", vendorIds),
     supabase
       .from("location_assignments")
       .select("vendor_id, location_id, market_date")
@@ -210,6 +213,8 @@ export async function fetchShopsByVendorIds(
       .from("vendor_contents")
       .select("vendor_id, body, image_url, expires_at, created_at")
       .in("vendor_id", vendorIds)
+      // service_role は RLS を通らないので、運営が非表示・削除にした投稿を明示的に除く（地図の fetchActiveContentRows と同じ条件）
+      .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }),
   ]);
@@ -256,13 +261,8 @@ export async function fetchShopsByVendorIds(
 
   const locations = Array.isArray(locationsData) ? (locationsData as LocationRow[]) : [];
 
-  const productsByVendor = new Map<string, string[]>();
-  products.forEach((row) => {
-    if (!row.vendor_id || !row.name) return;
-    const list = productsByVendor.get(row.vendor_id) ?? [];
-    list.push(row.name);
-    productsByVendor.set(row.vendor_id, list);
-  });
+  // 主な商品（名前・並び順・値段）は products の行が正本（sort_order のある行）
+  const productRowsByVendor = groupRowsByVendor(products);
 
   const activeContentsByVendor = new Map<string, ActiveContentRow[]>();
   activeContents.forEach((row) => {
@@ -307,10 +307,7 @@ export async function fetchShopsByVendorIds(
       const joinedCategoryName = Array.isArray(catRaw)
         ? (catRaw[0]?.name ?? null)
         : ((catRaw as { name: string | null } | null)?.name ?? null);
-      const displayProducts =
-        (vendor.main_products ?? []).length > 0
-          ? (vendor.main_products as string[])
-          : (productsByVendor.get(vendor.id) ?? []);
+      const listed = listedProducts(productRowsByVendor.get(vendor.id) ?? []);
       const scheduleStr = (vendor.schedule ?? []).join("、");
       const contents = activeContentsByVendor.get(vendor.id) ?? [];
       const activePosts =
@@ -337,10 +334,8 @@ export async function fetchShopsByVendorIds(
         ownerName: "",
         category: joinedCategoryName ?? "",
         categoryId: vendor.category_id ?? undefined,
-        products: displayProducts,
-        productPrices: (vendor.main_product_prices ?? undefined) as
-          | Record<string, number | null>
-          | undefined,
+        products: listed.names,
+        productPrices: listed.names.length > 0 ? listed.prices : undefined,
         description: "",
         stallStyle: vendor.style ?? undefined,
         stallStyleTags:

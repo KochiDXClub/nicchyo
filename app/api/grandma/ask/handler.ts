@@ -380,15 +380,11 @@ async function finalizeConsultResponse(options: {
       is_recommendation: true,
       visitor_key: visitorKey ?? null,
     }));
-    supabase
-      .from("ai_consult_logs")
-      .insert(logs)
-      .then(({ error }) => {
-        if (error)
-          console.error("[ai_consult_logs] insert failed:", error.message);
-      });
+    // 投げっぱなしにすると、サーバーレスでは応答を返したあとに処理が止まり、ログが抜け落ちる。待ってから返す
+    const { error } = await supabase.from("ai_consult_logs").insert(logs);
+    if (error) console.error("[ai_consult_logs] insert failed:", error.message);
   } else {
-    supabase
+    const { error } = await supabase
       .from("ai_consult_logs")
       .insert({
         store_id: null,
@@ -397,11 +393,8 @@ async function finalizeConsultResponse(options: {
         location_type: locationType,
         is_recommendation: false,
         visitor_key: visitorKey ?? null,
-      })
-      .then(({ error }) => {
-        if (error)
-          console.error("[ai_consult_logs] insert failed:", error.message);
       });
+    if (error) console.error("[ai_consult_logs] insert failed:", error.message);
   }
 
   const safeFollowUpQuestion = isValidFollowUpQuestion(followUpQuestion ?? "", locale)

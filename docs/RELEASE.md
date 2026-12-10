@@ -147,6 +147,7 @@ npm run build                    # 通ること
 | `20261117100000_purge_product_search_logs.sql` | `purge_expired_personal_data` に `product_search_logs` の 90 日削除を追加（適用後の最初の定期実行で、90 日より前の検索ログが**行ごと消える**） | 90 日より前の検索語が要らないことの運営の合意。要るなら適用前に管理画面の CSV 出力（検索ログ・最大 365 日）で取っておく。生の検索語は個人情報を含みうるので、できるだけ集計（summary）で取り、生データ（raw）を取ったら使い終わりしだい消す |
 | `20261204120000_harden_operator_role_helpers.sql` | `current_user_role()` / `is_operator()` の EXECUTE を anon から REVOKE、`search_path` を `''` に | なし（この2関数を使うポリシーはすべて `to authenticated`。適用後にログアウト状態で地図・近況・カレンダーが開けることだけ確かめる） |
 | `20261208120000_cleanup_product_seasons_fk_and_unused_objects.sql` | `product_seasons` のうち存在しない商品を指す行を DELETE（本番は 2026-12-08 時点で全5874行）してから外部キーを付ける。`market_locations_backup_20261010` / `_20261010b` / `security_reports` を DROP、`match_store_notes` を DROP | 旬の行は指す商品が無いので画面では使われていない。退避用の2テーブル（本番で手作り）を残す必要がないか |
+| `20261208130000_drop_vendors_must_change_password.sql` | `vendors.must_change_password` を DROP（先にトリガー関数 `prevent_vendor_privilege_escalation` から参照を外す） | なし（アプリは develop / main とも読み書きしていない。本番は全行 true） |
 | ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
 
 ```bash

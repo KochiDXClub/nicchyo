@@ -214,10 +214,13 @@ export function useMapEditData({
         return;
       }
 
+      // 保存の一部（道と市の対応）が失敗したときは、API が warning を返す
+      const saved = (await response.json().catch(() => null)) as { warning?: string } | null;
+
       // 保存はもう終わっているので、読み直しの失敗は「保存に失敗」とは分けて知らせる
       try {
         await reloadAfterWrite();
-        setMessage("保存しました。");
+        setMessage(saved?.warning ?? "保存しました。");
       } catch {
         // 保存済みの変更を、まだ未保存のものとして残さない（もう一度保存すると二重に登録されるおそれがあるため）。
         // 画面の内容は古いままなので、再読み込みを促す

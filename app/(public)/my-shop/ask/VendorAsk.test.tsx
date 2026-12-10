@@ -47,7 +47,7 @@ const FULL: VendorAskSnapshot = {
   motivation: "楽しい",
   yearsRunning: 10,
   sundayLove: "人",
-  weekly: { isOpen: true, products: ["トマト"] },
+  weekly: { products: ["トマト"] },
 };
 
 async function renderWith(ui: React.ReactElement, snapshot: VendorAskSnapshot) {

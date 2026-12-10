@@ -536,7 +536,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Failed to save map layout" }, { status: 500 });
     }
 
-    // RPC の後に、外す対応を消し、新しい道（RPC で作られた道）の対応を入れる
+    // RPC の後に、外す対応を消し、新しい道（RPC で作られた道）の対応を入れる。
+    // RPC とは別の書き込みなので、失敗しても地図は保存済み。成功とだけ返さず、画面に知らせる
+    let roadMarketFailed = false;
     const postDiff = diffRoadMarkets(
       [...currentRoadMarketPairs, ...preDiff.toAdd],
       desiredRoadMarkets
@@ -547,15 +549,27 @@ export async function PUT(request: NextRequest) {
         .delete()
         .eq("road_id", pair.road_id)
         .eq("market_id", pair.market_id);
-      if (removeError) console.error("[admin/map-layout] remove road market failed:", removeError.message);
+      if (removeError) {
+        roadMarketFailed = true;
+        console.error("[admin/map-layout] remove road market failed:", removeError.message);
+      }
     }
     if (postDiff.toAdd.length > 0) {
       const { error: postAddError } = await adminWriteClient
         .from("map_road_markets")
         .upsert(postDiff.toAdd, { onConflict: "road_id,market_id", ignoreDuplicates: true });
-      if (postAddError) console.error("[admin/map-layout] add new road markets failed:", postAddError.message);
+      if (postAddError) {
+        roadMarketFailed = true;
+        console.error("[admin/map-layout] add new road markets failed:", postAddError.message);
+      }
     }
 
+    if (roadMarketFailed) {
+      return NextResponse.json({
+        ok: true,
+        warning: "地図は保存しましたが、道の所属する市の一部を保存できませんでした。ページを再読み込みして、道の市を確認してください。",
+      });
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     // 想定外の失敗の原因を残す（画面には理由を出さないが、ログで追えるようにする）

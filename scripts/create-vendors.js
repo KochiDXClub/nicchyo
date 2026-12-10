@@ -85,7 +85,6 @@ async function main() {
     const { error: insertError } = await supabase.from("vendors").insert({
       id: userId,
       shop_number: i,
-      must_change_password: true,
     });
 
     if (insertError) {
