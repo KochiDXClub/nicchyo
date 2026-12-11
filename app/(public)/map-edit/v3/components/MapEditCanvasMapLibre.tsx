@@ -51,6 +51,8 @@ type Props = {
   roads: EditableRoad[];
   landmarks: EditableLandmark[];
   draft: { lat: number; lng: number }[];
+  /** 選んだ区画から、現場で記録した位置までの線（反映していない記録があるときだけ） */
+  fieldLine?: { from: { lat: number; lng: number }; to: { lat: number; lng: number } } | null;
   search: string;
   zoomIdx: number;
   setZoomIdx: React.Dispatch<React.SetStateAction<number>>;
@@ -78,6 +80,9 @@ const SRC_ROAD_DASH = "nicchyo-edit-road-dash";
 const SRC_ROAD_UNSAVED = "nicchyo-edit-road-unsaved";
 const SRC_DRAFT = "nicchyo-edit-draft";
 const SRC_DRAFT_CURSOR = "nicchyo-edit-draft-cursor";
+const SRC_FIELD_LINE = "nicchyo-edit-field-line";
+const LAYER_FIELD_LINE = "nicchyo-edit-field-line-layer";
+const LAYER_FIELD_LINE_POINT = "nicchyo-edit-field-line-point-layer";
 const SRC_SHOPS = "nicchyo-edit-shops";
 const SRC_VENDOR_DRAG = "nicchyo-edit-vendor-drag";
 
@@ -396,6 +401,7 @@ export default function MapEditCanvasMapLibre({
   roads,
   landmarks,
   draft,
+  fieldLine,
   search,
   zoomIdx,
   setZoomIdx,
@@ -486,6 +492,7 @@ export default function MapEditCanvasMapLibre({
       map.addSource(SRC_ROAD_UNSAVED, { type: "geojson", data: emptyFC() });
       map.addSource(SRC_DRAFT, { type: "geojson", data: emptyFC() });
       map.addSource(SRC_DRAFT_CURSOR, { type: "geojson", data: emptyFC() });
+      map.addSource(SRC_FIELD_LINE, { type: "geojson", data: emptyFC() });
       // promoteId: ドラッグ中の移動先の強調に feature-state（区画ごとの状態）を使うため
       map.addSource(SRC_SHOPS, { type: "geojson", data: emptyFC(), promoteId: "locationId" });
       map.addSource(SRC_VENDOR_DRAG, { type: "geojson", data: emptyFC() });
@@ -520,6 +527,21 @@ export default function MapEditCanvasMapLibre({
         type: "line",
         source: SRC_ROAD_UNSAVED,
         paint: { "line-color": EDITOR_COLORS.unsaved, "line-width": 3, "line-dasharray": [1.5, 1.5] },
+      });
+      // 現場で記録した位置（青いひし形）と、区画からそこまでの点線
+      map.addLayer({
+        id: LAYER_FIELD_LINE,
+        type: "line",
+        source: SRC_FIELD_LINE,
+        filter: ["==", ["geometry-type"], "LineString"],
+        paint: { "line-color": EDITOR_COLORS.unsaved, "line-width": 2, "line-dasharray": [1.5, 1.5] },
+      });
+      map.addLayer({
+        id: LAYER_FIELD_LINE_POINT,
+        type: "circle",
+        source: SRC_FIELD_LINE,
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-radius": 6, "circle-color": EDITOR_COLORS.unsaved, "circle-stroke-width": 2, "circle-stroke-color": EDITOR_COLORS.surface },
       });
       map.addLayer({
         id: LAYER_DRAFT,
@@ -1083,6 +1105,25 @@ export default function MapEditCanvasMapLibre({
     (map.getSource(SRC_DRAFT) as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features });
     if (draft.length === 0) (map.getSource(SRC_DRAFT_CURSOR) as maplibregl.GeoJSONSource).setData(emptyFC());
   }, [draft, ready]);
+
+  // 選んだ区画と、現場で記録した位置を結ぶ線
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const source = map.getSource(SRC_FIELD_LINE) as maplibregl.GeoJSONSource | undefined;
+    if (!source) return;
+    if (!fieldLine) {
+      source.setData(emptyFC());
+      return;
+    }
+    source.setData({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[fieldLine.from.lng, fieldLine.from.lat], [fieldLine.to.lng, fieldLine.to.lat]] } },
+        { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [fieldLine.to.lng, fieldLine.to.lat] } },
+      ],
+    });
+  }, [fieldLine, ready]);
 
   // 道を描く道具のあいだは、ダブルクリックでの拡大を止める（ダブルクリックは道の確定に使う）
   useEffect(() => {
