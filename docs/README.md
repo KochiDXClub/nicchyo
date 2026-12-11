@@ -48,6 +48,7 @@
 | [I18N.md](./I18N.md) | 多言語対応のいまの動き |
 | [SITE_COPY.md](./SITE_COPY.md) | サイト文言の管理（管理画面での編集・公開） |
 | [security/](./security/) | セキュリティのレビュー記録と、書き込みの守り方 |
+| [privacy/](./privacy/) | 個人に関わるデータの扱いの自己評価（位置情報を使う集計など） |
 
 CLAUDE.md の「マップページ構造」は要約で、詳しくは LAYER_ARCHITECTURE.md を正とする。
 
