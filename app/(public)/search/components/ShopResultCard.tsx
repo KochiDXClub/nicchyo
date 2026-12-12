@@ -10,6 +10,7 @@ import { saveSearchMapPayload } from "../../../../lib/searchMapStorage";
 import { getShopPreviewImage } from "../../../../lib/shopImages";
 import { nextMarketStatusLabel } from "@/lib/shops/marketStatus";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { pickMatchingProducts, SEARCH_PRODUCT_PREVIEW_LIMIT } from "@/lib/search/searchMatch";
 
 interface ShopResultCardProps {
   shop: Shop;
@@ -19,6 +20,8 @@ interface ShopResultCardProps {
   compact?: boolean;
   enableSearchMapHighlight?: boolean;
   mapLabel?: string;
+  /** 検索語（splitSearchTerms で分けたもの）。一致部分を強調し、一致した商品を並べる */
+  searchTerms?: string[];
 }
 
 /**
@@ -33,8 +36,10 @@ function ShopResultCard({
   compact = false,
   enableSearchMapHighlight = false,
   mapLabel: mapLabelProp,
+  searchTerms = [],
 }: ShopResultCardProps) {
   const locale = useLocale();
+  const matchedProducts = pickMatchingProducts(shop.products, searchTerms);
   const previewImage = getShopPreviewImage(shop);
   const mapLabel = mapLabelProp ?? shop.name;
   const mapHref = shop.hasMapLocation === false ? `/shops/${shop.id}` : enableSearchMapHighlight
@@ -113,10 +118,23 @@ function ShopResultCard({
           <p className={`${compact ? "text-[10px]" : "text-xs"} text-amber-700`}>
             {shopCategoryLabel(shop)}
           </p>
-          <p className={`${compact ? "mt-1 text-[11px]" : "mt-1.5 text-sm leading-5"} line-clamp-2 text-gray-700`}>
-            取り扱い: {shop.products.slice(0, 4).join("・")}
-            {shop.products.length > 4 && "..."}
-          </p>
+          {matchedProducts.total > 0 ? (
+            <ul className={`${compact ? "mt-1 text-[11px]" : "mt-1.5 text-sm leading-5"} space-y-0.5 text-nicchyo-ink/80`}>
+              {matchedProducts.items.map((product) => (
+                <li key={product} className="line-clamp-1">
+                  {product}
+                </li>
+              ))}
+              {matchedProducts.total > SEARCH_PRODUCT_PREVIEW_LIMIT && (
+                <li className="text-xs text-nicchyo-ink/60">ほか {matchedProducts.total - SEARCH_PRODUCT_PREVIEW_LIMIT} 件</li>
+              )}
+            </ul>
+          ) : (
+            <p className={`${compact ? "mt-1 text-[11px]" : "mt-1.5 text-sm leading-5"} line-clamp-2 text-gray-700`}>
+              取り扱い: {shop.products.slice(0, 4).join("・")}
+              {shop.products.length > 4 && "..."}
+            </p>
+          )}
         </div>
       </div>
 
