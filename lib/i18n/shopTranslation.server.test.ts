@@ -16,12 +16,23 @@ import { applyShopTranslations, getVendorTranslation, hashTranslationSource, sav
 
 const shop = { id: 1, vendorId: "vendor-1", name: "テスト店", products: [], rainPolicy: "outdoor", stallStyle: "手作りです" } as unknown as Shop;
 
+function translationQuery(rows: unknown[]) {
+  return {
+    eq: () => ({
+      order: () => ({
+        range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
+      }),
+    }),
+  };
+}
+
 describe("固定の選択肢と翻訳同期", () => {
   beforeEach(() => vi.resetAllMocks());
 
-  it("選択肢だけが変わった店舗にはAI APIを呼ばない", async () => {
-    const eq = vi.fn().mockResolvedValue({ data: [{ vendor_id: shop.vendorId, source_hash: hashTranslationSource("en", buildTranslationSource(shop)), status: "auto" }], error: null });
-    const client = { from: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue({ eq }) }) };
+  it("2ページ目の店舗でも選択肢だけが変わった店舗にはAI APIを呼ばない", async () => {
+    const current = { vendor_id: shop.vendorId, source_hash: hashTranslationSource("en", buildTranslationSource(shop)) };
+    const rows = Array.from({ length: 1000 }, (_, i) => ({ ...current, vendor_id: String(i) }));
+    const client = { from: () => ({ select: () => translationQuery([...rows, current]) }) };
     vi.mocked(createAdminClient).mockReturnValue(client as unknown as ReturnType<typeof createAdminClient>);
     const result = await syncShopTranslations({ shops: [{ ...shop, rainPolicy: "cancel", paymentMethods: ["card"], stallStyleTags: ["試食あり"], schedule: "毎週日曜日" }], locale: "en", limit: 30 });
     expect(result).toEqual({ locale: "en", pending: 0, translated: 0, failed: 0 });
@@ -82,7 +93,7 @@ describe("競合の保護", () => {
     const eqHash = vi.fn().mockReturnValue({ select: async () => ({ data: updatedRows, error: null }) });
     const update = vi.fn().mockReturnValue({ eq: () => ({ eq: () => ({ eq: eqHash }) }) });
     const upsert = vi.fn().mockReturnValue({ select: vi.fn().mockResolvedValue({ data: [], error: null }) });
-    const client = { from: vi.fn(() => ({ select: () => ({ eq: async () => ({ data: existingRows, error: null }) }), update, upsert })) };
+    const client = { from: vi.fn(() => ({ select: () => translationQuery(existingRows), update, upsert })) };
     vi.mocked(createAdminClient).mockReturnValue(client as unknown as ReturnType<typeof createAdminClient>);
     return { eqHash, update, upsert };
   };
@@ -109,6 +120,23 @@ describe("競合の保護", () => {
     expect(vi.mocked(requestChatCompletion).mock.calls[0][3]).toBeInstanceOf(AbortSignal);
     expect(requestChatCompletion).toHaveBeenCalledTimes(2);
     expect(result.failed).toBe(1);
+  });
+
+  it("同時に2店まで処理し、期限後は次の店を開始しない", async () => {
+    arrangeSync([], []);
+    const controller = new AbortController();
+    const shops = ["a", "b", "c"].map((vendorId) => ({ ...shop, vendorId }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(requestChatCompletion).mockImplementation((_key, _model, _params, signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      })
+    );
+    const run = syncShopTranslations({ shops, locale: "en", limit: 30, signal: controller.signal });
+    await vi.waitFor(() => expect(requestChatCompletion).toHaveBeenCalledTimes(2));
+    controller.abort();
+    expect(await run).toEqual({ locale: "en", pending: 3, translated: 0, failed: 2 });
+    expect(requestChatCompletion).toHaveBeenCalledTimes(2);
   });
 
   it("まだ訳が無い店は、重複なら何もしない形で作る", async () => {
@@ -162,14 +190,26 @@ describe("カテゴリーの英語名", () => {
   beforeEach(() => vi.resetAllMocks());
 
   const withCategory = { ...shop, category: "食べ物" } as Shop;
-  function stubAnon(categories: { data: unknown; error: unknown }) {
+  function stubAnon(categories: { data: unknown; error: unknown }, translations: unknown[] = []) {
     const from = vi.fn((table: string) =>
       table === "categories"
         ? { select: () => ({ not: async () => categories }) }
-        : { select: () => ({ eq: async () => ({ data: [], error: null }) }) }
+        : { select: () => translationQuery(translations) }
     );
     vi.mocked(createAnonClient).mockReturnValue({ from } as unknown as ReturnType<typeof createAnonClient>);
   }
+
+  it("公開表示でも2ページ目の訳を読み込む", async () => {
+    const current = {
+      vendor_id: shop.vendorId,
+      source_hash: hashTranslationSource("en", buildTranslationSource(shop)),
+      name: "Test",
+    };
+    const rows = Array.from({ length: 1000 }, (_, i) => ({ ...current, vendor_id: String(i) }));
+    stubAnon({ data: [], error: null }, [...rows, current]);
+    const [translated] = await applyShopTranslations([shop], "en");
+    expect(translated.name).toBe("Test (テスト店)");
+  });
 
   it("英語では categoryEn を付け、日本語の category はそのまま残す", async () => {
     stubAnon({ data: [{ name: "食べ物", name_en: "Food" }], error: null });
