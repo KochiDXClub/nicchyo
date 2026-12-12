@@ -10,6 +10,7 @@ import type { Shop as MapShop } from '../map/types/shopData';
 import type { Landmark } from '../map/types/landmark';
 import { buildSearchIndex } from './lib/searchIndex';
 import { useShopSearch } from './hooks/useShopSearch';
+import { splitSearchTerms } from '@/lib/search/searchMatch';
 import SearchInput from './components/SearchInput';
 import CategoryFilter from './components/CategoryFilter';
 import SearchResults from './components/SearchResults';
@@ -220,6 +221,7 @@ export default function SearchClient({
     category,
     chome: null,
   });
+  const searchTerms = useMemo(() => splitSearchTerms(textQuery), [textQuery]);
   const totalPages = Math.max(1, Math.ceil(filteredShops.length / itemsPerPage));
   const pagedShops = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -522,6 +524,7 @@ export default function SearchClient({
                 onOpenMap={shouldShowMapButton ? handleOpenMap : undefined}
                 mapLabel={searchLabel}
                 enableSearchMapHighlight
+                searchTerms={searchTerms}
               />
             )}
 

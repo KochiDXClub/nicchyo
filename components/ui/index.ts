@@ -21,3 +21,4 @@ export * from "./illustrations";
 export * from "./symbols";
 export { FavoriteHeartButton, type FavoriteHeartButtonProps } from "./favorite-heart-button";
 export { CategoryArt } from "./category-art";
+export { HighlightText, type HighlightTextProps } from "./highlight-text";

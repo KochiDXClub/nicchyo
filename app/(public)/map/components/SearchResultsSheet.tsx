@@ -12,7 +12,9 @@ import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Shop } from '../data/shops';
 import type { MapCamera } from '../types/mapCamera';
-import { getShopPreviewImage, getShopThumbnailImage } from '../../../../lib/shopImages';
+import { getShopPreviewImage } from '../../../../lib/shopImages';
+import { HighlightText } from '@/components/ui/highlight-text';
+import { pickMatchingProducts, splitSearchTerms, SEARCH_PRODUCT_PREVIEW_LIMIT } from '@/lib/search/searchMatch';
 
 export function SpotlightCountdownBar({ shopId }: { shopId: number }) {
   return (
@@ -34,14 +36,18 @@ export default function SearchResultsSheet({
   map,
   onClearSearch,
   badgeBottom,
+  highlightQuery = '',
 }: {
   shops: Shop[];
   searchShopIds: number[];
   map: MapCamera | null;
   onClearSearch?: () => void;
   badgeBottom?: string;
+  /** 検索バーの語。店名・商品名の一致部分を強調し、一致した商品を店の下に出す */
+  highlightQuery?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const searchTerms = useMemo(() => splitSearchTerms(highlightQuery), [highlightQuery]);
   const [focusedId, setFocusedId] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragStartY = useRef<number | null>(null);
@@ -130,7 +136,7 @@ export default function SearchResultsSheet({
         className={`absolute left-0 right-0 z-[1650] pointer-events-auto rounded-t-[1.75rem] bg-white shadow-2xl transition-transform duration-300 ease-out ${
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
-        style={{ bottom: 0, maxHeight: '42vh', display: 'flex', flexDirection: 'column' }}
+        style={{ bottom: 0, maxHeight: '62vh', display: 'flex', flexDirection: 'column' }}
         onTouchStart={(e) => { e.stopPropagation(); handleDragStart(e.touches[0].clientY); }}
         onTouchEnd={(e) => { e.stopPropagation(); handleDragEnd(e.changedTouches[0].clientY); }}
         onMouseDown={(e) => e.stopPropagation()}
@@ -162,51 +168,55 @@ export default function SearchResultsSheet({
 
         {/* 一覧は縦スクロール可能 */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
-          {searchShops.map((shop, i) => {
-            const imageUrl = getShopThumbnailImage(shop);
+          {searchShops.map((shop) => {
+            const photoUrl = getShopPreviewImage(shop);
+            const matched = pickMatchingProducts(shop.products ?? [], searchTerms);
             return (
               <button
                 key={shop.id}
                 type="button"
                 onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }}
-                className={`flex w-full items-center gap-3 border-b border-slate-100/80 px-5 py-2.5 text-left transition-colors active:bg-amber-50 ${
-                  focusedId === shop.id ? 'bg-amber-50' : i % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'
+                className={`flex w-full flex-col gap-2 border-b border-slate-100/80 px-5 py-3 text-left transition-colors active:bg-amber-50 ${
+                  focusedId === shop.id ? 'bg-amber-50' : 'bg-white'
                 }`}
               >
-                <div className="shrink-0 h-10 w-10 overflow-hidden rounded-xl bg-slate-100">
-                  {imageUrl && (
+                {/* 写真を大きく置く（おでかけ案内の行と同じ見せ方） */}
+                <div className="w-full overflow-hidden rounded-card bg-nicchyo-base">
+                  {photoUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={imageUrl}
+                      src={photoUrl}
                       alt=""
-                      className="h-full w-full object-cover"
-                      // シートは閉じていても描かれているので、見えるまで読み込まない（サムネイルは長辺 400px）
+                      className="h-40 w-full bg-nicchyo-base object-cover"
                       loading="lazy"
                       decoding="async"
                       draggable={false}
-                      onError={(e) => {
-                        const fallback = getShopPreviewImage(shop);
-                        if (fallback && e.currentTarget.src !== fallback) {
-                          e.currentTarget.src = fallback;
-                        }
-                      }}
                     />
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold leading-tight text-slate-900">{shop.name}</p>
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    {shop.category && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">{shopCategoryLabel(shop)}</span>
-                    )}
-                    {shop.position && (
-                      <span className="text-xs text-slate-400">{shop.position}番</span>
-                    )}
-                  </div>
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-base font-bold leading-tight text-nicchyo-ink">
+                    <HighlightText text={shop.name} terms={searchTerms} />
+                  </p>
+                  {shop.position && (
+                    <span className="shrink-0 text-xs text-nicchyo-ink/50">{shop.position}番</span>
+                  )}
                 </div>
-                <svg width="7" height="12" viewBox="0 0 7 12" fill="none" className="shrink-0 text-slate-300">
-                  <path d="M1 1l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                {shop.category && (
+                  <span className="w-fit rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">{shopCategoryLabel(shop)}</span>
+                )}
+                {matched.total > 0 && (
+                  <ul className="space-y-1 border-l-2 border-amber-200 pl-3">
+                    {matched.items.map((product) => (
+                      <li key={product} className="text-sm text-nicchyo-ink/80">
+                        <HighlightText text={product} terms={searchTerms} />
+                      </li>
+                    ))}
+                    {matched.total > SEARCH_PRODUCT_PREVIEW_LIMIT && (
+                      <li className="text-xs text-nicchyo-ink/60">ほか {matched.total - SEARCH_PRODUCT_PREVIEW_LIMIT} 件</li>
+                    )}
+                  </ul>
+                )}
               </button>
             );
           })}

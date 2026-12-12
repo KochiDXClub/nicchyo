@@ -353,6 +353,7 @@ function MapViewMapLibre({
   mapViewSettings: mapViewSettingsProp,
   chomeBadgeSettings,
   searchShopIds,
+  searchHighlightQuery,
   aiShopIds,
   commentShopId,
   onMapReady,
@@ -1763,6 +1764,7 @@ function MapViewMapLibre({
           map={camera}
           onClearSearch={onClearSearch}
           badgeBottom={resultsBadgeBottom}
+          highlightQuery={searchHighlightQuery}
         />
       )}
 

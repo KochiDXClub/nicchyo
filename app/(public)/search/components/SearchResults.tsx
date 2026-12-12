@@ -20,6 +20,7 @@ interface SearchResultsProps {
   onOpenMap?: () => void;
   mapLabel?: string;
   enableSearchMapHighlight?: boolean;
+  searchTerms?: string[];
 }
 
 /**
@@ -41,6 +42,7 @@ export default function SearchResults({
   onOpenMap,
   mapLabel,
   enableSearchMapHighlight = false,
+  searchTerms,
 }: SearchResultsProps) {
   const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
 
@@ -93,6 +95,7 @@ export default function SearchResults({
               onToggleFavorite={onToggleFavorite}
               onSelectShop={onSelectShop}
               enableSearchMapHighlight={enableSearchMapHighlight}
+              searchTerms={searchTerms}
             />
           ))}
         </div>
