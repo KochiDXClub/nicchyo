@@ -12,8 +12,7 @@ import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Shop } from '../data/shops';
 import type { MapCamera } from '../types/mapCamera';
-import { getShopPreviewImage, getShopThumbnailImage } from '../../../../lib/shopImages';
-import { HighlightText } from '@/components/ui/highlight-text';
+import { getShopPreviewImage } from '../../../../lib/shopImages';
 import { pickMatchingProducts, splitSearchTerms, SEARCH_PRODUCT_PREVIEW_LIMIT } from '@/lib/search/searchMatch';
 
 export function SpotlightCountdownBar({ shopId }: { shopId: number }) {
@@ -27,6 +26,16 @@ export function SpotlightCountdownBar({ shopId }: { shopId: number }) {
       />
     </div>
   );
+}
+
+/** 行に並べる写真: 店の写真（メイン→追加）のあとに、検索で一致した商品の写真。重複は除き、最大 6 枚 */
+function buildRowPhotos(shop: Shop, matchedProducts: string[]): string[] {
+  const shopPhotos = [getShopPreviewImage(shop), ...(shop.images?.additional ?? [])];
+  const productPhotos = matchedProducts
+    .map((name) => shop.productDetails?.find((detail) => detail.name === name)?.imageUrl)
+    .filter((url): url is string => Boolean(url));
+  const urls = [...shopPhotos, ...productPhotos].filter((url): url is string => Boolean(url));
+  return Array.from(new Set(urls)).slice(0, 6);
 }
 
 // ===== Search results bottom sheet =====
@@ -169,61 +178,63 @@ export default function SearchResultsSheet({
         {/* 一覧は縦スクロール可能 */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
           {searchShops.map((shop) => {
-            const photoUrl = getShopThumbnailImage(shop);
             const matched = pickMatchingProducts(shop.products ?? [], searchTerms);
+            const photos = buildRowPhotos(shop, matched.items);
             return (
-              <button
+              <div
                 key={shop.id}
-                type="button"
-                onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }}
-                className={`flex w-full flex-col gap-2 border-b border-slate-100/80 px-5 py-3 text-left transition-colors active:bg-amber-50 ${
+                className={`border-b-8 border-nicchyo-ink/10 py-3 transition-colors ${
                   focusedId === shop.id ? 'bg-amber-50' : 'bg-white'
                 }`}
               >
-                {/* 写真を大きく置く（おでかけ案内の行と同じ見せ方） */}
-                <div className="w-full overflow-hidden rounded-card bg-nicchyo-base">
-                  {photoUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photoUrl}
-                      alt=""
-                      className="h-40 w-full bg-nicchyo-base object-cover"
-                      loading="lazy"
-                      decoding="async"
-                      draggable={false}
-                      onError={(e) => {
-                        const fallback = getShopPreviewImage(shop);
-                        if (fallback && e.currentTarget.src !== fallback) {
-                          e.currentTarget.src = fallback;
-                        }
-                      }}
-                    />
+                {/* 店名・カテゴリー（タップで店へ寄る） */}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }}
+                  className="flex w-full flex-col gap-1 px-5 text-left"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <p className="min-w-0 text-base font-bold leading-tight text-nicchyo-ink">{shop.name}</p>
+                    {shop.position && (
+                      <span className="shrink-0 text-xs text-nicchyo-ink/50">{shop.position}番</span>
+                    )}
+                  </div>
+                  {shop.category && (
+                    <span className="text-sm text-nicchyo-ink/70">{shopCategoryLabel(shop)}</span>
                   )}
-                </div>
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-base font-bold leading-tight text-nicchyo-ink">
-                    <HighlightText text={shop.name} terms={searchTerms} />
-                  </p>
-                  {shop.position && (
-                    <span className="shrink-0 text-xs text-nicchyo-ink/50">{shop.position}番</span>
-                  )}
-                </div>
-                {shop.category && (
-                  <span className="w-fit rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">{shopCategoryLabel(shop)}</span>
+                </button>
+
+                {/* 写真を横に並べる（店の写真 → 一致した商品の写真） */}
+                {photos.length > 0 && (
+                  <div className="mt-3 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+                    {photos.map((url, index) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={`${url}-${index}`}
+                        src={url}
+                        alt=""
+                        className="h-36 w-44 shrink-0 rounded-card bg-nicchyo-base object-cover"
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    ))}
+                  </div>
                 )}
+
+                {/* 検索で一致した商品 */}
                 {matched.total > 0 && (
-                  <ul className="space-y-1 border-l-2 border-amber-200 pl-3">
+                  <ul className="mt-3 space-y-1 px-5 text-sm text-nicchyo-ink/80">
                     {matched.items.map((product, index) => (
-                      <li key={`${product}-${index}`} className="text-sm text-nicchyo-ink/80">
-                        <HighlightText text={product} terms={searchTerms} />
-                      </li>
+                      <li key={`${product}-${index}`}>・{product}</li>
                     ))}
                     {matched.total > SEARCH_PRODUCT_PREVIEW_LIMIT && (
                       <li className="text-xs text-nicchyo-ink/60">ほか {matched.total - SEARCH_PRODUCT_PREVIEW_LIMIT} 件</li>
                     )}
                   </ul>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>

@@ -10,7 +10,6 @@ import { saveSearchMapPayload } from "../../../../lib/searchMapStorage";
 import { getShopPreviewImage } from "../../../../lib/shopImages";
 import { nextMarketStatusLabel } from "@/lib/shops/marketStatus";
 import { useLocale } from "@/lib/i18n/LocaleContext";
-import { HighlightText } from "@/components/ui/highlight-text";
 import { pickMatchingProducts, SEARCH_PRODUCT_PREVIEW_LIMIT } from "@/lib/search/searchMatch";
 
 interface ShopResultCardProps {
@@ -73,7 +72,7 @@ function ShopResultCard({
         <div className="flex items-center gap-2">
           <div>
             <h3 className={`${compact ? "text-sm" : "text-base"} font-semibold text-gray-900`}>
-              <HighlightText text={shop.name} terms={searchTerms} />
+              {shop.name}
             </h3>
             <p className={`${compact ? "text-[10px]" : "text-xs"} text-gray-600`}>
               {shop.ownerName}
@@ -123,7 +122,7 @@ function ShopResultCard({
             <ul className={`${compact ? "mt-1 text-[11px]" : "mt-1.5 text-sm leading-5"} space-y-0.5 text-nicchyo-ink/80`}>
               {matchedProducts.items.map((product) => (
                 <li key={product} className="line-clamp-1">
-                  <HighlightText text={product} terms={searchTerms} />
+                  {product}
                 </li>
               ))}
               {matchedProducts.total > SEARCH_PRODUCT_PREVIEW_LIMIT && (

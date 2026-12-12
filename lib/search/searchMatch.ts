@@ -1,9 +1,9 @@
 import { normalizeSearchText } from './normalizeSearchText';
 
 /**
- * 検索語に当たった部分を、原文の位置（UTF-16 のインデックス）で返す。
+ * 検索語に当たった部分の位置（原文の UTF-16 インデックス）を返す。店の一致判定と一致商品の抽出に使う。
  * 一致の判定は検索インデックスと同じ normalizeSearchText（全角半角・カタカナ→ひらがな・小文字）で行うので、
- * 「ばなな」で「バナナ」にも当たる。ハイライトは原文の文字に対して付ける。
+ * 「ばなな」で「バナナ」にも当たる。
  */
 
 export type MatchRange = { start: number; end: number };
