@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 import type { Shop } from "@/app/(public)/map/types/shopData";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn, revalidateTag: vi.fn() }));
@@ -27,6 +28,33 @@ describe("固定の選択肢と翻訳同期", () => {
     expect(result).toEqual({ locale: "en", pending: 0, translated: 0, failed: 0 });
     expect(requestChatCompletion).not.toHaveBeenCalled();
   });
+});
+
+it("公開店舗の英訳を取得できないとき、日本語の店名と商品を残し、取得できたカテゴリーの英訳は表示する", async () => {
+  const translationError = vi.fn(() =>
+    Response.json({ code: "57014", message: "statement timeout" }, { status: 500 })
+  );
+  const anon = createClient("https://fixture.invalid", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(input instanceof Request ? input.url : input.toString());
+        if (url.pathname === "/rest/v1/shop_translations" && url.searchParams.get("locale") === "eq.en") {
+          return translationError();
+        }
+        if (url.pathname === "/rest/v1/categories") {
+          return Response.json([{ name: "野菜", name_en: "Vegetables" }]);
+        }
+        throw new Error(`予期しない問い合わせ: ${url.pathname}`);
+      },
+    },
+  });
+  vi.mocked(createAnonClient).mockReturnValue(anon);
+  const original = { ...shop, name: "朝市農園", category: "野菜", products: ["生姜"] };
+  const visible = await applyShopTranslations([original], "en");
+
+  expect(translationError).toHaveBeenCalled();
+  expect(visible).toMatchObject([{ name: "朝市農園", products: ["生姜"], categoryEn: "Vegetables" }]);
 });
 
 describe("saveReviewedShopTranslation", () => {
