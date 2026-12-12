@@ -12,7 +12,7 @@ import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Shop } from '../data/shops';
 import type { MapCamera } from '../types/mapCamera';
-import { getShopPreviewImage } from '../../../../lib/shopImages';
+import { getShopPreviewImage, getShopThumbnailImage } from '../../../../lib/shopImages';
 import { HighlightText } from '@/components/ui/highlight-text';
 import { pickMatchingProducts, splitSearchTerms, SEARCH_PRODUCT_PREVIEW_LIMIT } from '@/lib/search/searchMatch';
 
@@ -169,7 +169,7 @@ export default function SearchResultsSheet({
         {/* 一覧は縦スクロール可能 */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
           {searchShops.map((shop) => {
-            const photoUrl = getShopPreviewImage(shop);
+            const photoUrl = getShopThumbnailImage(shop);
             const matched = pickMatchingProducts(shop.products ?? [], searchTerms);
             return (
               <button
@@ -191,6 +191,12 @@ export default function SearchResultsSheet({
                       loading="lazy"
                       decoding="async"
                       draggable={false}
+                      onError={(e) => {
+                        const fallback = getShopPreviewImage(shop);
+                        if (fallback && e.currentTarget.src !== fallback) {
+                          e.currentTarget.src = fallback;
+                        }
+                      }}
                     />
                   )}
                 </div>
@@ -207,8 +213,8 @@ export default function SearchResultsSheet({
                 )}
                 {matched.total > 0 && (
                   <ul className="space-y-1 border-l-2 border-amber-200 pl-3">
-                    {matched.items.map((product) => (
-                      <li key={product} className="text-sm text-nicchyo-ink/80">
+                    {matched.items.map((product, index) => (
+                      <li key={`${product}-${index}`} className="text-sm text-nicchyo-ink/80">
                         <HighlightText text={product} terms={searchTerms} />
                       </li>
                     ))}
