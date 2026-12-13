@@ -324,6 +324,6 @@ export const config = {
   matcher: [
     // 静的アセット（public/images 等）と、セッション・CSP・公開設定が不要な公開POSTの
     // /api/analytics/* は proxy（auth.getUser の往復）を通さない
-    "/((?!_next/static|_next/image|favicon.ico|images/|api/analytics/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|maplibre/maplibre-gl-(?:shared|worker)\\.mjs$|images/|api/analytics/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2)$).*)",
   ],
 };

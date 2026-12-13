@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { managedVendorIdsForDate, publicAssignmentsForDate, publicVendorStatuses } from "./publicAssignments";
+import { describe, expect, it, vi } from "vitest";
+import { publicDay, managedVendorIdsForDate, publicAssignmentsForDate, publicVendorStatuses } from "./publicAssignments";
 import type { ScheduleAdminData } from "./adminTypes";
 const data: ScheduleAdminData = {
   places: [{ id: "a", store_number: 1, official_number: 1, branch_number: null, district: null, place_name: null }, { id: "b", store_number: 2, official_number: 2, branch_number: null, district: null, place_name: null }],
@@ -53,4 +53,25 @@ describe("公開予定への移行", () => {
   it("予定の参照先が欠けた場合は休みと断定しない", () => {
     expect(publicVendorStatuses({ ...data, places: [] }, "2026-11-08", ["v1"]).get("v1")).toBe("unknown");
   });
+});
+
+it("出店状況と配置で予定の解決を1回にまとめ、次の取得では変更を反映する", async () => {
+  const resolver = await import("./resolve");
+  const resolve = vi.spyOn(resolver, "resolveSchedule");
+  const date = "2026-11-01";
+  try {
+    const open = publicDay(data, date, legacy, visible);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(open.statuses.get("v1")).toBe("scheduled");
+    expect(open.assignments).toHaveLength(1);
+    const changed = publicDay({ ...data, overrides: [{
+      location_id: "a", market_date: date, membership_id: null,
+      is_cleared: false, revision: 1, updated_at: date,
+    }] }, date, legacy, visible);
+    expect(changed.statuses.get("v1")).toBe("not_scheduled");
+    expect(changed.assignments).toEqual([]);
+    expect(resolve).toHaveBeenCalledTimes(2);
+  } finally {
+    resolve.mockRestore();
+  }
 });

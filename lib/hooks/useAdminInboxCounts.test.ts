@@ -116,3 +116,26 @@ describe("useAdminInboxCounts を複数の場所で同時に使うとき", () =>
     });
   });
 });
+
+it("サイドバーとタブを1分ずらして開いても定期取得は画面に1本だけ", async () => {
+  vi.useFakeTimers();
+  try {
+    const sidebar = renderHook(() => useAdminInboxCounts(true));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    const tabs = renderHook(() => useAdminInboxCounts(true));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 3; i++) {
+      await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    }
+    expect(fetch).toHaveBeenCalledTimes(5);
+    sidebar.unmount();
+    await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    expect(fetch).toHaveBeenCalledTimes(6);
+    tabs.unmount();
+    await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    expect(fetch).toHaveBeenCalledTimes(6);
+  } finally {
+    vi.useRealTimers();
+  }
+});

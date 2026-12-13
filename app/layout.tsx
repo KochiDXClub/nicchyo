@@ -14,6 +14,8 @@ import AppHeader from "./components/AppHeader";
 import MapLoadingProvider from "./components/MapLoadingProvider";
 import ClientErrorReporter from "./components/ClientErrorReporter";
 import PageVisitTracker from "./components/PageVisitTracker";
+import { readEffectiveWebVitalsSampleRate } from "@/lib/observability/webVitalsSampling.server";
+import { isSecretTokenPath } from "@/lib/analytics/secretPaths";
 import WebVitalsReporter from "./components/WebVitalsReporter";
 import ViewportHeightUpdater from "./components/ViewportHeightUpdater";
 import { Toaster } from "@/components/admin";
@@ -121,12 +123,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // script-src 'nonce-…' 'strict-dynamic' の CSP で全スクリプトがブロックされて
   // ハイドレーションしない（近況ページが提灯ローディングで止まる等）ため必須。
   // https://nextjs.org/docs/app/guides/content-security-policy#nonces
-  const [categories, requestHeaders, siteCopy, pageVisibility] = await Promise.all([
+  const incoming = headers();
+  const [categories, requestHeaders, siteCopy, pageVisibility, initialRate] = await Promise.all([
     fetchCategories().catch(() => []),
-    headers(),
+    incoming,
     getPublishedSiteCopy(),
     // ナビのリンク表示用。サーバーで読んで初期値にすると、起動後の取得待ちでリンクが出入りしない
     fetchEffectivePageVisibility().catch(() => null),
+    // 初回の文書だけで既存の公開設定値を渡す。RSC・先読みでは設定を読まない。
+    incoming.then((h) => {
+      if (h.get("sec-fetch-dest") !== "document" || h.has("rsc") || h.has("next-router-prefetch")) return undefined;
+      if (isSecretTokenPath(h.get(LOCALE_PATH_HEADER) ?? "/")) return 0;
+      return readEffectiveWebVitalsSampleRate();
+    }),
   ]);
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
   const locale = toLocale(requestHeaders.get(LOCALE_HEADER));
@@ -143,7 +152,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-nicchyo-base text-nicchyo-ink">
         <ViewportHeightUpdater />
         <ClientErrorReporter />
-        <WebVitalsReporter />
+        <WebVitalsReporter initialRate={initialRate} />
         <SiteCopyProvider initial={resolveSiteTexts(siteCopy, locale)}>
         <LocaleProvider locale={locale}>
         <CategoryProvider initial={categories}>

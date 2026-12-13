@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { isAnalyticsOptedOut } from "@/lib/analytics/consentClient";
 import { isSecretTokenPath } from "@/lib/analytics/secretPaths";
 import type { WebVitalMetric, WebVitalValues } from "@/lib/observability/webVitals";
@@ -49,7 +49,9 @@ async function loadSampleRate(): Promise<number> {
  * - INP: 操作の遅さの最大値で近似する（正式な p98 の計算はしない）
  * - 送信は、ページが隠れた（タブ切替・離脱）ときに 1 回だけ
  */
-export default function WebVitalsReporter() {
+export default function WebVitalsReporter({ initialRate }: { initialRate?: number }) {
+  // router.refresh 後も同じページ表示を二度計測しない。
+  const [landingRate] = useState(initialRate);
   useEffect(() => {
     // トークン入りのページ（/claim・/join）は計測しない
     if (typeof PerformanceObserver === "undefined" || isSecretTokenPath(window.location.pathname)) return;
@@ -68,7 +70,7 @@ export default function WebVitalsReporter() {
     let stopped = false;
     let stopMeasuring: () => void = () => {};
 
-    void loadSampleRate().then((rate) => {
+    void (landingRate === undefined ? loadSampleRate() : Promise.resolve(landingRate)).then((rate) => {
       if (stopped || rate <= 0 || isAnalyticsOptedOut()) return;
       if (!isVisitorSampled(readOrCreateVisitorKey(), rate)) return;
       stopMeasuring = startMeasuring(landingPath, input);
@@ -80,7 +82,7 @@ export default function WebVitalsReporter() {
       window.removeEventListener("pointerdown", markInput, { capture: true });
       window.removeEventListener("keydown", markInput, { capture: true });
     };
-  }, []);
+  }, [landingRate]);
 
   return null;
 }

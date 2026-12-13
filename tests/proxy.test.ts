@@ -208,7 +208,7 @@ describe("proxy", () => {
       return new RegExp(`^${config.matcher[0]}$`).test(path);
     }
 
-    it.each(["/", "/map", "/shops/001", "/api/shops", "/api/analyticsx", "/imagesfoo"])(
+    it.each(["/", "/map", "/shops/001", "/api/shops", "/api/analyticsx", "/imagesfoo", "/maplibre/other", "/maplibre/maplibre-gl-worker.mjs/extra"])(
       "%s は proxy を通す",
       async (path) => {
         expect(await matches(path)).toBe(true);
@@ -216,6 +216,8 @@ describe("proxy", () => {
     );
 
     it.each([
+      "/maplibre/maplibre-gl-worker.mjs",
+      "/maplibre/maplibre-gl-shared.mjs",
       "/api/analytics/page-visit",
       "/api/analytics/shop-view",
       "/images/shops/a.webp",

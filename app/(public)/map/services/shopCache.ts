@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/adminClient";
 import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { readPublicSchedulesByMarket } from "@/lib/market-schedule/read.server";
-import { managedVendorIdsForDate, publicAssignmentsForDate, publicVendorStatuses } from "@/lib/market-schedule/publicAssignments";
+import { managedVendorIdsForDate, publicDay } from "@/lib/market-schedule/publicAssignments";
 import { nextSundayJstString, nextWeekdayJstString } from "@/lib/time/jstDate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Shop, ShopProfile } from "../types/shopData";
@@ -251,13 +251,14 @@ export async function fetchPublicShopData(locale: Locale = DEFAULT_LOCALE, mapSe
     ids = identities;
     const visible = new Set(ids.keys());
     const scheduleWithDay = { ...schedule, marketDays: marketDay.data ? [marketDay.data] : [] };
-    statuses = publicVendorStatuses(scheduleWithDay, date, [...visible]);
+    const day = publicDay(scheduleWithDay, date, baseRows.assignments, visible);
+    statuses = day.statuses;
     // 開始日が来ていない所属は、旧配置を残す判定に使う（公開マップの配置と同じ基準）
     const managed = managedVendorIdsForDate(scheduleWithDay, date);
     baseRows = {
       ...baseRows,
       vendors: withPublicShopIds(baseRows.vendors.filter((vendor) => !hiddenVendors.has(vendor.id)), ids),
-      assignments: publicAssignmentsForDate(scheduleWithDay, date, baseRows.assignments, visible).filter((row) => row.vendor_id !== null && (statuses.get(row.vendor_id) === "scheduled" || (!managed.has(row.vendor_id) && row.market_date === date))),
+      assignments: day.assignments.filter((row) => row.vendor_id !== null && (statuses.get(row.vendor_id) === "scheduled" || (!managed.has(row.vendor_id) && row.market_date === date))),
     };
   }
   const categories = await fetchCategories().catch(() => []);
