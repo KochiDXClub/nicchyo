@@ -19,7 +19,7 @@
  * 少しだけ地図をずらす。
  */
 
-import { useEffect, useMemo, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from 'react';
+import { useEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import { motion } from 'framer-motion';
 import { ExternalLink, MapPin, Navigation, X as XIcon } from 'lucide-react';
 import type { MapSpot } from '@/lib/spots';
@@ -41,6 +41,7 @@ type SpotCardProps = {
   /** 会場内で取れている現在地。無ければ道のりは出さない */
   origin?: LatLng | null;
   onClose: () => void;
+  guideDetail?: { canStart: boolean; outsideMarket: boolean; onRequestLocation?: () => void };
   /** 「ここへ案内」。おでかけサポートの案内中モードに入る */
   onNavigate?: (spot: MapSpot) => void;
 };
@@ -72,7 +73,7 @@ function SpotIcon({ spot, sizeClass }: { spot: MapSpot; sizeClass: string }) {
   );
 }
 
-export default function SpotCard({ spot, map, origin, onClose, onNavigate }: SpotCardProps) {
+export default function SpotCard({ spot, map, origin, onClose, onNavigate, guideDetail }: SpotCardProps) {
   const meta = getSpotKindMeta(spot.kind, spot.transitMode);
   // 店舗は店舗バナー側で案内するので、ここでは出さない。
   // おでかけサポートを隠しているときは onNavigate が渡ってこない
@@ -110,6 +111,106 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
     // スポットが変わったときだけ動かす（map の再取得では動かさない）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spot.id]);
+
+  const backRef = useRef<HTMLButtonElement>(null);
+  const landmarkRef = useRef<HTMLElement>(null);
+  const isGuideDetail = Boolean(guideDetail);
+  useEffect(() => {
+    if (!isGuideDetail) return;
+    const opener = document.activeElement;
+    backRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected && document.activeElement === document.body) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [isGuideDetail]);
+
+  if (guideDetail) {
+    const indoorRestroom = spot.kind === 'restroom' && spot.tags?.includes('屋内');
+    const hiromeEntrance = spot.landmarkKey === 'restroom-hirome' && spot.photoUrl?.includes('/Hirome_Market_Entrance.jpg');
+    const photoLabel = hiromeEntrance ? 'ひろめ市場の建物入口' : `${spot.name}の写真`;
+    return (
+      <motion.section
+        initial={{ y: 16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 16, opacity: 0 }}
+        className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[58dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-auto lg:left-4 lg:right-auto lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:w-96 lg:rounded-card"
+        role="dialog"
+        aria-label={spot.name}
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+      >
+        <button ref={backRef} type="button" onClick={onClose}
+          className="mx-3 min-h-tap self-start rounded-chip px-2 text-sm font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-amber-400">
+          ‹ {getSpotKindMeta(spot.kind).label}一覧に戻る
+        </button>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
+          <div className="flex items-center gap-2">
+            <SpotIcon spot={spot} sizeClass="h-9 w-9" />
+            <h2 className="min-w-0 break-words text-base font-bold">{spot.name}</h2>
+          </div>
+          <div className="mt-2 grid gap-1 text-xs text-nicchyo-ink/75">
+            {indoorRestroom && <p className="font-semibold">館内のお手洗い</p>}
+            <p>{venueNote}</p>
+            {spot.verified === false && <p>ピンはおおよその位置です。現地の案内表示をご確認ください。</p>}
+          </div>
+          {canNavigate && (
+            <button type="button" disabled={!guideDetail.canStart} onClick={() => onNavigate?.(spot)}
+              className="mt-3 flex min-h-tap w-full items-center justify-center gap-1.5 rounded-chip px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-50"
+              style={{ backgroundColor: spot.accentColor }}>
+              <Navigation size={15} aria-hidden /> ここへ案内
+            </button>
+          )}
+          {!guideDetail.canStart && (
+            <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺で徒歩案内を使えます。' : '案内には現在地が必要です。'}</p>
+          )}
+          {guideDetail.onRequestLocation && (
+            <button type="button" onClick={guideDetail.onRequestLocation} className="min-h-tap text-xs font-bold underline underline-offset-4">
+              現在地を取得し直す
+            </button>
+          )}
+          {spot.photoUrl && (
+            <>
+              <button type="button" onClick={() => { landmarkRef.current?.focus({ preventScroll: true }); landmarkRef.current?.scrollIntoView({ block: 'nearest' }); }}
+                className="min-h-tap w-full text-center text-xs font-bold underline underline-offset-4">
+                {hiromeEntrance ? '建物の目印を見る' : '目印の写真を見る'} ↓
+              </button>
+              <figure ref={landmarkRef} tabIndex={-1} className="mt-2 overflow-hidden rounded-card border border-line">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={spot.photoUrl} alt={photoLabel} className="aspect-video w-full object-cover" loading="lazy" draggable={false} />
+                <figcaption className="space-y-1 px-2 py-2 text-xs text-nicchyo-ink/70">
+                  <p>{photoLabel}{hiromeEntrance && '（お手洗いの入口ではありません）'}</p>
+                  {spot.photoCredit && <p>{spot.photoCredit}</p>}
+                </figcaption>
+              </figure>
+            </>
+          )}
+          {spot.description && <p className="mt-3 text-sm">{spot.description}</p>}
+          {spot.notes && <p className="mt-2 text-xs">{spot.notes}</p>}
+          {(spot.lines?.length || spot.tags?.length) ? (
+            <ul className="mt-2 flex flex-wrap gap-1 text-xs">
+              {[...new Set([...(spot.lines ?? []), ...(spot.tags ?? [])])].filter((tag) => !indoorRestroom || tag !== '屋内').map((tag) => (
+                <li key={tag} className="rounded-chip border border-line px-2 py-1">{tag}</li>
+              ))}
+            </ul>
+          ) : null}
+          {spot.externalUrl && (
+            <a href={spot.externalUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-tap items-center gap-1 text-xs underline">
+              <ExternalLink size={14} aria-hidden /> {spot.kind === 'transit' ? '時刻表を見る' : '公式サイト'}
+            </a>
+          )}
+        </div>
+      </motion.section>
+    );
+  }
 
   // 見出し（アイコン・種別・名前・閉じる）
   const header = (
