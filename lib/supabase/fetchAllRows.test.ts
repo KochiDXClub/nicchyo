@@ -53,7 +53,9 @@ describe("fetchAllRows", () => {
       .fn()
       .mockResolvedValueOnce({ data: Array.from({ length: 10 }, (_, i) => ({ id: i })), error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-    const result = await fetchAllRows<Row>(fetchPage, { label: "t", pageSize: 10 });
+    const onRead = vi.fn();
+    const result = await fetchAllRows<Row>(fetchPage, { label: "t", pageSize: 10, onRead });
+    expect(onRead).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rows: 10, pages: 2, status: "failed" }));
     expect(result.error).toEqual({ message: "boom" });
     expect(result.data).toEqual([]);
     expect(fetchPage).toHaveBeenCalledTimes(2);
@@ -62,7 +64,9 @@ describe("fetchAllRows", () => {
   it("maxPages に達したら打ち切りを警告して truncated を立てる", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { fetchPage } = makeSource(5000);
-    const result = await fetchAllRows<Row>(fetchPage, { label: "products", maxPages: 2 });
+    const onRead = vi.fn();
+    const result = await fetchAllRows<Row>(fetchPage, { label: "products", maxPages: 2, onRead });
+    expect(onRead).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ rows: 2000, pages: 2, status: "truncated" }));
     expect(result.truncated).toBe(true);
     expect(result.data).toHaveLength(2000);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("products"));

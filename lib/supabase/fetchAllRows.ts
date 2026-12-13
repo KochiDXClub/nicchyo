@@ -16,7 +16,17 @@ type PageResult<T> = PromiseLike<{
   error: { message: string } | null;
 }>;
 
+/** 取得データ・エラー本文を含まない、1回のページングの集計。 */
+export type TableRead = {
+  label: string;
+  durationMs: number;
+  pages: number;
+  rows: number;
+  status: "ok" | "failed" | "truncated";
+};
+
 export type FetchAllRowsOptions = {
+  onRead?: (measurement: TableRead) => void;
   /** 警告ログ用のテーブル名など */
   label: string;
   pageSize?: number;
@@ -32,24 +42,28 @@ export type FetchAllRowsResult<T> = {
 
 export async function fetchAllRows<T>(
   fetchPage: (from: number, to: number) => PageResult<T>,
-  { label, pageSize = FETCH_ALL_PAGE_SIZE, maxPages = DEFAULT_MAX_PAGES }: FetchAllRowsOptions
+  { label, onRead, pageSize = FETCH_ALL_PAGE_SIZE, maxPages = DEFAULT_MAX_PAGES }: FetchAllRowsOptions
 ): Promise<FetchAllRowsResult<T>> {
+  const start = onRead ? performance.now() : 0;
   const all: T[] = [];
   for (let page = 0; page < maxPages; page += 1) {
     const from = page * pageSize;
     const { data, error } = await fetchPage(from, from + pageSize - 1);
     if (error) {
       // 途中までの行を成功扱いで返すと「古い/欠けた一覧」になるので、呼び出し側には空で失敗を伝える
+      onRead?.({ label, durationMs: performance.now() - start, pages: page + 1, rows: all.length, status: "failed" });
       return { data: [], error, truncated: false };
     }
     const rows = Array.isArray(data) ? data : [];
     all.push(...rows);
     if (rows.length < pageSize) {
+      onRead?.({ label, durationMs: performance.now() - start, pages: page + 1, rows: all.length, status: "ok" });
       return { data: all, error: null, truncated: false };
     }
   }
   console.warn(
     `[fetchAllRows] ${label} が ${maxPages} ページ (${all.length} 件) に達したため取得を打ち切りました`
   );
+  onRead?.({ label, durationMs: performance.now() - start, pages: maxPages, rows: all.length, status: "truncated" });
   return { data: all, error: null, truncated: true };
 }

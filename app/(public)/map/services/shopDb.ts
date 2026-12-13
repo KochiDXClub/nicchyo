@@ -1,7 +1,7 @@
 import { chomeLabelOfLocation } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAssignmentRows, fetchLocationRows, fetchMarketAreaRows, fetchProductRows } from "@/lib/shops/baseRowQueries";
-import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
+import { fetchAllRows, type FetchAllRowsOptions } from "@/lib/supabase/fetchAllRows";
 import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 import type { Database } from "@/types/database.types";
 import { normalizeShopImageKind } from "@/lib/shopImages";
@@ -108,7 +108,8 @@ export type VendorShopBaseRows = {
 type MarketAreaRow = { id: string; label: string };
 
 export async function fetchVendorShopBaseRows(
-  supabase: SupabaseClient<Database>
+  supabase: SupabaseClient<Database>,
+  onRead?: FetchAllRowsOptions["onRead"],
 ): Promise<{ rows: VendorShopBaseRows; failedTables: string[] }> {
   // PostgREST の max_rows (1000) で黙って切り詰められないよう、全テーブルを
   // 決定的な order 付きの range ページングで読み切る（lib/supabase/fetchAllRows.ts）
@@ -128,7 +129,7 @@ export async function fetchVendorShopBaseRows(
           .select(VENDOR_COLUMNS)
           .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{ data: VendorRow[] | null; error: { message: string } | null }>,
-      { label: "vendors" }
+      { onRead, label: "vendors" }
     ),
     fetchAllRows<OwnerProfileRow>(
       (from, to) =>
@@ -137,17 +138,17 @@ export async function fetchVendorShopBaseRows(
           .select("vendor_id, owner_name")
           .order("vendor_id", { ascending: true })
           .range(from, to),
-      { label: "vendor_owner_profiles" }
+      { onRead, label: "vendor_owner_profiles" }
     ),
     fetchAllRows<CategoryRow>(
       (from, to) =>
         supabase.from("categories").select("id, name").order("id", { ascending: true }).range(from, to),
-      { label: "categories" }
+      { onRead, label: "categories" }
     ),
-    fetchProductRows<ProductRow>(supabase),
-    fetchLocationRows<LocationRow>(supabase),
-    fetchMarketAreaRows<MarketAreaRow>(supabase),
-    fetchAssignmentRows<AssignmentRow>(supabase),
+    fetchProductRows<ProductRow>(supabase, onRead),
+    fetchLocationRows<LocationRow>(supabase, onRead),
+    fetchMarketAreaRows<MarketAreaRow>(supabase, onRead),
+    fetchAssignmentRows<AssignmentRow>(supabase, onRead),
   ]);
 
   // どれか1つでも失敗すると該当データが黙って空扱いになり店舗が減る/消えるため、
@@ -163,7 +164,7 @@ export async function fetchVendorShopBaseRows(
     ["location_assignments", assignmentsError],
   ] as const) {
     if (error) {
-      console.warn(`[fetchVendorShopsFromDb] ${label} の取得に失敗しました:`, error.message);
+      if (!onRead) console.warn(`[fetchVendorShopsFromDb] ${label} の取得に失敗しました:`, error.message);
       failedTables.push(label);
     }
   }

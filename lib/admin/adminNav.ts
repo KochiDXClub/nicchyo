@@ -229,10 +229,10 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "訪問者の推移や人気ページ・人気店舗を見る",
       },
       {
-        label: "マップ描画の計測",
+        label: "マップの性能計測",
         href: "/admin/map-perf",
         icon: Gauge,
-        description: "マップの描画性能を計測して比較する",
+        description: "店舗データの取得時間とマップの描画性能を計測する",
       },
       {
         label: "コード健康診断",
