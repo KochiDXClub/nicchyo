@@ -1,3 +1,4 @@
+import { alreadyRunning, runSyncJob } from "@/lib/admin/runSyncJob";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, type AdminApiContext } from "@/lib/auth/requireAdminApi";
 import { hasCronSecret } from "@/lib/security/cronAuth";
@@ -14,7 +15,7 @@ type Target = EmbeddingSyncRunRow["target"];
 type Source = EmbeddingSyncRunRow["source"];
 
 async function runSync(target: Target, source: Source, auth?: AdminApiContext) {
-  try {
+  return runSyncJob(`embeddings-${target}`, source, maxDuration, async (context) => {
     const supabase = embeddingSyncClient(auth?.adminClient);
     const { data: run, error: startError } = await supabase.rpc("begin_embedding_sync", {
       p_target: target,
@@ -22,29 +23,31 @@ async function runSync(target: Target, source: Source, auth?: AdminApiContext) {
       p_actor_id: auth?.user.id ?? null,
     }).single();
     if (startError?.code === "23505") {
-      return NextResponse.json({ ok: false, error: "Already running" }, { status: 409 });
+      return alreadyRunning();
     }
     if (startError) throw startError;
 
-    let processed = 0;
+    context.runId = run.id;
+    context.phase = "work";
     try {
       const apiKey = process.env.OPENAI_API_KEY;
       if (!apiKey) throw new Error("OPENAI_API_KEY is missing.");
       const sync = target === "vendors" ? syncVendorEmbeddings : syncKnowledgeEmbeddings;
-      const signal = AbortSignal.timeout(270_000);
-      await sync({ supabase, apiKey, runId: run.id, signal, recordProcessed: (count) => { processed += count; } });
+      const { signal } = context;
+      await sync({ supabase, apiKey, runId: run.id, signal, recordProcessed: (count) => { context.processed += count; } });
       signal.throwIfAborted();
 
+      context.phase = "finish";
       const { data: published, error } = await supabase.rpc("finish_embedding_sync", {
         p_run_id: run.id,
         p_succeeded: true,
-        p_processed_count: processed,
+        p_processed_count: context.processed,
       }).single();
       if (error) throw error;
 
       return NextResponse.json({
         ok: true,
-        processed,
+        processed: context.processed,
         startedAt: run.started_at,
         finishedAt: published.finished_at,
         version: published.version_number,
@@ -53,15 +56,11 @@ async function runSync(target: Target, source: Source, auth?: AdminApiContext) {
       const { error: finishError } = await supabase.rpc("finish_embedding_sync", {
         p_run_id: run.id,
         p_succeeded: false,
-        p_processed_count: processed,
+        p_processed_count: context.processed,
       }).single();
-      console.error("[sync-embeddings] run failed", { runId: run.id, target, error, finishError });
-      return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
+      throw finishError ?? error;
     }
-  } catch (error) {
-    console.error("[sync-embeddings] run history unavailable", { target, error });
-    return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
-  }
+  });
 }
 
 export async function GET(req: NextRequest) {

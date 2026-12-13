@@ -1,3 +1,5 @@
+import { alreadyRunning, runSyncJob } from "@/lib/admin/runSyncJob";
+import { createAdminServiceClient } from "@/lib/auth/requireAdminApi";
 import { NextRequest, NextResponse } from "next/server";
 import { guardAdminWrite } from "@/lib/admin/shopApiGuard";
 import { hasCronSecret } from "@/lib/security/cronAuth";
@@ -16,15 +18,51 @@ const MAX_LIMIT = 100;
 /** 翻訳先のロケール（日本語は原文なので除く） */
 const TARGET_LOCALES = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 
-async function runTranslations(locales: Locale[], limit: number) {
-  // 期限と公開店舗の一覧を全言語で共有し、保存・キャッシュ更新の時間を残す。
-  const signal = AbortSignal.timeout((maxDuration - 30) * 1000);
-  const shops = await fetchPublicShopProfiles();
-  const results = [];
-  for (const locale of locales) {
-    results.push(await syncShopTranslations({ shops, locale, limit, signal }));
-  }
-  return results;
+function runTranslations(source: "manual" | "scheduled", locales: Locale[], limit: number) {
+  return runSyncJob("shop-translations", source, maxDuration, async (context) => {
+    const db = createAdminServiceClient();
+    const { data: runId, error } = await db.rpc("begin_shop_translation", { p_source: source });
+    if (error?.code === "23505") return alreadyRunning();
+    if (error) throw error;
+    if (runId === null && source === "scheduled") {
+      context.phase = "skipped";
+      return NextResponse.json({ ok: true, results: [], skipped: "already_completed" });
+    }
+    if (!runId) throw new Error("Missing translation run");
+    context.runId = runId;
+    context.phase = "work";
+    const { signal } = context;
+    const results = [];
+    let status: "succeeded" | "partial" | "failed" | "interrupted";
+    try {
+      const shops = await fetchPublicShopProfiles();
+      for (const locale of locales) {
+        if (signal.aborted) break;
+        const result = await syncShopTranslations({ shops, locale, limit, signal });
+        results.push(result);
+        context.processed += result.translated;
+        context.failed += result.failed;
+      }
+      signal.throwIfAborted();
+      status = context.failed ? "partial" : "succeeded";
+    } catch {
+      status = signal.aborted ? "interrupted" : "failed";
+    }
+
+    context.phase = "finish";
+    const { error: finishError } = await db.rpc("finish_shop_translation", {
+      p_run_id: runId,
+      p_status: status,
+      p_translated: context.processed,
+      p_failed: context.failed,
+    });
+    if (finishError) throw finishError;
+    if (status === "failed" || status === "interrupted") {
+      context.phase = "work";
+      throw new Error("Translation batch incomplete");
+    }
+    return NextResponse.json(source === "scheduled" ? { ok: true, results } : { ok: true, result: results[0] });
+  });
 }
 
 function parseLimit(value: unknown): number {
@@ -38,13 +76,7 @@ export async function GET(req: NextRequest) {
   if (!hasCronSecret(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  try {
-    const results = await runTranslations(TARGET_LOCALES, DEFAULT_LIMIT);
-    return NextResponse.json({ ok: true, results });
-  } catch (error) {
-    console.error("[shop-translations]", error instanceof Error ? error.message : error);
-    return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
-  }
+  return runTranslations("scheduled", TARGET_LOCALES, DEFAULT_LIMIT);
 }
 
 // 手動実行用（管理者）。body: { locale?: "en", limit?: number }
@@ -65,11 +97,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "locale が正しくありません" }, { status: 400 });
   }
 
-  try {
-    const [result] = await runTranslations([locale], parseLimit(limit));
-    return NextResponse.json({ ok: true, result });
-  } catch (error) {
-    console.error("[shop-translations]", error instanceof Error ? error.message : error);
-    return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
-  }
+  return runTranslations("manual", [locale], parseLimit(limit));
 }
