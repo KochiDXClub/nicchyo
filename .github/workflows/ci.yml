@@ -34,6 +34,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check library dependencies
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: node scripts/architecture/check.mjs "$BASE_SHA"
+
       - name: Lint
         id: lint
         run: npm run lint
@@ -113,3 +119,17 @@ jobs:
 
           `skipped` は未実行。健康診断の指標と増減は同じサマリーの比較表、アクセシビリティの詳細はこの実行の `accessibility-reports` を参照。
           REPORT
+
+  shop-search-e2e:
+    name: Public map shop search (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: npm
+      - run: npm ci
+      - name: Search the public map and open shop details
+        run: CHROMIUM_PATH="$(command -v google-chrome)" npx playwright test --config playwright.shop.config.ts

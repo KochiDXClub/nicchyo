@@ -16,6 +16,7 @@ vi.mock("@/lib/image/clientCompression", () => ({
 }));
 
 const baseShop = {
+  public_shop_id: 1008,
   id: "11111111-1111-4111-8111-111111111111",
   shop_name: "はなや",
   category_id: null,
@@ -49,8 +50,10 @@ describe("FieldShopEditor", () => {
   let currentShop: typeof baseShop = baseShop;
   let storedTranslation: unknown = null;
   let previewGate: Promise<void> | null = null;
+  let linked = true;
   let sharedPlace = false;
-  let legacyPlacement: { storeNumber: number; lat: number; lng: number; district: string | null; marketDate: string } | null = null;
+  let placement: { status: string; labels: string[]; href?: string } | null = null;
+  let history: { date: string; labels: string[] }[] = [];
   const calls: { url: string; method: string; body?: unknown }[] = [];
 
   beforeEach(() => {
@@ -58,8 +61,10 @@ describe("FieldShopEditor", () => {
     currentShop = baseShop;
     storedTranslation = null;
     previewGate = null;
+    linked = true;
     sharedPlace = false;
-    legacyPlacement = null;
+    placement = null;
+    history = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -78,9 +83,9 @@ describe("FieldShopEditor", () => {
         if (url.includes("/api/admin/market-schedule")) return json({ places: [], memberships: [], periods: [], vendors: [], rules: [], overrides: [] });
         if (url.endsWith("/field-memo")) return json({ memo: "", maxLength: 2000 });
         if (url.endsWith("/location") && method === "PUT") return json({ ok: true });
-        if (url.endsWith("/location")) {
-          const marker = { markerId: "m-12", markerNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null };
-          return json({ locations: [marker], current: { ...marker, markerNumber: 12, sharedPlace }, legacyPlacement });
+        if (url.endsWith("/location/overview")) {
+          const marker = { label: "出店位置 12", markerId: "m-12", markerNumber: 12, lat: 33.5, lng: 133.5, vendorId: null, vendorName: null };
+          return json({ locations: [marker], current: linked ? { ...marker, markerNumber: 12, sharedPlace } : null, placement, history });
         }
         if (url.includes("/categories")) return json({ categories: [] });
         if (method === "PATCH") return json({ ok: true, updated_at: "2026-10-06T00:00:00.000Z" });
@@ -90,22 +95,30 @@ describe("FieldShopEditor", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("旧配置の記録を現場での記録と分けて確認できる", async () => {
-    legacyPlacement = { storeNumber: 183, lat: 33.56, lng: 133.53, district: "三丁目", marketDate: "2026-11-01" };
+  it("公開ピンと同日の複数配置を区別し、旧番号で店舗にリンクしない", async () => {
+    placement = { status: "listed", labels: ["日曜市・七丁目・su298"], href: "/map" };
+    history = [{ date: "2026-11-06", labels: ["日曜市・六丁目・su006", "日曜市・七丁目・su298"] }];
     render(<FieldShopEditor shopId={baseShop.id} />);
-    expect(await screen.findByText("旧公開マップの配置記録（最新）")).toBeInTheDocument();
-    expect(screen.getByText("店番 183・三丁目（記録日 2026-11-01）")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "この出店位置で紐づける" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "公開マップを確認（新しいタブ）" })).toHaveAttribute("href", "/map?shop=183");
-    expect(screen.queryByRole("button", { name: "いまの場所を記録する" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "この位置を記録" })).not.toBeInTheDocument();
+    expect(await screen.findByText("日曜市・七丁目・su298", { selector: "p" })).toBeVisible();
+    expect(screen.getByText("1008")).toBeVisible();
+    expect(screen.getByText(/同じ市で複数/)).toBeVisible();
+    expect(screen.getByText("日曜市・六丁目・su006")).toBeVisible();
+    expect(screen.getByRole("link", { name: "公開マップ全体を開く" })).toHaveAttribute("href", "/map");
+    expect(screen.queryByText(/現在地を記録/)).toBeNull();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("公開情報の取得失敗をピンなしと表示しない", async () => {
+    render(<FieldShopEditor shopId={baseShop.id} />);
+    expect(await screen.findByText("確認できませんでした")).toBeVisible();
+    expect(screen.queryByText("ピンなし")).toBeNull();
   });
 
   it("共通の出店場所がある場合は個別の位置を書き換えない", async () => {
     sharedPlace = true;
     render(<FieldShopEditor shopId={baseShop.id} />);
     expect(await screen.findByText("出店位置 12 の区画を使用しています。")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "この出店位置で紐づける" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "現場記録の紐づけを外す" })).not.toBeInTheDocument();
   });
 
   it("写真を保存したあとの「内容を保存」は、写真保存で進んだ updated_at を送る（409 にならない）", async () => {
@@ -238,11 +251,25 @@ describe("FieldShopEditor", () => {
     expect(calls.find((c) => c.method === "PATCH")!.body).not.toHaveProperty("chome");
   });
 
-  it("出店位置を選んで「この出店位置で紐づける」を押すと、紐づけ先の id だけを送る（座標は送らない）", async () => {
+  it("新規店舗の現場記録を保存しても公開ピンは増えない", async () => {
+    linked = false;
+    placement = { status: "no-pin", labels: [] };
+    render(<FieldShopEditor shopId={baseShop.id} />);
+    fireEvent.click(await screen.findByText(/現場記録 未登録/));
+    expect(screen.getByRole("button", { name: "現場記録を保存" })).toBeDisabled();
+    fireEvent.change(screen.getByDisplayValue("未登録"), { target: { value: "m-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "現場記録を保存" }));
+    expect(await screen.findByText("現場記録 出店位置 12")).toBeVisible();
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ markerId: "m-12" }]);
+    expect(screen.getByText("ピンなし")).toBeVisible();
+  });
+
+  it("紐づけを外したときは座標を送らない", async () => {
     render(<FieldShopEditor shopId={baseShop.id} />);
     await screen.findByDisplayValue("はなや");
+    fireEvent.click(await screen.findByText(/現場記録 出店位置/));
     fireEvent.change(screen.getByDisplayValue("出店位置 12"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "この出店位置で紐づける" }));
+    fireEvent.click(screen.getByRole("button", { name: "現場記録の紐づけを外す" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ markerId: null });
   });
@@ -253,8 +280,9 @@ describe("FieldShopEditor", () => {
     await waitFor(() => expect(screen.getByDisplayValue("出店位置 12")).toBeTruthy());
 
     fireEvent.change(nameInput, { target: { value: "はなや本店" } });
+    fireEvent.click(await screen.findByText(/現場記録 出店位置/));
     fireEvent.change(screen.getByDisplayValue("出店位置 12"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "この出店位置で紐づける" }));
+    fireEvent.click(screen.getByRole("button", { name: "現場記録の紐づけを外す" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
 
     expect((screen.getByDisplayValue("はなや本店") as HTMLInputElement).value).toBe("はなや本店");

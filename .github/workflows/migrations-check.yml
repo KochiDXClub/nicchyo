@@ -191,5 +191,8 @@ jobs:
       - name: Check products sync from vendor arrays
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/products_sync_from_vendor.sql
 
+      - name: Check one translation per shop and locale
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/shop_translation_unique.sql
+
       - name: Show applied migrations
         run: supabase migration list --local
