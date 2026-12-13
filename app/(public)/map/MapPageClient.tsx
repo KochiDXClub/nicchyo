@@ -40,7 +40,7 @@ import ShopScanCards from "./components/ShopScanCards";
 import NearbyExploreButton from "./components/NearbyExploreButton";
 import BackToMarketButton, { useBackToMarket } from "./components/BackToMarketButton";
 import NearbyExplorePanel, {
-  type NearbyRecommendedShop,
+  type NearbyAreaShop,
 } from "./components/NearbyExplorePanel";
 import { useNearbyPromptVisibility } from "./hooks/useNearbyPromptVisibility";
 import { hideWhilePanningClass, useMapPanning } from "./hooks/useMapPanning";
@@ -61,14 +61,7 @@ import {
   summarizeNearbyShops,
   type NearbyViewportSummary,
 } from "./utils/viewportSummary";
-import {
-  deriveInterestCategories,
-  selectNearbyRecommendations,
-} from "./utils/nearbyRecommendations";
-import {
-  countFavoritesOnVisibleShops,
-  loadFavoriteShopIds,
-} from "../../../lib/favoriteShops";
+import { countFavoritesOnVisibleShops } from "../../../lib/favoriteShops";
 import { useFavoriteShopIds } from "../../../lib/hooks/useFavorites";
 import { usePageVisibility } from "@/lib/pageVisibility/PageVisibilityContext";
 import { ODEKAKE_VISIBILITY_PATH } from "@/lib/pageVisibility/registry";
@@ -416,9 +409,8 @@ export default function MapPageClient({
   // 「このへん、なにがある？」：開いているパネルの内容
   const [nearbyState, setNearbyState] = useState<{
     summary: NearbyViewportSummary;
-    recommendations: NearbyRecommendedShop[];
     /** 範囲内のすべての店（近い順）。パネルのジャンル絞り込みで使う */
-    areaShops: NearbyRecommendedShop[];
+    areaShops: NearbyAreaShop[];
   } | null>(null);
   const clearMapSearchState = useCallback(() => {
     clearSearchMapPayload();
@@ -819,28 +811,11 @@ export default function MapPageClient({
           rect
         )
     );
-    // おすすめ: 行動シグナル（お気に入り）から
-    // 興味ジャンルを導き、範囲内の店舗（近い順）から9店を選ぶ
     const inAreaShops = summary.shopIds
       .map((id) => shopById.get(id))
       .filter((shop): shop is Shop => !!shop);
-    const favoriteIds = new Set(loadFavoriteShopIds());
-    const interestCategories = deriveInterestCategories(
-      [...favoriteIds],
-      (id) => shopById.get(id)?.category
-    );
-    const recommendations: NearbyRecommendedShop[] = selectNearbyRecommendations(
-      inAreaShops,
-      { favoriteShopIds: favoriteIds, interestCategories, limit: 9 }
-    ).map(({ shop, reason }) => ({
-      shopId: shop.id,
-      name: shop.name,
-      category: shop.category,
-      imageUrl: getShopPreviewImage(shop),
-      reason,
-    }));
-    // ジャンルで絞り込んだときに並べる、範囲内のすべての店（中心から近い順）
-    const areaShops: NearbyRecommendedShop[] = inAreaShops
+    // カテゴリを開いたときに使う、範囲内の店舗（中心から近い順）
+    const areaShops: NearbyAreaShop[] = inAreaShops
       .map((shop) => ({ shop, d: distanceMeters(center, { lat: shop.lat, lng: shop.lng }) }))
       .sort((a, b) => a.d - b.d)
       .map(({ shop }) => ({
@@ -848,11 +823,9 @@ export default function MapPageClient({
         name: shop.name,
         category: shop.category,
         imageUrl: getShopPreviewImage(shop),
-        reason: 'discovery' as const,
       }));
     setNearbyState({
       summary,
-      recommendations,
       areaShops,
     });
   }, [shopById, shops]);
@@ -1057,7 +1030,6 @@ export default function MapPageClient({
                 nearbyState ? (
                   <NearbyExplorePanel
                     summary={nearbyState.summary}
-                    recommendations={nearbyState.recommendations}
                     areaShops={nearbyState.areaShops}
                     onSelectShop={handleCommentShopOpen}
                     onGenreFilter={(genre, shopIds) => {
@@ -1261,5 +1233,3 @@ export default function MapPageClient({
     </div>
   );
 }
-
-

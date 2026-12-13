@@ -1,44 +1,69 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import NearbyExplorePanel, { type NearbyRecommendedShop } from './NearbyExplorePanel';
+import NearbyExplorePanel, { type NearbyAreaShop } from './NearbyExplorePanel';
 
-vi.mock("framer-motion", async (importOriginal) => ({
-  ...await importOriginal<typeof import("framer-motion")>(),
+vi.mock('framer-motion', async (importOriginal) => ({
+  ...await importOriginal<typeof import('framer-motion')>(),
   useReducedMotion: () => true,
 }));
 
-const areaShops: NearbyRecommendedShop[] = [
-  { shopId: 1, name: '松の農園', category: '食材', reason: 'discovery' },
-  { shopId: 2, name: '梅の苗', category: '植物', reason: 'discovery' },
-  { shopId: 3, name: '竹のかご', category: '雑貨', reason: 'discovery' },
+const areaShops: NearbyAreaShop[] = [
+  { shopId: 1, name: '松の農園', category: '食材' },
+  { shopId: 2, name: '梅の苗', category: '植物' },
+  { shopId: 3, name: '竹のかご', category: '雑貨' },
+  { shopId: 4, name: '木の小物', category: '雑貨' },
 ];
-const genres = areaShops.map((shop) => ({ category: shop.category!, count: 1, shopIds: [shop.shopId] }));
-const summary = { totalCount: 3, chomeLabels: ['一丁目'], genres, shopIds: [1, 2, 3] };
+const genres = [
+  { category: '食材', count: 1, shopIds: [1] },
+  { category: '植物', count: 1, shopIds: [2] },
+  { category: '雑貨', count: 2, shopIds: [3, 4] },
+];
+const summary = { totalCount: 4, chomeLabels: ['一丁目'], genres, shopIds: [1, 2, 3, 4] };
 
-it('先頭は推薦順、残りは重複なく表示し、円と文字ボタンが同じ絞り込みを操作する', () => {
+it('最初はカテゴリだけを表示し、選ぶとそのカテゴリのお店だけを表示する', () => {
   const onGenreFilter = vi.fn();
-  const { container } = render(<NearbyExplorePanel summary={summary} recommendations={[areaShops[1]]}
-    areaShops={areaShops} onGenreFilter={onGenreFilter} onSelectShop={vi.fn()} onClose={vi.fn()} />);
-  expect(screen.getByRole('button', { name: /梅の苗/ })).toBeVisible();
-  expect(screen.queryByRole('button', { name: /松の農園/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /もっと見る/ }));
-  expect(screen.getByRole('button', { name: /松の農園/ })).toHaveFocus();
-  expect(screen.getAllByRole('button', { name: /梅の苗/ })).toHaveLength(1);
-  fireEvent.click(container.querySelectorAll('circle')[2]);
-  expect(screen.getByRole('button', { name: /雑貨\s*1店/ })).toHaveAttribute('aria-pressed', 'true');
-  expect(onGenreFilter).toHaveBeenLastCalledWith('雑貨', [3]);
-  expect(screen.queryByRole('button', { name: /もっと見る/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /雑貨\s*1店/ }));
-  expect(screen.getByRole('button', { name: /すべて\s*3店/ })).toHaveAttribute('aria-pressed', 'true');
+  const onSelectShop = vi.fn();
+  const close = vi.fn();
+  render(<NearbyExplorePanel summary={summary} areaShops={areaShops}
+    onGenreFilter={onGenreFilter} onSelectShop={onSelectShop} onClose={close} />);
+
+  expect(screen.getByRole('heading', { name: 'カテゴリからお店を探す' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: '竹のかご' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /雑貨\s*2店/ }));
+
+  expect(screen.getByRole('heading', { name: /雑貨\s*2店/ })).toHaveFocus();
+  expect(onGenreFilter).toHaveBeenLastCalledWith('雑貨', [3, 4]);
+  expect(screen.queryByRole('button', { name: '閉じる' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '松の農園' })).toBeNull();
+  expect(screen.getByRole('button', { name: '木の小物' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '竹のかご' }));
+  expect(onSelectShop).toHaveBeenCalledWith(3);
+
+  fireEvent.click(screen.getByRole('button', { name: 'カテゴリに戻る' }));
+  expect(screen.getByRole('button', { name: /雑貨\s*2店/ })).toHaveFocus();
   expect(onGenreFilter).toHaveBeenLastCalledWith(null, []);
+  expect(screen.queryByRole('button', { name: '竹のかご' })).toBeNull();
+  expect(close).not.toHaveBeenCalled();
 });
 
-it.each([0, 1])('%i店で不要な展開ボタンを出さず、Escで閉じる', (count) => {
+it('円弧からも同じ一覧を開けて、Escで一段ずつ戻る', () => {
   const close = vi.fn();
-  render(<NearbyExplorePanel summary={{ ...summary, totalCount: count, genres: genres.slice(0, count), shopIds: [1].slice(0, count) }}
-    recommendations={[]} areaShops={areaShops.slice(0, count)} onSelectShop={vi.fn()} onClose={close} />);
-  expect(screen.queryByRole('button', { name: /もっと見る/ })).toBeNull();
-  expect(screen.getByRole('button', { name: '閉じる' })).toHaveFocus();
-  fireEvent.keyDown(screen.getByRole('button', { name: '閉じる' }), { key: 'Escape' });
+  const { container } = render(<NearbyExplorePanel summary={summary} areaShops={areaShops}
+    onSelectShop={vi.fn()} onClose={close} />);
+  fireEvent.click(container.querySelectorAll('circle')[1]);
+  expect(screen.getByRole('button', { name: '梅の苗' })).toBeVisible();
+  expect(container.querySelectorAll('circle')).toHaveLength(0);
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  expect(screen.getByRole('button', { name: /植物\s*1店/ })).toHaveFocus();
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   expect(close).toHaveBeenCalledOnce();
+});
+
+it('0店では空メッセージと閉じる操作を見せる', () => {
+  render(<NearbyExplorePanel summary={{ ...summary, totalCount: 0, genres: [], shopIds: [] }}
+    areaShops={[]} onSelectShop={vi.fn()} onClose={vi.fn()} />);
+  expect(screen.getByText('この範囲にお店はありません。')).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'カテゴリからお店を探す' })).toBeNull();
+  expect(screen.getByRole('button', { name: '閉じる' })).toHaveFocus();
 });
