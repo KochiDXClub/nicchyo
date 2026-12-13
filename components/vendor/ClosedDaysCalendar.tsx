@@ -1,5 +1,6 @@
 "use client";
 
+import { DismissBackdrop } from "@/components/overlay/Backdrop";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -293,11 +294,10 @@ export default function ClosedDaysCalendar({
             <AnimatePresence>
               {pickerOpen && (
                 <>
-                  <button
-                    type="button"
-                    className="fixed inset-0 z-10 cursor-default"
-                    aria-label="閉じる"
-                    onClick={() => setPickerOpen(false)}
+                  <DismissBackdrop
+                    className="z-10 cursor-default"
+                    label="閉じる"
+                    onClose={() => setPickerOpen(false)}
                   />
                   <motion.div
                     initial={{ opacity: 0, y: -6, scale: 0.96 }}

@@ -1,5 +1,6 @@
 "use client";
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import {
   useCallback,
   useEffect,
@@ -932,13 +933,10 @@ export default function ConsultStage({
       */}
       <AnimatePresence>
         {isHistorySidebarOpen && (
-          <motion.div
+          <FadeOverlay
             key="history-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
             transition={historySlideTransition}
-            className="fixed inset-0 z-40 bg-black/30 lg:hidden"
+            className="z-40 bg-black/30 lg:hidden"
             onClick={() => onHistorySidebarOpenChange?.(false)}
             aria-hidden="true"
           />

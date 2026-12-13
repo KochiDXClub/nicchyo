@@ -28,6 +28,7 @@
  * 出す条件は useMapIntro が持つ。ここは見た目と開き方だけを受け持つ。
  */
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
@@ -671,15 +672,13 @@ export default function MapIntroPanel({
   return (
     <AnimatePresence>
       {open && isDesktop && (
-        <motion.div
+        <FadeOverlay
           key="map-intro-pc"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.18 } }}
           transition={{ duration: 0.2 }}
           // ナビゲーションバー（z-[9997]）より手前。暗幕の上にナビだけ明るく残ると、
           // 案内の外に別の操作があるように見える
-          className="fixed inset-0 z-[9998]"
+          className="z-[9998]"
         >
           {/* 暗幕。地図は薄く見えたままにして、どこに戻るのかを残す */}
           <button
@@ -699,17 +698,15 @@ export default function MapIntroPanel({
           >
             {content}
           </motion.div>
-        </motion.div>
+        </FadeOverlay>
       )}
 
       {open && !isDesktop && (
-        <motion.div
+        <FadeOverlay
           key="map-intro-sp"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.25 } }}
           transition={{ duration: 0.2 }}
-          className="pointer-events-none fixed inset-0 z-[9988]"
+          className="pointer-events-none z-[9988]"
         >
           {/* 上に見えている地図。暗くして案内に目が行くようにし、タップで閉じられるようにする。
               外側の opacity で一緒に出入りするので、暗幕だけ残ることはない */}
@@ -762,7 +759,7 @@ export default function MapIntroPanel({
               {content}
             </motion.div>
           </motion.div>
-        </motion.div>
+        </FadeOverlay>
       )}
     </AnimatePresence>
   );

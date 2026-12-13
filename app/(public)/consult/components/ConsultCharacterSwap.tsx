@@ -1,5 +1,6 @@
 "use client";
 
+import { DecorativeBackdrop } from "@/components/overlay/Backdrop";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { computeWalkInStartX, computeWalkOutEndX } from "@/lib/grandma/introWalk";
 import GrandmaAvatar from "./GrandmaAvatar";
@@ -106,7 +107,7 @@ export default function ConsultCharacterSwap({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[9990] overflow-hidden" aria-hidden="true">
+    <DecorativeBackdrop className="z-[9990] overflow-hidden">
       {/* 去る人 */}
       <div
         style={{
@@ -132,6 +133,6 @@ export default function ConsultCharacterSwap({
           <GrandmaAvatar pose="idle" size="hero" character={to} />
         </div>
       </div>
-    </div>
+    </DecorativeBackdrop>
   );
 }

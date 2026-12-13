@@ -13,6 +13,7 @@
  * - 配色はニュートラルを基調にし、呼び出し側の色（accent）は選択中インジケーターだけに使う。
  */
 
+import { DismissBackdrop } from "@/components/overlay/Backdrop";
 import React, { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { Home, Menu, PanelLeftClose, X, type LucideIcon } from "lucide-react";
@@ -256,11 +257,10 @@ export const ConsoleSidebar = React.memo(function ConsoleSidebar({
       )}
 
       {isOpen && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="fixed inset-0 z-[9998] bg-nicchyo-ink/40 backdrop-blur-[2px] lg:hidden"
-          aria-label="サイドバーを閉じる"
+        <DismissBackdrop
+          onClose={onClose}
+          className="z-[9998] bg-nicchyo-ink/40 backdrop-blur-[2px] lg:hidden"
+          label="サイドバーを閉じる"
         />
       )}
 

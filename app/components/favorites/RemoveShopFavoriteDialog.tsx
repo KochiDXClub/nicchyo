@@ -9,6 +9,7 @@
  * ことになるので、確認はこの1つに揃える。
  */
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { AnimatePresence, motion } from "framer-motion";
 
 export default function RemoveShopFavoriteDialog({
@@ -31,12 +32,9 @@ export default function RemoveShopFavoriteDialog({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+        <FadeOverlay
           transition={{ duration: reduceMotion ? 0 : 0.18 }}
-          className={`fixed inset-0 ${zIndexClassName} flex items-end justify-center bg-nicchyo-ink/40 px-4 backdrop-blur-[2px] sm:items-center`}
+          className={`${zIndexClassName} flex items-end justify-center bg-nicchyo-ink/40 px-4 backdrop-blur-[2px] sm:items-center`}
           style={{ paddingBottom: "calc(2rem + var(--safe-bottom, 0px))" }}
           onClick={onCancel}
         >
@@ -72,7 +70,7 @@ export default function RemoveShopFavoriteDialog({
               </button>
             </div>
           </motion.div>
-        </motion.div>
+        </FadeOverlay>
       )}
     </AnimatePresence>
   );

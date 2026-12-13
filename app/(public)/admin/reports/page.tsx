@@ -2,6 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
+import { Modal } from "@/components/overlay/Modal";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -233,46 +234,38 @@ export default function AdminReportsPage() {
 
       {/* 解決メモモーダル */}
       {selectedReport && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-          onClick={() => !updating && setSelectedReport(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="font-bold text-nicchyo-ink">解決済みにする</h2>
-            <p className="mt-1 text-xs text-nicchyo-ink/70">
-              「{selectedReport.target_name ?? selectedReport.target_id}」の通報を解決済みとしてマークします。
-            </p>
-            <textarea
-              value={resolutionNotes}
-              onChange={(e) => setResolutionNotes(e.target.value)}
-              placeholder="対応内容メモ（任意）"
-              rows={3}
-              maxLength={500}
-              className="mt-3 w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
-            />
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void handleStatusChange(selectedReport, "resolved")}
-                disabled={updating}
-                className="flex-1 rounded-xl bg-green-600 py-2 text-sm font-semibold text-white disabled:opacity-40"
-              >
-                {updating ? "処理中..." : "解決済みにする"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedReport(null)}
-                disabled={updating}
-                className="flex-1 rounded-xl bg-nicchyo-ink/5 py-2 text-sm font-medium text-nicchyo-ink"
-              >
-                キャンセル
-              </button>
-            </div>
+        <Modal open compact title="解決済みにする" onClose={() => !updating && setSelectedReport(null)}>
+          <h2 className="font-bold text-nicchyo-ink">解決済みにする</h2>
+          <p className="mt-1 text-xs text-nicchyo-ink/70">
+            「{selectedReport.target_name ?? selectedReport.target_id}」の通報を解決済みとしてマークします。
+          </p>
+          <textarea
+            value={resolutionNotes}
+            onChange={(e) => setResolutionNotes(e.target.value)}
+            placeholder="対応内容メモ（任意）"
+            rows={3}
+            maxLength={500}
+            className="mt-3 w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
+          />
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => void handleStatusChange(selectedReport, "resolved")}
+              disabled={updating}
+              className="flex-1 rounded-xl bg-green-600 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              {updating ? "処理中..." : "解決済みにする"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedReport(null)}
+              disabled={updating}
+              className="flex-1 rounded-xl bg-nicchyo-ink/5 py-2 text-sm font-medium text-nicchyo-ink"
+            >
+              キャンセル
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </AdminLayout>
   );
