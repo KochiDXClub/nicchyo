@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 
-// RESEND_API_KEY が未設定の場合はスタブとして機能する（ログのみ出力）
+// RESEND_API_KEY が未設定の場合は送信せず skipped を返す。宛先や件名は記録しない。
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
 const FROM_ADDRESS = process.env.NOTIFICATION_FROM_EMAIL ?? "nicchyo <noreply@nicchyo.jp>";
@@ -21,7 +21,6 @@ export interface SendEmailResult {
 
 export async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
   if (!resend) {
-    console.log(`[mailer] RESEND_API_KEY not set — skipping email to ${Array.isArray(params.to) ? params.to.join(", ") : params.to}: ${params.subject}`);
     return { ok: true, skipped: true };
   }
 
@@ -77,7 +76,6 @@ function chunk<T>(items: T[], size: number): T[][] {
 // 受信者ごとに個別メールとして送信する（to に配列を渡すと受信者同士にメールアドレスが見えてしまうため）
 export async function sendBulkEmails(params: SendBulkEmailsParams): Promise<SendBulkEmailsResult> {
   if (!resend) {
-    console.log(`[mailer] RESEND_API_KEY not set — skipping bulk email to ${params.recipients.length} recipients: ${params.subject}`);
     return { sentCount: 0, failedRecipients: [], skipped: true };
   }
 
