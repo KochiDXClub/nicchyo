@@ -1,5 +1,6 @@
 import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { getBuildInfo } from "@/lib/perf/buildInfo";
+import { ShopReadPanel } from "./ShopReadPanel";
 import MapPerfClient from "./MapPerfClient";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,9 @@ export default function MapPerfPage() {
   const buildInfo = getBuildInfo();
   return (
     <AdminLayout>
-      <AdminPageHeader eyebrow="Performance" title="マップ描画の計測" />
+      <AdminPageHeader eyebrow="Performance" title="マップの性能計測" />
       <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
+        <ShopReadPanel />
         <MapPerfClient buildInfo={buildInfo} />
       </div>
     </AdminLayout>
