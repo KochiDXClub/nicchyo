@@ -7,7 +7,7 @@
  * 保存は 3 つに分かれる（通信が不安定でも、済んだ分が残るように）:
  *   - 内容と掲載許可: 下の「保存」ボタン（PATCH /api/admin/shops/[id]）
  *   - 写真: 撮影・選択したらすぐ（POST /api/admin/shops/[id]/image）
- *   - 位置: 「この位置で保存」（PUT /api/admin/shops/[id]/location）
+ *   - 位置: 「現場記録を保存」（PUT /api/admin/shops/[id]/location）
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -24,7 +24,7 @@ import { PAYMENT_OPTIONS, RAIN_OPTIONS, TIME_OPTIONS } from "@/lib/vendor/storeO
 import { isEndAfterStart } from "@/lib/vendor/businessHours";
 import { FieldMarketPlaceCard } from "./FieldMarketPlaceCard";
 import { FieldMemoCard } from "./FieldMemoCard";
-import type { FieldLocation } from "./LocationPicker";
+import { FieldLocationCard } from "./FieldLocationCard";
 import { CONSOLE_SIDEBAR_PANEL_LEFT_CLASS } from "@/components/navigation/ConsoleSidebar";
 
 type Category = { id: string; name: string };
@@ -112,43 +112,11 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
   const { applyLoaded: applyEnglish, bumpSource: bumpEnglishSource } = en;
 
   const { productPhotoBusy, uploadProductPhoto, removeProductPhoto } = useProductPhotos(shopId, setShop);
-  const [locations, setLocations] = useState<FieldLocation[]>([]);
-  /** 紐づけ先の出店位置（マーカー）の id。""は未選択（住所録に無い新しい店など） */
-  const [markerId, setMarkerId] = useState("");
-  // 保存済みの紐づけ。今の選択と同じなら、保存ボタンを押せないようにする
-  const [savedMarkerId, setSavedMarkerId] = useState("");
-  const selectedMarker = locations.find((l) => l.markerId === markerId) ?? null;
-
-  const [locationBusy, setLocationBusy] = useState(false);
-  const [legacyPlacement, setLegacyPlacement] = useState<{ storeNumber: number; lat: number; lng: number; district: string | null; marketDate: string } | null>(null);
-  const [hasSharedPlace, setHasSharedPlace] = useState(false);
-
-  const applyLocationResponse = useCallback((data: { locations?: FieldLocation[]; current?: FieldLocation | null; legacyPlacement?: { storeNumber: number; lat: number; lng: number; district: string | null; marketDate: string } | null }) => {
-    setLegacyPlacement(data.legacyPlacement ?? null);
-    setLocations(data.locations ?? []);
-    setHasSharedPlace(!!data.current?.sharedPlace);
-    if (data.current) {
-      setMarkerId(data.current.markerId ?? "");
-      setSavedMarkerId(data.current.markerId ?? "");
-    }
-  }, []);
-
-  /** 位置（店番・ピン・区画一覧）だけ読み直す。フォームと dirty には触らない */
-  const refreshLocations = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/admin/shops/${shopId}/location`);
-      if (res.ok) applyLocationResponse((await res.json()) as { locations: FieldLocation[]; current: FieldLocation | null });
-    } catch {
-      // 位置は保存済み。一覧の更新に失敗しても入力は保つ
-    }
-  }, [shopId, applyLocationResponse]);
-
   const load = useCallback(async () => {
     try {
-      const [shopRes, categoriesRes, locationRes, translationRes] = await Promise.all([
+      const [shopRes, categoriesRes, translationRes] = await Promise.all([
         fetch(`/api/admin/shops/${shopId}`),
         fetch("/api/admin/categories"),
-        fetch(`/api/admin/shops/${shopId}/location`),
         // 英語版が読めなくても、店舗の編集は止めない
         fetch(`/api/admin/shops/${shopId}/translation`).catch(() => null),
       ]);
@@ -163,13 +131,10 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
       const stored = translationRes?.ok ? ((await translationRes.json().catch(() => null)) as { translation?: StoredTranslation | null } | null)?.translation : null;
       applyEnglish(stored ?? null, loadedForm);
       if (categoriesRes.ok) setCategories(((await categoriesRes.json()) as { categories: Category[] }).categories ?? []);
-      if (locationRes.ok) {
-        applyLocationResponse((await locationRes.json()) as { locations: FieldLocation[]; current: FieldLocation | null });
-      }
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "店舗の取得に失敗しました");
     }
-  }, [shopId, applyLocationResponse, applyEnglish]);
+  }, [shopId, applyEnglish]);
 
   useEffect(() => {
     void load();
@@ -238,27 +203,6 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
     }
   };
 
-  /** 店を出店位置（マーカー）に紐づけて保存する。座標は店が持たない（位置はマーカーが持つ） */
-  const saveMarkerLink = async () => {
-    setLocationBusy(true);
-    try {
-      const res = await fetch(`/api/admin/shops/${shopId}/location`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markerId: markerId || null }),
-      });
-      if (!res.ok) throw new Error((await readError(res, "紐づけを保存できませんでした")).message);
-      showToast.success(markerId ? "出店位置に紐づけました" : "紐づけを外しました");
-      setSavedMarkerId(markerId);
-      setShop((prev) => (prev ? { ...prev, location_recorded: !!markerId } : prev));
-      await refreshLocations();
-    } catch (e) {
-      showToast.error(e instanceof Error ? e.message : "紐づけを保存できませんでした");
-    } finally {
-      setLocationBusy(false);
-    }
-  };
-
   if (loadError) {
     return (
       <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
@@ -319,7 +263,11 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
 
       <FieldShopPhotoCard shopId={shopId} shop={shop} setShop={setShop} photoUseAllowedInForm={form.photo_use_allowed} />
 
-      <FieldMarketPlaceCard shopId={shopId} />
+      <FieldLocationCard key={shopId} shopId={shopId} number={shop.public_shop_id} listingStatus={shop.listing_status} />
+      <details>
+        <summary className="cursor-pointer py-2 font-semibold">出店予定を確認・変更する</summary>
+        <FieldMarketPlaceCard shopId={shopId} />
+      </details>
       <FieldMemoCard shopId={shopId} />
 
       <Card title="基本の情報">
@@ -445,34 +393,6 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
         <Field label="ホームページ（https:// から）">
           <input value={form.sns_hp} inputMode="url" onChange={(e) => update("sns_hp", e.target.value)} className={inputClass} />
         </Field>
-      </Card>
-
-      <Card title="お店の位置" hint={hasSharedPlace ? "出店場所に紐づく区画の位置です。変更はマップ編集で行います。" : "お店の前で現在地を記録できます。記録はマップへ自動反映されません。"}>
-        <p className="text-sm">店番 <strong>{shop.public_shop_id ?? "—"}</strong>（お店の登録で決まり、変えられません）</p>
-        {legacyPlacement && <div className="rounded-card border border-line bg-nicchyo-base p-3 text-sm"><strong>旧公開マップの配置記録（最新）</strong><p className="mt-1">店番 {legacyPlacement.storeNumber}{legacyPlacement.district ? `・${legacyPlacement.district}` : ""}（記録日 {legacyPlacement.marketDate}）</p><p className="mt-1 text-nicchyo-ink/70">現場で記録した位置とは別の履歴です。現在の公開状態はマップでも確認してください。</p><a className="mt-2 inline-block underline" href={`/map?shop=${legacyPlacement.storeNumber}`} target="_blank" rel="noopener noreferrer">公開マップを確認（新しいタブ）</a></div>}
-        {hasSharedPlace ? <p className="text-sm">出店位置 {selectedMarker?.markerNumber ?? ""} の区画を使用しています。</p> : <>
-        <Field label="紐づける出店位置（マーカー）。住所録に無い新しい店は選ばなくてよい">
-          <select value={markerId} onChange={(e) => setMarkerId(e.target.value)} className={inputClass}>
-            <option value="">（選ばない）</option>
-            {locations.filter((l) => l.markerId).map((l) => (
-              <option key={l.markerId} value={l.markerId ?? ""}>
-                出店位置 {l.markerNumber}{l.vendorName && l.vendorId !== shopId ? `（${l.vendorName}）` : ""}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <button
-          type="button"
-          onClick={() => void saveMarkerLink()}
-          disabled={locationBusy || markerId === savedMarkerId}
-          className={`${buttonClass} w-full bg-nicchyo-ink text-white`}
-        >
-          {locationBusy ? "保存しています…" : "この出店位置で紐づける"}
-        </button>
-        <p className="text-[13px] text-nicchyo-ink/55">
-          {selectedMarker ? `紐づけ: 出店位置 ${selectedMarker.markerNumber}` : "出店位置は紐づけていません"}。位置（座標）は出店位置が持ちます。地図の位置は、地図編集で直します。
-        </p>
-        </>}
       </Card>
 
       <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur ${CONSOLE_SIDEBAR_PANEL_LEFT_CLASS}`}>
