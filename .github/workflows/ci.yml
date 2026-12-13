@@ -87,3 +87,17 @@ jobs:
           # 比較相手（PR の基点ブランチ）を、必ず取得してから比べる。取得できていないと、比較が「見つからない」で止まる
           git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
           node scripts/code-health/cli.mjs --base "origin/$BASE_REF" --summary-file "$GITHUB_STEP_SUMMARY" $STRICT_FLAG
+
+  shop-search-e2e:
+    name: Public map shop search (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: npm
+      - run: npm ci
+      - name: Search the public map and open shop details
+        run: CHROMIUM_PATH="$(command -v google-chrome)" npx playwright test --config playwright.shop.config.ts
