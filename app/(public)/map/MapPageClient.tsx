@@ -56,7 +56,6 @@ import SpotCard from "./components/SpotCard";
 import { shopToSpot, type MapSpot } from "@/lib/spots";
 import { filterMapVisibleLandmarks } from "./types/landmark";
 import {
-  buildNearbyNote,
   isPointInRotatedRect,
   parseCssRotationRad,
   summarizeNearbyShops,
@@ -119,7 +118,7 @@ type MapPageClientProps = {
 
 /** 「このへん」パネル由来の光（AI のおすすめ・ジャンル絞り込み）か。パネルを閉じたら消す */
 function isNearbyMarker(payload: { source: string } | null): boolean {
-  return payload?.source === 'nearby' || payload?.source === 'nearby-genre';
+  return payload?.source === 'nearby-genre';
 }
 
 export default function MapPageClient({
@@ -408,23 +407,18 @@ export default function MapPageClient({
     ids: number[];
     label: string;
     // どの導線がセットしたか（クリア判定に使う）。
-    // 'nearby' は「このへん」追い質問由来で、パネルを閉じたら消してよい。
     // 'nearby-genre' は「このへん」のジャンル絞り込み由来で、絞り込みを解除したら消す。
     // 'other'（AI相談・URL・エージェント由来）は nearby の開閉では消さない。
-    source: 'nearby' | 'nearby-genre' | 'other';
+    source: 'nearby-genre' | 'other';
   } | null>(null);
-  // 「このへん」の AI が最後に薦めた店の光。ジャンル絞り込みを解除したときに戻す
-  const nearbyAiPayloadRef = useRef<{ ids: number[]; label: string; source: 'nearby' } | null>(null);
   // 「このへん」の対象範囲のオレンジ枠（店舗判定の大きさを枠と揃えるために読む）
   const nearbyFrameRef = useRef<HTMLDivElement | null>(null);
-  // 「このへん、なにがある？」：開いているパネルの内容（追い質問はパネル内で完結）
+  // 「このへん、なにがある？」：開いているパネルの内容
   const [nearbyState, setNearbyState] = useState<{
     summary: NearbyViewportSummary;
-    center: { lat: number; lng: number };
     recommendations: NearbyRecommendedShop[];
     /** 範囲内のすべての店（近い順）。パネルのジャンル絞り込みで使う */
     areaShops: NearbyRecommendedShop[];
-    note: string;
   } | null>(null);
   const clearMapSearchState = useCallback(() => {
     clearSearchMapPayload();
@@ -434,11 +428,10 @@ export default function MapPageClient({
   }, [setMapSearchCategory, setMapSearchQuery]);
   const closeNearbyPanel = useCallback(() => {
     setNearbyState(null);
-    // 追い質問（nearby）由来の aiMarkerPayload だけをクリアする。
+    // このパネルのカテゴリ絞り込みによるマーカーだけを消す。
     // これを消さないと hasAiMode が true のままになり「このへん」ボタンが
     // 再表示されない。一方、AI相談（consult）由来のマーカーは無関係なので残す。
     setAiMarkerPayload((prev) => (isNearbyMarker(prev) ? null : prev));
-    nearbyAiPayloadRef.current = null;
   }, []);
 
   /** AI のおすすめ表示を畳む。相談そのものは /consult に集約した */
@@ -859,28 +852,10 @@ export default function MapPageClient({
       }));
     setNearbyState({
       summary,
-      center: { lat: center.lat, lng: center.lng },
       recommendations,
       areaShops,
-      note: buildNearbyNote(summary),
     });
   }, [shopById, shops]);
-
-  // 「このへん」の AI が範囲の外の店を挙げたときに、返事の下のカードに出す情報
-  const resolveNearbyShop = useCallback(
-    (shopId: number): NearbyRecommendedShop | undefined => {
-      const shop = shopById.get(shopId);
-      if (!shop) return undefined;
-      return {
-        shopId: shop.id,
-        name: shop.name,
-        category: shop.category,
-        imageUrl: getShopPreviewImage(shop),
-        reason: 'discovery',
-      };
-    },
-    [shopById]
-  );
 
   // パネル表示中にマップが動いたら閉じる（オレンジ枠は画面固定のため、
   // 移動すると要約と実際の範囲がズレてしまう）
@@ -1084,23 +1059,14 @@ export default function MapPageClient({
                     summary={nearbyState.summary}
                     recommendations={nearbyState.recommendations}
                     areaShops={nearbyState.areaShops}
-                    resolveShop={resolveNearbyShop}
-                    note={nearbyState.note}
-                    center={nearbyState.center}
                     onSelectShop={handleCommentShopOpen}
-                    onShopsRecommended={(shopIds) => {
-                      const payload = { ids: shopIds, label: 'AIおすすめ', source: 'nearby' as const };
-                      nearbyAiPayloadRef.current = payload;
-                      setAiMarkerPayload(payload);
-                    }}
                     onGenreFilter={(genre, shopIds) => {
-                      // 絞り込んだジャンルの店を地図でも光らせる。解除したら絞り込みの光だけ消し、
-                      // その前に AI が薦めた店の光があればそれに戻す
+                      // 絞り込んだジャンルの店を地図でも光らせる。解除時は絞り込みの光だけ消す。
                       setAiMarkerPayload((prev) =>
                         genre
                           ? { ids: shopIds, label: genre, source: 'nearby-genre' }
                           : prev?.source === 'nearby-genre'
-                            ? nearbyAiPayloadRef.current
+                            ? null
                             : prev
                       );
                     }}
