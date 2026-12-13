@@ -1,5 +1,6 @@
 "use client";
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -258,12 +259,9 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
   const shopInfo = <StoryShopInfo shopName={shopName} avatarUrl={avatarUrl} timeLabel={timeLabel} />;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+    <FadeOverlay
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-[10000] bg-black flex flex-col touch-none"
+      className="z-[10000] bg-black flex flex-col touch-none"
       // PC で縦長の枠の外（左右の黒い余白）をクリックしたら閉じる。スマホでは枠が画面いっぱいなので起きない
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -450,7 +448,7 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
         </motion.div>
       )}
       </div>
-    </motion.div>
+    </FadeOverlay>
   );
 }
 

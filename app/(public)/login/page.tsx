@@ -1,5 +1,6 @@
 "use client";
 
+import { DecorativeBackdrop } from "@/components/overlay/Backdrop";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, useRef, useEffect } from "react";
@@ -49,7 +50,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-orange-50/50 pb-24 font-sans text-slate-800">
       {/* Background decoration */}
-      <div className="fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-orange-100/50 via-transparent to-transparent pointer-events-none" />
+      <DecorativeBackdrop className="-z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-orange-100/50 via-transparent to-transparent" />
 
       <div className="mx-auto flex w-full max-w-lg flex-col items-center px-4 pt-8 md:pt-16">
 

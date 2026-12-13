@@ -8,6 +8,7 @@
 
 'use client';
 
+import { DismissBackdrop } from "@/components/overlay/Backdrop";
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
@@ -74,7 +75,7 @@ export default function HamburgerMenu() {
 
       {/* 背景オーバーレイ */}
       {isMenuOpen && (
-        <div className="fixed inset-0 z-[9998] bg-black/30 backdrop-blur-sm lg:hidden" onClick={closeMenu} />
+        <DismissBackdrop label="メニューを閉じる" className="z-[9998] bg-black/30 backdrop-blur-sm lg:hidden" onClose={closeMenu} />
       )}
 
       {/* スライドメニュー */}

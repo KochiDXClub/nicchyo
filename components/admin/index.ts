@@ -9,7 +9,7 @@ export { AdminSidebar } from "./AdminSidebar";
 export { AdminLayout } from "./AdminLayout";
 export { AdminPageHeader } from "./AdminPageHeader";
 export { AdminTabs, type AdminTab } from "./AdminTabs";
-export { Modal, type ModalProps } from "./Modal";
+export { Modal, type ModalProps } from "../overlay/Modal";
 export { ReviewStats, type ReviewStat, type ReviewStatTone } from "./ReviewStats";
 export { ReviewToolbar, FilterChip, type ReviewFilter } from "./ReviewToolbar";
 export { ReviewCard } from "./ReviewCard";

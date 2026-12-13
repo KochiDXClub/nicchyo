@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { Modal } from "./Modal";
+import { Modal } from "../overlay/Modal";
 
 function Harness() {
   const [open, setOpen] = useState(false);

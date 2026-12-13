@@ -1,5 +1,7 @@
 "use client";
 
+import { DecorativeBackdrop } from "@/components/overlay/Backdrop";
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import NavigationBar from "../../components/NavigationBar";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useRef, useCallback, Suspense } from "react";
@@ -897,10 +899,10 @@ export default function MapPageClient({
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
       {/* 背景デコレーション */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden opacity-30 z-0">
+      <DecorativeBackdrop className="overflow-hidden opacity-30 z-0">
         <div className="absolute -top-20 -left-20 w-60 h-60 bg-gradient-to-br from-amber-200 to-orange-200 rounded-full blur-3xl opacity-20"></div>
         <div className="absolute -bottom-20 -right-20 w-80 h-80 bg-gradient-to-tl from-yellow-200 to-amber-200 rounded-full blur-3xl opacity-20"></div>
-      </div>
+      </DecorativeBackdrop>
 
       {/*
         メイン: NavigationBar(h-14=3.5rem) + safe-area-inset-bottom 分だけ下に余白。
@@ -1198,13 +1200,10 @@ export default function MapPageClient({
         {activePanel === 'search' && (
           <>
             {/* マップ暗幕 */}
-            <motion.div
+            <FadeOverlay
               key="backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
               transition={{ duration: 0.25 }}
-              className="fixed inset-0 z-[9989] bg-black/60"
+              className="z-[9989] bg-black/60"
             />
 
             {/* パネル本体（半透明背景） */}
