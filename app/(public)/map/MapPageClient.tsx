@@ -528,6 +528,7 @@ export default function MapPageClient({
   }, [selectGuideSpot]);
   const navigationTarget = guide.navigating ? guide.selected?.spot : null;
   const guideOrigin = guide.origin?.point;
+  const outsideGuideArea = guide.outsideMarket;
   // 出発時だけ地図を寄せる。測位の更新で利用者が動かした地図を戻さない。
   const startedTargetRef = useRef<string | null>(null);
   useEffect(() => {
@@ -537,11 +538,11 @@ export default function MapPageClient({
     }
     if (!mapInstance || !guideOrigin || startedTargetRef.current === navigationTarget.id) return;
     startedTargetRef.current = navigationTarget.id;
-    mapInstance.setView([
-      (guideOrigin.lat + navigationTarget.lat) / 2,
-      (guideOrigin.lng + navigationTarget.lng) / 2,
-    ], 17, { animate: true, duration: 0.6 });
-  }, [mapInstance, guideOrigin, navigationTarget]);
+    const center: [number, number] = outsideGuideArea
+      ? [navigationTarget.lat, navigationTarget.lng]
+      : [(guideOrigin.lat + navigationTarget.lat) / 2, (guideOrigin.lng + navigationTarget.lng) / 2];
+    mapInstance.setView(center, 17, { animate: true, duration: 0.6 });
+  }, [mapInstance, guideOrigin, navigationTarget, outsideGuideArea]);
   // スポットカードの「ここへ案内」: 案内を開いて（URL に guide=menu）、そのスポットへ案内を始める
   const navigateToSpot = useCallback(
     (spot: MapSpot) => {
@@ -1194,7 +1195,7 @@ export default function MapPageClient({
                   origin={isInMarket && userLocation ? userLocation : null}
                   onClose={closeSpotCard}
                   guideDetail={guideActive ? {
-                    canStart: Boolean(guide.origin) && !guide.outsideMarket,
+                    canStart: Boolean(guide.origin),
                     outsideMarket: guide.outsideMarket,
                     onRequestLocation: ['prompt', 'denied', 'error'].includes(guide.geoStatus) ? guide.requestLocation : undefined,
                   } : undefined}

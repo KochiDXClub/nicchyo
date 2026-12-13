@@ -169,8 +169,8 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
               <Navigation size={15} aria-hidden /> ここへ案内
             </button>
           )}
-          {!guideDetail.canStart && (
-            <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺で徒歩案内を使えます。' : '案内には現在地が必要です。'}</p>
+          {(!guideDetail.canStart || guideDetail.outsideMarket) && (
+            <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺での利用を想定した徒歩案内です。' : '案内には現在地が必要です。'}</p>
           )}
           {guideDetail.onRequestLocation && (
             <button type="button" onClick={guideDetail.onRequestLocation} className="min-h-tap text-xs font-bold underline underline-offset-4">
