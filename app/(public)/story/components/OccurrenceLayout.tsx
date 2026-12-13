@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { PageContainer, PageShell } from "@/components/ui";
+import type { StoryNotice } from "@/lib/story/occurrences";
+
+export function OccurrenceLayout({ title, back, backLabel, children }: {
+  title: string;
+  back: string;
+  backLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <PageShell as="main" bottomNav={false}>
+      <PageContainer>
+        <header className="mb-5 border-b border-line-warm pb-3">
+          <Link href={back} prefetch={false} className="inline-flex min-h-tap items-center gap-1 rounded-btn px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-leaf-deep">
+            <ChevronLeft size={16} aria-hidden /> {backLabel}
+          </Link>
+          <h1 className="text-xl font-bold leading-snug">{title}</h1>
+        </header>
+        {children}
+      </PageContainer>
+    </PageShell>
+  );
+}
+
+export function OccurrenceNotices({ notices, failed }: { notices: StoryNotice[]; failed: boolean }) {
+  return (
+    <section aria-labelledby="story-notices" className="mb-6">
+      <h2 id="story-notices" className="mb-2 font-bold">運営からのお知らせ</h2>
+      {failed ? <p role="alert" className="text-sm">お知らせを取得できませんでした。</p>
+        : notices.length ? (
+          <ul className="grid gap-2">
+            {notices.map((notice) => (
+              <li key={notice.id} className="rounded-card border border-line bg-white px-3 py-2.5 text-sm">
+                <p className="font-semibold">{notice.title}</p>
+                {notice.description && <p className="mt-1 whitespace-pre-wrap break-words text-nicchyo-ink/70">{notice.description}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="rounded-card border border-line-warm px-3 py-2.5 text-sm text-nicchyo-ink/70">お知らせはありません。</p>}
+    </section>
+  );
+}
