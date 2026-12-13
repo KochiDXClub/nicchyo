@@ -1053,6 +1053,7 @@ export default function MapPageClient({
               initialShopId={initialShopId}
               openInitialShopBanner={!isAiFocusMode && !navigateParam}
               searchShopIds={searchMarkerPayload?.ids ?? mapSearchShopIds}
+              searchHighlightQuery={mapSearchQuery || (searchMarkerPayload?.label.split(" / ")[0] ?? "")}
               aiShopIds={aiMarkerPayload?.ids}
               onMapReady={markMapReady}
               onMapStage={reportMapStage}
