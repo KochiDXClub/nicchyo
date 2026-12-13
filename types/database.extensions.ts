@@ -176,6 +176,14 @@ export type EmbeddingSyncHistory = {
 
 type ExtendedPublicSchema = Omit<Database["public"], "Tables" | "Functions"> & {
   Functions: Database["public"]["Functions"] & {
+    begin_shop_translation: {
+      Args: { p_source: "scheduled" | "manual" };
+      Returns: string | null;
+    };
+    finish_shop_translation: {
+      Args: { p_run_id: string; p_status: "succeeded" | "partial" | "failed" | "interrupted"; p_translated: number; p_failed: number };
+      Returns: undefined;
+    };
     begin_embedding_sync: {
       Args: { p_target: EmbeddingSyncRunRow["target"]; p_source: EmbeddingSyncRunRow["source"]; p_actor_id: string | null };
       Returns: Pick<EmbeddingSyncRunRow, "id" | "started_at">[];

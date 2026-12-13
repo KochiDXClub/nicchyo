@@ -197,5 +197,8 @@ jobs:
       - name: Check one translation per shop and locale
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/shop_translation_unique.sql
 
+      - name: Check shop translation run exclusion and recovery
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/shop_translation_runs.sql
+
       - name: Show applied migrations
         run: supabase migration list --local
