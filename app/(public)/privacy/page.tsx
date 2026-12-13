@@ -77,7 +77,7 @@ const policySections = [
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-nicchyo-base pb-28">
-      <header className="sticky top-0 z-10 border-b border-[#EADFCB] bg-nicchyo-base/90 px-5 py-4 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-line-warm bg-nicchyo-base/90 px-5 py-4 backdrop-blur">
         <div className="mx-auto max-w-[38rem]">
           <p className="text-sm font-medium text-[#6B6660]">プライバシーポリシー</p>
         </div>
@@ -285,11 +285,11 @@ export default function PrivacyPage() {
             <Prose>
               電気通信事業法の外部送信規律にもとづき、利用者の情報を外部へ送信しているものを記載いたします。
             </Prose>
-            <dl className="mt-8 border-t border-[#EADFCB]">
+            <dl className="mt-8 border-t border-line-warm">
               {destinations.map((destination) => (
                 <div
                   key={destination.name}
-                  className="grid gap-x-8 gap-y-3 border-b border-[#EADFCB] py-6 sm:grid-cols-[10.5rem_1fr]"
+                  className="grid gap-x-8 gap-y-3 border-b border-line-warm py-6 sm:grid-cols-[10.5rem_1fr]"
                 >
                   <dt>
                     <span className="block text-[0.95rem] font-semibold text-nicchyo-ink">
@@ -377,7 +377,7 @@ export default function PrivacyPage() {
           </Section>
         </div>
 
-        <p className="mt-20 border-t border-[#EADFCB] pt-6 text-xs text-[#A79E92]">
+        <p className="mt-20 border-t border-line-warm pt-6 text-xs text-[#A79E92]">
           最終更新日：{LAST_UPDATED}
         </p>
       </main>
