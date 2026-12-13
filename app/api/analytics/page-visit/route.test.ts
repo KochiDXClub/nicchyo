@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/analytics/collectionSettings.server", () => ({ isAnalyticsCollectionEnabled: async () => true }));
 
+const getAll = vi.fn();
 const getUser = vi.fn();
 const insert = vi.fn();
 const rpc = vi.fn();
@@ -9,7 +10,7 @@ const cookieInsert = vi.fn();
 const adminClient = vi.fn();
 
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => ({ value: "0123456789abcdef0123" }) }),
+  cookies: async () => ({ getAll, get: () => ({ value: "0123456789abcdef0123" }) }),
 }));
 vi.mock("@/lib/security/requestGuards", () => ({ requireSameOrigin: () => ({ ok: true }) }));
 vi.mock("@/lib/security/rateLimit", () => ({ enforceRateLimit: async () => null }));
@@ -39,10 +40,20 @@ function post(body: unknown) {
 describe("POST /api/analytics/page-visit の来訪者数カウント", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getAll.mockReturnValue([{ name: "sb-test-auth-token.0" }]);
     adminClient.mockReturnValue({ from: () => ({ insert }), rpc });
     insert.mockResolvedValue({ error: null });
     rpc.mockResolvedValue({ data: true, error: null });
     getUser.mockResolvedValue({ data: { user: null } });
+  });
+
+  it("匿名訪問は認証を呼ばず、記録と日次集計に同じクライアントを使う", async () => {
+    getAll.mockReturnValue([]);
+    await post({ path: "/map", durationSeconds: 10 });
+    expect(getUser).not.toHaveBeenCalled();
+    expect(adminClient).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ user_role: null }));
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it("service roleだけで記録し、Cookieクライアントの直接INSERTを使わない", async () => {

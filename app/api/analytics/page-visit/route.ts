@@ -20,9 +20,7 @@ function isValidVisitorKey(value: string) {
 
 const ADMIN_ROLES = new Set(["admin", "super_admin"]);
 
-async function countDailyVisitor(visitDate: string, visitorKey: string) {
-  const admin = createAdminClient();
-  if (!admin) return;
+async function countDailyVisitor(admin: NonNullable<ReturnType<typeof createAdminClient>>, visitDate: string, visitorKey: string) {
   const { error } = await admin.rpc("track_home_visit", {
     p_visit_date: visitDate,
     p_visitor_key: visitorKey,
@@ -46,7 +44,7 @@ export async function POST(request: NextRequest) {
   if (!(await isAnalyticsCollectionEnabled("pageVisits"))) return NextResponse.json({ ok: true, skipped: true });
 
   const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const hasSessionCookie = cookieStore.getAll().some(({ name }) => name.startsWith("sb-"));
 
   let visitorKey = cookieStore.get(VISITOR_COOKIE_NAME)?.value ?? "";
   let shouldSetVisitorCookie = false;
@@ -82,9 +80,10 @@ export async function POST(request: NextRequest) {
     return skippedResponse;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // proxy と同じく、セッション Cookie がない場合だけ認証クライアントの初期化を省く。
+  const user = hasSessionCookie
+    ? (await createClient(cookieStore).auth.getUser()).data.user
+    : null;
 
   const visitDate = todayJstString();
   const admin = createAdminClient();
@@ -102,7 +101,7 @@ export async function POST(request: NextRequest) {
   // 管理者の閲覧は web_page_daily_summaries と同じく数えない。
   // track_home_visit は同じ日・同じ visitor を1回しか数えない（失敗しても記録は妨げない）
   if (!error && !ADMIN_ROLES.has(getRole(user) ?? "")) {
-    await countDailyVisitor(visitDate, visitorKey);
+    await countDailyVisitor(admin, visitDate, visitorKey);
   }
 
   const response = NextResponse.json({ ok: !error }, { status: error ? 500 : 200 });

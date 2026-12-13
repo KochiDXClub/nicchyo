@@ -1,6 +1,17 @@
 import { resolveDay, type MembershipPeriod, type ScheduleOverride, type ScheduleRule } from "./calendar";
 import type { ScheduleAdminData } from "./adminTypes";
 
+// 区画ごとに全店舗の規則・例外・期間を走査しない。重複や元の順序は保持する。
+function byLocation<T extends { locationId: string }>(rows: T[]) {
+  const index = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = index.get(row.locationId);
+    if (group) group.push(row);
+    else index.set(row.locationId, [row]);
+  }
+  return index;
+}
+
 /** 管理画面と公開マップで同じ日時の解決規則を使う。 */
 export function resolveSchedule(data: ScheduleAdminData, date: string, weekday = 0) {
   const marketDay = data.marketDays?.find((item) => item.market_date === date);
@@ -19,7 +30,12 @@ export function resolveSchedule(data: ScheduleAdminData, date: string, weekday =
     return [{ id: item.id, periodId: item.period_id, locationId: member.location_id, vendorId: member.vendor_id, start: item.starts_on, end: item.ends_on, recurrence }];
   });
   const overrides: ScheduleOverride[] = data.overrides.filter((item) => !item.is_cleared).map((item) => ({ locationId: item.location_id, date: item.market_date, vendorId: item.membership_id === null ? null : index.get(item.membership_id)?.vendor_id ?? "missing" }));
-  const result = data.places.map((place) => resolveDay(place.id, date, rules, overrides, periods, weekday));
+  const rulesByPlace = byLocation(rules);
+  const overridesByPlace = byLocation(overrides);
+  const periodsByPlace = byLocation(periods);
+  const result = data.places.map(({ id }) => resolveDay(
+    id, date, rulesByPlace.get(id) ?? [], overridesByPlace.get(id) ?? [], periodsByPlace.get(id) ?? [], weekday
+  ));
   const appearances = new Map<string, number>();
   for (const item of result) for (const vendorId of item.vendorIds) appearances.set(vendorId, (appearances.get(vendorId) ?? 0) + 1);
   return result.map((item) => item.state === "scheduled" && (appearances.get(item.vendorIds[0]) ?? 0) > 1 ? { ...item, state: "conflict" as const } : item);

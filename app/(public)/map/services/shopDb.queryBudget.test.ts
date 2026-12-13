@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { createClient } from "@supabase/supabase-js";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Database } from "@/types/database.types";
-import { fetchVendorShopBaseRows } from "./shopDb";
+import { fetchActiveContentRows, fetchVendorShopBaseRows } from "./shopDb";
 
 // 7表が各1ページに収まる間は店舗数に関係なく最大7回。
 // 1,001店では vendors と products が2ページずつになる。
@@ -39,4 +39,28 @@ it.each([
   expect(failedTables).toEqual([]);
   expect(rows.vendors).toEqual(vendors);
   expect(rows.products).toEqual(products);
+});
+
+it("店舗情報を再利用しても投稿の有効期限は取得のたびに厳密に判定する", async () => {
+  const expires = "2026-11-15T01:00:00.000Z";
+  const client = createClient<Database>("https://map-test.invalid", "test-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const params = new URL(input instanceof Request ? input.url : input.toString()).searchParams;
+        expect(params.get("status")).toBe("eq.active");
+        expect(params.get("expires_at")).toBe("gt." + new Date().toISOString());
+        return Response.json(Date.now() < Date.parse(expires) ? [{ id: "post" }] : []);
+      },
+    },
+  });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(Date.parse(expires) - 1);
+    expect(await fetchActiveContentRows(client)).toHaveLength(1);
+    vi.setSystemTime(Date.parse(expires));
+    expect(await fetchActiveContentRows(client)).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

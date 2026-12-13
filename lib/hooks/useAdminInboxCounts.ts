@@ -40,6 +40,27 @@ function requestInboxCounts(): Promise<InboxCounts | null> {
   return promise;
 }
 
+// サイドバーと受信タブのマウント時刻がずれても、同じタブの定期取得は1本。
+// 共有するのはタイマーだけで、取得済みの管理データは保存しない。
+const subscribers = new Set<() => void>();
+let timer: ReturnType<typeof setInterval> | undefined;
+
+function subscribe(load: () => void) {
+  subscribers.add(load);
+  if (timer === undefined) {
+    timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") subscribers.forEach((refresh) => refresh());
+    }, 180_000);
+  }
+  return () => {
+    subscribers.delete(load);
+    if (!subscribers.size) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
+}
+
 /**
  * 受信トレイの新着の件数（未読の通知・未対応の通報・未対応の問い合わせ・未対応の出店者からの連絡）。
  * 180秒ごとに取り直す（裏のタブでは取らず、表示に戻ったときに取り直す）。
@@ -57,22 +78,20 @@ export function useAdminInboxCounts(enabled: boolean) {
   }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     void load();
-    // 180秒ごとに取り直す。タブが裏にある間は取らず、表示に戻ったときに取り直す
-    const interval = setInterval(() => {
-      if (document.visibilityState !== "hidden") void load();
-    }, 180_000);
+    const unsubscribe = subscribe(load);
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") void load();
     };
     window.addEventListener(CHANGED_EVENT, load);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      clearInterval(interval);
+      unsubscribe();
       window.removeEventListener(CHANGED_EVENT, load);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [load]);
+  }, [enabled, load]);
 
   const total = counts.notifications + counts.reports + counts.inquiries + counts.vendorInquiries;
   return { counts, total, refresh: load };

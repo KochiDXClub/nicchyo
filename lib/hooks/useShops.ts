@@ -7,7 +7,7 @@ import { useLocale } from "@/lib/i18n/LocaleContext";
 
 type ShopsResponse = { shops?: Shop[]; profiles?: ShopProfile[] };
 
-export function useShops() {
+export function useShops(enabled = true) {
   const locale = useLocale();
   const [shops, setShops] = useState<Shop[]>([]);
   const [profiles, setProfiles] = useState<ShopProfile[]>([]);
@@ -15,10 +15,18 @@ export function useShops() {
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
+    if (!enabled) {
+      setShops([]);
+      setProfiles([]);
+      setIsLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     const load = async () => {
       try {
         setIsLoading(true);
+        setError(null);
         const response = await fetch(shopsApiUrl(locale));
         if (!response.ok) {
           throw new Error(`Failed to load shops: ${response.status}`);
@@ -45,7 +53,7 @@ export function useShops() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, enabled]);
 
   return { shops: useCategorizedShops(shops), profiles: useCategorizedShops(profiles), isLoading, error };
 }

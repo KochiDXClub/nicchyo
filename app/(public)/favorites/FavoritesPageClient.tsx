@@ -98,7 +98,7 @@ export default function FavoritesPageClient() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const { entries, loaded: favoritesLoaded } = useFavoriteEntriesState();
-  const { shops, profiles, isLoading } = useShops();
+  const { shops, profiles, isLoading } = useShops(favoritesLoaded && entries.length > 0);
   const [pendingRemoval, setPendingRemoval] = useState<FavoriteShopGroup | null>(null);
   // 店をタップしたらこのページの上でバナーを開く（/consult と同じ形）
   const [selectedShop, setSelectedShop] = useState<ShopProfile | null>(null);

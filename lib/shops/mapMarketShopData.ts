@@ -4,7 +4,7 @@ import { applyShopTranslations } from "@/lib/i18n/shopTranslation.server";
 import type { Locale } from "@/lib/i18n/config";
 import type { PublicMarket } from "@/lib/market/publicMarkets.server";
 import type { ScheduleAdminData } from "@/lib/market-schedule/adminTypes";
-import { managedVendorIdsForDate, publicAssignmentsForDate, publicVendorStatuses } from "@/lib/market-schedule/publicAssignments";
+import { managedVendorIdsForDate, publicDay } from "@/lib/market-schedule/publicAssignments";
 import type { Shop, ShopProfile } from "@/app/(public)/map/types/shopData";
 import { buildVendorProfiles, buildVendorShops, type ActiveContentRow, type VendorShopBaseRows } from "@/app/(public)/map/services/shopDb";
 import { withVendorClosedDay } from "@/lib/shops/marketStatus";
@@ -72,9 +72,9 @@ export async function buildMarketShopData(
 
     if (plan) {
       const { data, date } = plan;
-      const vendorStatuses = publicVendorStatuses(data, date, [...visible], market.weekday);
+      const { statuses: vendorStatuses, assignments } = publicDay(data, date, scoped.assignments, visible, market.weekday);
       const managed = managedVendorIdsForDate(data, date);
-      scoped.assignments = publicAssignmentsForDate(data, date, scoped.assignments, visible, market.weekday).filter(
+      scoped.assignments = assignments.filter(
         (row) => row.vendor_id && (vendorStatuses.get(row.vendor_id) === "scheduled" || !managed.has(row.vendor_id))
       );
       scoped.vendors = scoped.vendors.flatMap((vendor) => {
