@@ -167,7 +167,7 @@ export default function NewVendorInquiryPage() {
 
         {/* 2. 用件を選ぶ */}
         {category && (
-          <section className="rounded-3xl border border-line bg-white p-4 shadow-sm">
+          <section className="rounded-card border border-line bg-white p-4 shadow-sm">
             <h2 className="text-base font-semibold text-nicchyo-ink">どんな用件ですか？</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {VENDOR_INQUIRY_TOPICS.map((t) => {
@@ -183,7 +183,7 @@ export default function NewVendorInquiryPage() {
                       setPatternValues({});
                     }}
                     aria-pressed={selected}
-                    className={`rounded-2xl border px-3 py-3 text-left transition ${
+                    className={`rounded-btn border px-3 py-3 text-left transition ${
                       selected
                         ? "border-amber-300 bg-amber-50 shadow-sm"
                         : "border-line bg-white hover:border-amber-200 hover:bg-amber-50/50"
@@ -201,7 +201,7 @@ export default function NewVendorInquiryPage() {
 
         {/* 3. 報告・連絡なら定型パターンを選ぶ */}
         {category && topic === "report" && (
-          <section className="rounded-3xl border border-line bg-white p-4 shadow-sm">
+          <section className="rounded-card border border-line bg-white p-4 shadow-sm">
             <h2 className="text-base font-semibold text-nicchyo-ink">何についての報告ですか？</h2>
             <div className="mt-3 space-y-2">
               {REPORT_PATTERNS.map((p) => {
@@ -215,7 +215,7 @@ export default function NewVendorInquiryPage() {
                       setPatternValues({});
                     }}
                     aria-pressed={selected}
-                    className={`flex w-full items-center rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition ${
+                    className={`flex w-full items-center rounded-btn border px-4 py-3 text-left text-sm font-semibold transition ${
                       selected
                         ? "border-amber-300 bg-amber-50 text-amber-900 shadow-sm"
                         : "border-line bg-white text-nicchyo-ink hover:border-amber-200 hover:bg-amber-50/50"
@@ -242,7 +242,7 @@ export default function NewVendorInquiryPage() {
                         onChange={(e) => setPatternValues((v) => ({ ...v, [field.name]: e.target.value }))}
                         placeholder={field.placeholder}
                         rows={3}
-                        className="mt-1.5 w-full resize-none rounded-2xl border border-line bg-white px-4 py-3 text-base text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
+                        className="mt-1.5 w-full resize-none rounded-btn border border-line bg-white px-4 py-3 text-base text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
                       />
                     ) : (
                       <input
@@ -250,7 +250,7 @@ export default function NewVendorInquiryPage() {
                         value={patternValues[field.name] ?? ""}
                         onChange={(e) => setPatternValues((v) => ({ ...v, [field.name]: e.target.value }))}
                         placeholder={field.placeholder}
-                        className="mt-1.5 w-full rounded-2xl border border-line bg-white px-4 py-3 text-base text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
+                        className="mt-1.5 w-full rounded-btn border border-line bg-white px-4 py-3 text-base text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
                       />
                     )}
                   </label>
@@ -262,7 +262,7 @@ export default function NewVendorInquiryPage() {
 
         {/* 4. 本文 */}
         {category && topic && (topic !== "report" || pattern) && (
-          <section className="rounded-3xl border border-line bg-white p-4 shadow-sm">
+          <section className="rounded-card border border-line bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-nicchyo-ink">
                 {topic === "report" ? "補足があれば（任意）" : "内容"}
@@ -278,7 +278,7 @@ export default function NewVendorInquiryPage() {
               placeholder={
                 topic === "report" ? "補足したいことがあれば書いてください" : PLACEHOLDER_BY_CATEGORY[category][topic]
               }
-              className="mt-2 w-full resize-none rounded-2xl border border-line bg-nicchyo-ink/5 px-4 py-4 text-base leading-relaxed text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
+              className="mt-2 w-full resize-none rounded-btn border border-line bg-nicchyo-ink/5 px-4 py-4 text-base leading-relaxed text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
             />
             {composedBody.length > VENDOR_INQUIRY_BODY_MAX_LENGTH && (
               <p className="mt-2 text-sm text-rose-600">
@@ -325,7 +325,7 @@ export default function NewVendorInquiryPage() {
 
         {/* 5. 急ぎ具合 */}
         {category && topic && (topic !== "report" || pattern) && (
-          <section className="rounded-3xl border border-line bg-white p-4 shadow-sm">
+          <section className="rounded-card border border-line bg-white p-4 shadow-sm">
             <h2 className="text-base font-semibold text-nicchyo-ink">どのくらい急ぎですか？</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               {VENDOR_INQUIRY_URGENCIES.map((u) => {
@@ -337,7 +337,7 @@ export default function NewVendorInquiryPage() {
                     type="button"
                     onClick={() => setUrgency(u)}
                     aria-pressed={selected}
-                    className={`rounded-2xl border px-3 py-3 text-left transition ${
+                    className={`rounded-btn border px-3 py-3 text-left transition ${
                       selected
                         ? "border-amber-300 bg-amber-50 shadow-sm"
                         : "border-line bg-white hover:border-amber-200 hover:bg-amber-50/50"

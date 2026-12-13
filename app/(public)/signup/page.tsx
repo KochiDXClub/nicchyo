@@ -112,7 +112,7 @@ export default function SignupPage() {
           </p>
         </div>
 
-        <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-xl shadow-slate-200/50 sm:p-10">
+        <div className="rounded-card border border-slate-100 bg-white p-6 shadow-xl shadow-slate-200/50 sm:p-10">
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="signup-nickname" className="block text-sm font-medium text-slate-700 mb-2">

@@ -46,7 +46,7 @@ export default function RemoveShopFavoriteDialog({
             animate={{ opacity: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
             transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-sm rounded-[24px] bg-white p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-card bg-white p-5 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <p className="text-base font-bold text-nicchyo-ink">お気に入りから外しますか？</p>
@@ -57,14 +57,14 @@ export default function RemoveShopFavoriteDialog({
               <button
                 type="button"
                 onClick={onCancel}
-                className="min-h-11 flex-1 rounded-2xl bg-nicchyo-ink/5 px-4 py-2 text-sm font-bold text-nicchyo-ink transition hover:bg-nicchyo-ink/10"
+                className="min-h-11 flex-1 rounded-btn bg-nicchyo-ink/5 px-4 py-2 text-sm font-bold text-nicchyo-ink transition hover:bg-nicchyo-ink/10"
               >
                 やめる
               </button>
               <button
                 type="button"
                 onClick={onConfirm}
-                className="min-h-11 flex-1 rounded-2xl bg-nicchyo-ink px-4 py-2 text-sm font-bold text-white transition hover:bg-black"
+                className="min-h-11 flex-1 rounded-btn bg-nicchyo-ink px-4 py-2 text-sm font-bold text-white transition hover:bg-black"
               >
                 外す
               </button>
