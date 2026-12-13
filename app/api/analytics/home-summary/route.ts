@@ -1,3 +1,4 @@
+import { publicCacheHeaders } from "@/lib/http/cacheHeaders";
 import { type NextRequest, NextResponse } from "next/server";
 import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
@@ -99,9 +100,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(
     { ok: true, categoryCount, areaCount, weeklyVisitorTotal },
     {
-      headers: {
-        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-      },
+      headers: publicCacheHeaders({ maxAgeSeconds: 3600, staleWhileRevalidateSeconds: 86400 }),
     }
   );
 }

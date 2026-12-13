@@ -1,3 +1,4 @@
+import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
 import { NextRequest, NextResponse } from "next/server";
 import { toLocale } from "@/lib/i18n/config";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   if (!(await isPathVisibleToCurrentUser("/map"))) {
     return NextResponse.json(
       { error: "Not found" },
-      { status: 404, headers: { "Cache-Control": "private, no-store" } }
+      { status: 404, headers: privateNoStoreHeaders() }
     );
   }
 
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
       body,
       {
         status: 200,
-        headers: { "Cache-Control": "private, no-store" },
+        headers: privateNoStoreHeaders(),
       }
     );
   } catch (error) {

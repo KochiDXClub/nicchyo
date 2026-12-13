@@ -1,3 +1,4 @@
+import { noStoreHeaders } from "@/lib/http/cacheHeaders";
 import { authorizeAdmin } from "@/lib/auth/requireAdminApi";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
@@ -76,7 +77,7 @@ ${body}
     status,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
+      ...noStoreHeaders(),
       // no-referrer にするとフォーム送信の Origin が null になり requireSameOrigin で弾かれるので same-origin にする
       "referrer-policy": "same-origin",
     },

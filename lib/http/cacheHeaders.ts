@@ -3,16 +3,14 @@
  * 文字列を各 route に直書きすると、秒数の書き間違いや書式のばらつきが出るので、ここで組み立てる。
  */
 export function publicCacheHeaders(options: {
-  /** ブラウザが再利用してよい秒数 */
-  maxAgeSeconds?: number;
-  /** CDN が再利用してよい秒数 */
-  sMaxAgeSeconds: number;
-  /** 期限切れのあとも、裏で更新しながら古い内容を返してよい秒数 */
   staleWhileRevalidateSeconds?: number;
-}): { "Cache-Control": string } {
+} & (
+  | { maxAgeSeconds: number; sMaxAgeSeconds?: number }
+  | { maxAgeSeconds?: number; sMaxAgeSeconds: number }
+)): { "Cache-Control": string } {
   const parts = ["public"];
   if (options.maxAgeSeconds !== undefined) parts.push(`max-age=${options.maxAgeSeconds}`);
-  parts.push(`s-maxage=${options.sMaxAgeSeconds}`);
+  if (options.sMaxAgeSeconds !== undefined) parts.push(`s-maxage=${options.sMaxAgeSeconds}`);
   if (options.staleWhileRevalidateSeconds !== undefined) {
     parts.push(`stale-while-revalidate=${options.staleWhileRevalidateSeconds}`);
   }
@@ -30,4 +28,9 @@ export function noStoreHeaders(): { "Cache-Control": string } {
  */
 export function privateNoStoreHeaders(): { "Cache-Control": string } {
   return { "Cache-Control": "private, no-store" };
+}
+
+/** 保存済みの応答を再利用する前に毎回検証させる。 */
+export function noCacheHeaders(): { "Cache-Control": string } {
+  return { "Cache-Control": "no-cache" };
 }

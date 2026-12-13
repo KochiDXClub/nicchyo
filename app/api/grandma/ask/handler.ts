@@ -1,3 +1,4 @@
+import { noCacheHeaders } from "@/lib/http/cacheHeaders";
 import { isAnalyticsCollectionEnabled } from "@/lib/analytics/collectionSettings.server";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -685,7 +686,7 @@ export async function createStreamingConsultResponse(options: {
   return new Response(readable, {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-cache",
+      ...noCacheHeaders(),
       // Transfer-Encoding はランタイムが自動付与する。手動指定すると二重に
       // なり、ブラウザ側でチャンク境界の解釈が壊れて final イベントを取り
       // こぼす（curl は許容するがブラウザの fetch/ReadableStream は失敗する）。
