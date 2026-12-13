@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
 import { createAnonClient } from "@/lib/supabase/anonClient";
 import { createAdminClient } from "@/lib/supabase/adminClient";
 import type { DatabaseWithExtensions } from "@/types/database.extensions";
@@ -30,10 +31,10 @@ export const SHOP_TRANSLATIONS_CACHE_TAG = "shop-translations";
 // 訳の追加は管理者の操作・定期実行で起きるので、少し遅れて反映されれば足りる
 const SHOP_TRANSLATIONS_REVALIDATE_SECONDS = 15 * 60;
 /**
- * 1回のAI呼び出しで訳す店の数。1店ずつにして、出店者の文面（指示のような文）が
+ * 同時に処理する店舗数。AIへの入力は1店ずつにして、出店者の文面（指示のような文）が
  * 同じ呼び出しの別の店の訳に影響できないようにする。
  */
-const BATCH_SIZE = 1;
+const TRANSLATION_CONCURRENCY = 2;
 /**
  * 1回の訳を待つ上限。運営の「訳を見る」（preview の maxDuration 60 秒）より短くして、
  * 詰まったら「もう一度お試しください」を返す。同期では、その店を訳せなかった数に入れて次の店へ進む
@@ -63,13 +64,17 @@ const getCachedTranslations = unstable_cache(
     if (!anon) return {};
     // 生成型に shop_translations が無いので、拡張型に合わせる（anonClient は型なし）
     const supabase = anon as unknown as SupabaseClient<DatabaseWithExtensions>;
-    const { data, error } = await supabase
-      .from("shop_translations")
-      .select("vendor_id, name, strength, style, products, source_hash")
-      .eq("locale", locale);
-    if (error) {
+    const { data, error, truncated } = await fetchAllRows<Pick<TranslationRow, "vendor_id" | "name" | "strength" | "style" | "products" | "source_hash">>(
+      (from, to) => supabase.from("shop_translations")
+        .select("vendor_id, name, strength, style, products, source_hash")
+        .eq("locale", locale)
+        .order("vendor_id")
+        .range(from, to),
+      { label: "shop_translations" }
+    );
+    if (error || truncated) {
       // 表が未作成（マイグレーション前）でも画面は止めない
-      console.warn("[shop_translations] 取得に失敗しました:", error.message);
+      console.warn("[shop_translations] 取得に失敗しました:", error?.message ?? "incomplete rows");
       return {};
     }
     return Object.fromEntries((data ?? []).map((row) => [row.vendor_id, { translation: toTranslation(row), sourceHash: row.source_hash }]));
@@ -133,8 +138,10 @@ async function requestTranslations(
   apiKey: string,
   aiModel: Awaited<ReturnType<typeof resolveAiModelFor>>,
   locale: Locale,
-  items: TranslationBatchItem[]
+  items: TranslationBatchItem[],
+  runSignal?: AbortSignal
 ): Promise<Map<string, ShopTranslation>> {
+  const timeout = AbortSignal.timeout(SHOP_TRANSLATION_TIMEOUT_MS);
   const response = await requestChatCompletion(apiKey, aiModel, {
     messages: [
       { role: "system", content: TRANSLATION_SYSTEM_PROMPT },
@@ -143,7 +150,7 @@ async function requestTranslations(
     maxOutputTokens: 3000,
     temperature: 0.2,
     responseFormat: TRANSLATION_RESPONSE_FORMAT,
-  }, AbortSignal.timeout(SHOP_TRANSLATION_TIMEOUT_MS));
+  }, runSignal ? AbortSignal.any([runSignal, timeout]) : timeout);
   if (!response.ok) throw new Error(`chat completion failed (${response.status})`);
   const payload = (await response.json()) as { choices?: { message?: { content?: string } }[] };
   const content = payload.choices?.[0]?.message?.content ?? "";
@@ -208,28 +215,31 @@ export type SyncShopTranslationsResult = {
  * 公開されている店のうち、訳が無い・原文が変わった店を訳して保存する。
  *
  * - 対象は `shops`（一般に見える店）だけ。非公開の店はAIへ送らない
- * - status が reviewed の訳は、人が直したものなので上書きしない
+ * - 原文と一致する確認済みの訳を保護する
  * - `limit` までで止める（1回の実行時間とAIの費用を抑える）。残りは次の実行で処理される
  */
 export async function syncShopTranslations(params: {
   shops: ShopProfile[];
   locale: Locale;
   limit: number;
+  signal?: AbortSignal;
 }): Promise<SyncShopTranslationsResult> {
-  const { shops, locale, limit } = params;
+  const { shops, locale, limit, signal } = params;
   const result: SyncShopTranslationsResult = { locale, pending: 0, translated: 0, failed: 0 };
 
-  const admin = createAdminClient();
-  if (!admin) throw new Error("Supabase service role env vars are missing.");
-  // 生成型に shop_translations が無いので、拡張型に合わせる（lib/supabase/adminClient.ts は型なし）
-  const supabase = admin as unknown as SupabaseClient<DatabaseWithExtensions>;
-
-  const { data: existing, error: existingError } = await supabase
-    .from("shop_translations")
-    .select("vendor_id, source_hash, status")
-    .eq("locale", locale);
-  if (existingError) throw new Error(`shop_translations の読み込みに失敗しました: ${existingError.message}`);
-  const existingByVendor = new Map((existing ?? []).map((row) => [row.vendor_id, row]));
+  const supabase = getAdminSupabase();
+  const existing = await fetchAllRows<Pick<TranslationRow, "vendor_id" | "source_hash">>(
+    (from, to) => supabase.from("shop_translations")
+      .select("vendor_id, source_hash")
+      .eq("locale", locale)
+      .order("vendor_id")
+      .range(from, to),
+    { label: "shop_translations" }
+  );
+  if (existing.error || existing.truncated) {
+    throw new Error(`shop_translations: ${existing.error?.message ?? "incomplete rows"}`);
+  }
+  const existingByVendor = new Map(existing.data.map((row) => [row.vendor_id, row]));
 
   const pending: { vendorId: string; hash: string; previousHash: string | null; source: TranslationBatchItem["source"] }[] = [];
   for (const shop of shops) {
@@ -252,46 +262,41 @@ export async function syncShopTranslations(params: {
 
   const aiModel = await resolveAiModelFor("translation");
 
-  for (let i = 0; i < targets.length; i += BATCH_SIZE) {
-    const batch = targets.slice(i, i + BATCH_SIZE);
-    try {
-      // 出店者の文面に他店の識別子（UUID）を混ぜられないよう、プロンプトには連番だけを渡す
-      const items: TranslationBatchItem[] = batch.map((target, index) => ({ key: String(index + 1), source: limitSourceForTranslation(target.source) }));
-      const parsed = await requestTranslations(apiKey, aiModel, locale, items);
-
-      const rows = batch.flatMap((target) => {
-        const translation = parsed.get(String(batch.indexOf(target) + 1));
-        if (!translation) return [];
-        return [
-          {
-            vendor_id: target.vendorId,
-            locale,
-            name: translation.name,
-            strength: translation.strength,
-            style: translation.style,
-            // 旧バージョンのAI訳は使わない。雨天対応は保存キーから固定訳を表示する。
-            rain_policy: null,
-            products: translation.products,
-            source_hash: target.hash,
-            status: "auto" as const,
-            model: aiModel.def.id,
-            updated_at: new Date().toISOString(),
-            previousHash: target.previousHash,
-          },
-        ];
-      });
-      // AIを待つ間に、運営が保存した訳（読み取った時から変わった行）は上書きしない
-      let written = 0;
-      for (const { previousHash, ...row } of rows) {
-        if (await writeAutoTranslation(supabase, row, previousHash)) written += 1;
+  // 各ワーカーは保存まで終えてから次の店を取る。期限後の未着手分は次回に回す。
+  const queue = targets.values();
+  const worker = async () => {
+    while (!signal?.aborted) {
+      const target = queue.next().value;
+      if (!target) return;
+      try {
+        const items = [{ key: "1", source: limitSourceForTranslation(target.source) }];
+        const parsed = await requestTranslations(apiKey, aiModel, locale, items, signal);
+        const translation = parsed.get("1");
+        if (!translation) {
+          result.failed++;
+          continue;
+        }
+        const written = await writeAutoTranslation(supabase, {
+          vendor_id: target.vendorId,
+          locale,
+          name: translation.name,
+          strength: translation.strength,
+          style: translation.style,
+          rain_policy: null,
+          products: translation.products,
+          source_hash: target.hash,
+          status: "auto",
+          model: aiModel.def.id,
+          updated_at: new Date().toISOString(),
+        }, target.previousHash);
+        if (written) result.translated++;
+      } catch (error) {
+        console.error("[syncShopTranslations] 訳せませんでした:", error);
+        result.failed++;
       }
-      result.translated += written;
-      result.failed += batch.length - rows.length;
-    } catch (error) {
-      console.error("[syncShopTranslations] 訳せませんでした:", error);
-      result.failed += batch.length;
     }
-  }
+  };
+  await Promise.all(Array.from({ length: TRANSLATION_CONCURRENCY }, worker));
 
   if (result.translated > 0) revalidateShopTranslations();
   return result;

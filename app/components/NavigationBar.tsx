@@ -21,8 +21,6 @@ import {
   Mail,
   Sparkles,
   ShieldCheck,
-  MessageCircle,
-  Newspaper,
   Settings,
   Store,
   Users,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, type AdminApiContext } from "@/lib/auth/requireAdminApi";
-import { verifyBearerSecret } from "@/lib/security/cronAuth";
+import { hasCronSecret } from "@/lib/security/cronAuth";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import type { EmbeddingSyncRunRow } from "@/types/database.extensions";
 import { syncKnowledgeEmbeddings, syncVendorEmbeddings } from "./_sync";
@@ -64,19 +64,14 @@ async function runSync(target: Target, source: Source, auth?: AdminApiContext) {
   }
 }
 
-function hasSyncSecret(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  return !!secret && verifyBearerSecret(req.headers.get("authorization"), secret);
-}
-
 export async function GET(req: NextRequest) {
-  if (!hasSyncSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!hasCronSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   return runSync("vendors", "scheduled");
 }
 
 export async function POST(req: NextRequest) {
   const isScript = req.headers.has("authorization");
-  if (isScript && !hasSyncSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (isScript && !hasCronSecret(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   let auth: AdminApiContext | undefined;
   if (!isScript) {
     const result = await requireAdminApi();
