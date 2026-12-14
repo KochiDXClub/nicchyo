@@ -255,27 +255,27 @@ export default async function AdminAnalyticsPage() {
 
         {/* アクセス概要 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-bold text-slate-800">アクセス概要</h2>
+          <h2 className="mb-4 text-lg font-bold text-nicchyo-ink">アクセス概要</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
               { label: "今日", visitors: todayVisitors, pageViews: todayPageViews, avgSec: todayAvgSec },
               { label: "今週（7日間）", visitors: weekVisitors, pageViews: weekPageViews, avgSec: weekAvgSec },
               { label: "今月", visitors: monthVisitors, pageViews: monthPageViews, avgSec: monthAvgSec },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="mb-3 text-sm font-semibold text-slate-500">{s.label}</p>
+              <div key={s.label} className="rounded-xl border border-line bg-white p-5 shadow-sm">
+                <p className="mb-3 text-sm font-semibold text-nicchyo-ink/70">{s.label}</p>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">ユニーク訪問者</p>
-                    <p className="text-xl font-bold text-slate-800">{s.visitors.toLocaleString()}</p>
+                    <p className="text-sm text-nicchyo-ink/70">ユニーク訪問者</p>
+                    <p className="text-xl font-bold text-nicchyo-ink">{s.visitors.toLocaleString()}</p>
                   </div>
                   <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">ページビュー</p>
-                    <p className="text-xl font-bold text-slate-800">{s.pageViews.toLocaleString()}</p>
+                    <p className="text-sm text-nicchyo-ink/70">ページビュー</p>
+                    <p className="text-xl font-bold text-nicchyo-ink">{s.pageViews.toLocaleString()}</p>
                   </div>
                   <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">平均滞在時間</p>
-                    <p className="text-base font-semibold text-slate-700">{fmtMinutes(s.avgSec)}</p>
+                    <p className="text-sm text-nicchyo-ink/70">平均滞在時間</p>
+                    <p className="text-base font-semibold text-nicchyo-ink">{fmtMinutes(s.avgSec)}</p>
                   </div>
                 </div>
               </div>
@@ -284,11 +284,11 @@ export default async function AdminAnalyticsPage() {
         </section>
 
         {/* おでかけサポート（今月） */}
-        <section className="mb-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-lg font-bold text-slate-800">おでかけサポート</h2>
-          <p className="mb-4 text-xs text-slate-400">今月の利用（お手洗い・休けい・のりものの案内）</p>
+        <section className="mb-8 rounded-xl border border-line bg-white p-6 shadow-sm">
+          <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">おでかけサポート</h2>
+          <p className="mb-4 text-xs text-nicchyo-ink/55">今月の利用（お手洗い・休けい・のりものの案内）</p>
           {guideEvents.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-400">データがありません</p>
+            <p className="py-6 text-center text-sm text-nicchyo-ink/55">データがありません</p>
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               <div className="space-y-3">
@@ -299,41 +299,41 @@ export default async function AdminAnalyticsPage() {
                   { label: "途中でやめた", value: guideCounts.navigation_stop },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">{row.label}</p>
-                    <p className="text-xl font-bold text-slate-800">{row.value.toLocaleString()}</p>
+                    <p className="text-sm text-nicchyo-ink/70">{row.label}</p>
+                    <p className="text-xl font-bold text-nicchyo-ink">{row.value.toLocaleString()}</p>
                   </div>
                 ))}
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                  <p className="text-sm text-slate-500">到着率</p>
-                  <p className="text-base font-semibold text-slate-700">{guideArrivalRate === null ? "—" : `${guideArrivalRate}%`}</p>
+                <div className="flex items-center justify-between border-t border-line pt-3">
+                  <p className="text-sm text-nicchyo-ink/70">到着率</p>
+                  <p className="text-base font-semibold text-nicchyo-ink">{guideArrivalRate === null ? "—" : `${guideArrivalRate}%`}</p>
                 </div>
                 <div className="flex items-center justify-between">
-                  <p className="text-sm text-slate-500">現在地から案内できた割合</p>
-                  <p className="text-base font-semibold text-slate-700">{guideGeoRate === null ? "—" : `${guideGeoRate}%`}</p>
+                  <p className="text-sm text-nicchyo-ink/70">現在地から案内できた割合</p>
+                  <p className="text-base font-semibold text-nicchyo-ink">{guideGeoRate === null ? "—" : `${guideGeoRate}%`}</p>
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold text-slate-500">よく案内した場所</p>
+                <p className="mb-2 text-xs font-semibold text-nicchyo-ink/70">よく案内した場所</p>
                 {guideTopSpots.length === 0 ? (
-                  <p className="text-sm text-slate-400">まだありません</p>
+                  <p className="text-sm text-nicchyo-ink/55">まだありません</p>
                 ) : (
                   <ul className="space-y-2">
                     {guideTopSpots.map((s) => (
                       <li key={s.key} className="flex items-center justify-between text-sm">
-                        <span className="truncate text-slate-800">{s.name}</span>
-                        <span className="shrink-0 text-slate-500">{s.count}</span>
+                        <span className="truncate text-nicchyo-ink">{s.name}</span>
+                        <span className="shrink-0 text-nicchyo-ink/70">{s.count}</span>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold text-slate-500">入口（種類）</p>
+                <p className="mb-2 text-xs font-semibold text-nicchyo-ink/70">入口（種類）</p>
                 <ul className="space-y-2">
                   {guideTopPresets.map((p) => (
                     <li key={p.label} className="flex items-center justify-between text-sm">
-                      <span className="truncate text-slate-800">{p.label}</span>
-                      <span className="shrink-0 text-slate-500">{p.count}</span>
+                      <span className="truncate text-nicchyo-ink">{p.label}</span>
+                      <span className="shrink-0 text-nicchyo-ink/70">{p.count}</span>
                     </li>
                   ))}
                 </ul>
@@ -345,11 +345,11 @@ export default async function AdminAnalyticsPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
           {/* 人気ページ（過去30日） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">人気ページ</h2>
-            <p className="mb-4 text-xs text-slate-400">過去30日・ユニーク訪問者数</p>
+          <section className="rounded-xl border border-line bg-white p-6 shadow-sm">
+            <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">人気ページ</h2>
+            <p className="mb-4 text-xs text-nicchyo-ink/55">過去30日・ユニーク訪問者数</p>
             {topPages.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
+              <p className="py-8 text-center text-sm text-nicchyo-ink/55">データがありません</p>
             ) : (
               <div className="space-y-3">
                 {topPages.map((p, i) => {
@@ -358,17 +358,17 @@ export default async function AdminAnalyticsPage() {
                     <div key={p.path}>
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="w-5 shrink-0 text-xs font-semibold text-slate-400">{i + 1}.</span>
+                          <span className="w-5 shrink-0 text-xs font-semibold text-nicchyo-ink/55">{i + 1}.</span>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-slate-800">{label}</p>
+                            <p className="truncate text-sm font-medium text-nicchyo-ink">{label}</p>
                             {sub && sub !== label && (
-                              <p className="truncate text-xs text-slate-400">{sub}</p>
+                              <p className="truncate text-xs text-nicchyo-ink/55">{sub}</p>
                             )}
                           </div>
                         </div>
-                        <span className="shrink-0 text-sm text-slate-500">{p.visitors.toLocaleString()}</span>
+                        <span className="shrink-0 text-sm text-nicchyo-ink/70">{p.visitors.toLocaleString()}</span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-nicchyo-ink/10">
                         <div
                           className="h-full rounded-full bg-indigo-600"
                           style={{ width: `${(p.visitors / maxPageVisitors) * 100}%` }}
@@ -382,24 +382,24 @@ export default async function AdminAnalyticsPage() {
           </section>
 
           {/* 人気店舗（今月） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">人気店舗</h2>
-            <p className="mb-4 text-xs text-slate-400">今月の閲覧数</p>
+          <section className="rounded-xl border border-line bg-white p-6 shadow-sm">
+            <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">人気店舗</h2>
+            <p className="mb-4 text-xs text-nicchyo-ink/55">今月の閲覧数</p>
             {topShops.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
+              <p className="py-8 text-center text-sm text-nicchyo-ink/55">データがありません</p>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-slate-100">
-                <div className="grid grid-cols-[1.8fr_0.6fr_0.6fr] bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="overflow-hidden rounded-lg border border-line">
+                <div className="grid grid-cols-[1.8fr_0.6fr_0.6fr] bg-nicchyo-ink/5 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-nicchyo-ink/70">
                   <span>店舗名</span>
                   <span className="text-right">閲覧数</span>
                   <span className="text-right">マップ流入</span>
                 </div>
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-line">
                   {topShops.map((s, i) => (
                     <div key={i} className="grid grid-cols-[1.8fr_0.6fr_0.6fr] items-center px-4 py-2.5 text-sm">
-                      <span className="truncate font-medium text-slate-800">{s.name}</span>
-                      <span className="text-right text-slate-600">{s.views}</span>
-                      <span className="text-right text-slate-500">{s.sourceMap["map"] ?? 0}</span>
+                      <span className="truncate font-medium text-nicchyo-ink">{s.name}</span>
+                      <span className="text-right text-nicchyo-ink/70">{s.views}</span>
+                      <span className="text-right text-nicchyo-ink/70">{s.sourceMap["map"] ?? 0}</span>
                     </div>
                   ))}
                 </div>
@@ -408,23 +408,23 @@ export default async function AdminAnalyticsPage() {
           </section>
 
           {/* 検索キーワード（過去7日） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">検索キーワード</h2>
-            <p className="mb-4 text-xs text-slate-400">過去7日間の検索回数</p>
+          <section className="rounded-xl border border-line bg-white p-6 shadow-sm">
+            <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">検索キーワード</h2>
+            <p className="mb-4 text-xs text-nicchyo-ink/55">過去7日間の検索回数</p>
             {topKeywords.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
+              <p className="py-8 text-center text-sm text-nicchyo-ink/55">データがありません</p>
             ) : (
               <div className="space-y-3">
                 {topKeywords.map((k, i) => (
                   <div key={k.kw}>
                     <div className="mb-1 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="w-5 text-xs font-semibold text-slate-400">{i + 1}.</span>
-                        <span className="text-sm font-medium text-slate-800">{k.kw}</span>
+                        <span className="w-5 text-xs font-semibold text-nicchyo-ink/55">{i + 1}.</span>
+                        <span className="text-sm font-medium text-nicchyo-ink">{k.kw}</span>
                       </div>
-                      <span className="text-sm text-slate-500">{k.count}回</span>
+                      <span className="text-sm text-nicchyo-ink/70">{k.count}回</span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-nicchyo-ink/10">
                       <div
                         className="h-full rounded-full bg-emerald-600"
                         style={{ width: `${(k.count / maxKwCount) * 100}%` }}
@@ -437,24 +437,24 @@ export default async function AdminAnalyticsPage() {
           </section>
 
           {/* AI相談統計（今月） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">AIばあちゃん相談統計</h2>
-            <p className="mb-4 text-xs text-slate-400">今月の相談ログ</p>
+          <section className="rounded-xl border border-line bg-white p-6 shadow-sm">
+            <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">AIばあちゃん相談統計</h2>
+            <p className="mb-4 text-xs text-nicchyo-ink/55">今月の相談ログ</p>
             <div className="mb-4 flex items-center gap-3">
               <p className="text-4xl font-black text-indigo-600">{totalConsults.toLocaleString()}</p>
-              <p className="text-sm text-slate-500">件の相談</p>
+              <p className="text-sm text-nicchyo-ink/70">件の相談</p>
             </div>
             {topCategories.length === 0 ? (
-              <p className="text-sm text-slate-400">カテゴリーデータがありません</p>
+              <p className="text-sm text-nicchyo-ink/55">カテゴリーデータがありません</p>
             ) : (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-500">カテゴリー別</p>
+                <p className="text-xs font-semibold text-nicchyo-ink/70">カテゴリー別</p>
                 {topCategories.map((c) => (
-                  <div key={c.cat} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
-                    <span className="text-sm text-slate-700">{c.cat}</span>
+                  <div key={c.cat} className="flex items-center justify-between rounded-lg bg-nicchyo-ink/5 px-3 py-2">
+                    <span className="text-sm text-nicchyo-ink">{c.cat}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-800">{c.count}</span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-sm font-semibold text-nicchyo-ink">{c.count}</span>
+                      <span className="text-xs text-nicchyo-ink/55">
                         ({totalConsults > 0 ? Math.round((c.count / totalConsults) * 100) : 0}%)
                       </span>
                     </div>
@@ -467,11 +467,11 @@ export default async function AdminAnalyticsPage() {
         </div>
 
         {/* カテゴリー別店舗数 */}
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-lg font-bold text-slate-800">カテゴリー別店舗数</h2>
-          <p className="mb-4 text-xs text-slate-400">登録店舗 {totalVendors} 店</p>
+        <section className="mt-6 rounded-xl border border-line bg-white p-6 shadow-sm">
+          <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">カテゴリー別店舗数</h2>
+          <p className="mb-4 text-xs text-nicchyo-ink/55">登録店舗 {totalVendors} 店</p>
           {categoryStats.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
+            <p className="py-8 text-center text-sm text-nicchyo-ink/55">データがありません</p>
           ) : (
             <div className="space-y-3">
               {categoryStats.map((c) => {
@@ -479,10 +479,10 @@ export default async function AdminAnalyticsPage() {
                 return (
                   <div key={c.name}>
                     <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-800">{c.name}</span>
-                      <span className="text-sm text-slate-500">{c.count}店舗（{pct}%）</span>
+                      <span className="text-sm font-medium text-nicchyo-ink">{c.name}</span>
+                      <span className="text-sm text-nicchyo-ink/70">{c.count}店舗（{pct}%）</span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-nicchyo-ink/10">
                       <div className="h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
@@ -494,23 +494,23 @@ export default async function AdminAnalyticsPage() {
 
         {/* 最近の低評価フィードバック */}
         <section className="mt-6 rounded-xl border border-rose-100 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-lg font-bold text-slate-800">最近の低評価（👎）</h2>
-          <p className="mb-4 text-xs text-slate-400">AIばあちゃんへの低評価フィードバック（直近20件）</p>
+          <h2 className="mb-1 text-lg font-bold text-nicchyo-ink">最近の低評価（👎）</h2>
+          <p className="mb-4 text-xs text-nicchyo-ink/55">AIばあちゃんへの低評価フィードバック（直近20件）</p>
           {lowRatingFeedback.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">低評価はありません</p>
+            <p className="py-8 text-center text-sm text-nicchyo-ink/55">低評価はありません</p>
           ) : (
             <div className="space-y-3">
               {lowRatingFeedback.map((row, i) => (
-                <div key={i} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm">
-                  <p className="mb-1 text-xs text-slate-400">{new Date(row.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p>
+                <div key={i} className="rounded-lg border border-line bg-nicchyo-ink/5 p-3 text-sm">
+                  <p className="mb-1 text-xs text-nicchyo-ink/55">{new Date(row.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p>
                   {row.question_text && (
-                    <p className="mb-1 text-slate-700"><span className="font-semibold text-slate-500">質問: </span>{row.question_text}</p>
+                    <p className="mb-1 text-nicchyo-ink"><span className="font-semibold text-nicchyo-ink/70">質問: </span>{row.question_text}</p>
                   )}
                   {row.comment && (
                     <p className="text-rose-700"><span className="font-semibold">コメント: </span>{row.comment}</p>
                   )}
                   {!row.comment && (
-                    <p className="text-slate-400 italic">コメントなし</p>
+                    <p className="text-nicchyo-ink/55 italic">コメントなし</p>
                   )}
                 </div>
               ))}

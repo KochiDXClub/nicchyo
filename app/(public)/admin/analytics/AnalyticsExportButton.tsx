@@ -53,19 +53,19 @@ export default function AnalyticsExportButton() {
       <select
         value={exportType}
         onChange={(e) => setExportType(e.target.value as ExportType)}
-        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+        className="rounded-lg border border-nicchyo-ink/20 px-3 py-1.5 text-sm"
       >
         {EXPORT_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}
       </select>
-      <select aria-label="出力形式" value={mode} onChange={(e) => setMode(e.target.value as "summary" | "raw")} className="rounded-lg border border-line px-3 py-1.5 text-sm">
+      <select aria-label="出力形式" value={mode} onChange={(e) => setMode(e.target.value as "summary" | "raw")} className="rounded-lg border border-nicchyo-ink/20 px-3 py-1.5 text-sm">
         <option value="summary">日別集計</option><option value="raw">生データ（個人情報を含む場合があります）</option>
       </select>
       <select
         value={days}
         onChange={(e) => setDays(Number(e.target.value))}
-        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+        className="rounded-lg border border-nicchyo-ink/20 px-3 py-1.5 text-sm"
       >
         {DAYS_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>直近{o.label}</option>
