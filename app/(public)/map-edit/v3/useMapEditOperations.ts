@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import type { MapRouteConfig, MapRoutePoint } from "../../map/types/mapRoute";
+import type { MapRouteConfig } from "../../map/types/mapRoute";
 import { projectOntoRoad, roadIdOfSlot, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import {
@@ -10,7 +10,6 @@ import {
   type EditState,
 } from "./editHistory";
 import {
-  ROAD_KIND_DEFAULT_WIDTH,
   type EditableLandmark,
   type EditableRoad,
   type EditableShop,
@@ -19,6 +18,8 @@ import {
 import { NEW_VENDOR_ID_PREFIX } from "../../map/types/editableShop";
 import { isInsideSundayMarket } from "../../map/config/roadConfig";
 import type { MapSettingsLimits } from "./useMapEditData";
+import { useRoadEditOperations } from "./useRoadEditOperations";
+import { useLandmarkEditOperations } from "./useLandmarkEditOperations";
 
 let operationIdCounter = 0;
 
@@ -414,172 +415,6 @@ export function useMapEditOperations(params: Params) {
     [commit]
   );
 
-  // ── 道 ──────────────────────────────
-  const patchRoad = useCallback(
-    (roadId: string, patch: Partial<EditableRoad>, logText: string, options?: CommitOptions) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      commit({ roads: roads.map((r) => (r.id === roadId ? { ...r, ...patch } : r)) }, "道", `${road.name} ${logText}`, options);
-    },
-    [roads, commit]
-  );
-
-  /** 道を削除する。区画が乗っていて削除できなければ false */
-  const deleteRoad = useCallback(
-    (roadId: string): boolean => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return false;
-      if (shopCountOnRoad(roadId) > 0) {
-        setMessage(`${road.name} には区画があるため削除できません。`);
-        return false;
-      }
-      commit({ roads: roads.filter((r) => r.id !== roadId) }, "道", `${road.name} を削除`);
-      return true;
-    },
-    [roads, shopCountOnRoad, commit, setMessage]
-  );
-
-  /** 描いた点列から新しい道を作る。作った道の id を返す */
-  const createRoad = useCallback(
-    (draftPoints: { lat: number; lng: number }[]): string | null => {
-      if (draftPoints.length < 2) return null;
-      const id = `r${Date.now()}`;
-      const name = `新しい道 ${roads.length + 1}`;
-      const points: MapRoutePoint[] = draftPoints.map((p, index) => ({
-        id: `${id}-p${index}`,
-        lat: p.lat,
-        lng: p.lng,
-        order: index,
-        roadId: id,
-      }));
-      const newRoad: EditableRoad = { id, name, kind: "street", widthMeters: ROAD_KIND_DEFAULT_WIDTH.street, points };
-      commit({ roads: [...roads, newRoad] }, "道", `${name} を追加（頂点${points.length}）`);
-      return id;
-    },
-    [roads, commit]
-  );
-
-  const moveVertexLive = useCallback(
-    (roadId: string, pointId: string, lat: number, lng: number) => {
-      if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
-      setRoads((prev) =>
-        prev.map((r) =>
-          r.id === roadId ? { ...r, points: r.points.map((p) => (p.id === pointId ? { ...p, lat, lng } : p)) } : r
-        )
-      );
-    },
-    [currentState, setRoads]
-  );
-
-  // 終了時の座標は引数で受け取り、ドラッグ開始時点の状態に当てはめて「後」を作る
-  // （最後の drag イベントによる状態更新がまだ描画に反映されていなくても、記録がずれないようにするため）
-  const moveVertexEnd = useCallback(
-    (roadId: string, pointId: string, lat: number, lng: number) => {
-      const before = dragBeforeRef.current ?? currentState();
-      dragBeforeRef.current = null;
-      const road = before.roads.find((r) => r.id === roadId);
-      if (!road) return;
-      commitTransition(
-        before,
-        {
-          ...before,
-          roads: before.roads.map((r) =>
-            r.id === roadId ? { ...r, points: r.points.map((p) => (p.id === pointId ? { ...p, lat, lng } : p)) } : r
-          ),
-        },
-        "道",
-        `${road.name} の形を変更`
-      );
-    },
-    [currentState, commitTransition]
-  );
-
-  const removeVertex = useCallback(
-    (roadId: string, pointId: string) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      if (road.points.length <= 2) {
-        setMessage("道の点は2つより少なくできません。");
-        return;
-      }
-      commit(
-        { roads: roads.map((r) => (r.id === roadId ? { ...r, points: r.points.filter((p) => p.id !== pointId) } : r)) },
-        "道",
-        `${road.name} の点を削除`
-      );
-    },
-    [roads, commit, setMessage]
-  );
-
-  const insertVertex = useCallback(
-    (roadId: string, afterIndex: number, lat: number, lng: number) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      const newPoint: MapRoutePoint = { id: `${roadId}-p${Date.now()}`, lat, lng, order: afterIndex + 1, roadId };
-      commit(
-        {
-          roads: roads.map((r) =>
-            r.id === roadId
-              ? { ...r, points: [...r.points.slice(0, afterIndex + 1), newPoint, ...r.points.slice(afterIndex + 1)] }
-              : r
-          ),
-        },
-        "道",
-        `${road.name} に点を追加`
-      );
-    },
-    [roads, commit]
-  );
-
-  // ── 建物 ──────────────────────────────
-  const patchLandmark = useCallback(
-    (key: string, patch: Partial<EditableLandmark>, logText: string, options?: CommitOptions) => {
-      const landmark = landmarks.find((l) => l.key === key);
-      if (!landmark) return;
-      commit(
-        { landmarks: landmarks.map((l) => (l.key === key ? { ...l, ...patch } : l)) },
-        "建物",
-        `${landmark.name} ${logText}`,
-        options
-      );
-    },
-    [landmarks, commit]
-  );
-
-  const deleteLandmark = useCallback(
-    (key: string) => {
-      const landmark = landmarks.find((l) => l.key === key);
-      if (!landmark) return;
-      commit({ landmarks: landmarks.filter((l) => l.key !== key) }, "建物", `${landmark.name} を削除`);
-    },
-    [landmarks, commit]
-  );
-
-  /** 建物を新しく置く。置いた建物の key を返す（上限を超えるときは null） */
-  const addLandmark = useCallback(
-    (lat: number, lng: number): string | null => {
-      if (landmarks.length >= mapSettingsLimits.maxLandmarks) {
-        setMessage(`建物オブジェクトは最大 ${mapSettingsLimits.maxLandmarks} 件までです。`);
-        return null;
-      }
-      const key = `landmark-${Date.now()}`;
-      const newLandmark: EditableLandmark = {
-        key,
-        name: "新しい建物",
-        description: "",
-        url: "/images/maps/elements/buildings/KochiCastle.webp",
-        lat,
-        lng,
-        widthPx: 120,
-        heightPx: 80,
-        showAtMinZoom: false,
-      };
-      commit({ landmarks: [...landmarks, newLandmark] }, "建物", "新しい建物を追加");
-      return key;
-    },
-    [landmarks, commit, setMessage, mapSettingsLimits.maxLandmarks]
-  );
-
   /**
    * 出店位置を地図上の点へ置いたときの、道の上の位置。
    * 出店位置が今乗っている道の市の道の中で、いちばん近い道の上に置く。道に乗っていない区画（空きの点）は
@@ -672,29 +507,9 @@ export function useMapEditOperations(params: Params) {
     [shops, shopPositionOnRoad, commit, setMessage]
   );
 
-  const moveLandmarkLive = useCallback(
-    (key: string, lat: number, lng: number) => {
-      if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
-      setLandmarks((prev) => prev.map((l) => (l.key === key ? { ...l, lat, lng } : l)));
-    },
-    [currentState, setLandmarks]
-  );
-
-  const moveLandmarkEnd = useCallback(
-    (key: string, lat: number, lng: number) => {
-      const before = dragBeforeRef.current ?? currentState();
-      dragBeforeRef.current = null;
-      const landmark = before.landmarks.find((l) => l.key === key);
-      if (!landmark) return;
-      commitTransition(
-        before,
-        { ...before, landmarks: before.landmarks.map((l) => (l.key === key ? { ...l, lat, lng } : l)) },
-        "建物",
-        `${landmark.name} を移動`
-      );
-    },
-    [currentState, commitTransition]
-  );
+  const commitContext = { currentState, commit, commitTransition, dragBeforeRef, setMessage };
+  const roadOperations = useRoadEditOperations({ ...commitContext, roads, setRoads, shopCountOnRoad });
+  const landmarkOperations = useLandmarkEditOperations({ ...commitContext, landmarks, setLandmarks, mapSettingsLimits });
 
   return {
     undo,
@@ -713,18 +528,8 @@ export function useMapEditOperations(params: Params) {
     addShopAt,
     deleteSlot,
     applyStoreImport,
-    patchRoad,
-    deleteRoad,
-    createRoad,
-    moveVertexLive,
-    moveVertexEnd,
-    removeVertex,
-    insertVertex,
-    patchLandmark,
-    deleteLandmark,
-    addLandmark,
-    moveLandmarkLive,
-    moveLandmarkEnd,
+    ...roadOperations,
+    ...landmarkOperations,
     moveShopLive,
     moveShopEnd,
     setShopCoordinates,
