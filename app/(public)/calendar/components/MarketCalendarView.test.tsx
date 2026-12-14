@@ -62,5 +62,7 @@ describe("MarketCalendarView", () => {
     const withEventOnly = [date("thu", "2026-12-16", null), date("sun", "2026-12-20", "cancelled")];
     render(<MarketCalendarView heading={<h1>見出し</h1>} dates={withEventOnly} monthDates={withEventOnly} />);
     expect(pressedDay()).toMatch(/12\/20（日）、日曜市、次の開催、荒天中止/);
+    // 赤い日は緑の枠が見分けにくいので、濃い色の枠にする
+    expect(screen.getByRole("button", { name: /12\/20（日）/ })).toHaveClass("border-nicchyo-ink");
   });
 });

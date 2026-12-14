@@ -24,6 +24,14 @@ import {
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
+/**
+ * 次の開催日の太枠。淡い緑・白・黄の日は濃い緑の枠（地との差 3:1 以上）。
+ * 中止・休市の赤い日は緑だと見分けにくいので、文字色と同じ濃い色の枠にする。
+ */
+function emphasisFrameClass(tone: MonthDayTone): string {
+  return tone === "alert" ? "border-3 border-nicchyo-ink" : "border-3 border-leaf-deep";
+}
+
 /** 開催日の色。平常は淡い緑、中止・休市は赤、特別開催は黄のアクセント。予定だけの日は塗らない */
 const TONE_CLASS: Record<MonthDayTone, string> = {
   none: "bg-white text-nicchyo-ink",
@@ -47,7 +55,7 @@ type Props<T extends MarketEvent> = {
   getDayInfo?: (dateIso: string) => DayInfo<T> | undefined;
   /** はじめから開いておく日。その日の月を表示する。指定がなければ今週の日曜の月を出し、どの日も開かない */
   initialSelectedIso?: string | null;
-  /** 「次回」の印を付けて目立たせる日（次の開催日） */
+  /** 色の付いた太枠で目立たせる日（次の開催日）。読み上げでは「次の開催」と伝える */
   emphasizedIso?: string | null;
   /** 日を開いて、その日曜の一覧カードへ移動する。指定がなければボタンを出さない */
   onOpenDay?: (dateIso: string) => void;
@@ -60,7 +68,7 @@ type Props<T extends MarketEvent> = {
 /**
  * 市の月カレンダー。運営の日曜市の画面と、来訪者の開催カレンダー（「開催予定」）で同じ見た目を使う。
  * 開催日を色で示し、中止・休市は赤で塗る。予定がある日は件数を文字で出し、
- * タップするとその日の予定を下に出す。次の開催日には「次回」の印を付けられる。
+ * タップするとその日の予定を下に出す。次の開催日は色の付いた太枠で目立たせられる。
  * どちらの画面でも編集はできない（編集は運営の一覧カードで行う）。
  */
 export default function MarketMonthCalendar<T extends MarketEvent>({
@@ -145,9 +153,6 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
           const content = (
             <>
               <span className={`font-bold ${isToday ? "underline underline-offset-2" : ""}`}>{cell.day}</span>
-              {isEmphasized && (
-                <span className="rounded-full bg-nicchyo-ink px-1 text-xs font-bold leading-tight text-white">次回</span>
-              )}
               {isMarketDay && status && status !== "open" && (
                 <span className="text-xs font-semibold leading-tight">{getStatusPresentation(status).label}</span>
               )}
@@ -184,7 +189,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
               aria-label={label}
               aria-pressed={isSelected}
               onClick={() => setSelectedIso(cell.dateIso)}
-              className={`${base} ${isSelected ? "ring-2 ring-inset ring-nicchyo-ink" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500`}
+              className={`${base} ${isEmphasized ? emphasisFrameClass(tone) : ""} ${isSelected ? "ring-2 ring-inset ring-nicchyo-ink" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500`}
             >
               {content}
             </button>
@@ -205,6 +210,12 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
           <span className="inline-block h-3 w-3 rounded-sm bg-nicchyo-accent" aria-hidden />
           特別開催
         </li>
+        {emphasizedIso && (
+          <li className="flex items-center gap-1">
+            <span className="inline-block h-3 w-3 rounded-sm border-2 border-leaf-deep" aria-hidden />
+            次の開催
+          </li>
+        )}
         <li>予定1件以上の日は件数を表示</li>
       </ul>
 
@@ -220,7 +231,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
                 </span>
               )}
               {selected.dateIso === emphasizedIso && (
-                <span className="ml-2 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white">
+                <span className="ml-2 rounded-full border-2 border-leaf-deep bg-white px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
                   次の開催
                 </span>
               )}

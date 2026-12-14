@@ -65,7 +65,7 @@ describe("MarketMonthCalendar", () => {
     expect(screen.queryByRole("button", { name: /12\/6（日）/ })).toBeNull();
   });
 
-  it("次の開催日に「次回」の印を付け、はじめからその日を開いておく", () => {
+  it("次の開催日を色の付いた太枠で目立たせ、はじめからその日を開いておく", () => {
     const days = new Map([
       ["2027-01-03", { dateIso: "2027-01-03", isMarketDay: true, status: "open" as const, tone: "open" as const, events: [event] }],
     ]);
@@ -80,7 +80,9 @@ describe("MarketMonthCalendar", () => {
     expect(screen.getByText("2027年1月")).toBeTruthy();
     const day = screen.getByRole("button", { name: /1\/3（日）、次の開催、開催、予定1件/ });
     expect(day).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("次回")).toBeTruthy();
+    // 文字の印ではなく枠で目立たせる。読み上げは aria-label の「次の開催」で伝える
+    expect(day).toHaveClass("border-leaf-deep");
+    expect(screen.queryByText("次回")).toBeNull();
     // 開いた日の予定がはじめから見える
     expect(screen.getByText("文旦フェア")).toBeTruthy();
   });
