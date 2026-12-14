@@ -39,6 +39,8 @@ export type MapViewProps = {
   commentShopId?: number;
   onZoomChange?: (zoom: number) => void;
   suppressInitialLocationFocus?: boolean;
+  /** 手動の現在地ボタンは残し、地図側の自動測位だけを止める。 */
+  suppressAutomaticLocation?: boolean;
   /** 管理画面で保存したマップ動作フラグ。URL の ?mapFlags= がクライアント側で上書きする */
   featureFlags?: MapFeatureFlags;
   /**

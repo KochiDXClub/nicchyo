@@ -31,6 +31,7 @@ export type Landmark = {
   externalUrl?: string;
   photoUrl?: string;
   photoCredit?: string;
+  photoLandmark?: { label: string; note?: string };
   /** 利用できる時間帯（'HH:MM'）。未設定なら終日 */
   openFrom?: string;
   openUntil?: string;
