@@ -1080,6 +1080,8 @@ export default function MapPageClient({
               // 現在地取得時の自動ズームで上書きされないようにする。
               // ?shop= で店を指定して開いたときも、その店の表示を現在地への移動で上書きしない
               suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive || initialShopId !== undefined}
+              // ガイドの測位と別に、地図が先回りして許可を聞かない。
+              suppressAutomaticLocation={guideActive && !guideOrigin}
               hideMapUI={!!nearbyState}
               releaseTracking={!!nearbyState}
               // おでかけサポート案内中は GuideLayer 側のマーカーだけを見せる

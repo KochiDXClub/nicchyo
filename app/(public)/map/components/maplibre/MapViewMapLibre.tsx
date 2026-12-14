@@ -368,6 +368,7 @@ function MapViewMapLibre({
   focusShopRequest = null,
   onUserLocationUpdate,
   suppressInitialLocationFocus = false,
+  suppressAutomaticLocation = false,
   onClearSearch,
   overlaySlot,
   spotlightShopId,
@@ -442,6 +443,7 @@ function MapViewMapLibre({
     zoomOffset: ZOOM_OFFSET,
     onLocationUpdate: handleUserLocationUpdate,
     suppressInitialFocus: suppressInitialLocationFocus,
+    suppressAutomaticLocation,
     routePoints,
     routeConfig,
   });
