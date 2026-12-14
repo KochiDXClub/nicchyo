@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { CenteredLoading, EmptyMessage, PageContainer, PageShell, PageTitle, Surface } from "@/components/ui";
+import { formatEventDate } from "@/lib/market/calendar";
 import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
 import { sumPostStats } from "@/lib/story/postStats";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -84,7 +85,9 @@ function PostCard({
               <Clock size={10} />{timeAgo(post.created_at)}
             </span>
           </div>
-          {post.market_date && <p className="mt-1 text-xs">開催回 {post.market_date}</p>}
+          {post.market_date && (
+            <p className="mt-1 text-xs">開催回 {formatEventDate(post.market_date)} {post.market_name ?? "（市名は表示できません）"}</p>
+          )}
           <PostStatsRow post={post} />
         </div>
       </div>

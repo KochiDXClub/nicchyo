@@ -75,6 +75,18 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     expect(screen.getByLabelText("カメラで撮る")).toHaveAttribute("capture", "environment");
   });
 
+  it("投稿履歴は、開催回の日本語の日付と市名を表示し、名前が読めない投稿も残す", async () => {
+    fetchVendorPostsMock.mockResolvedValue([
+      { ...OLD_POST, market_date: "2026-12-17", market_name: "木曜市" },
+      { ...OLD_POST, id: "private-market", market_date: "2026-12-20", market_name: null },
+    ]);
+    render(<VendorPostsPage />);
+    await flush();
+
+    expect(screen.getByText("開催回 12/17（木） 木曜市")).toBeInTheDocument();
+    expect(screen.getByText("開催回 12/20（日） （市名は表示できません）")).toBeInTheDocument();
+  });
+
   it("写真を選ぶと、店名の入った見本の上でひとことを書け、ひとこと無しでも出せる", async () => {
     render(<VendorPostsPage />);
     await flush();
