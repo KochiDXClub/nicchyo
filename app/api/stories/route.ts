@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAnonClient } from "@/lib/supabase/anonClient";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
 import { loadStoryOccurrences } from "@/lib/story/occurrences.server";
-import { STORY_PAGE_SIZE } from "@/lib/story/occurrences";
+import { isStoryId, STORY_PAGE_SIZE } from "@/lib/story/occurrences";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { fetchPublicShopProfiles } from "@/app/(public)/map/services/shopCache";
 
@@ -29,7 +29,6 @@ type AssignmentRecord = {
     | null;
 };
 
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -42,8 +41,8 @@ export async function GET(request: NextRequest) {
   const offset = Number(rawOffset);
   const headers = privateNoStoreHeaders();
   if (!/^\d+$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 1_000_000 ||
-      (content !== null && !UUID.test(content)) ||
-      ((market !== null || date !== null) && (!market || !UUID.test(market) || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || unassigned || content))) {
+      (content !== null && !isStoryId(content)) ||
+      ((market !== null || date !== null) && (!market || !isStoryId(market) || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || unassigned || content))) {
     return NextResponse.json({ error: "開催回または投稿の指定が正しくありません" }, { status: 400, headers });
   }
 

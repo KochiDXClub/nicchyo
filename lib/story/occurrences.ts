@@ -1,4 +1,4 @@
-import type { MarketDayStatus } from "@/lib/market/calendar";
+import { addDaysToIso, toIsoDate, type MarketDayStatus } from "@/lib/market/calendar";
 
 export type StoryOccurrence = {
   marketId: string;
@@ -24,6 +24,22 @@ export const STORY_OCCURRENCE_CHANGED_MESSAGE = "開催回が変更されまし�
 export const STORY_PAGE_SIZE = 6;
 export const STORY_HISTORY_DAYS = 31;
 export const STORY_FUTURE_DAYS = 28;
+
+// DB の story_market_occurrences / count_story_occurrence_posts と同じ「終端 - 始端」の上限。
+export const STORY_OCCURRENCE_MAX_SPAN_DAYS = 62;
+
+export function getStoryOccurrencePeriod(now: Date) {
+  const span = STORY_HISTORY_DAYS + STORY_FUTURE_DAYS - 1;
+  if (span > STORY_OCCURRENCE_MAX_SPAN_DAYS) {
+    throw new RangeError("近況の表示期間が開催回の取得上限を超えています");
+  }
+  const today = toIsoDate(now);
+  return { today, p_from: addDaysToIso(today, -STORY_HISTORY_DAYS), p_to: addDaysToIso(today, STORY_FUTURE_DAYS - 1) };
+}
+
+export function isStoryId(value: string) {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
 
 export function storyOccurrenceKey(market: string, date: string) {
   return `${market}:${date}`;

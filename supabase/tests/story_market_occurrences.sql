@@ -23,6 +23,10 @@ begin
   insert into public.market_days (market_id, market_date, status) values
     (thu, thursday + 7, 'closed'), (thu, thursday + 1, 'special');
 
+  if not exists (select 1 from public.story_market_occurrences(sunday - 62, sunday) where market_id = sun and market_date = sunday)
+    or exists (select 1 from public.story_market_occurrences(sunday - 63, sunday))
+  then raise exception '開催回 RPC の期間上限が不一致'; end if;
+
   if not exists (select 1 from public.story_market_occurrences(sunday - 7, sunday) where market_id = sun and market_date = sunday - 7 and status = 'open')
     or not exists (select 1 from public.story_market_occurrences(thursday, thursday + 7) where market_id = thu and market_date = thursday + 7 and status = 'closed')
     or not exists (select 1 from public.story_market_occurrences(thursday, thursday + 7) where market_id = thu and market_date = thursday + 1 and status = 'special')
@@ -69,6 +73,18 @@ begin
   select post_count into actual from public.count_story_occurrence_posts(today, today + 27)
     where market_id = thu and market_date = thursday;
   if actual is distinct from 20 then raise exception '公開件数: 期待20、実測%', actual; end if;
+  if not exists (select 1 from public.count_story_occurrence_posts(thursday - 62, thursday) where market_id = thu and post_count = 20)
+    or exists (select 1 from public.count_story_occurrence_posts(thursday - 63, thursday))
+  then raise exception '公開件数 RPC の期間上限が不一致'; end if;
+
+  -- 非公開にしても関連する投稿は保存され、物理削除で関連が失われない。
+  begin
+    delete from public.markets where id = hidden_market;
+    raise exception '投稿のある市を物理削除できた';
+  exception when foreign_key_violation then null;
+  end;
+  if not exists (select 1 from public.vendor_contents where market_id = hidden_market and market_date = thursday and status = 'active')
+  then raise exception '市の公開停止で元の投稿が保持されなかった'; end if;
   if exists (select 1 from public.count_story_occurrence_posts(today, today + 27) where market_id = hidden_market)
     or exists (select 1 from public.story_market_occurrences(today, today + 27) where market_id = hidden_market)
   then raise exception '非公開の市が集計に出た'; end if;

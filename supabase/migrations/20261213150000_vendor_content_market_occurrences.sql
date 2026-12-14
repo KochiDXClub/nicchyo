@@ -1,4 +1,5 @@
 -- 通常開催には market_days が無い。市と開催日の組を保存し、既存の投稿は両方 NULL のまま。
+-- 管理画面では市を物理削除せず非公開にする。削除で過去の投稿や開催回との関係が失われないよう FK は NO ACTION。
 alter table public.vendor_contents
   add column market_id uuid references public.markets(id),
   add column market_date date,
@@ -11,6 +12,7 @@ create index vendor_contents_market_date_feed_idx
 
 -- 公開カレンダーと同じデータから開催を解決する。日付の例外があれば曜日に優先する。
 -- 一覧と投稿の検証はこの関数を共有する。週次の開催行を作る必要はない。
+-- 日付の差の上限 62 は件数 RPC および lib/story/occurrences.ts と揃える。
 create function public.story_market_occurrences(p_from date, p_to date)
 returns table (market_id uuid, market_slug text, market_name text, market_date date, status text, note text)
 language sql stable
