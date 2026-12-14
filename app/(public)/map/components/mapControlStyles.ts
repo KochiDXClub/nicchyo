@@ -4,4 +4,4 @@
  * 高さ・枠・余白をここで揃える。
  */
 export const MAP_QUIET_CONTROL_CLASS =
-  'flex min-h-[2.5rem] items-center gap-1.5 whitespace-nowrap rounded-chip border border-line bg-white px-3 text-sm font-bold text-nicchyo-ink shadow-chip transition-colors hover:bg-nicchyo-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
+  'flex min-h-tap min-w-tap shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border border-line bg-white px-3 text-sm font-bold text-nicchyo-ink shadow-chip transition-colors hover:bg-nicchyo-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';

@@ -1001,7 +1001,7 @@ export default function MapPageClient({
                     placeholder="お店をさがす"
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
-                    className="h-10 min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
+                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
                   />
                   {hasMapFilter && (
                     <span className="shrink-0 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white">
@@ -1016,7 +1016,7 @@ export default function MapPageClient({
                         setMapSearchCategory(null);
                         setFavoritesOnly(false);
                       }}
-                      // 指で押せるよう 28px の円にする（以前は 21px で押し損ねやすかった）
+                      // 表示がコンパクトでもタップ領域は44pxを保つ。
                       className="flex h-tap w-tap shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       aria-label="検索をクリア"
                     >
