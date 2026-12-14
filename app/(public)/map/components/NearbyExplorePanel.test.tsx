@@ -46,15 +46,28 @@ it('最初はカテゴリだけを表示し、選ぶとそのカテゴリのお�
   expect(close).not.toHaveBeenCalled();
 });
 
-it('円弧からも同じ一覧を開けて、Escで一段ずつ戻る', () => {
+it('円弧からもお店一覧を開けて、選択中の弧を強調したまま切り替えられる', () => {
   const close = vi.fn();
+  const onGenreFilter = vi.fn();
   const { container } = render(<NearbyExplorePanel summary={summary} areaShops={areaShops}
-    onSelectShop={vi.fn()} onClose={close} />);
+    onSelectShop={vi.fn()} onGenreFilter={onGenreFilter} onClose={close} />);
   fireEvent.click(container.querySelectorAll('circle')[1]);
   expect(screen.getByRole('button', { name: '梅の苗' })).toBeVisible();
-  expect(container.querySelectorAll('circle')).toHaveLength(0);
+  expect(container.querySelectorAll('circle')).toHaveLength(3);
+  expect(container.querySelectorAll('circle')[1]).toHaveAttribute('stroke-width', '19');
+  expect(container.querySelectorAll('circle')[0]).toHaveAttribute('stroke-opacity', '0.3');
+  expect(screen.queryByRole('heading', { name: 'カテゴリからお店を探す' })).toBeNull();
+
+  fireEvent.click(container.querySelectorAll('circle')[2]);
+  expect(onGenreFilter).toHaveBeenLastCalledWith('雑貨', [3, 4]);
+  expect(screen.getByRole('button', { name: '竹のかご' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: '梅の苗' })).toBeNull();
+  expect(container.querySelectorAll('circle')[2]).toHaveAttribute('stroke-width', '19');
+  expect(container.querySelectorAll('circle')[1]).toHaveAttribute('stroke-opacity', '0.3');
+
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-  expect(screen.getByRole('button', { name: /植物\s*1店/ })).toHaveFocus();
+  expect(screen.getByRole('button', { name: /雑貨\s*2店/ })).toHaveFocus();
+  expect([...container.querySelectorAll('circle')].every(segment => segment.getAttribute('stroke-opacity') === '1')).toBe(true);
   expect(close).not.toHaveBeenCalled();
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   expect(close).toHaveBeenCalledOnce();
