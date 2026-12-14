@@ -32,7 +32,7 @@ const readMapFeatureFlagsCached = unstable_cache(async (): Promise<MapFeatureFla
     .maybeSingle();
   if (error) throw error;
   return normalizeMapFeatureFlags(data?.value);
-}, ["map-feature-flags-v1"], { revalidate: 60, tags: [MAP_FLAGS_CACHE_TAG] });
+}, ["map-feature-flags-v2"], { revalidate: 60, tags: [MAP_FLAGS_CACHE_TAG] });
 
 export const fetchMapFeatureFlags = cache(async (): Promise<MapFeatureFlags> => {
   try {

@@ -16,6 +16,19 @@ describe("normalizeMapFeatureFlags", () => {
     });
   });
 
+  it("既存の背景の種類を維持しながら、イラスト調を既定で有効にする", () => {
+    expect(normalizeMapFeatureFlags({ basemap: "raster-carto" })).toMatchObject({
+      basemap: "raster-carto",
+      illustratedBasemap: true,
+    });
+    const vector = normalizeMapFeatureFlags({ basemap: "vector-openfreemap" });
+    expect(vector.illustratedBasemap).toBe(true);
+    expect(resolveMapFeatureFlags(vector, "?mapFlags=illustratedBasemap:off")).toMatchObject({
+      basemap: "vector-openfreemap",
+      illustratedBasemap: false,
+    });
+  });
+
   it("真偽値は on/off/true/false の文字列でも受け付ける", () => {
     expect(normalizeMapFeatureFlags({ zoomRenderIsolation: "off", landmarkCssScale: "true" })).toEqual({
       ...DEFAULT_MAP_FEATURE_FLAGS,
