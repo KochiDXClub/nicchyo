@@ -164,30 +164,3 @@ export function summarizeNearbyShops(
     shopIds,
   };
 }
-
-/**
- * 「このへん」パネルに遅れてフェードインする"AIの一言"を組み立てる
- *
- * 【暫定実装】要約データからテンプレートで決定論的に生成する
- * （ハルシネーションゼロ・待ち時間ゼロ）。将来は丁目ごとの事前紹介文
- * や LLM 生成に差し替える想定。
- */
-export function buildNearbyNote(summary: NearbyViewportSummary): string {
-  if (summary.totalCount === 0) {
-    return 'このへんはお店が見当たらんねぇ。道沿いに動かしてみてや。';
-  }
-  const [top, second] = summary.genres;
-  // 毎回同じ言い回しにならないよう、店舗数から決定論的にバリエーションを選ぶ
-  if (!second) {
-    const singleGenreNotes = [
-      `このへんは${top.category}のお店が並ぶあたりやき、ゆっくり見ていってや。`,
-      `${top.category}が好きなら当たりのあたりよ。端から順に覗いてみてや。`,
-    ];
-    return singleGenreNotes[summary.totalCount % singleGenreNotes.length];
-  }
-  const multiGenreNotes = [
-    `このへんは${top.category}のお店が多うて、${second.category}も見つかるき、気になるお店から覗いてみてや。`,
-    `${top.category}を探しゆうなら、ええあたりに来ちゅうよ。${second.category}のお店もあるき、見比べてみてや。`,
-  ];
-  return multiGenreNotes[summary.totalCount % multiGenreNotes.length];
-}

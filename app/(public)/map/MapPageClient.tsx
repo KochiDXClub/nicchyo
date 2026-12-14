@@ -109,7 +109,7 @@ type MapPageClientProps = {
   chomeBadgeSettings?: ChomeBadgeSetting[];
 };
 
-/** 「このへん」パネル由来の光（AI のおすすめ・ジャンル絞り込み）か。パネルを閉じたら消す */
+/** 「このへん」パネル由来の光（ジャンル絞り込み）か。パネルを閉じたら消す */
 function isNearbyMarker(payload: { source: string } | null): boolean {
   return payload?.source === 'nearby-genre';
 }

@@ -130,7 +130,7 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
         ) : (
           <div className="shrink-0 px-3 sm:px-5">
             <button ref={closeButton} type="button" aria-label="閉じる" onClick={onClose}
-              className="absolute right-2 top-2 z-10 grid size-10 place-items-center rounded-full border border-line bg-white focus-visible:ring-2 focus-visible:ring-leaf-deep">
+              className="absolute right-2 top-2 z-10 grid size-tap place-items-center rounded-full border border-line bg-white focus-visible:ring-2 focus-visible:ring-leaf-deep">
               <X className="size-4" aria-hidden />
             </button>
             <h2 id={panelTitle} className="mb-2 pr-12 font-bold leading-snug">{areaLabel}</h2>

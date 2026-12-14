@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildNearbyNote,
   isPointInRotatedRect,
   parseCssRotationRad,
   summarizeNearbyShops,
@@ -157,32 +156,5 @@ describe('summarizeNearbyShops', () => {
       genres: [],
       shopIds: [],
     });
-  });
-});
-
-describe('buildNearbyNote', () => {
-  it('店舗がない場合は移動を促す', () => {
-    const summary = summarizeNearbyShops([], BASE, containsAll);
-    expect(buildNearbyNote(summary)).toContain('見当たらん');
-  });
-
-  it('ジャンルが1つならそのジャンルに言及する', () => {
-    const summary = summarizeNearbyShops([shop(1, 0, 0, '食材')], BASE, containsAll);
-    expect(buildNearbyNote(summary)).toContain('食材');
-  });
-
-  it('ジャンルが複数なら上位2ジャンルに言及する', () => {
-    const summary = summarizeNearbyShops(
-      [
-        shop(1, 0, 0, '食材'),
-        shop(2, 0.0001, 0, '食材'),
-        shop(3, 0.0002, 0, '食べ物'),
-      ],
-      BASE,
-      containsAll
-    );
-    const note = buildNearbyNote(summary);
-    expect(note).toContain('食材');
-    expect(note).toContain('食べ物');
   });
 });
