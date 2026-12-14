@@ -53,7 +53,7 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
     originCategory.current = category;
     if (!genre) {
       // 一覧の件数が変わっても、パネル上端とドーナツの位置を保つ。
-      setOverviewHeight(panel.current?.offsetHeight || undefined);
+      setOverviewHeight(panel.current?.getBoundingClientRect().height || undefined);
       categoryScrollTop.current = scrollArea.current?.scrollTop ?? 0;
     }
     setSelected(category);
@@ -77,7 +77,6 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
 
   useEffect(() => {
     if (selected !== null) {
-      if (scrollArea.current) scrollArea.current.scrollTop = 0;
       title.current?.focus({ preventScroll: true });
     } else if (originCategory.current !== null) {
       if (scrollArea.current) scrollArea.current.scrollTop = categoryScrollTop.current;
@@ -143,37 +142,37 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
             </>
           )}
         </div>
-        {summary.totalCount > 0 && (
-          <div className="relative mx-auto my-2 grid size-36 shrink-0 place-items-center sm:size-40">
-            <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 size-full -rotate-90">
-              {segments.map(({ category, size, offset, shopIds }) => {
-                const highlighted = genre?.category === category;
-                return (
-                  <circle key={category} cx="50" cy="50" r="40" pathLength="100" fill="none"
-                    stroke={colorFor(category)} strokeWidth={highlighted ? 19 : 16}
-                    strokeOpacity={genre && !highlighted ? 0.3 : 1}
-                    strokeDasharray={`${size} 100`} strokeDashoffset={-offset}
-                    className="cursor-pointer motion-safe:transition-[stroke-width,stroke-opacity] motion-safe:duration-300 motion-safe:ease-out"
-                    onClick={() => openCategory(category, shopIds)} />
-                );
-              })}
-            </svg>
-            <CenterLabel key={genre ? `category:${genre.category}` : 'all'}
-              ref={genre ? title : undefined}
-              id={genre ? panelTitle : undefined}
-              tabIndex={genre ? -1 : undefined}
-              initial={reduceMotion ? false : { opacity: 0.65, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
-              className="pointer-events-none relative flex w-[56%] flex-col items-center gap-0.5 text-center outline-none">
-              <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre?.category ?? 'すべて'}</span>
-              <span className="whitespace-nowrap text-xl font-bold leading-none tabular-nums">
-                {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">店</span>
-              </span>
-            </CenterLabel>
-          </div>
-        )}
-        <div ref={scrollArea} className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 sm:px-5">
+        <div ref={scrollArea} className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 [overflow-anchor:none] [scrollbar-gutter:stable_both-edges] sm:px-5">
+          {summary.totalCount > 0 && (
+            <div className="relative mx-auto my-2 grid size-36 shrink-0 place-items-center sm:size-40">
+              <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 size-full -rotate-90">
+                {segments.map(({ category, size, offset, shopIds }) => {
+                  const highlighted = genre?.category === category;
+                  return (
+                    <circle key={category} cx="50" cy="50" r="40" pathLength="100" fill="none"
+                      stroke={colorFor(category)} strokeWidth={highlighted ? 19 : 16}
+                      strokeOpacity={genre && !highlighted ? 0.3 : 1}
+                      strokeDasharray={`${size} 100`} strokeDashoffset={-offset}
+                      className="cursor-pointer motion-safe:transition-[stroke-width,stroke-opacity] motion-safe:duration-300 motion-safe:ease-out"
+                      onClick={() => openCategory(category, shopIds)} />
+                  );
+                })}
+              </svg>
+              <CenterLabel key={genre ? `category:${genre.category}` : 'all'}
+                ref={genre ? title : undefined}
+                id={genre ? panelTitle : undefined}
+                tabIndex={genre ? -1 : undefined}
+                initial={reduceMotion ? false : { opacity: 0.65, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
+                className="pointer-events-none relative flex w-[56%] flex-col items-center gap-0.5 text-center outline-none">
+                <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre?.category ?? 'すべて'}</span>
+                <span className="whitespace-nowrap text-xl font-bold leading-none tabular-nums">
+                  {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">店</span>
+                </span>
+              </CenterLabel>
+            </div>
+          )}
           {genre ? (
             shops.length > 0 ? (
               <ul className="grid gap-2 pt-3" aria-label={`${genre.category}のお店`}>
