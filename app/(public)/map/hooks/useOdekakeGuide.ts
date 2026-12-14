@@ -203,13 +203,18 @@ export function useOdekakeGuide({
         stopWatching();
         setGeolocation(null);
         setGeoStatus('denied');
-      } else if (watchIdRef.current === null) requestLocation();
+      } else if (state === 'granted') {
+        if (watchIdRef.current === null) requestLocation();
+      } else if (watchIdRef.current === null) {
+        setGeoStatus('prompt');
+      }
     };
-    // 開いた時点で取得を始める。拒否済みならブラウザ設定への案内を出す。
+    // 許可済みの端末だけ自動で測位する。未許可・不明なら明示的な操作を待つ。
     if (typeof navigator.permissions?.query === 'function') {
       navigator.permissions
         .query({ name: 'geolocation' })
         .then((status) => {
+          if (cancelled) return;
           permission = status;
           applyState(status.state);
           status.onchange = () => applyState(status.state);

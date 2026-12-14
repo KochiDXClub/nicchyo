@@ -957,14 +957,14 @@ export default function MapPageClient({
             )}
 
             {guideActive && !nearbyState && (
-              <>
-                <div className="absolute left-3 right-3 top-3 z-[1001] flex items-center gap-2 rounded-chip bg-white p-2 shadow-float ring-1 ring-line lg:left-4 lg:right-auto lg:w-[22rem]">
+              <div className="absolute left-3 right-3 top-3 z-[1001] flex flex-col gap-2 lg:left-4 lg:right-auto lg:w-[22rem]">
+                <div className="flex items-center gap-2 rounded-chip bg-white p-2 shadow-float ring-1 ring-line">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-nicchyo-accent" aria-hidden="true">
                     <Navigation size={15} />
                   </span>
                   <p className="flex-1 text-sm font-bold">おでかけサポート</p>
                   <button type="button" onClick={() => { closeSpotCard(); closeGuide(); }}
-                    className="min-h-tap shrink-0 rounded-chip bg-nicchyo-ink/[0.06] px-3 text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-400">
+                    className="min-h-tap shrink-0 rounded-chip bg-nicchyo-ink/[0.06] px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
                     地図に戻る
                   </button>
                 </div>
@@ -975,10 +975,11 @@ export default function MapPageClient({
                     arrived={guide.arrived}
                     progress={guide.progress}
                     onStop={guide.stopNavigation}
-                    className={cn("!top-[4.75rem]", hideWhilePanningClass(isPanning))}
+                    placement="stacked"
+                    className={hideWhilePanningClass(isPanning)}
                   />
                 )}
-              </>
+              </div>
             )}
 
             {/* 全幅検索バー + ジャンルフィルター（AI相談・このへん・おでかけサポートモード時は非表示） */}
@@ -1197,7 +1198,8 @@ export default function MapPageClient({
                   guideDetail={guideActive ? {
                     canStart: Boolean(guide.origin),
                     outsideMarket: guide.outsideMarket,
-                    onRequestLocation: ['prompt', 'denied', 'error'].includes(guide.geoStatus) ? guide.requestLocation : undefined,
+                    onRequestLocation: ['prompt', 'error'].includes(guide.geoStatus) ? guide.requestLocation : undefined,
+                    locationRequestLabel: guide.geoStatus === 'error' ? '現在地を取得し直す' : '現在地を使う',
                   } : undefined}
                   onNavigate={odekakeEntryVisible ? navigateToSpot : undefined}
                 />

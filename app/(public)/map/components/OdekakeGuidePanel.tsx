@@ -11,7 +11,7 @@ const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visibl
 
 const locationMessages: Record<OdekakeGuide['geoStatus'], string> = {
   checking: '位置情報を確認中',
-  prompt: '位置情報を許可してください。',
+  prompt: '近くの施設を探すには、現在地を使ってください。',
   requesting: '現在地を取得中',
   denied: '位置情報が許可されていません。ブラウザや端末の設定で許可してください。',
   error: '位置情報を取得できませんでした。',
@@ -31,7 +31,7 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
   const label = GUIDE_KIND_OPTIONS.find((option) => option.kind === kind)?.label ?? '施設';
   const selected = guide.selected ?? guide.nearest;
   const others = guide.ranked.filter((entry) => entry.spot.id !== selected?.spot.id);
-  const canRequest = ['prompt', 'denied', 'error'].includes(guide.geoStatus);
+  const canRequest = ['prompt', 'error'].includes(guide.geoStatus);
 
   useEffect(() => setExpanded(false), [kind]);
 
@@ -103,7 +103,7 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
             {canRequest && (
               <button type="button" onClick={guide.requestLocation}
                 className={cn(FOCUS_RING, 'mt-1 inline-flex min-h-tap items-center gap-1 rounded-chip px-1 text-xs font-bold underline underline-offset-4')}>
-                <LocateFixed size={14} aria-hidden /> 現在地を取得し直す
+                <LocateFixed size={14} aria-hidden /> {guide.geoStatus === 'error' ? '現在地を取得し直す' : '現在地を使う'}
               </button>
             )}
           </div>
