@@ -8,6 +8,8 @@
  *
  * 使い方の判断は docs/DESIGN_SYSTEM.md に書いてある。
  */
+const illustratedBasemap = require("./lib/theme/illustrated-basemap-colors.json");
+
 module.exports = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx}",
@@ -101,6 +103,7 @@ module.exports = {
 
         // ===== 面 =====
         'market-map': {
+          illustrated: illustratedBasemap,
           'calendar-dash': '#e0a92c',
           'highlight': '#f1e4cc',
           'active-chip': '#f2b45a',
