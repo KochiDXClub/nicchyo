@@ -17,14 +17,14 @@ const date = (status: MarketDay["status"]): MarketCalendarDate => ({
 
 describe("MarketStatusCalendar", () => {
   it("重複する案内を省いても中止は目立つ形で表示する", () => {
-    render(<MarketStatusCalendar date={date("cancelled")} showSummary={false} />);
+    render(<MarketStatusCalendar date={date("cancelled")} />);
     const notice = screen.getByText("荒天中止", { selector: "p" });
     expect(notice).toHaveClass("bg-rose-500");
     expect(screen.queryByText("次の日曜市")).not.toBeInTheDocument();
   });
 
   it("通常開催では重複した開催情報を表示しない", () => {
-    render(<MarketStatusCalendar date={date("open")} showSummary={false} />);
+    render(<MarketStatusCalendar date={date("open")} />);
     expect(screen.queryByText("次の日曜市")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /開催/ })).toBeInTheDocument();
   });
