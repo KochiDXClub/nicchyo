@@ -129,7 +129,7 @@ export default function VendorInquiryDetailPage() {
         ) : (
           <>
             {/* 送った内容 */}
-            <section className="rounded-3xl border border-line bg-white p-4 shadow-sm">
+            <section className="rounded-card border border-line bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${TONE_CLASSES[statusLabel(inquiry.status).tone]}`}>
                   {statusLabel(inquiry.status).label}
@@ -164,7 +164,7 @@ export default function VendorInquiryDetailPage() {
                   return (
                     <div
                       key={reply.id}
-                      className={`rounded-3xl border p-4 shadow-sm ${
+                      className={`rounded-card border p-4 shadow-sm ${
                         isMine ? "border-amber-200 bg-amber-50/70" : "border-line bg-white"
                       }`}
                     >
@@ -183,7 +183,7 @@ export default function VendorInquiryDetailPage() {
 
             {/* 返信 */}
             {canReply ? (
-              <section className="rounded-3xl border border-line bg-white p-4 shadow-sm">
+              <section className="rounded-card border border-line bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-semibold text-nicchyo-ink">返信する</h2>
                   <span className="text-xs text-nicchyo-ink/55">
@@ -195,7 +195,7 @@ export default function VendorInquiryDetailPage() {
                   onChange={(e) => setReplyBody(e.target.value)}
                   rows={5}
                   placeholder="追加で伝えたいことがあれば書いてください"
-                  className="mt-2 w-full resize-none rounded-2xl border border-line bg-nicchyo-ink/5 px-4 py-4 text-base leading-relaxed text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
+                  className="mt-2 w-full resize-none rounded-btn border border-line bg-nicchyo-ink/5 px-4 py-4 text-base leading-relaxed text-nicchyo-ink outline-none focus:ring-2 focus:ring-amber-300"
                 />
 
                 {replyError && (

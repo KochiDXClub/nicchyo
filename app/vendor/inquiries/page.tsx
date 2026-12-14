@@ -91,7 +91,7 @@ export default function VendorInquiriesPage() {
         {isLoading ? (
           <CenteredLoading size={24} padding="py-10" />
         ) : inquiries.length === 0 ? (
-          <div className="rounded-3xl border border-line bg-white px-4 py-10 text-center shadow-sm">
+          <div className="rounded-card border border-line bg-white px-4 py-10 text-center shadow-sm">
             <Inbox size={32} className="mx-auto text-nicchyo-ink/40" />
             <p className="mt-3 text-sm font-semibold text-nicchyo-ink/70">まだ連絡はありません</p>
             <p className="mt-1 text-sm leading-relaxed text-nicchyo-ink/70">
@@ -107,7 +107,7 @@ export default function VendorInquiriesPage() {
                 <Link
                   key={inquiry.id}
                   href={`/vendor/inquiries/${inquiry.id}`}
-                  className="flex items-start gap-3 rounded-3xl border border-line bg-white p-4 shadow-sm transition hover:border-amber-200 hover:bg-amber-50/40"
+                  className="flex items-start gap-3 rounded-card border border-line bg-white p-4 shadow-sm transition hover:border-amber-200 hover:bg-amber-50/40"
                 >
                   <span className="mt-0.5 text-2xl" aria-hidden="true">{topic.emoji}</span>
                   <div className="min-w-0 flex-1">

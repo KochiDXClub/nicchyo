@@ -66,12 +66,21 @@
 | トークン | 値 | 使うところ |
 |---|---|---|
 | `rounded-chip` | 9999px | チップ、主ボタン |
-| `rounded-btn` | 12px | フォームの中など、丸くしすぎたくないボタン |
-| `rounded-card` | 22px | カード |
-| `rounded-panel` | 20px | 画面に固定されるパネル |
-| `rounded-sheet` | 28px | 下から出るシートの上端 |
+| `rounded-btn` | 16px | 入力欄・フォームの中など、丸くしすぎたくないボタン |
+| `rounded-card` | 24px | カード |
+| `rounded-tile` | 28px | 絵のタイル（カテゴリ・操作） |
+| `rounded-panel` | 24px | 画面に固定されるパネル |
+| `rounded-sheet` | 32px | 下から出るシートの上端 |
 
-`rounded-xl` / `rounded-2xl` / `rounded-[22px]` が混ざっていたのをここに寄せる（直書きは現状 394 箇所残っている）。
+値は `tailwind.config.js` の `borderRadius` が正。表とずれたら表を直す。
+
+`rounded-xl` / `rounded-2xl` / `rounded-3xl` / `rounded-[22px]` が混ざっていたのをここに寄せる。
+直書きの残数は `npm run code-health` の「角丸の直書き」で確かめる。
+
+- 置き換えるときは、要素の役割でトークンを選ぶ。既定の文字サイズ（16px）では `rounded-2xl` と `rounded-btn`、
+  `rounded-3xl` と `rounded-card` / `rounded-panel` は同じ丸みなので、役割が合っていれば見た目は変わらない
+- `rounded-xl`（12px）に当たるトークンはない。`rounded-btn` に寄せると 4px 丸くなるので、表示を確かめてから置き換える
+- カードに `rounded-2xl`（16px）が付いているものを `rounded-card` にすると 24px になる。これも表示を確かめてから置き換える
 
 ### 影
 

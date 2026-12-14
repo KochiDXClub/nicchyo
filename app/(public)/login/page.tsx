@@ -99,7 +99,7 @@ export default function LoginPage() {
                     placeholder="example@domain.com"
                     value={identifier}
                     onChange={(event) => setIdentifier(event.target.value)}
-                    className="block w-full rounded-2xl border-0 bg-orange-50/50 py-3.5 pl-10 pr-4 text-slate-900 ring-1 ring-inset ring-orange-100 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all duration-200"
+                    className="block w-full rounded-btn border-0 bg-orange-50/50 py-3.5 pl-10 pr-4 text-slate-900 ring-1 ring-inset ring-orange-100 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all duration-200"
                   />
                 </div>
               </div>
@@ -121,7 +121,7 @@ export default function LoginPage() {
                     placeholder="••••••••"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="block w-full rounded-2xl border-0 bg-orange-50/50 py-3.5 pl-10 pr-12 text-slate-900 ring-1 ring-inset ring-orange-100 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all duration-200"
+                    className="block w-full rounded-btn border-0 bg-orange-50/50 py-3.5 pl-10 pr-12 text-slate-900 ring-1 ring-inset ring-orange-100 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-orange-400 transition-all duration-200"
                   />
                   <button
                     type="button"

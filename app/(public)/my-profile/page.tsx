@@ -196,7 +196,7 @@ export default function MyProfilePage() {
       </div>
 
       <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-4">
-        <section className="rounded-3xl border border-orange-100 bg-white/95 p-6 shadow-sm">
+        <section className="rounded-card border border-orange-100 bg-white/95 p-6 shadow-sm">
           <div className="flex flex-col items-start gap-6 md:flex-row md:items-center md:gap-8">
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-amber-500 text-2xl font-bold text-white shadow-sm">
               {shownAvatar ? (
@@ -244,7 +244,7 @@ export default function MyProfilePage() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-orange-100 bg-white/95 p-6 shadow-sm">
+        <section className="rounded-card border border-orange-100 bg-white/95 p-6 shadow-sm">
           <h3 className="text-sm font-semibold text-gray-900">基本情報</h3>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm text-gray-700">
@@ -289,7 +289,7 @@ export default function MyProfilePage() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-orange-100 bg-white/95 p-6 shadow-sm">
+        <section className="rounded-card border border-orange-100 bg-white/95 p-6 shadow-sm">
           <h3 className="text-sm font-semibold text-gray-900">セキュリティ</h3>
           <p className="mt-2 text-sm text-gray-700">パスワード変更はログイン画面から行えます。</p>
           <div className="mt-3">
@@ -302,7 +302,7 @@ export default function MyProfilePage() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-orange-100 bg-white/95 p-6 shadow-sm">
+        <section className="rounded-card border border-orange-100 bg-white/95 p-6 shadow-sm">
           <h3 className="text-sm font-semibold text-gray-900">ログアウト</h3>
           <p className="mt-2 text-sm text-gray-700">使わないときはログアウトをおすすめします。</p>
           <div className="mt-3">
