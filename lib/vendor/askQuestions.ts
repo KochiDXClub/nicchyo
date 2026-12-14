@@ -98,6 +98,11 @@ export type VendorAskSnapshot = {
   styleTags: string[];
   ownerName?: string;
   ownerNamePublic: boolean;
+  /**
+   * 見ている人がこの店の代表者か。店主名（vendor_owner_profiles）は代表者だけが読み書きできるので、
+   * 代表者でないメンバーには店主名の質問を出さない（読めず、保存も必ず失敗するため）
+   */
+  isShopOwner: boolean;
   /** 主な商品・値段・写真（店舗情報の編集画面の「主な商品」）。写真は products テーブルの同じ名前の商品から読む */
   products: { name: string; price: number | null; imageUrl?: string; seasons?: SeasonKey[] }[];
   schedule: string[];
@@ -335,6 +340,8 @@ export const ASK_QUESTIONS: readonly AskQuestion[] = [
     tier: "profile",
     text: "店主さんのお名前は？（出さんでもえいよ）",
     input: "owner",
+    // 代表者でないメンバーは店主名を読めず、保存もできない（RLS が is_shop_owner だけ）
+    isApplicable: (s) => s.isShopOwner,
     isAnswered: (s) => filled(s.ownerName),
     summary: (s) =>
       filled(s.ownerName) ? `${s.ownerName!.trim()}（${s.ownerNamePublic ? "公開" : "非公開"}）` : null,

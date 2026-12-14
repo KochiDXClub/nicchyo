@@ -43,7 +43,7 @@ export async function fetchAskSnapshot(
 ): Promise<VendorAskSnapshot> {
   const supabase = untypedClient();
 
-  const [vendorResult, productResult, weeklyResult, ownerResult, categoryResult] = await Promise.all([
+  const [vendorResult, productResult, weeklyResult, ownerResult, categoryResult, isOwnerResult] = await Promise.all([
     supabase
       .from("vendors")
       .select(
@@ -69,6 +69,8 @@ export async function fetchAskSnapshot(
       .eq("vendor_id", vendorId)
       .maybeSingle(),
     supabase.from("categories").select("id, name").order("name"),
+    // 店主名の質問は代表者だけに出す（vendor_owner_profiles の RLS と同じ判定）
+    supabase.rpc("is_shop_owner", { p_vendor_id: vendorId }),
   ]);
 
   // どれか1つでも読めなかったら、画面ごと「読めんかった」にする。
@@ -128,6 +130,8 @@ export async function fetchAskSnapshot(
     styleTags: (vendor.style_tags as string[] | null) ?? [],
     ownerName: owner?.owner_name ?? undefined,
     ownerNamePublic: owner?.is_public ?? false,
+    // 判定できなかったときは代表者でないとみなす（質問を出して保存に失敗させるより、出さない方が安全）
+    isShopOwner: !isOwnerResult.error && isOwnerResult.data === true,
     products: listed.names.map((name) => ({
       name,
       price: listed.prices[name] ?? null,
