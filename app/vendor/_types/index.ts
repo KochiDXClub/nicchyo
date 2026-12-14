@@ -9,6 +9,9 @@ export type Post = {
   image_url?: string;
   created_at: string;
   expiration_time: string;
+  market_id?: string | null;
+  market_date?: string | null;
+  market_name?: string | null;
   status: PostStatus;
   /** ハートリアクション数（content_reactions 集計。取得失敗時は undefined） */
   heartCount?: number;

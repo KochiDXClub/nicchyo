@@ -3,7 +3,10 @@ import { createPostImage, imageUploadInfo } from "@/lib/image/clientCompression"
 import type { Post } from "../_types";
 import { getNextSundayExpiry } from "@/lib/utils/date";
 import { chunkArray } from "@/lib/story/reactionCounts";
+import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
 import { POST_STATS_MAX_IDS, type PostStats } from "@/lib/story/postStats";
+
+const POST_FIELDS = "id, vendor_id, body, image_url, expires_at, created_at, market_id, market_date, market:markets!vendor_contents_market_id_fkey(name)";
 
 type DbContent = {
   id: string;
@@ -11,6 +14,9 @@ type DbContent = {
   body: string | null;
   image_url: string | null;
   expires_at: string;
+  market_id: string | null;
+  market_date: string | null;
+  market?: { name: string } | null;
   created_at: string | null;
 };
 
@@ -22,6 +28,9 @@ function contentToPost(c: DbContent): Post {
     image_url: c.image_url ?? undefined,
     created_at: c.created_at ?? new Date().toISOString(),
     expiration_time: c.expires_at,
+    market_id: c.market_id,
+    market_date: c.market_date,
+    market_name: c.market?.name ?? null,
     status: new Date(c.expires_at) > new Date() ? "active" : "expired",
   };
 }
@@ -33,7 +42,7 @@ export async function fetchVendorPosts(vendorId: string): Promise<Post[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vendor_contents")
-    .select("id, vendor_id, body, image_url, expires_at, created_at")
+    .select(POST_FIELDS)
     .eq("vendor_id", vendorId)
     .order("created_at", { ascending: false });
 
@@ -71,7 +80,8 @@ export async function createPost(
   text: string,
   expiresAt: Date,
   imageFile?: File,
-  existingImageUrl?: string
+  existingImageUrl?: string,
+  occurrence?: { marketId: string; date: string }
 ): Promise<Post> {
   // 近況フィード（/api/stories）は画像なし投稿を表示対象から除外するため、
   // 画像付き投稿のみを正式な近況投稿として認める（UI側のガードに加えた二重防御）
@@ -114,8 +124,10 @@ export async function createPost(
       body: text || null,
       image_url: imageUrl,
       expires_at: expiresAt.toISOString(),
+      market_id: occurrence?.marketId ?? null,
+      market_date: occurrence?.date ?? null,
     })
-    .select("id, vendor_id, body, image_url, expires_at, created_at")
+    .select(POST_FIELDS)
     .single();
 
   if (error || !data) {
@@ -124,6 +136,7 @@ export async function createPost(
       const { error: removeError } = await supabase.storage.from("vendor-images").remove([uploadedPath]);
       if (removeError) console.warn("[createPost] 使われない画像の削除に失敗しました:", removeError.message);
     }
+    if (occurrence && error?.code === "23514") throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
     throw error ?? new Error("投稿の保存に失敗しました");
   }
   return contentToPost(data as DbContent);
@@ -161,7 +174,7 @@ export async function repostContent(
       image_url: originalPost.image_url ?? null,
       expires_at: eod.toISOString(),
     })
-    .select("id, vendor_id, body, image_url, expires_at, created_at")
+    .select(POST_FIELDS)
     .single();
 
   if (error || !data) throw error ?? new Error("再投稿に失敗しました");

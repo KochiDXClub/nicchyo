@@ -5,6 +5,8 @@ export const dynamic = "force-dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { CenteredLoading, EmptyMessage, PageContainer, PageShell, PageTitle, Surface } from "@/components/ui";
+import { formatEventDate } from "@/lib/market/calendar";
+import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
 import { sumPostStats } from "@/lib/story/postStats";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { canDecodeImage, imageErrorMessage, IMAGE_DECODE_ERROR_MESSAGE } from "@/lib/image/clientCompression";
@@ -83,6 +85,9 @@ function PostCard({
               <Clock size={10} />{timeAgo(post.created_at)}
             </span>
           </div>
+          {post.market_date && (
+            <p className="mt-1 text-xs">開催回 {formatEventDate(post.market_date)} {post.market_name ?? "（市名は表示できません）"}</p>
+          )}
           <PostStatsRow post={post} />
         </div>
       </div>
@@ -90,7 +95,7 @@ function PostCard({
         <button type="button" onClick={() => onRepost(post)} disabled={repostDisabled}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-3 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <RotateCcw size={13} />{reposting ? "再投稿しています…" : "そのまま再投稿"}
+          <RotateCcw size={13} />{reposting ? "再投稿しています…" : post.market_date ? "開催回なしで再投稿" : "そのまま再投稿"}
         </button>
         <button type="button" onClick={() => onEditRepost(post)}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-line bg-nicchyo-ink/5 py-3 text-sm font-semibold text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/5"
@@ -198,6 +203,7 @@ export default function VendorPostsPage() {
   /** 前の投稿をもとに出し直すときの、すでに保存されている写真 */
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [occurrence, setOccurrence] = useState<{ marketId: string; date: string }>();
   const [preset, setPreset] = useState<ExpirationPreset>("sunday");
   const [customDateTime, setCustomDateTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -273,6 +279,7 @@ export default function VendorPostsPage() {
     setText("");
     setPreset("sunday");
     setCustomDateTime("");
+    setOccurrence(undefined);
   }
 
   async function handleSubmit() {
@@ -286,12 +293,14 @@ export default function VendorPostsPage() {
     setSubmitting(true);
     setComposeError(null);
     try {
-      const post = await createPost(vendorId, text.trim(), at, imageFile ?? undefined, existingImageUrl ?? undefined);
+      const post = await createPost(vendorId, text.trim(), at, imageFile ?? undefined, existingImageUrl ?? undefined, occurrence);
       setDone({ id: post.id, imageUrl: post.image_url ?? imagePreview ?? "", label: formatExpiresAt(preset, at) });
       // 出した近況を、戻ったときの一覧にすぐ出す
       setPosts((prev) => [{ ...post, viewCount: 0, heartCount: 0 }, ...prev]);
     } catch (err) {
-      setComposeError(imageErrorMessage(err, "うまく出せませんでした。もう一度お試しください。"));
+      setComposeError(err instanceof Error && err.message === STORY_OCCURRENCE_CHANGED_MESSAGE
+        ? err.message
+        : imageErrorMessage(err, "うまく出せませんでした。もう一度お試しください。"));
     } finally {
       setSubmitting(false);
     }
@@ -361,6 +370,8 @@ export default function VendorPostsPage() {
             customDateTime={customDateTime}
             onCustomDateTimeChange={setCustomDateTime}
             expiresAt={expiresAt}
+            occurrence={occurrence}
+            onOccurrenceChange={setOccurrence}
             submitting={submitting}
             error={composeError}
             onDiscard={discardPhoto}
