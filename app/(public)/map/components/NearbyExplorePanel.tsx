@@ -46,6 +46,7 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
   };
 
   const openCategory = (category: string, shopIds: number[]) => {
+    if (genre?.category === category) return;
     originCategory.current = category;
     if (!genre) categoryScrollTop.current = scrollArea.current?.scrollTop ?? 0;
     setSelected(category);
@@ -138,7 +139,9 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
         )}
         <div ref={scrollArea} className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 sm:px-5">
           {summary.totalCount > 0 && (
-            <div className={`relative mx-auto my-2 grid place-items-center ${genre ? 'size-24 sm:size-28' : 'size-36 sm:size-40'}`}>
+            <motion.div layout={reduceMotion ? false : 'position'}
+              transition={{ layout: { duration: 0.25, ease: 'easeOut' } }}
+              className="relative mx-auto my-2 grid size-36 place-items-center sm:size-40">
               <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 size-full -rotate-90">
                 {segments.map(({ category, size, offset, shopIds }) => {
                   const highlighted = genre?.category === category;
@@ -147,16 +150,23 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
                       stroke={colorFor(category)} strokeWidth={highlighted ? 19 : 16}
                       strokeOpacity={genre && !highlighted ? 0.3 : 1}
                       strokeDasharray={`${size} 100`} strokeDashoffset={-offset}
-                      className="cursor-pointer" onClick={() => openCategory(category, shopIds)} />
+                      className="cursor-pointer motion-safe:transition-[stroke-width,stroke-opacity] motion-safe:duration-300 motion-safe:ease-out"
+                      onClick={() => openCategory(category, shopIds)} />
                   );
                 })}
               </svg>
-              <div aria-hidden={genre ? true : undefined} className="pointer-events-none relative grid place-items-center leading-none">
-                <span className={`font-bold tabular-nums ${genre ? 'text-base' : 'text-xl'}`}>
+              <motion.div key={genre ? `category:${genre.category}` : 'all'}
+                aria-hidden={genre ? true : undefined}
+                initial={reduceMotion ? false : { opacity: 0.65, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
+                className="pointer-events-none relative flex w-[56%] flex-col items-center gap-0.5 text-center">
+                <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre?.category ?? 'すべて'}</span>
+                <span className="whitespace-nowrap text-xl font-bold leading-none tabular-nums">
                   {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">店</span>
                 </span>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
           )}
           {genre ? (
             shops.length > 0 ? (
