@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { formatEventDate } from "@/lib/market/calendar";
 import { getLocale, getSiteText } from "@/lib/i18n/server";
 import { localizePath } from "@/lib/i18n/config";
 import { loadStoryOccurrences } from "@/lib/story/occurrences.server";
-import { storyOccurrenceStatus } from "@/lib/story/occurrences";
+import { isStoryId, storyOccurrenceStatus } from "@/lib/story/occurrences";
 import { OccurrenceLayout } from "./components/OccurrenceLayout";
 import OccurrencePosts from "./components/OccurrencePosts";
 
@@ -15,8 +16,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function StoryPage({ searchParams }: { searchParams: Promise<{ market?: string; content?: string }> }) {
-  const [locale, params, calendar] = await Promise.all([getLocale(), searchParams, loadStoryOccurrences({ withCounts: true }).catch(() => null)]);
+  const params = await searchParams;
+  if (params.content !== undefined && (typeof params.content !== "string" || !isStoryId(params.content))) notFound();
+  const locale = await getLocale();
   const path = localizePath("/story", locale);
+  if (params.content !== undefined) {
+    return (
+      <OccurrenceLayout title="近況の投稿" back={path} backLabel="近況に戻る">
+        <OccurrencePosts query={new URLSearchParams({ content: params.content }).toString()} openContent />
+      </OccurrenceLayout>
+    );
+  }
+
+  const calendar = await loadStoryOccurrences({ withCounts: true }).catch(() => null);
   const all = calendar?.occurrences ?? [];
   const markets = [...new Map(all.map((row) => [row.marketSlug, row.marketName]))];
   const filter = markets.some(([slug]) => slug === params.market) ? params.market : undefined;
@@ -53,14 +65,6 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
     </section>
   );
 
-  if (typeof params.content === "string" && params.content) {
-    return (
-      <OccurrenceLayout title="近況の投稿" back={path} backLabel="近況に戻る">
-        <OccurrencePosts query={new URLSearchParams({ content: params.content }).toString()} openContent />
-      </OccurrenceLayout>
-    );
-  }
-
   return (
     <OccurrenceLayout title="近況" back={localizePath("/map", locale)} backLabel="マップにもどる">
       {markets.length > 1 && (
@@ -74,16 +78,17 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
           ))}
         </nav>
       )}
-      {calendar ? (
-        <>
-          {group("これからの開催", future, true)}
-          {group("過去の開催", past, false)}
-        </>
-      ) : <p className="mb-6 text-sm" role="alert">開催回を取得できませんでした。</p>}
+      {calendar ? group("これからの開催", future, true)
+        : <p className="mb-6 text-sm" role="alert">開催回を取得できませんでした。</p>}
       <Link href={`${path}/other${search}`} prefetch={false}
-        className="inline-flex min-h-tap items-center gap-2 text-sm font-semibold underline underline-offset-4">
-        開催回の指定がない投稿・お知らせ <ChevronRight size={16} aria-hidden />
+        className="mb-6 flex min-h-tap items-center justify-between gap-2 rounded-card border border-line bg-white px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-leaf-deep">
+        <span>
+          <span className="block text-sm font-semibold">開催回の指定がない投稿・お知らせ</span>
+          <span className="mt-1 block text-xs text-nicchyo-ink/70">開催日を指定していない出店者の近況や、運営のお知らせを見られます。</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0" aria-hidden />
       </Link>
+      {calendar && group("過去の開催", past, false)}
     </OccurrenceLayout>
   );
 }
