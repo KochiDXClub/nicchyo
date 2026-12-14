@@ -978,7 +978,7 @@ export default function MapPageClient({
               <div
                 ref={searchAreaRef}
                 className={cn(
-                  "absolute left-3 right-3 top-3 z-[1001] flex flex-col gap-2 lg:left-4 lg:right-auto lg:top-4 lg:w-[22rem] lg:gap-3 lg:rounded-card lg:bg-white/95 lg:p-3 lg:shadow-card lg:ring-1 lg:ring-line lg:backdrop-blur",
+                  "absolute left-3 right-3 top-3 z-[1001] flex flex-col gap-1.5 lg:left-4 lg:right-auto lg:top-4 lg:w-[22rem] lg:gap-3 lg:rounded-card lg:bg-white/95 lg:p-3 lg:shadow-card lg:ring-1 lg:ring-line lg:backdrop-blur",
                   hideWhilePanningClass(isPanning)
                 )}
                 onMouseDown={(e) => e.stopPropagation()}
@@ -992,10 +992,10 @@ export default function MapPageClient({
                 {marketCalendarError ? <p role="status" className="sticker rounded-chip bg-sun-soft px-4 py-2 text-sm font-bold">開催状況を取得できません</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
 
                 {/* 検索バー */}
-                <div className={`sticker flex min-h-[3.5rem] items-center gap-2 rounded-chip py-1 pl-2 pr-3 lg:rounded-btn ${
+                <div className={`flex min-h-[2.75rem] items-center gap-2 rounded-chip border border-line py-0.5 pl-2 pr-2.5 shadow-chip lg:rounded-btn ${
                   hasMapFilter ? 'bg-sun' : 'bg-white'
                 }`}>
-                  <SymbolSearch className="h-9 w-9 shrink-0" />
+                  <SymbolSearch className="h-7 w-7 shrink-0" />
                   <input
                     type="text"
                     placeholder="お店をさがす"
@@ -1016,7 +1016,7 @@ export default function MapPageClient({
                         setMapSearchCategory(null);
                         setFavoritesOnly(false);
                       }}
-                      // 指で押せるよう 28px の円にする（以前は 21px で押し損ねやすかった）
+                      // 表示がコンパクトでもタップ領域は44pxを保つ。
                       className="flex h-tap w-tap shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       aria-label="検索をクリア"
                     >
@@ -1038,6 +1038,11 @@ export default function MapPageClient({
                   favoritesActive={favoritesOnly}
                   favoriteCount={visibleFavoriteCount}
                   onToggleFavorites={() => setFavoritesOnly((prev) => !prev)}
+                  trailing={
+                    odekakeEntryVisible && !isShopBannerOpen ? (
+                      <OdekakeLaunchButton onClick={openGuideMenu} />
+                    ) : null
+                  }
                 />
               </div>
             )}
@@ -1147,15 +1152,6 @@ export default function MapPageClient({
               visible={backToMarket.offscreen && !mapModeActive && !isPanning}
               onClick={backToMarket.goBack}
             />
-
-            {/* おでかけサポートを開くボタン（現在地ボタンと同じ高さの左側） */}
-            {odekakeEntryVisible && !guideActive && !nearbyState && !isShopBannerOpen && (
-              <OdekakeLaunchButton
-                top={trackingButtonTop}
-                onClick={openGuideMenu}
-                className={hideWhilePanningClass(isPanning)}
-              />
-            )}
 
             {/* おでかけサポート：表示中の種別のスポットと経路を描き、一覧・案内を出す */}
             {guideActive && (
