@@ -29,6 +29,14 @@ type LandmarkRow = {
   verified: boolean | null;
 };
 
+// 写真のURLを差し替えると古い目印の説明も外れる。地点IDではなく写真にひも付ける。
+const PHOTO_LANDMARKS: Readonly<Record<string, NonNullable<Landmark["photoLandmark"]>>> = {
+  "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Hirome_Market_Entrance.jpg/960px-Hirome_Market_Entrance.jpg": {
+    label: "ひろめ市場の建物入口",
+    note: "お手洗いの入口ではありません",
+  },
+};
+
 const CATEGORIES: LandmarkCategory[] = ["transit", "landmark", "restroom", "rest"];
 
 /**
@@ -115,6 +123,9 @@ export async function fetchLandmarksFromDb(
         externalUrl: row.external_url ?? undefined,
         photoUrl: row.photo_url ?? undefined,
         photoCredit: row.photo_credit ?? undefined,
+        ...(row.photo_url && Object.hasOwn(PHOTO_LANDMARKS, row.photo_url)
+          ? { photoLandmark: PHOTO_LANDMARKS[row.photo_url] }
+          : {}),
         openFrom: row.open_from ?? undefined,
         openUntil: row.open_until ?? undefined,
         showOnMap: row.show_on_map ?? true,

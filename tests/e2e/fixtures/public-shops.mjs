@@ -8,6 +8,7 @@ const vendors = [
 const tables = {
   markets: [{ id: "market-a", slug: "nichiyo", name: "日曜市", weekday: 0 }],
   vendors,
+  categories: [{ id: "category-a", name: "生活雑貨と手づくりの道具・アクセサリー", created_at: "2026-01-01" }],
   products: [
     { id: "product-a", vendor_id: "vendor-a", name: "青空小なす", sort_order: 1, price: 350 },
     { id: "product-b", vendor_id: "vendor-b", name: "春キャベツ", sort_order: 1, price: 200 },

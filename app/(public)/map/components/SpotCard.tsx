@@ -34,6 +34,7 @@ import {
 } from '@/lib/facilities/nearest';
 import type { MapCamera } from '../types/mapCamera';
 import { getNearestPointOnRoad } from '../config/roadConfig';
+import OdekakeSpotDetail, { type OdekakeDetailOptions } from './OdekakeSpotDetail';
 
 type SpotCardProps = {
   spot: MapSpot;
@@ -41,6 +42,7 @@ type SpotCardProps = {
   /** 会場内で取れている現在地。無ければ道のりは出さない */
   origin?: LatLng | null;
   onClose: () => void;
+  guideDetail?: OdekakeDetailOptions;
   /** 「ここへ案内」。おでかけサポートの案内中モードに入る */
   onNavigate?: (spot: MapSpot) => void;
 };
@@ -72,7 +74,7 @@ function SpotIcon({ spot, sizeClass }: { spot: MapSpot; sizeClass: string }) {
   );
 }
 
-export default function SpotCard({ spot, map, origin, onClose, onNavigate }: SpotCardProps) {
+export default function SpotCard({ spot, map, origin, onClose, onNavigate, guideDetail }: SpotCardProps) {
   const meta = getSpotKindMeta(spot.kind, spot.transitMode);
   // 店舗は店舗バナー側で案内するので、ここでは出さない。
   // おでかけサポートを隠しているときは onNavigate が渡ってこない
@@ -110,6 +112,19 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate }: Spo
     // スポットが変わったときだけ動かす（map の再取得では動かさない）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spot.id]);
+
+  if (guideDetail) {
+    return (
+      <OdekakeSpotDetail
+        spot={spot}
+        venueNote={venueNote}
+        icon={<SpotIcon spot={spot} sizeClass="h-9 w-9" />}
+        guideDetail={guideDetail}
+        onClose={onClose}
+        onNavigate={canNavigate ? () => onNavigate?.(spot) : undefined}
+      />
+    );
+  }
 
   // 見出し（アイコン・種別・名前・閉じる）
   const header = (

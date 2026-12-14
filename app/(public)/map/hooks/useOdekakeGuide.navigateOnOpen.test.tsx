@@ -98,3 +98,72 @@ describe('useOdekakeGuide の「ここへ案内」', () => {
     expect(result.current.selectedId).toBeNull();
   });
 });
+
+it('許可を求めるのは現在地ボタン操作後だけで、候補選択だけでは経路を出さない', async () => {
+  mockGeolocation();
+  vi.mocked(navigator.permissions.query).mockResolvedValue({
+    state: 'prompt',
+    onchange: null,
+  } as PermissionStatus);
+  const { result } = renderHook(() => useOdekakeGuide({
+    query: { kinds: [] }, landmarks: LANDMARKS, mapRoute: undefined,
+  }));
+  await act(async () => {});
+  expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
+  expect(result.current.geoStatus).toBe('prompt');
+  expect(result.current.kinds).toEqual(['restroom']);
+  act(() => result.current.requestLocation());
+  expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(1);
+  expect(result.current.geoStatus).toBe('granted');
+  const entry = result.current.nearest!;
+  act(() => result.current.select(entry.spot.id));
+  expect(result.current.routes).toEqual([]);
+  act(() => result.current.startNavigation(entry.spot));
+  expect(result.current.routes).toHaveLength(1);
+  expect(result.current.routes[0]).toMatchObject({ id: entry.spot.id, emphasis: 'strong' });
+  act(() => result.current.stopNavigation());
+  expect(result.current.routes).toEqual([]);
+});
+
+it('遠方では候補の徒歩経路を計算せず、選択カテゴリのピンは残す', async () => {
+  mockGeolocation();
+  vi.mocked(navigator.geolocation.watchPosition).mockImplementation((success) => {
+    success({ coords: { latitude: 33.76, longitude: 133.5311, accuracy: 5 } } as GeolocationPosition);
+    return 1;
+  });
+  const { result } = renderHook(() => useOdekakeGuide({
+    query: { kinds: [] }, landmarks: LANDMARKS, mapRoute: undefined,
+  }));
+  await act(async () => {});
+  expect(result.current.outsideMarket).toBe(true);
+  expect(result.current.nearest?.route).toBeNull();
+  expect(result.current.visibleSpots).toHaveLength(1);
+  expect(result.current.routes).toEqual([]);
+});
+
+it.each(['unsupported', 'query-rejected', 'denied'] as const)(
+  '深いリンクでは許可状態 %s のとき自動測位しない',
+  async (permission) => {
+    mockGeolocation();
+    if (permission === 'unsupported') {
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: undefined });
+    } else if (permission === 'query-rejected') {
+      vi.mocked(navigator.permissions.query).mockRejectedValue(new Error('permissions unavailable'));
+    } else {
+      vi.mocked(navigator.permissions.query).mockResolvedValue({ state: 'denied', onchange: null } as PermissionStatus);
+    }
+    const { result } = renderHook(() => useOdekakeGuide({
+      query: { kinds: ['restroom', 'rest'] }, landmarks: LANDMARKS, mapRoute: undefined,
+    }));
+    await act(async () => {});
+    expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
+    expect(result.current.geoStatus).toBe(permission === 'denied' ? 'denied' : 'prompt');
+    expect(result.current.kinds).toEqual(['restroom', 'rest']);
+    act(() => result.current.selectKind('rest'));
+    expect(result.current.kinds).toEqual(['rest']);
+    if (permission !== 'denied') {
+      act(() => result.current.requestLocation());
+      expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(1);
+    }
+  }
+);

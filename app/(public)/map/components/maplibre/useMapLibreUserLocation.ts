@@ -66,6 +66,7 @@ interface UseMapLibreUserLocationOptions {
   onLocationUpdate?: (isInMarket: boolean, position: [number, number]) => void;
   /** true なら最初の位置取得で現在地に寄らない（施設に合わせた画角を崩さないため）。点は出す */
   suppressInitialFocus?: boolean;
+  suppressAutomaticLocation?: boolean;
   routePoints?: MapRoutePoint[];
   routeConfig?: MapRouteConfig;
 }
@@ -75,12 +76,15 @@ export function useMapLibreUserLocation({
   zoomOffset,
   onLocationUpdate,
   suppressInitialFocus = false,
+  suppressAutomaticLocation = false,
   routePoints,
   routeConfig,
 }: UseMapLibreUserLocationOptions) {
   const controlRef = useRef<SmoothGeolocateControl | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const autoTriggeredRef = useRef(false);
+  const suppressAutomaticLocationRef = useRef(suppressAutomaticLocation);
+  suppressAutomaticLocationRef.current = suppressAutomaticLocation;
   const inMarketRef = useRef(false);
   const isTrackingRef = useRef(false);
   // 次の位置取得が来たら追従を外す（最初の寄せを抑える・位置が来る前に追従を切られた）
@@ -218,7 +222,7 @@ export function useMapLibreUserLocation({
   }, [map, zoomOffset, choiceReporter]);
 
   // control の準備が終わってから trigger する。Geolocation API が無い端末では準備が終わらないので諦める
-  const trigger = useCallback(() => {
+  const trigger = useCallback((automatic = false) => {
     const control = controlRef.current;
     if (!control || !map) return;
     if (retryTimerRef.current !== null) {
@@ -235,6 +239,11 @@ export function useMapLibreUserLocation({
     const attempt = () => {
       retryTimerRef.current = null;
       if (controlRef.current !== control) return;
+      // 地図側が準備待ちの間にガイドを開いた場合も、遅れて許可を求めない。
+      if (automatic && suppressAutomaticLocationRef.current) {
+        autoTriggeredRef.current = false;
+        return;
+      }
       const button = map.getContainer().querySelector<HTMLButtonElement>(".maplibregl-ctrl-geolocate");
       if (button && !button.disabled) {
         control.trigger();
@@ -253,11 +262,11 @@ export function useMapLibreUserLocation({
   // ローディングが畳まれてから、こちらから測位を始める（Leaflet 版と同じく最初は追従オン）。
   // 画角を守りたいとき（おでかけサポート中など）は、点は出すが最初の寄せはせず背景に落とす
   useEffect(() => {
-    if (!map || !canAskLocation || autoTriggeredRef.current) return;
+    if (!map || !canAskLocation || suppressAutomaticLocation || autoTriggeredRef.current) return;
     autoTriggeredRef.current = true;
     releaseOnNextFixRef.current = suppressInitialFocus;
-    trigger();
-  }, [map, canAskLocation, suppressInitialFocus, trigger]);
+    trigger(true);
+  }, [map, canAskLocation, suppressAutomaticLocation, suppressInitialFocus, trigger]);
 
   // 追従ボタン。「画面の真ん中に追い続けるか」だけを切り替え、点は消さない
   const toggleTracking = useCallback(() => {

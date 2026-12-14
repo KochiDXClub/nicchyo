@@ -108,6 +108,27 @@ describe("fetchLandmarksFromDb", () => {
     expect(result.verified).toBe(true);
   });
 
+  it("既知の目印写真だけに説明を付け、同じ施設の別写真には引き継がない", async () => {
+    const row = {
+      key: "restroom-hirome", name: "ひろめ市場", image_url: "/hirome.svg",
+      latitude: 33.56, longitude: 133.53, width_px: 40, height_px: 40,
+    };
+    const original = await fetchLandmarksFromDb(makeSupabase({
+      data: [{
+        ...row,
+        photo_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Hirome_Market_Entrance.jpg/960px-Hirome_Market_Entrance.jpg",
+      }],
+    }));
+    const changed = await fetchLandmarksFromDb(makeSupabase({
+      data: [{ ...row, photo_url: "https://example.com/replacement.jpg" }],
+    }));
+    expect(original[0].photoLandmark).toEqual({
+      label: "ひろめ市場の建物入口",
+      note: "お手洗いの入口ではありません",
+    });
+    expect(changed[0].photoLandmark).toBeUndefined();
+  });
+
   it("スポット用の列が無い環境では基本列だけで取り直す", async () => {
     const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const order = vi

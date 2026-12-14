@@ -20,7 +20,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 ただし、すべての機能を等価には扱わず、体験の入口を支える機能を優先します。
 
 *   🗺 **マップ（Core）**: 不安や緊張を和らげる全体俯瞰図。店舗ピン・丁目区画・ランドマークを重ねたハブページ（`/map`）。
-*   🎯 **AI案内役「にちよさん」（Core）**: 独立ページ（`/consult`）から利用する相談機能。マップ側は「このへん」パネルの追い質問とショップバナー単位の相談（`AiConsultPanel`）が同じバックエンドを利用するが、マップ内蔵のチャットUI自体は導線未実装（1章参照）。RAGでナレッジベースを検索し、複数キャラクターの掛け合いで回答する。
+*   🎯 **AI案内役「にちよさん」（Core）**: 独立ページ（`/consult`）から利用する相談機能。マップ側はショップバナー単位の相談（`AiConsultPanel`）が同じバックエンドを利用するが、マップ内蔵のチャットUI自体は導線未実装（1章参照）。RAGでナレッジベースを検索し、複数キャラクターの掛け合いで回答する。
 *   🛍 **ショップバナー**: 店舗の最小情報（会話のきっかけ）。マップ・検索結果どちらからも同じコンポーネントで開く。
 *   📣 **近況（旧ことづて の実質的な後継）**: 出店者が投稿する当日の写真・お知らせを見る機能（`/story`）。ショップバナー内の「今日のお知らせ」とデータソースを共有する。
 *   🚻 **おでかけサポート**: お手洗い・休憩ベンチ・公共交通のりばなどをマップ上で探して徒歩で案内する機能（`/map?guide=menu` で開く。`/facilities` は同URLへのリダイレクトのみ）。
@@ -47,7 +47,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   レイヤー: 店舗は `maplibre/shopFeatures.ts` のシンボルレイヤーで描き、道・色かぶせ・ランドマークは `MapViewMapLibre.tsx` の GeoJSON / 画像ソースで描く。おでかけサポートのスポットとルートは `GuideLayer`、現在地は `maplibre/useMapLibreUserLocation.ts`。レイヤー構成は [LAYER_ARCHITECTURE.md](./LAYER_ARCHITECTURE.md)。
     *   `ShopDetailBanner.tsx`: 店舗を選択した際に表示される詳細パネル。PC とモバイルで同じ中身を同じ順に出す（写真 → ここへ案内・共有 → お店の情報 → 今日のお知らせ → 商品 → お店のこだわり → AIに相談する）。写真はタップで `ShopPhotoViewer`（全画面の拡大表示）を開く。お店の情報は `ShopInfoList`（書かれている項目の先頭2つ＝出店時間・雨の日を優先して出し、残りは「もっと見る」で開く。SNS・サイトはいつも出す）、商品は写真が主役の `ShopProductGrid`（商品単位でお気に入りに追加。`lib/favoriteShops.ts`）。「今日のお知らせ」は `activePosts` を `PostCarousel` で表示（近況機能とデータ共有）。「AIに相談する」はこの店舗をコンテキストにした `AiConsultPanel` を起動する。
         *   「今日のお知らせ」は近況機能（`/story`）と同じ `vendor_contents` を参照するが、**取得条件は同一ではない**。マップ側（`app/(public)/map/services/shopDb.ts`）は `status='active'` かつ `expires_at > 現在時刻`（＝有効期限内のみ）、近況側（`app/api/stories/route.ts`）は `status='active'` かつ `image_url IS NOT NULL` かつ `created_at` 直近31日（＝期限切れも含む）。新機能で「お知らせ」を扱う際はどちらの条件に合わせるかを明示すること。
-    *   `NearbyExploreButton` / `NearbyExplorePanel`: 「このへん、なにがある？」。画面中心付近の店舗を要約し、お気に入りの傾向から興味ジャンルを推定してレコメンドする（`utils/nearbyRecommendations.ts`）。
+    *   `NearbyExploreButton` / `NearbyExplorePanel`: 「このへん、なにがある？」。画面中心付近の店舗数とカテゴリ構成を要約する。カテゴリを選ぶと、切り替え時に円グラフを同じサイズで保ち、選んだ円弧を短いアニメーションで強調し、中央にカテゴリ名と店数を出す。ヘッダーには戻る操作だけを出し、円グラフの下を対象店舗の一覧（中心から近い順）に切り替える。切り替え時にスクロールを先頭へ戻さず、手でスクロールすると円グラフと一覧が一緒に動く。視覚効果を減らす設定の端末では選択表示をアニメーションなしで切り替える。
     *   お気に入り（`lib/favoriteShops.ts`）。一覧は `/favorites`（`NavigationBar` の導線）。
         *   買い物バッグ（旧 `BagContext`）は廃止・削除済み。前提にしないでください（[#499](https://github.com/KochiDXClub/nicchyo/issues/499)）。
     *   AI相談の起点は画面下部 `NavigationBar` の「相談」ボタン（`onConsultClick`）のみ。押すと `/consult` に遷移する。マップ上に相談UIを重ねる形式は廃止した（`MapAgentAssistant` と `/api/map-agent` は [#509](https://github.com/KochiDXClub/nicchyo/issues/509)、到達不能だった `MapCharacterConsult` は [#635](https://github.com/KochiDXClub/nicchyo/issues/635) で削除）。相談は `/consult` に一本化している。
@@ -56,7 +56,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   `ConsultClient.tsx` がロジックのハブ、相談UIは `app/(public)/consult/components/ConsultStage.tsx` が担う。以前のチャットUI `GrandmaChatter.tsx` は使われなくなったため削除した（[#635](https://github.com/KochiDXClub/nicchyo/issues/635)）。
     *   複数AIキャラクター（`app/(public)/consult/data/consultCharacters.ts`）: にちよさん（土佐弁ベテラン）／よういちさん／みらいくん／よさこちゃん。会話パターンに応じて複数人格が掛け合い形式（`turns`）で返答する。
     *   バックエンドは `app/api/grandma/ask`：質問を OpenAI Embeddings でベクトル化し、Supabase RPC（`match_knowledge_embeddings` / `match_store_knowledge`）で共通ナレッジ・出店者ナレッジを検索するRAG構成。チャットモデル（`lib/ai/models.ts`）で構造化出力またはストリーミング応答を生成し、おすすめ店舗ID・フォローアップ質問・会話要約を返す。会話ログは `ai_consult_logs` に記録。
-    *   マップ側で実際にこのAPIを叩くのは「このへんパネルの追い質問」と「ショップバナーの店舗単位相談（`AiConsultPanel`）」の2箇所（検索バー横には相談導線は無い）。いずれも同じ `/api/grandma/*` を利用する。
+    *   マップ側ではショップバナーの店舗単位相談（`AiConsultPanel`）が `/api/grandma/*` を利用する。「このへん」パネルと検索バー横には相談導線は無い。
 
 *   **`app/(public)/story/`（近況）**
     *   出店者が当日投稿する写真付き近況・お知らせを、Instagramストーリー風UIで見る機能。DBは `vendor_contents`（`status='active'` かつ `image_url IS NOT NULL`、`created_at` 基準で直近31日、最大100件）。
@@ -65,10 +65,11 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   マップのショップバナー内「今日のお知らせ」と同じデータを参照し、店舗番号経由で `/map?shop=<番号>` へ相互リンクする。
 
 *   **おでかけサポート（`/facilities` は `/map?guide=menu` へのリダイレクトのみ）**
-    *   種類選択は地図上の `OdekakeKindChooser`、起動は `OdekakeLaunchButton`、一覧は `OdekakeGuidePanel`（`SpotCard`）、案内中は `GuideNavigationBar`。状態は `hooks/useOdekakeGuide.ts` が持つ。旧 URL `?facility=<カテゴリ>` も受け付ける。
+    *   起動は `OdekakeLaunchButton`、カテゴリと候補は `OdekakeGuidePanel`、詳細は `OdekakeSpotDetail`（`SpotCard` から表示）、案内中は `GuideNavigationBar`。状態は `hooks/useOdekakeGuide.ts` が持つ。旧 URL `?facility=<カテゴリ>` も受け付ける。
     *   現在地取得・最寄りスポットのランキング・道なり経路は `lib/guide/`（`ranking.ts` / `routing.ts` など）と `lib/facilities/`、地図への描画は `GuideLayer`。
     *   「のりもの」は静的データを持たず、マップ上のランドマーク（路面電車停留場・JR駅。`lib/facilities/transitLandmarks.ts`）から動的に生成する。
     *   利用ログは `guide_events`（[ANALYTICS_EVENTS.md](./ANALYTICS_EVENTS.md)）。
+    *   許可済みなら開くと現在地を取得し、未許可・許可状態不明なら「現在地を使う」を押して取得する。通常はお手洗いを初期カテゴリとする。URL で複数カテゴリが指定された場合は初回のみすべて表示し、チップを押すとそのカテゴリだけを表示する。選択中のカテゴリのピンを表示し、パネルは選択中の1件と候補の展開を提供する。現在地が日曜市の道から約1kmを超える場合は候補の徒歩時間を表示しない。経路は案内開始後に描く。
 
 *   **`app/(public)/calendar/`（日曜市カレンダー）**
     *   サーバーコンポーネント。`lib/market/calendar.ts` の `fetchMarketCalendar()` で開催ステータス・日程一覧を取得。
@@ -102,7 +103,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   商品一覧: タップで商品単位のお気に入りに追加（Undoトースト付き）
     *   `AiConsultPanel` 起動ボタン: この店舗をコンテキストにしたAI相談
 *   **ConsultStage**: `/consult` ページの相談UI。選んだ話し手1人が答える。マップ上には相談UIを持たない（1章参照）。
-*   **AI Consultant 導線**: 「このへん」パネル／ショップバナーの2箇所から、いずれも `/api/grandma/*` を呼び出す（検索バー横には相談導線は無い）。
+*   **AI Consultant 導線**: ショップバナーの店舗単位相談から `/api/grandma/*` を呼び出す（「このへん」パネルと検索バー横には相談導線は無い）。
 
 5. 状態管理の流れ
 

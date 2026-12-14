@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CategoryArt, FavoriteHeartButton } from "@/components/ui";
+import { MAP_QUIET_CONTROL_CLASS } from "./mapControlStyles";
 
 /**
  * B案：カテゴリーは1つのボタンにまとめる。
@@ -16,6 +17,7 @@ export function GenreFilter({
   favoriteCount,
   onToggleFavorites,
   labelFor = (cat: string) => cat,
+  trailing,
 }: {
   categories: readonly string[];
   selected: string | null;
@@ -28,6 +30,8 @@ export function GenreFilter({
   onToggleFavorites: () => void;
   /** 表示名。絞り込みの値（categories の文字列）は変えず、見た目だけを差し替える。省略時は値そのまま */
   labelFor?: (cat: string) => string;
+  /** カテゴリーの右（同じ行）に並べる操作。おでかけボタンなど */
+  trailing?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -52,7 +56,57 @@ export function GenreFilter({
   }, [open]);
 
   return (
-    <div ref={rootRef} className="flex flex-wrap items-center gap-2">
+    <div ref={rootRef} className="flex flex-wrap items-center gap-1.5">
+      {/* 主操作は同じ行に保ち、幅が足りないときはお気に入りだけを次の行へ送る。 */}
+      <div className="flex min-w-0 max-w-full items-center gap-1.5">
+        {/* 絞り込み中は、カテゴリー名と ✕（解除）を出す */}
+        {selected !== null && (
+          <span className="flex min-h-tap min-w-0 items-center gap-1 rounded-chip border border-line bg-sun py-0.5 pl-3 pr-0.5 text-sm font-bold text-nicchyo-ink shadow-chip">
+            <span className="min-w-0 truncate">{labelFor(selected)}</span>
+            <button
+              type="button"
+              onClick={() => onSelect(selected)}
+              aria-label={`${labelFor(selected)}の絞り込みを解除`}
+              className="flex h-tap w-tap shrink-0 items-center justify-center rounded-full bg-white text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden
+              >
+                <path
+                  d="M1 1l10 10M11 1L1 11"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </span>
+        )}
+
+        {/* 絞り込み中は出さない（カテゴリー名と ✕ だけを見せる） */}
+        {selected === null && (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls={dialogId}
+            className={MAP_QUIET_CONTROL_CLASS}
+          >
+            カテゴリーで絞る
+            <span aria-hidden className="text-sm">
+              {open ? "▴" : "▾"}
+            </span>
+          </button>
+        )}
+
+        {trailing}
+      </div>
+
       {favoriteCount > 0 && (
         <FavoriteHeartButton
           label="お気に入り"
@@ -62,58 +116,13 @@ export function GenreFilter({
         />
       )}
 
-      {/* 絞り込み中は、カテゴリー名と ✕（解除）を出す */}
-      {selected !== null && (
-        <span className="sticker flex min-h-[3rem] shrink-0 items-center gap-1 whitespace-nowrap rounded-chip bg-sun py-1 pl-3.5 pr-1 text-base font-bold text-nicchyo-ink">
-          {labelFor(selected)}
-          <button
-            type="button"
-            onClick={() => onSelect(selected)}
-            aria-label={`${labelFor(selected)}の絞り込みを解除`}
-            className="flex h-tap w-tap items-center justify-center rounded-full bg-white text-nicchyo-ink"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 12 12"
-              fill="none"
-              aria-hidden
-            >
-              <path
-                d="M1 1l10 10M11 1L1 11"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </span>
-      )}
-
-      {/* 絞り込み中は出さない（カテゴリー名と ✕ だけを見せる） */}
-      {selected === null && (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls={dialogId}
-          className="sticker flex min-h-[3rem] items-center gap-1.5 whitespace-nowrap rounded-chip bg-white px-4 text-base font-bold text-nicchyo-ink"
-        >
-          カテゴリーで絞る
-          <span aria-hidden className="text-sm">
-            {open ? "▴" : "▾"}
-          </span>
-        </button>
-      )}
-
       {/* 選択肢は縦に開く（ボタンの下へ押し出して出す。重なりを作らない） */}
       {open && selected === null && (
         <div
           id={dialogId}
           role="dialog"
           aria-label="カテゴリーで絞る"
-          className="sticker flex w-full flex-col gap-1 rounded-card bg-white p-2"
+          className="flex w-full flex-col gap-1 rounded-card border border-line bg-white p-2 shadow-card"
         >
           {categories.map((cat) => {
             const isOn = selected === cat;

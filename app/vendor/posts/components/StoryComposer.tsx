@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils/cn";
 import type { ExpirationPreset } from "../../_types";
 import { EXPIRATION_OPTIONS, formatExpiresAt, localDateTimeInputValue } from "../expiration";
 
+import PostOccurrenceSelect from "./PostOccurrenceSelect";
+
 export const MAX_TEXT = 300;
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   onCustomDateTimeChange: (value: string) => void;
   /** 選んだ期間で出しておける期限。決まっていなければ null */
   expiresAt: Date | null;
+  occurrence?: { marketId: string; date: string };
+  onOccurrenceChange: (value?: { marketId: string; date: string }) => void;
   submitting: boolean;
   error: string | null;
   onDiscard: () => void;
@@ -43,6 +47,8 @@ export default function StoryComposer({
   customDateTime,
   onCustomDateTimeChange,
   expiresAt,
+  occurrence,
+  onOccurrenceChange,
   submitting,
   error,
   onDiscard,
@@ -119,6 +125,8 @@ export default function StoryComposer({
           )}
         </div>
       </div>
+
+      <PostOccurrenceSelect value={occurrence} onChange={onOccurrenceChange} disabled={submitting} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-nicchyo-ink/70">出しておく期間</legend>

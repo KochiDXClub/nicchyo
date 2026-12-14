@@ -9,7 +9,7 @@
  *   種類チップ / 選択中スポット / 案内中 … は画面側の状態
  *   経路・順位の計算は lib/guide（案内エンジン）に委ねる
  *
- * 起点は端末の現在地だけ。会場の外にいてもそこから道なりの経路・距離・時間を出す。
+ * 起点は端末の現在地。候補画面の徒歩時間は日曜市の周辺で表示する。
  * 位置情報が許可されていない・取れていないときは、適当な場所から経路を出さず、
  * 状態（geoStatus）を画面に出して許可・再試行を促す。
  * 案内が開いている間は watchPosition で現在地を追い、残り距離を更新する。
@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Landmark } from '../types/landmark';
 import type { MapRoute } from '../types/mapRoute';
+import { getNearestPointOnRoad } from '../config/roadConfig';
 import { landmarkToSpot, type MapSpot, type SpotKind } from '@/lib/spots';
 import { distanceInMeters, type LatLng } from '@/lib/facilities/geo';
 import {
@@ -39,8 +40,13 @@ import { createLocationChoiceReporter } from '@/lib/analytics/locationPermission
 const ARRIVAL_METERS = 25;
 /** 測位の更新がこの距離未満なら起点を動かさない（ゆらぎで経路がブレるのを防ぐ） */
 const ORIGIN_MOVE_THRESHOLD_METERS = 8;
-/** 上位何件までルート線を薄く描くか（選択中は別に濃く描く） */
-const FAINT_ROUTE_COUNT = 3;
+/** 日曜市の通りから約1km以内を、徒歩で候補を探す範囲とする。 */
+const MARKET_WALK_RADIUS_METERS = 1000;
+const DEFAULT_KINDS: SpotKind[] = ['restroom'];
+
+function initialKinds(query: GuideQuery | null): SpotKind[] {
+  return query?.kinds.length ? query.kinds : DEFAULT_KINDS;
+}
 
 export type GuideKindOption = { kind: SpotKind; label: string; emoji: string };
 
@@ -93,7 +99,7 @@ export function useOdekakeGuide({
   const active = query !== null;
 
   // ── 種類（URL から初期化し、画面のチップで変える） ──
-  const [kinds, setKinds] = useState<SpotKind[]>(query?.kinds ?? []);
+  const [kinds, setKinds] = useState<SpotKind[]>(() => initialKinds(query));
   // 閉じているとき（null）と ?guide=menu（種類なし）を区別し、閉じて開き直したときも
   // 選択・案内中の状態をリセットする。
   //
@@ -111,14 +117,14 @@ export function useOdekakeGuide({
       skipNextResetRef.current = false;
       return;
     }
-    setKinds(query?.kinds ?? []);
+    setKinds(initialKinds(query));
     setSelectedId(null);
     setNavigating(false);
     setPinnedSpot(null);
   }, [query, queryKey]);
 
-  const toggleKind = useCallback((kind: SpotKind) => {
-    setKinds((prev) => (prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind]));
+  const selectKind = useCallback((kind: SpotKind) => {
+    setKinds([kind]);
     setSelectedId(null);
   }, []);
 
@@ -193,19 +199,22 @@ export function useOdekakeGuide({
     void choiceReporter.readPriorState();
     const applyState = (state: PermissionState) => {
       if (cancelled) return;
-      if (state === 'granted') requestLocation();
-      else if (state === 'denied') {
+      if (state === 'denied') {
         stopWatching();
         setGeolocation(null);
         setGeoStatus('denied');
-      } else setGeoStatus('prompt');
+      } else if (state === 'granted') {
+        if (watchIdRef.current === null) requestLocation();
+      } else if (watchIdRef.current === null) {
+        setGeoStatus('prompt');
+      }
     };
-    // 許可済みなら黙って取得を始め、未許可ならボタンで求める（Permissions API が無い端末は
-    // 状態が分からないのでボタンを出す）
+    // 許可済みの端末だけ自動で測位する。未許可・不明なら明示的な操作を待つ。
     if (typeof navigator.permissions?.query === 'function') {
       navigator.permissions
         .query({ name: 'geolocation' })
         .then((status) => {
+          if (cancelled) return;
           permission = status;
           applyState(status.state);
           status.onchange = () => applyState(status.state);
@@ -228,12 +237,17 @@ export function useOdekakeGuide({
     return () => window.clearTimeout(timer);
   }, [geoStatus]);
 
-  const hasGeolocation = geolocation !== null;
   // 起点は端末の現在地だけ。取れていないときは経路を出さない
   const origin: GuideOrigin | null = useMemo(() => {
     if (!active || !geolocation) return null;
     return geolocationOrigin(geolocation.point, geolocation.accuracyMeters);
   }, [active, geolocation]);
+
+  const outsideMarket = useMemo(() => {
+    if (!origin) return false;
+    const { lat, lng } = origin.point;
+    return distanceInMeters(origin.point, getNearestPointOnRoad(lat, lng)) > MARKET_WALK_RADIUS_METERS;
+  }, [origin]);
 
   // ── スポットと道のネットワーク ──
   // 候補はランドマーク。店を目的地にしたときだけ、その1店を候補に加える（pinnedSpot）。
@@ -296,13 +310,13 @@ export function useOdekakeGuide({
   );
 
   const ranked: RankedSpot[] = useMemo(() => {
-    if (!active || kinds.length === 0) return [];
+    if (!active) return [];
     return rankSpots(spots, {
-      origin,
+      origin: outsideMarket && !navigating ? null : origin,
       network,
       kinds,
     });
-  }, [active, kinds, network, origin, spots]);
+  }, [active, kinds, navigating, network, origin, outsideMarket, spots]);
 
   const selected = useMemo(() => ranked.find((entry) => entry.spot.id === selectedId) ?? null, [ranked, selectedId]);
   const nearest = ranked[0] ?? null;
@@ -311,17 +325,11 @@ export function useOdekakeGuide({
   const visibleSpotsRaw = useMemo(() => ranked.map((entry) => entry.spot), [ranked]);
   const visibleSpots = useStableByKey(visibleSpotsRaw, visibleSpotsRaw.map((spot) => spot.id).join('|'));
 
-  /** 描く経路（上位数件は薄く、選択中は濃く）。折れ線が同じなら同じ配列を返す */
+  /** 「ここへ案内」の後だけ、目的地への経路を描く。 */
   const routesRaw = useMemo(() => {
-    const faint = ranked
-      .slice(0, FAINT_ROUTE_COUNT)
-      .filter((entry) => entry.route && entry.spot.id !== selectedId)
-      .map((entry) => ({ id: entry.spot.id, points: entry.route!.points, color: entry.spot.accentColor, emphasis: 'faint' as const }));
-    const strong = selected?.route
-      ? [{ id: selected.spot.id, points: selected.route.points, color: selected.spot.accentColor, emphasis: 'strong' as const }]
-      : [];
-    return [...faint, ...strong];
-  }, [ranked, selected, selectedId]);
+    if (!navigating || !selected?.route) return [];
+    return [{ id: selected.spot.id, points: selected.route.points, color: selected.spot.accentColor, emphasis: 'strong' as const }];
+  }, [navigating, selected]);
   const routes = useStableByKey(
     routesRaw,
     routesRaw.map((r) => `${r.id}:${r.emphasis}:${r.points.length}:${pointKey(r.points[0])}:${pointKey(r.points[r.points.length - 1])}`).join('|')
@@ -401,7 +409,7 @@ export function useOdekakeGuide({
       if (!active) skipNextResetRef.current = true;
       // 店はランドマークの候補に無いので、その1店だけを候補に加える
       setPinnedSpot(spot.kind === 'shop' ? spot : null);
-      if (!kinds.includes(spot.kind)) setKinds((prev) => (prev.includes(spot.kind) ? prev : [...prev, spot.kind]));
+      if (!kinds.includes(spot.kind)) setKinds([spot.kind]);
       setSelectedId(spot.id);
       if (!geolocation) {
         pendingNavigationRef.current = spot.id;
@@ -436,7 +444,7 @@ export function useOdekakeGuide({
     setNavigating(false);
     // 店を目的地にしていたら候補から外し、種類の一覧にも残さない
     setPinnedSpot(null);
-    setKinds((prev) => prev.filter((k) => k !== 'shop'));
+    setKinds((prev) => (prev.includes('shop') ? DEFAULT_KINDS : prev));
     if (selected && arrivedLoggedRef.current !== selected.spot.id) {
       sendEvent('guide_navigation_stop', eventContextRef.current(selected.spot), { toServer: true });
     }
@@ -451,9 +459,9 @@ export function useOdekakeGuide({
   return {
     active,
     kinds,
-    toggleKind,
+    selectKind,
     origin,
-    hasGeolocation,
+    outsideMarket,
     geoStatus,
     requestLocation,
     spots,

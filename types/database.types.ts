@@ -1534,6 +1534,8 @@ export type Database = {
           expires_at: string
           id: string
           image_url: string | null
+          market_date: string | null
+          market_id: string | null
           status: string
           title: string | null
           vendor_id: string
@@ -1545,6 +1547,8 @@ export type Database = {
           expires_at: string
           id?: string
           image_url?: string | null
+          market_date?: string | null
+          market_id?: string | null
           status?: string
           title?: string | null
           vendor_id: string
@@ -1556,11 +1560,20 @@ export type Database = {
           expires_at?: string
           id?: string
           image_url?: string | null
+          market_date?: string | null
+          market_id?: string | null
           status?: string
           title?: string | null
           vendor_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "vendor_contents_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vendor_contents_category_id_fkey"
             columns: ["category_id"]
@@ -1903,6 +1916,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      count_story_occurrence_posts: {
+        Args: { p_from: string; p_to: string }
+        Returns: { market_id: string; market_date: string; post_count: number }[]
+      }
+      story_market_occurrences: {
+        Args: { p_from: string; p_to: string }
+        Returns: { market_id: string; market_slug: string; market_name: string; market_date: string; status: string; note: string | null }[]
+      }
       admin_place_shop: {
         Args: {
           p_force?: boolean

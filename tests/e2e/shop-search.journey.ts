@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("商品名で店舗を探し、店舗詳細で商品と価格を確認できる", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\//, route =>
     new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort()
   );
@@ -9,10 +9,16 @@ test("商品名で店舗を探し、店舗詳細で商品と価格を確認で�
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=", "base64"),
   }));
-  await page.addInitScript(() => localStorage.setItem("nicchyo-map-intro-seen", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("nicchyo-map-intro-seen", "1");
+    localStorage.setItem("nicchyo-favorite-shops", "[1001]");
+  });
   await page.goto("/map");
   await expect(page.getByRole("region", { name: "Map" })).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("progressbar", { name: "地図を読み込んでいます" })).toHaveCount(0, { timeout: 30000 });
+});
+
+test("商品名で店舗を探し、店舗詳細で商品と価格を確認できる", async ({ page }) => {
   await page.getByPlaceholder("お店をさがす").fill("小なす");
   const result = page.getByRole("link", { name: /空色農園/ });
   await expect(result).toBeVisible();
@@ -22,4 +28,46 @@ test("商品名で店舗を探し、店舗詳細で商品と価格を確認で�
   const product = page.getByRole("listitem").filter({ hasText: "青空小なす" });
   await expect(product.getByText("青空小なす", { exact: true })).toBeVisible();
   await expect(product.getByText("¥350", { exact: true })).toBeVisible();
+});
+
+test("320px・390pxで検索とカテゴリ操作のタップ領域を確保する", async ({ page }) => {
+  const search = page.getByPlaceholder("お店をさがす");
+  const category = page.getByRole("button", { name: "カテゴリーで絞る" });
+  const outing = page.getByRole("button", { name: "おでかけサポートを開く" });
+  const favorite = page.getByRole("button", { name: /お気に入り/ }).filter({ hasText: "1" });
+  const selectedLabel = "生活雑貨と手づくりの道具・アクセサリー";
+  const clear = page.getByRole("button", { name: `${selectedLabel}の絞り込みを解除` });
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const mapControlBox = async (control: typeof search) => {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      if (!box) throw new Error("地図の操作ボタンの位置を測定できません");
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      return box;
+    };
+
+    await mapControlBox(search);
+    const categoryBox = await mapControlBox(category);
+    const outingBox = await mapControlBox(outing);
+    expect(Math.abs(categoryBox.y - outingBox.y)).toBeLessThan(3);
+    await mapControlBox(favorite);
+
+    await category.click();
+    await page.getByRole("dialog", { name: "カテゴリーで絞る" })
+      .getByRole("button", { name: selectedLabel }).click();
+    const clearBox = await mapControlBox(clear);
+    const selectedOutingBox = await mapControlBox(outing);
+    expect(Math.abs(clearBox.y - selectedOutingBox.y)).toBeLessThan(4);
+    await mapControlBox(favorite);
+    await mapControlBox(page.getByRole("button", { name: "検索をクリア" }));
+    await clear.click();
+    await expect(category).toBeVisible();
+  }
+  await outing.click();
+  await expect(page.getByText("おでかけサポート", { exact: true })).toBeVisible();
 });

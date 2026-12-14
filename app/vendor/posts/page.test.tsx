@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 import VendorPostsPage from "./page";
 
 const createPost = vi.fn();
@@ -75,6 +75,18 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     expect(screen.getByLabelText("カメラで撮る")).toHaveAttribute("capture", "environment");
   });
 
+  it("投稿履歴は、開催回の日本語の日付と市名を表示し、名前が読めない投稿も残す", async () => {
+    fetchVendorPostsMock.mockResolvedValue([
+      { ...OLD_POST, market_date: "2026-12-17", market_name: "木曜市" },
+      { ...OLD_POST, id: "private-market", market_date: "2026-12-20", market_name: null },
+    ]);
+    render(<VendorPostsPage />);
+    await flush();
+
+    expect(screen.getByText("開催回 12/17（木） 木曜市")).toBeInTheDocument();
+    expect(screen.getByText("開催回 12/20（日） （市名は表示できません）")).toBeInTheDocument();
+  });
+
   it("写真を選ぶと、店名の入った見本の上でひとことを書け、ひとこと無しでも出せる", async () => {
     render(<VendorPostsPage />);
     await flush();
@@ -87,7 +99,7 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
       fireEvent.click(screen.getByRole("button", { name: /近況に出す/ }));
     });
 
-    expect(createPost).toHaveBeenCalledWith("shop-1", "", expect.any(Date), file, undefined);
+    expect(createPost).toHaveBeenCalledWith("shop-1", "", expect.any(Date), file, undefined, undefined);
     expect(screen.getByRole("status")).toHaveTextContent("近況に出しました！");
     expect(screen.getByRole("link", { name: /近況で見てみる/ })).toHaveAttribute("href", "/story?content=p1");
   });
@@ -193,4 +205,21 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     );
     expect(screen.getByLabelText("ひとこと（なくても出せます）")).toHaveValue("前のひとこと");
   });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("木曜市を選んで保存すると、投稿期限とは別に開催回を送る", async () => {
+  const occurrence = { marketId: "thu", date: "2026-12-17", marketName: "木曜市" };
+  const fetchOptions = vi.fn().mockResolvedValue(Response.json({ occurrences: [occurrence] }));
+  vi.stubGlobal("fetch", fetchOptions);
+  fetchVendorPostsMock.mockResolvedValue([]);
+  createPost.mockResolvedValue({ id: "p2", text: "", image_url: "https://example.supabase.co/p2.webp" });
+  render(<VendorPostsPage />);
+  const file = await pickPhoto();
+  await screen.findByRole("option", { name: /木曜市/ });
+  fireEvent.change(screen.getByLabelText("開催回（任意）"), { target: { value: "thu:2026-12-17" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /近況に出す/ })); });
+  expect(fetchOptions).toHaveBeenCalledWith("/api/stories?options=1", expect.anything());
+  expect(createPost).toHaveBeenLastCalledWith("shop-1", "", expect.any(Date), file, undefined, occurrence);
 });
