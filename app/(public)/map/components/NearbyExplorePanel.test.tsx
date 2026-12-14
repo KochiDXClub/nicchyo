@@ -27,12 +27,15 @@ it('最初はカテゴリだけを表示し、選ぶとそのカテゴリのお�
   render(<NearbyExplorePanel summary={summary} areaShops={areaShops}
     onGenreFilter={onGenreFilter} onSelectShop={onSelectShop} onClose={close} />);
 
+  const dialog = screen.getByRole('dialog');
+  Object.defineProperty(dialog, 'offsetHeight', { value: 360 });
   expect(screen.getByRole('heading', { name: 'カテゴリからお店を探す' })).toBeVisible();
   expect(screen.getByText('すべて', { exact: true }).parentElement).toHaveTextContent('すべて4店');
   expect(screen.queryByRole('button', { name: '竹のかご' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /雑貨\s*2店/ }));
 
   expect(screen.getByRole('heading', { name: /雑貨\s*2店/ })).toHaveFocus();
+  expect(dialog).toHaveStyle({ height: '360px' });
   expect(onGenreFilter).toHaveBeenLastCalledWith('雑貨', [3, 4]);
   expect(screen.getByText('雑貨', { exact: true, selector: 'span' }).parentElement).toHaveTextContent('雑貨2店');
   expect(screen.queryByText('すべて', { exact: true })).toBeNull();
@@ -45,6 +48,7 @@ it('最初はカテゴリだけを表示し、選ぶとそのカテゴリのお�
   fireEvent.click(screen.getByRole('button', { name: 'カテゴリに戻る' }));
   expect(screen.getByRole('button', { name: /雑貨\s*2店/ })).toHaveFocus();
   expect(onGenreFilter).toHaveBeenLastCalledWith(null, []);
+  expect(dialog.style.height).toBe('');
   expect(screen.getByText('すべて', { exact: true }).parentElement).toHaveTextContent('すべて4店');
   expect(screen.queryByRole('button', { name: '竹のかご' })).toBeNull();
   expect(close).not.toHaveBeenCalled();

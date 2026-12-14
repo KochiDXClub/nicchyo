@@ -25,6 +25,8 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
   const categories = useCategories();
   const [selected, setSelected] = useState<string | null>(null);
   const panelTitle = useId();
+  const panel = useRef<HTMLElement>(null);
+  const [overviewHeight, setOverviewHeight] = useState<number>();
   const opener = useRef<HTMLElement | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -37,6 +39,7 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
   const areaLabel = summary.chomeLabels.length ? `${summary.chomeLabels.join('・')}のあたり` : 'このあたり';
 
   const genre = summary.genres.find(({ category }) => category === selected);
+  const CenterLabel = genre ? motion.h2 : motion.div;
   const matchingIds = new Set(genre?.shopIds ?? []);
   const shops = genre ? areaShops.filter(({ shopId }) => matchingIds.has(shopId)) : [];
 
@@ -48,7 +51,11 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
   const openCategory = (category: string, shopIds: number[]) => {
     if (genre?.category === category) return;
     originCategory.current = category;
-    if (!genre) categoryScrollTop.current = scrollArea.current?.scrollTop ?? 0;
+    if (!genre) {
+      // 一覧の件数が変わっても、パネル上端とドーナツの位置を保つ。
+      setOverviewHeight(panel.current?.offsetHeight || undefined);
+      categoryScrollTop.current = scrollArea.current?.scrollTop ?? 0;
+    }
     setSelected(category);
     onGenreFilter?.(category, shopIds);
   };
@@ -90,6 +97,8 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1300]">
       <motion.section
+        ref={panel}
+        style={genre ? { height: overviewHeight } : undefined}
         role="dialog"
         aria-labelledby={panelTitle}
         className="pointer-events-auto relative mx-auto flex max-h-[80dvh] w-full max-w-md flex-col overflow-hidden rounded-t-sheet border border-line bg-nicchyo-base text-nicchyo-ink shadow-float"
@@ -118,56 +127,53 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
         >
           <span className="h-1 w-9 rounded-full bg-nicchyo-ink/25" />
         </div>
-        {genre ? (
-          <div className="shrink-0 border-b border-line px-3 pb-3 sm:px-5">
+        <div className="flex h-tap shrink-0 items-center px-3 sm:px-5">
+          {genre ? (
             <button type="button" onClick={goBack} aria-label="カテゴリに戻る"
               className="inline-flex min-h-tap items-center gap-1 rounded-btn pr-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep">
               <ChevronLeft aria-hidden className="size-4 shrink-0" /> カテゴリ
             </button>
-            <h2 ref={title} id={panelTitle} tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 break-words text-lg font-bold outline-none">
-              {genre.category} <span className="text-sm tabular-nums">{genre.count}店</span>
-            </h2>
-          </div>
-        ) : (
-          <div className="shrink-0 px-3 sm:px-5">
-            <button ref={closeButton} type="button" aria-label="閉じる" onClick={onClose}
-              className="absolute right-2 top-2 z-10 grid size-tap place-items-center rounded-full border border-line bg-white focus-visible:ring-2 focus-visible:ring-leaf-deep">
-              <X className="size-4" aria-hidden />
-            </button>
-            <h2 id={panelTitle} className="mb-2 pr-12 font-bold leading-snug">{areaLabel}</h2>
+          ) : (
+            <>
+              <button ref={closeButton} type="button" aria-label="閉じる" onClick={onClose}
+                className="absolute right-2 top-2 z-10 grid size-tap place-items-center rounded-full border border-line bg-white focus-visible:ring-2 focus-visible:ring-leaf-deep">
+                <X className="size-4" aria-hidden />
+              </button>
+              <h2 id={panelTitle} className="line-clamp-2 pr-12 font-bold leading-snug">{areaLabel}</h2>
+            </>
+          )}
+        </div>
+        {summary.totalCount > 0 && (
+          <div className="relative mx-auto my-2 grid size-36 shrink-0 place-items-center sm:size-40">
+            <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 size-full -rotate-90">
+              {segments.map(({ category, size, offset, shopIds }) => {
+                const highlighted = genre?.category === category;
+                return (
+                  <circle key={category} cx="50" cy="50" r="40" pathLength="100" fill="none"
+                    stroke={colorFor(category)} strokeWidth={highlighted ? 19 : 16}
+                    strokeOpacity={genre && !highlighted ? 0.3 : 1}
+                    strokeDasharray={`${size} 100`} strokeDashoffset={-offset}
+                    className="cursor-pointer motion-safe:transition-[stroke-width,stroke-opacity] motion-safe:duration-300 motion-safe:ease-out"
+                    onClick={() => openCategory(category, shopIds)} />
+                );
+              })}
+            </svg>
+            <CenterLabel key={genre ? `category:${genre.category}` : 'all'}
+              ref={genre ? title : undefined}
+              id={genre ? panelTitle : undefined}
+              tabIndex={genre ? -1 : undefined}
+              initial={reduceMotion ? false : { opacity: 0.65, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
+              className="pointer-events-none relative flex w-[56%] flex-col items-center gap-0.5 text-center outline-none">
+              <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre?.category ?? 'すべて'}</span>
+              <span className="whitespace-nowrap text-xl font-bold leading-none tabular-nums">
+                {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">店</span>
+              </span>
+            </CenterLabel>
           </div>
         )}
         <div ref={scrollArea} className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 sm:px-5">
-          {summary.totalCount > 0 && (
-            <motion.div layout={reduceMotion ? false : 'position'}
-              transition={{ layout: { duration: 0.25, ease: 'easeOut' } }}
-              className="relative mx-auto my-2 grid size-36 place-items-center sm:size-40">
-              <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 size-full -rotate-90">
-                {segments.map(({ category, size, offset, shopIds }) => {
-                  const highlighted = genre?.category === category;
-                  return (
-                    <circle key={category} cx="50" cy="50" r="40" pathLength="100" fill="none"
-                      stroke={colorFor(category)} strokeWidth={highlighted ? 19 : 16}
-                      strokeOpacity={genre && !highlighted ? 0.3 : 1}
-                      strokeDasharray={`${size} 100`} strokeDashoffset={-offset}
-                      className="cursor-pointer motion-safe:transition-[stroke-width,stroke-opacity] motion-safe:duration-300 motion-safe:ease-out"
-                      onClick={() => openCategory(category, shopIds)} />
-                  );
-                })}
-              </svg>
-              <motion.div key={genre ? `category:${genre.category}` : 'all'}
-                aria-hidden={genre ? true : undefined}
-                initial={reduceMotion ? false : { opacity: 0.65, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
-                className="pointer-events-none relative flex w-[56%] flex-col items-center gap-0.5 text-center">
-                <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre?.category ?? 'すべて'}</span>
-                <span className="whitespace-nowrap text-xl font-bold leading-none tabular-nums">
-                  {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">店</span>
-                </span>
-              </motion.div>
-            </motion.div>
-          )}
           {genre ? (
             shops.length > 0 ? (
               <ul className="grid gap-2 pt-3" aria-label={`${genre.category}のお店`}>
