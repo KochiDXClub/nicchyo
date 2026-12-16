@@ -50,6 +50,7 @@ import { vibrate } from '@/lib/ui/haptics';
 import { useSiteText, useT } from '@/lib/i18n/LocaleContext';
 import { edgeScrollSpeed, passedStopIndex, scrubGain, scrubScrollTop } from './introScrub';
 
+import { brandColors } from "@/lib/design/brandColors";
 /** 左に空ける道の幅。停留点の行はこのぶんだけ右に寄せる */
 export const RAIL_WIDTH = 72;
 /**
@@ -497,7 +498,7 @@ export default function IntroGrandmaRail({
             cx={railX(y + AVATAR_SIZE / 2)}
             cy={y + AVATAR_SIZE / 2}
             r={i === standing ? 5 : 3.5}
-            fill={i === standing ? '#7ED957' : '#e0cba8'}
+            fill={i === standing ? brandColors.primary : '#e0cba8'}
           />
         ))}
       </svg>

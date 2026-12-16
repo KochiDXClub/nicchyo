@@ -5,9 +5,10 @@
 import type { SVGProps } from "react";
 import { ill } from "@/components/ui/illustrationPalette";
 
+import { brandColors } from "@/lib/design/brandColors";
 export type SymbolProps = { className?: string; strokeWidth?: number } & Pick<SVGProps<SVGSVGElement>, "aria-hidden">;
 
-const K = "#3A3A3A";
+const K = brandColors.ink;
 const line = { stroke: K, strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 function Base({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -89,7 +90,7 @@ export function SymbolNews({ className }: SymbolProps) {
   return (
     <Base className={className}>
       <rect x="7" y="8" width="34" height="32" rx="5" fill="#fff" {...line} />
-      <rect x="12" y="13" width="12" height="9" fill="#7ED957" stroke={K} strokeWidth={2.5} />
+      <rect x="12" y="13" width="12" height="9" fill={brandColors.primary} stroke={K} strokeWidth={2.5} />
       <path d="M28 14 L36 14 M28 20 L36 20 M12 28 L36 28 M12 34 L30 34" stroke={K} strokeWidth={2.5} strokeLinecap="round" />
     </Base>
   );
@@ -101,7 +102,7 @@ export function SymbolCalendar({ className }: SymbolProps) {
       <rect x="6" y="9" width="36" height="32" rx="6" fill="#fff" {...line} />
       <path d="M6 20 L42 20 L42 15 Q42 9 36 9 L12 9 Q6 9 6 15 Z" fill={ill.vermilion} {...line} />
       <path d="M15 5 L15 12 M33 5 L33 12" {...line} />
-      <circle cx="24" cy="31" r="6" fill="#FFDE59" stroke={K} strokeWidth={2.5} />
+      <circle cx="24" cy="31" r="6" fill={brandColors.accent} stroke={K} strokeWidth={2.5} />
     </Base>
   );
 }
@@ -109,8 +110,8 @@ export function SymbolCalendar({ className }: SymbolProps) {
 export function SymbolGrid({ className }: SymbolProps) {
   return (
     <Base className={className}>
-      <rect x="7" y="7" width="15" height="15" rx="4" fill="#FFDE59" {...line} strokeWidth={2.5} />
-      <rect x="26" y="7" width="15" height="15" rx="4" fill="#7ED957" {...line} strokeWidth={2.5} />
+      <rect x="7" y="7" width="15" height="15" rx="4" fill={brandColors.accent} {...line} strokeWidth={2.5} />
+      <rect x="26" y="7" width="15" height="15" rx="4" fill={brandColors.primary} {...line} strokeWidth={2.5} />
       <rect x="7" y="26" width="15" height="15" rx="4" fill={ill.orange} {...line} strokeWidth={2.5} />
       <rect x="26" y="26" width="15" height="15" rx="4" fill="#fff" {...line} strokeWidth={2.5} />
     </Base>

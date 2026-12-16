@@ -114,6 +114,7 @@ import {
 } from "./shopFeatures";
 import { ROAD_SNAP_DELAY_MS, ROAD_SNAP_MIN_DISTANCE_METERS } from "@/lib/constants";
 
+import { brandColors } from "@/lib/design/brandColors";
 const ZOOM_BOUNDS = getRecommendedZoomBounds();
 /**
  * MapLibre は 512px タイル基準なので、同じ縮尺でもズーム値が Leaflet（256px 基準）より 1 小さい。
@@ -278,7 +279,7 @@ function buildRasterStyle(tileOpacityByZoom: boolean, minZoom: number): StyleSpe
       },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#FFFAF0" } },
+      { id: "background", type: "background", paint: { "background-color": brandColors.base } },
       {
         id: "basemap",
         type: "raster",
@@ -1178,7 +1179,7 @@ function MapViewMapLibre({
           "text-pitch-alignment": "viewport" as const,
         },
         paint: {
-          "text-color": "#3a3a3a",
+          "text-color": brandColors.ink,
           "text-halo-color": "rgba(255,255,255,0.92)",
           "text-halo-width": 1.6,
         },
@@ -1738,7 +1739,7 @@ function MapViewMapLibre({
       {/* maplibre-gl.css が .maplibregl-map に position:relative を当てるので、サイズはインラインで明示する */}
       <div
         ref={containerRef}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: "#FFFAF0" }}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: brandColors.base }}
       />
       {showDebugBadge && (
         <div className="pointer-events-none absolute left-3 top-3 z-[500] rounded-full bg-white/85 px-3 py-1 text-xs font-semibold text-slate-600 shadow">

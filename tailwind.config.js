@@ -8,6 +8,8 @@
  *
  * 使い方の判断は docs/DESIGN_SYSTEM.md に書いてある。
  */
+const brand = require('./lib/design/brandColors.json');
+
 module.exports = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx}",
@@ -20,13 +22,13 @@ module.exports = {
       colors: {
         // ===== ブランド =====
         // base はページの地。html/body にも同じ値が入っている（globals.css）
-        'nicchyo-base':       '#FFFAF0',
+        'nicchyo-base':       brand.base,
         // ink は文字の基準色。濃淡は色を足さずに不透明度で作る（/70 /55 /40）
-        'nicchyo-ink':        '#3A3A3A',
+        'nicchyo-ink':        brand.ink,
         // primary（緑）は面ではなく「しるし」に使う色。引用線・箇条書きの点・選択中の印
-        'nicchyo-primary':    '#7ED957',
-        'nicchyo-accent':     '#FFDE59',
-        'nicchyo-soft-green': '#A0D7A7',
+        'nicchyo-primary':    brand.primary,
+        'nicchyo-accent':     brand.accent,
+        'nicchyo-soft-green': brand.softGreen,
 
         // ===== B「イラスト中心」：絵と同じ色を、面にもそのまま使う =====
         // 絵の輪郭は ink（#3A3A3A）の太め線。色は薄めずフルの強さで、クリーム地に置く
