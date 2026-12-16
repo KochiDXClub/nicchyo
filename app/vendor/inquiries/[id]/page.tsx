@@ -102,7 +102,7 @@ export default function VendorInquiryDetailPage() {
     inquiry?.image_url && isAllowedVendorInquiryImageUrl(inquiry.image_url) ? inquiry.image_url.trim() : null;
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] pb-24">
+    <div className="min-h-screen bg-nicchyo-base pb-24">
       <div className="border-b border-amber-100 bg-white/90 px-4 py-4 backdrop-blur-sm">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <Link
