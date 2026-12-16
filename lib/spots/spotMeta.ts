@@ -1,5 +1,7 @@
 import type { SpotKind, TransitMode } from './types';
 
+import { brandColors } from "@/lib/design/brandColors";
+
 export type SpotKindMeta = {
   /** カードの見出しに出す種別ラベル */
   label: string;
@@ -17,7 +19,7 @@ const KIND_META: Record<SpotKind, SpotKindMeta> = {
   landmark: { label: '観光地', emoji: '🏯', accentColor: '#b45309' },
   restroom: { label: 'お手洗い', emoji: '🚻', accentColor: '#0284c7', iconUrl: '/images/maps/elements/facilities/restroom.svg' },
   rest: { label: '休けい', emoji: '🌿', accentColor: '#059669', iconUrl: '/images/maps/elements/facilities/rest.svg' },
-  shop: { label: 'お店', emoji: '🏪', accentColor: '#7ED957' },
+  shop: { label: 'お店', emoji: '🏪', accentColor: brandColors.primary },
 };
 
 export function getSpotKindMeta(kind: SpotKind, transitMode?: TransitMode): SpotKindMeta {
