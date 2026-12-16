@@ -79,7 +79,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-nicchyo-base pb-28">
       <header className="sticky top-0 z-10 border-b border-line-warm bg-nicchyo-base/90 px-5 py-4 backdrop-blur">
         <div className="mx-auto max-w-[38rem]">
-          <p className="text-sm font-medium text-[#6B6660]">プライバシーポリシー</p>
+          <p className="text-sm font-medium text-nicchyo-body">プライバシーポリシー</p>
         </div>
       </header>
 
@@ -90,7 +90,7 @@ export default function PrivacyPage() {
           <h1 className="mt-3 text-[1.6rem] font-bold leading-[1.55] tracking-[-0.01em] text-nicchyo-ink sm:text-[1.875rem]">
             プライバシーポリシー
           </h1>
-          <p className="mt-6 text-[0.95rem] leading-[1.95] text-[#5C574F]">
+          <p className="mt-6 text-[0.95rem] leading-[1.95] text-nicchyo-body">
             nicchyo（以下「当サービス」といいます）は、高知・日曜市を初めて訪れる方をご案内するための地図サービスです。
             会員登録をしなくてもお使いいただけ、その場合にお名前やご連絡先を頂戴することはございません。
             このページでは、どのような情報を、何のために、どこへ送っているのかを具体的にご説明いたします。
@@ -295,16 +295,16 @@ export default function PrivacyPage() {
                     <span className="block text-[0.95rem] font-semibold text-nicchyo-ink">
                       {destination.name}
                     </span>
-                    <span className="mt-0.5 block text-xs text-[#8C8378]">{destination.service}</span>
+                    <span className="mt-0.5 block text-xs text-nicchyo-muted">{destination.service}</span>
                   </dt>
-                  <dd className="space-y-2 text-sm leading-[1.85] text-[#5C574F]">
+                  <dd className="space-y-2 text-sm leading-[1.85] text-nicchyo-body">
                     <p>{destination.sends}</p>
-                    <p className="text-[#8C8378]">目的：{destination.purpose}</p>
+                    <p className="text-nicchyo-muted">目的：{destination.purpose}</p>
                   </dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-6 text-sm leading-[1.9] text-[#8C8378]">
+            <p className="mt-6 text-sm leading-[1.9] text-nicchyo-muted">
               いずれにも現在地（緯度・経度）は含まれません。地図の背景を配信する事業者には、
               表示している地図の範囲が伝わります。AI への送信は当サービスのサーバーを経由して行っており、
               ご相談の内容は、回答を作成するほか、上の「1. お預かりしている情報」に記したとおり
@@ -335,7 +335,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section id="data-purpose" number={6} title="情報の使いみち">
-            <ul className="space-y-3 text-[0.95rem] leading-[1.9] text-[#5C574F]">
+            <ul className="space-y-3 text-[0.95rem] leading-[1.9] text-nicchyo-body">
               {[
                 "地図・検索・ご案内を、初めての方に分かりやすく作り直すため",
                 "どのご案内をお使いいただいているかを知り、次に作るものを決めるため",
@@ -377,7 +377,7 @@ export default function PrivacyPage() {
           </Section>
         </div>
 
-        <p className="mt-20 border-t border-line-warm pt-6 text-xs text-[#A79E92]">
+        <p className="mt-20 border-t border-line-warm pt-6 text-xs text-nicchyo-muted">
           最終更新日：{LAST_UPDATED}
         </p>
       </main>
@@ -411,7 +411,7 @@ function Section({
 
 function Prose({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={`text-[0.95rem] leading-[1.95] text-[#5C574F] ${className} [&+&]:mt-4`}>{children}</p>
+    <p className={`text-[0.95rem] leading-[1.95] text-nicchyo-body ${className} [&+&]:mt-4`}>{children}</p>
   );
 }
 
@@ -419,13 +419,13 @@ function Detail({ term, children }: { term: string; children: React.ReactNode })
   return (
     <div className="mt-6 first:mt-0">
       <p className="text-[0.95rem] font-semibold text-nicchyo-ink">{term}</p>
-      <p className="mt-1.5 text-[0.95rem] leading-[1.95] text-[#5C574F]">{children}</p>
+      <p className="mt-1.5 text-[0.95rem] leading-[1.95] text-nicchyo-body">{children}</p>
     </div>
   );
 }
 
 function Code({ children }: { children: React.ReactNode }) {
   return (
-    <code className="rounded bg-[#F0E7D8] px-1.5 py-0.5 text-[0.8em] text-[#6B6660]">{children}</code>
+    <code className="rounded bg-[#F0E7D8] px-1.5 py-0.5 text-[0.8em] text-nicchyo-body">{children}</code>
   );
 }

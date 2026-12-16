@@ -48,6 +48,9 @@
 | 副次（説明文） | `text-nicchyo-ink/70` |
 | 補足（注記・脚注） | `text-nicchyo-ink/55` |
 | 弱（単位・目盛り） | `text-nicchyo-ink/40` |
+| 読み物の本文（長い文章。ink の不透明度では暗さが足りないとき） | `text-nicchyo-body` |
+| 読み物の補足（長文ページの注記） | `text-nicchyo-muted` |
+| 活動ページの茶（見出し・リンク・チップ） | `text-earth-900` / `text-earth-700` / `text-earth-500` / `bg-earth-100` |
 
 ### 面と罫
 
