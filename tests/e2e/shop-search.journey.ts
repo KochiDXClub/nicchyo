@@ -36,6 +36,28 @@ test("商品名で店舗を探し、店舗詳細で商品と価格を確認で�
   await expect(product.getByText("¥350", { exact: true })).toBeVisible();
 });
 
+test("地図の検索結果をキーボードで順にたどり店舗詳細を開ける", async ({ page }) => {
+  const search = page.getByRole("textbox", { name: "お店をさがす" });
+  const clear = page.getByRole("button", { name: "検索をクリア" });
+  const result = page.getByRole("link", { name: /空色農園/ });
+
+  // IME の確定入力に相当する文字列を入れ、操作はポインターに頼らない。
+  await search.focus();
+  await page.keyboard.insertText("小なす");
+  await expect(result).toBeVisible();
+  await expect(page.getByRole("link", { name: /若葉青果/ })).toHaveCount(0);
+
+  await page.keyboard.press("Tab");
+  await expect(clear).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(result).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\/shops\/1001$/, { timeout: 25000 });
+  await expect(page.getByRole("listitem").filter({ hasText: "青空小なす" })
+    .getByText("¥350", { exact: true })).toBeVisible();
+});
+
 test("320px・390pxで検索とカテゴリ操作のタップ領域を確保する", async ({ page }) => {
   const search = page.getByPlaceholder("お店をさがす");
   const category = page.getByRole("button", { name: "カテゴリーで絞る" });
