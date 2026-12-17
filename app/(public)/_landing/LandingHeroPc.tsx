@@ -35,14 +35,14 @@ export default async function LandingHeroPc({ marketDays, showOutingSupport = fa
               <Image src="/images/nicchyo-logo.webp" alt="nicchyo" width={516} height={240} priority className="h-12 w-auto" />
             </Link>
             <span aria-hidden className="h-9 w-px bg-line-warm" />
-            <span className="text-xs leading-snug text-nicchyo-ink/70">
+            <span className="text-xs leading-snug text-nicchyo-body">
               {s("landing.pc.brand1")}
               <br />
               {s("landing.pc.brand2")}
             </span>
           </div>
           <div className="flex items-center gap-8">
-            <nav aria-label={s("landing.pc.navLabel")} className="flex items-center gap-8 text-sm font-bold text-nicchyo-ink/70">
+            <nav aria-label={s("landing.pc.navLabel")} className="flex items-center gap-8 text-sm font-bold text-nicchyo-body">
               {nav.filter(item => item.href !== "/map?guide=menu" || showOutingSupport).map((item) => (
                 <Link key={item.href} href={item.href} prefetch={false} className="transition hover:text-nicchyo-ink">
                   {item.label}
@@ -65,7 +65,7 @@ export default async function LandingHeroPc({ marketDays, showOutingSupport = fa
               {s("landing.hero.title2")}
             </span>
           </h1>
-          <p className="mt-8 text-lg leading-relaxed text-nicchyo-ink/70">
+          <p className="mt-8 text-lg leading-relaxed text-nicchyo-body">
             {s("landing.pc.lead1")}
             <br />
             {s("landing.pc.lead2")}

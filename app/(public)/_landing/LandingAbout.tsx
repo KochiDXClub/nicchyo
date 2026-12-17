@@ -33,7 +33,7 @@ export default async function LandingAbout() {
 
             {/* 受賞 */}
             <p className="mt-5 border-l-[3px] border-nicchyo-primary pl-4 text-left">
-              <span className="block text-xs font-bold text-nicchyo-ink/55">{s("landing.about.awardName")}</span>
+              <span className="block text-xs font-bold text-nicchyo-muted">{s("landing.about.awardName")}</span>
               <span className="block text-lg font-black leading-snug text-nicchyo-ink">{s("landing.about.awardTitle")}</span>
             </p>
 
@@ -43,7 +43,7 @@ export default async function LandingAbout() {
                 <span className="block">{s("landing.about.message1")}</span>
                 <span className="block">{s("landing.about.message2")}</span>
               </blockquote>
-              <figcaption className="mt-1 text-xs font-bold text-nicchyo-ink/55">{s("landing.about.signature")}</figcaption>
+              <figcaption className="mt-1 text-xs font-bold text-nicchyo-muted">{s("landing.about.signature")}</figcaption>
             </figure>
 
             <Link
