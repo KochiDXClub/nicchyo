@@ -4,15 +4,18 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useDebounce } from "use-debounce";
-import { Search } from "lucide-react";
+import { Search, Store } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { findAdminNavContext } from "@/lib/admin/adminNav";
 import { excelText } from "@/lib/admin/exportUtils";
 import { showToast } from "@/lib/admin/toast";
 import {
+  AdminButton,
   AdminDataTable,
   AdminLayout,
+  AdminListMobileBar,
   AdminPageHeader,
   BulkActionBar,
   EmptyState,
@@ -24,11 +27,12 @@ import {
   useBulkAction,
   useListExport,
   useRowSelection,
+  adminChipRowClass,
   type DataColumn,
 } from "@/components/admin";
-import { Button } from "@/components/ui";
 import { CenteredLoading } from "@/components/ui/loading-spinner";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
+import { cn } from "@/lib/utils/cn";
 import { useSortableData } from "@/components/admin/desktop/SortableTableHeader";
 import type { AdminShop } from "@/app/api/admin/shops/route";
 import { fetchShopClaims, issueClaims, type IssueResult } from "@/lib/admin/shopClaimsClient";
@@ -48,11 +52,11 @@ const CLAIM_FILTERS: { key: ClaimFilter; label: string }[] = [
   { key: "claimed", label: "代表者あり" },
 ];
 
-const DANGER = "text-rose-700 hover:bg-rose-50";
-
 function AdminShopsContent() {
   const { permissions, isLoading } = useAuth();
   const router = useRouter();
+  // 見出しの上の小さな文字は、サイドバーの分類名と同じにする（docs/ADMIN_UI.md）
+  const navGroupLabel = findAdminNavContext(usePathname())?.group.label ?? "管理画面";
   const [shops, setShops] = useState<AdminShop[]>([]);
   // 店舗ごとの代表者の紐づけ状態（vendorId → 状態）。取れなくても一覧は出す
   const [claimStates, setClaimStates] = useState<Map<string, ShopClaimState>>(new Map());
@@ -66,6 +70,8 @@ function AdminShopsContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery] = useDebounce(searchQuery, 300);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
+  // スマホ幅で「代表者・QR」「カテゴリー」の絞り込みと並び順を開いているか（PC では常に出す）
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -213,7 +219,7 @@ function AdminShopsContent() {
           <Link href={`/admin/shops/${shop.id}`} className="text-sm font-medium text-nicchyo-ink hover:underline">
             {shop.name}
           </Link>
-          <div className="truncate text-xs text-nicchyo-ink/55">{shop.email}</div>
+          <div className="truncate text-xs text-nicchyo-ink/70">{shop.email}</div>
         </>
       ),
     },
@@ -247,16 +253,20 @@ function AdminShopsContent() {
     { key: "registeredDate", header: "登録日", sortKey: "registeredDate", className: "w-28 whitespace-nowrap", render: (shop) => shop.registeredDate },
   ];
 
-  const shopActions = (shop: AdminShop, size: "sm" | "md" = "sm") => (
+  const shopActions = (shop: AdminShop) => (
     <>
       {shop.status === "active" ? (
-        <Button variant="quiet" size={size} onClick={() => runSingle("suspend", shop.id, "停止")} aria-label={`${shop.name}を停止`}>停止</Button>
+        <AdminButton variant="secondary" size="sm" onClick={() => runSingle("suspend", shop.id, "停止")} aria-label={`${shop.name}を停止`}>
+          停止
+        </AdminButton>
       ) : (
-        <Button variant="quiet" size={size} onClick={() => runSingle("restore", shop.id, "復活")} aria-label={`${shop.name}を復活`}>復活</Button>
+        <AdminButton variant="secondary" size="sm" onClick={() => runSingle("restore", shop.id, "復活")} aria-label={`${shop.name}を復活`}>
+          復活
+        </AdminButton>
       )}
-      <Button variant="quiet" size={size} className={DANGER} onClick={() => runSingle("delete", shop.id, "削除")} aria-label={`${shop.name}を削除`}>
+      <AdminButton variant="dangerSecondary" size="sm" onClick={() => runSingle("delete", shop.id, "削除")} aria-label={`${shop.name}を削除`}>
         削除
-      </Button>
+      </AdminButton>
     </>
   );
 
@@ -265,12 +275,13 @@ function AdminShopsContent() {
   }
 
   return (
-    // 画面いっぱいの高さに収め、スクロールは表の本体だけにする（ユーザー管理と同じ形）
+    // PC 幅では画面いっぱいの高さに収め、スクロールは表の本体だけにする（ユーザー管理と同じ形）。
+    // スマホ幅では高さを決めず、画面全体を1つのスクロールにする（一覧を小さな箱に閉じ込めない）
     <AdminLayout withBottomPadding={false}>
-      <div className="flex h-[100dvh] flex-col">
+      <div className="sm:flex sm:h-[100dvh] sm:flex-col">
         <div className="shrink-0">
           <AdminPageHeader
-            eyebrow="Shops"
+            eyebrow={navGroupLabel}
             title="店舗管理"
             actions={<ExportActions compact onCsv={exportCsv} onJson={exportJson} loading={isExporting} />}
           />
@@ -280,7 +291,7 @@ function AdminShopsContent() {
           {fetchError && (
             <div role="alert" className="mb-3 flex shrink-0 items-center justify-between rounded-card bg-status-critical-bg p-4 text-status-critical-fg ring-1 ring-status-critical-line">
               <p className="text-sm">{fetchError}</p>
-              <Button variant="quiet" size="sm" onClick={loadShops}>再試行</Button>
+              <AdminButton variant="secondary" size="sm" onClick={loadShops}>再試行</AdminButton>
             </div>
           )}
 
@@ -288,9 +299,9 @@ function AdminShopsContent() {
 
           {!fetchLoading && !fetchError && (
             <>
-              {/* 状態の絞り込み（件数つき）と検索を一行に並べる。PC では一行に収まり、スマホでは検索が次の段に回る */}
+              {/* 状態の絞り込み（件数つき）と検索。PC では一行に収まり、スマホでは絞り込みを横スクロールの1行にして検索を次の段に置く */}
               <div className="mb-2 flex shrink-0 flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                <div role="group" aria-label="状態で絞り込む" className="flex min-w-0 flex-wrap gap-2">
+                <div role="group" aria-label="状態で絞り込む" className={adminChipRowClass}>
                   {[
                     { key: "all", label: "すべて", count: stats.total },
                     { key: "active", label: "稼働中", count: stats.active },
@@ -311,15 +322,30 @@ function AdminShopsContent() {
                     placeholder="店舗名・オーナーで検索... (/)"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-11 w-full rounded-btn border border-line bg-white pl-9 pr-3 text-base text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 sm:h-10 sm:text-sm"
+                    className="min-h-tap w-full rounded-btn bg-white pl-9 pr-3 text-base text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/55 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink sm:text-sm"
                   />
                 </div>
               </div>
 
-              {/* 代表者・QR と カテゴリーの絞り込み */}
-              <div className="mb-3 flex shrink-0 flex-col gap-2">
+              <AdminListMobileBar
+                selectAll={{ checked: selection.allSelected, onChange: selection.toggleAll, disabled: sortedData.length === 0 }}
+                countLabel={`${sortedData.length}件`}
+                sort={{
+                  options: columns.filter((column) => column.sortKey).map((column) => ({ value: column.sortKey!, label: column.header })),
+                  value: sortKey ?? "name",
+                  direction: sortDirection,
+                  onSort: handleSort,
+                }}
+                filtersOpen={filtersOpen}
+                onToggleFilters={() => setFiltersOpen((open) => !open)}
+                filtersId="admin-shop-filters"
+                activeFilterCount={(claimFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0)}
+              />
+
+              {/* 代表者・QR と カテゴリーの絞り込み。スマホでは上の帯から開いたときだけ出す */}
+              <div id="admin-shop-filters" className={cn(filtersOpen ? "flex" : "hidden", "mb-3 shrink-0 flex-col gap-2 sm:flex")}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium text-nicchyo-ink/55">代表者・QR</span>
+                  <span className="text-xs font-medium text-nicchyo-ink/70">代表者・QR</span>
                   {CLAIM_FILTERS.map((f) => (
                     <FilterChip size="sm" key={f.key} active={claimFilter === f.key} onClick={() => setClaimFilter(f.key)}>
                       {f.label}
@@ -328,7 +354,7 @@ function AdminShopsContent() {
                 </div>
                 {uniqueCategories.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-nicchyo-ink/55">カテゴリー</span>
+                    <span className="text-xs font-medium text-nicchyo-ink/70">カテゴリー</span>
                     {["all", ...uniqueCategories].map((cat) => (
                       <FilterChip size="sm" key={cat} active={categoryFilter === cat} onClick={() => setCategoryFilter(cat)}>
                         {cat === "all" ? "すべて" : `${cat} (${categoryStats[cat] ?? 0})`}
@@ -338,38 +364,21 @@ function AdminShopsContent() {
                 )}
               </div>
 
-              <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm text-nicchyo-ink/70 sm:hidden">
-                <label className="flex min-h-11 items-center gap-2">
-                  <input type="checkbox" checked={selection.allSelected} onChange={selection.toggleAll} disabled={sortedData.length === 0} className="h-5 w-5 accent-amber-600" />
-                  表示中をすべて選択
-                </label>
-                <span aria-live="polite">{sortedData.length}件</span>
-                <div className="flex w-full items-center gap-2">
-                  <label htmlFor="mobile-shop-sort" className="shrink-0">並び順</label>
-                  <select id="mobile-shop-sort" value={sortKey ?? "name"} onChange={(event) => handleSort(event.target.value)} className="h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-3 text-sm text-nicchyo-ink">
-                    {columns.filter((column) => column.sortKey).map((column) => <option key={column.key} value={column.sortKey}>{column.header}</option>)}
-                  </select>
-                  <Button variant="quiet" className="shrink-0 px-3" onClick={() => handleSort(sortKey ?? "name")} aria-label="並び順を反転">
-                    {sortDirection === "asc" ? "昇順 ↑" : "降順 ↓"}
-                  </Button>
-                </div>
-              </div>
-
               <div className="shrink-0">
                 <BulkActionBar count={selection.selectedIds.length} unit="件" onClear={selection.clear}>
-                  <Button variant="quiet" size="sm" onClick={handleIssueQr} disabled={issuing || bulkLoading}>
+                  <AdminButton variant="secondary" size="sm" onClick={handleIssueQr} disabled={issuing || bulkLoading}>
                     {issuing ? "発行しています…" : "QRを発行"}
-                  </Button>
-                  <Button variant="quiet" size="sm" onClick={() => handleBulk("restore", "復活")} disabled={bulkLoading}>一括復活</Button>
-                  <Button variant="quiet" size="sm" onClick={() => handleBulk("suspend", "停止")} disabled={bulkLoading}>一括停止</Button>
-                  <Button variant="quiet" size="sm" className={DANGER} onClick={() => handleBulk("delete", "削除")} disabled={bulkLoading}>
+                  </AdminButton>
+                  <AdminButton variant="secondary" size="sm" onClick={() => handleBulk("restore", "復活")} disabled={bulkLoading}>一括復活</AdminButton>
+                  <AdminButton variant="secondary" size="sm" onClick={() => handleBulk("suspend", "停止")} disabled={bulkLoading}>一括停止</AdminButton>
+                  <AdminButton variant="dangerSecondary" size="sm" onClick={() => handleBulk("delete", "削除")} disabled={bulkLoading}>
                     一括削除
-                  </Button>
+                  </AdminButton>
                 </BulkActionBar>
               </div>
 
               {issueResults && issueResults.some((r) => r.status === "ok") && (
-                <div className="mb-3 max-h-[40dvh] shrink overflow-y-auto">
+                <div className="mb-3 shrink sm:max-h-[40dvh] sm:overflow-y-auto">
                   <IssuedQrPanel
                     onClose={() => setIssueResults(null)}
                     notice={
@@ -384,7 +393,7 @@ function AdminShopsContent() {
               )}
 
               {sortedData.length === 0 ? (
-                <EmptyState icon="🏪" title="店舗が見つかりません" description="検索条件に一致する店舗がありません。" />
+                <EmptyState icon={Store} title="店舗が見つかりません" description="検索条件に一致する店舗がありません。" />
               ) : (
                 <AdminDataTable
                   rows={sortedData}
@@ -407,7 +416,7 @@ function AdminShopsContent() {
                           aria-label={`${shop.name}を選択`}
                           checked={selection.isSelected(shop.id)}
                           onChange={() => selection.toggle(shop.id, index)}
-                          className="h-5 w-5 accent-amber-600"
+                          className="h-5 w-5 accent-nicchyo-ink"
                         />
                       </label>
                       <div className="min-w-0 flex-1">
@@ -416,7 +425,7 @@ function AdminShopsContent() {
                             <Link href={`/admin/shops/${shop.id}`} className="break-words font-semibold text-nicchyo-ink hover:underline">
                               {shop.name}
                             </Link>
-                            <p className="break-all text-sm text-nicchyo-ink/55">{shop.email}</p>
+                            <p className="break-all text-sm text-nicchyo-ink/70">{shop.email}</p>
                           </div>
                           <StatusBadge status={shop.status} />
                         </div>
@@ -426,10 +435,10 @@ function AdminShopsContent() {
                           {claimStates.has(shop.id) && <ClaimStateBadge state={claimStates.get(shop.id)!} />}
                         </div>
                         <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                          <div><dt className="text-nicchyo-ink/55">オーナー</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{shop.owner}</dd></div>
-                          <div><dt className="text-nicchyo-ink/55">登録日</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{shop.registeredDate}</dd></div>
+                          <div><dt className="text-nicchyo-ink/70">オーナー</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{shop.owner}</dd></div>
+                          <div><dt className="text-nicchyo-ink/70">登録日</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{shop.registeredDate}</dd></div>
                         </dl>
-                        <div className="mt-3 flex flex-wrap gap-2">{shopActions(shop, "md")}</div>
+                        <div className="mt-3 flex flex-wrap gap-2">{shopActions(shop)}</div>
                       </div>
                     </div>
                   )}

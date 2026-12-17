@@ -42,7 +42,7 @@ export function FilterChip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center rounded-chip font-medium transition-colors",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-chip font-medium transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink focus-visible:ring-offset-2",
         size === "md" ? "min-h-tap px-4 text-sm" : "px-3 py-1 text-xs",
         active ? "bg-nicchyo-ink text-white" : "bg-nicchyo-ink/[0.06] text-nicchyo-ink/80 hover:bg-nicchyo-ink/10"
