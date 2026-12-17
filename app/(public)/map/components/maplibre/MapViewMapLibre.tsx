@@ -74,6 +74,7 @@ import {
 } from "@/lib/map/mapViewSettings";
 import { resolveChomeBadge, type ChomeBadgeSetting } from "@/lib/map/chomeBadge";
 import { OPENFREEMAP_STYLE_URL } from "../../config/basemap";
+import { applyIllustratedBasemap } from "./illustratedBasemap";
 import {
   DETAIL_STALL_SCALE,
   DETAIL_ZOOM_OFFSET,
@@ -767,6 +768,15 @@ function MapViewMapLibre({
           if (layer.type === "symbol" && /poi|place|housenumber|label_city/.test(layer.id)) {
             map.setLayoutProperty(layer.id, "visibility", "none");
           }
+        }
+      }
+
+      if (useVector && featureFlags.illustratedBasemap) {
+        try {
+          applyIllustratedBasemap(map);
+        } catch (error) {
+          // 外部スタイルが変わっても、市場レイヤーの初期化は続ける。
+          console.warn("[MapViewMapLibre] 背景のイラストスタイルを適用できませんでした", error);
         }
       }
 
