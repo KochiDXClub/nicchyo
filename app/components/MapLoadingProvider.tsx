@@ -204,9 +204,8 @@ export default function MapLoadingProvider({ children }: { children: React.React
   return (
     <MapLoadingContext.Provider value={value}>
       {children}
-      {/* ページの Suspense 境界の外にあるので、地図チャンクの遅延読み込みで
-          ページ側が一時的に外れても、このオーバーレイは残る */}
-      {state.status !== "idle" && <MapLoadingOverlay leaving={state.status === "leaving"} />}
+      {/* 宛先のページが引き取るまでは、遷移元の画面を覆う。以降は地図領域内だけで表示する。 */}
+      {state.status !== "idle" && state.stage === "navigating" && <MapLoadingOverlay leaving={state.status === "leaving"} />}
     </MapLoadingContext.Provider>
   );
 }

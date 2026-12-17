@@ -103,7 +103,7 @@ import { PhotoSpriteRegistry } from "./photoSpriteRegistry";
 import { getShopMapPhotoImage, getShopPreviewImage, getShopThumbnailImage } from "../../../../../lib/shopImages";
 import { MAPLIBRE_MAP_KEY, type MapCamera, type MapCameraEvent } from "../../types/mapCamera";
 import { LiveZoomMapControls } from "../MapControls";
-import SearchResultsSheet, { SpotlightCountdownBar } from "../SearchResultsSheet";
+import { SpotlightCountdownBar } from "../SearchResultsSheet";
 import { useMapLibreUserLocation } from "./useMapLibreUserLocation";
 import {
   buildShopFeatures,
@@ -354,7 +354,6 @@ function MapViewMapLibre({
   mapViewSettings: mapViewSettingsProp,
   chomeBadgeSettings,
   searchShopIds,
-  searchHighlightQuery,
   aiShopIds,
   commentShopId,
   onMapReady,
@@ -370,7 +369,6 @@ function MapViewMapLibre({
   onUserLocationUpdate,
   suppressInitialLocationFocus = false,
   suppressAutomaticLocation = false,
-  onClearSearch,
   overlaySlot,
   spotlightShopId,
   onShopSelect,
@@ -1731,16 +1729,6 @@ function MapViewMapLibre({
     };
   }, [mapLoaded, featureFlags, applyShopData]);
 
-  // 検索結果シート: 検索結果を優先し、無ければ AI おすすめ
-  const activeHighlightShopIds = useMemo(() => {
-    if (searchShopIds && searchShopIds.length > 0) return searchShopIds;
-    if (aiShopIds && aiShopIds.length > 0) return aiShopIds;
-    return undefined;
-  }, [aiShopIds, searchShopIds]);
-  const resultsBadgeBottom = overlaySlot
-    ? "calc(4.5rem + env(safe-area-inset-bottom,0px) + 5.5rem + 25px)"
-    : "calc(4.5rem + env(safe-area-inset-bottom,0px) + 0.5rem + 25px)";
-
   if (webglUnsupported) return <MapWebglUnsupported />;
 
   return (
@@ -1768,17 +1756,6 @@ function MapViewMapLibre({
         />
       )}
       {spotlightShopId && <SpotlightCountdownBar shopId={spotlightShopId} />}
-
-      {activeHighlightShopIds && activeHighlightShopIds.length > 0 && (
-        <SearchResultsSheet
-          shops={shops}
-          searchShopIds={activeHighlightShopIds}
-          map={camera}
-          onClearSearch={onClearSearch}
-          badgeBottom={resultsBadgeBottom}
-          highlightQuery={searchHighlightQuery}
-        />
-      )}
 
       {/* ページ側から差し込む UI（「このへん、なにがある？」のパネル、AI 相談など） */}
       {overlaySlot}

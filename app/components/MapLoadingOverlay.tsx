@@ -9,6 +9,8 @@ type MapLoadingOverlayProps = {
   minStage?: MapLoadStage;
   /** 到着演出（地図がその下から開ける）に入っている */
   leaving?: boolean;
+  /** ページがマウントされた後は、検索やナビの下で地図領域だけを覆う */
+  mapOnly?: boolean;
 };
 
 /**
@@ -16,14 +18,14 @@ type MapLoadingOverlayProps = {
  * loading.tsx（サーバー取得中）・MapLoadingProvider（遷移中）・マップページ（地図の描画中）が同じものを使う。
  * 進み具合は Provider の段階から取り、道の点の灯りと下のゲージが同じ値を見る。
  */
-export default function MapLoadingOverlay({ minStage = "navigating", leaving = false }: MapLoadingOverlayProps) {
+export default function MapLoadingOverlay({ minStage = "navigating", leaving = false, mapOnly = false }: MapLoadingOverlayProps) {
   const { stage } = useMapLoading();
   const shownStage = leaving ? "ready" : laterStage(stage, minStage);
   const progress = MAP_LOAD_PROGRESS[shownStage];
 
   return (
     <div
-      className={`map-loading-overlay fixed inset-0 z-[9999] flex flex-col bg-gradient-to-b from-amber-50 via-orange-50 to-white text-nicchyo-ink${
+      className={`map-loading-overlay ${mapOnly ? "absolute z-[400]" : "fixed z-[9999]"} inset-0 flex flex-col bg-gradient-to-b from-amber-50 via-orange-50 to-white text-nicchyo-ink${
         leaving ? " is-leaving" : ""
       }`}
       aria-busy={!leaving}
@@ -34,8 +36,8 @@ export default function MapLoadingOverlay({ minStage = "navigating", leaving = f
 
       {/* 下部のゲージ。ナビゲーションバー（h-14）のすぐ上に細く置く */}
       <div
-        className="pointer-events-none fixed inset-x-0"
-        style={{ bottom: "calc(var(--nav-bar-height) + 3px + var(--safe-bottom, 0px))" }}
+        className={`pointer-events-none ${mapOnly ? "absolute bottom-0" : "fixed"} inset-x-0`}
+        style={mapOnly ? undefined : { bottom: "calc(var(--nav-bar-height) + 3px + var(--safe-bottom, 0px))" }}
         role="progressbar"
         aria-label="地図を読み込んでいます"
         aria-valuemin={0}
@@ -50,7 +52,7 @@ export default function MapLoadingOverlay({ minStage = "navigating", leaving = f
         </div>
       </div>
 
-      <NavigationBar activeHref="/map" />
+      {!mapOnly && <NavigationBar activeHref="/map" />}
     </div>
   );
 }

@@ -24,8 +24,6 @@ export type MapViewProps = {
   initialShopId?: number;
   openInitialShopBanner?: boolean;
   searchShopIds?: number[];
-  /** 検索結果シートで、店名・商品名の一致部分を強調する語 */
-  searchHighlightQuery?: string;
   /** 地図が描き終えた（ローディングを畳んでよい） */
   onMapReady?: () => void;
   /** 読み込みの途中経過。ローディングのゲージに使う（MapLibre 版のみ報告する） */
@@ -64,7 +62,6 @@ export type MapViewProps = {
   /** 選択中のスポットID（MapSpot.id）。該当するランドマークを少し大きく表示する */
   selectedSpotId?: string;
   spotlightShopId?: number;
-  onClearSearch?: () => void;
   /** マップ座標系内にレンダリングするオーバーレイ（キャラクターなど） */
   overlaySlot?: ReactNode;
   /** trueのとき拡大縮小スライダーと検索バーを非表示にする */
