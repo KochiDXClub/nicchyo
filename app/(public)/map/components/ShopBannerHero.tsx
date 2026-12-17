@@ -38,6 +38,7 @@ import { RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import { toIsoDate } from "@/lib/market/calendar";
 import { formatMarketAddress } from "@/lib/market-schedule/address";
 
+import { brandColors } from "@/lib/design/brandColors";
 /**
  * 今日この店が出ているかを、割り当てられた出店日で判定する。
  *
@@ -66,7 +67,7 @@ export type BannerTheme = {
  */
 export const BANNER_THEME_PRESETS = {
   amber:  { bg: "#FFFBEB", accent: "#F59E0B", text: "#92400E", border: "#FDE68A", light: "#FEF3C7" },
-  green:  { bg: "#F0FDF4", accent: "#7ED957", text: "#166534", border: "#BBF7D0", light: "#DCFCE7" },
+  green:  { bg: "#F0FDF4", accent: brandColors.primary, text: "#166534", border: "#BBF7D0", light: "#DCFCE7" },
   orange: { bg: "#FFF7ED", accent: "#F97316", text: "#9A3412", border: "#FED7AA", light: "#FFEDD5" },
   earth:  { bg: "#FDF6EE", accent: "#B45309", text: "#7C2D12", border: "#DDB898", light: "#FEF3E2" },
   navy:   { bg: "#EFF6FF", accent: "#3B82F6", text: "#1E40AF", border: "#BFDBFE", light: "#DBEAFE" },

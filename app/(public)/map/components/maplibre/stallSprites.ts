@@ -25,6 +25,7 @@ import {
 import type { Shop } from "../../data/shops";
 import { memoImage } from "./rasterCache";
 
+import { brandColors } from "@/lib/design/brandColors";
 /**
  * 描き起こした画像の使い回し
  *
@@ -279,7 +280,7 @@ export function buildFavoriteBadgeSprite(pixelRatio: number): ImageData {
   ctx.shadowColor = "rgba(76,53,22,0.2)";
   ctx.shadowBlur = 4;
   ctx.shadowOffsetY = 2;
-  ctx.fillStyle = "#fffaf0";
+  ctx.fillStyle = brandColors.base;
   ctx.beginPath();
   ctx.arc(c, c, r, 0, Math.PI * 2);
   ctx.fill();

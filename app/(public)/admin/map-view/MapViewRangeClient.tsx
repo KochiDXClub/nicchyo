@@ -35,6 +35,7 @@ import {
   type MapViewSettings,
 } from "@/lib/map/mapViewSettings";
 
+import { brandColors } from "@/lib/design/brandColors";
 /** MapLibre は 512px タイル基準なので、Leaflet 基準のズーム値から 1 引く */
 const ZOOM_OFFSET = -1;
 
@@ -216,7 +217,7 @@ export default function MapViewRangeClient() {
         type: "line",
         source: SRC_ROAD,
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#7ED957", "line-width": 6, "line-opacity": 0.9 },
+        paint: { "line-color": brandColors.primary, "line-width": 6, "line-opacity": 0.9 },
       });
 
       map.addSource(SRC_RANGE, {
@@ -227,13 +228,13 @@ export default function MapViewRangeClient() {
         id: "range-fill",
         type: "fill",
         source: SRC_RANGE,
-        paint: { "fill-color": "#3A3A3A", "fill-opacity": 0.08 },
+        paint: { "fill-color": brandColors.ink, "fill-opacity": 0.08 },
       });
       map.addLayer({
         id: "range-outline",
         type: "line",
         source: SRC_RANGE,
-        paint: { "line-color": "#3A3A3A", "line-width": 2, "line-dasharray": [3, 2] },
+        paint: { "line-color": brandColors.ink, "line-width": 2, "line-dasharray": [3, 2] },
       });
       setMapReady(true);
     });

@@ -13,6 +13,7 @@ import { AboutIcon } from "./AboutIcon";
 import { buildAboutSlides, type PainPointIconName, type SlideRichContent } from "./slides";
 import { useLocale, useSiteText } from "@/lib/i18n/LocaleContext";
 
+import { brandColors } from "@/lib/design/brandColors";
 // painPoints の項目に置く線画アイコン。メニューやおでかけと同じ lucide で揃える
 const PAIN_POINT_ICONS: Record<PainPointIconName, LucideIcon> = {
   bug: Bug,
@@ -39,7 +40,7 @@ const SLIDE_THEMES: Record<string, SlideTheme> = {
   supporters: { accent: "#F59E0B", light: "#FFFBEB", text: "#92400E", border: "#FDE68A" },
   team: { accent: "#64748B", light: "#F8FAFC", text: "#334155", border: "#E2E8F0" },
   roadmap: { accent: "#10B981", light: "#ECFDF5", text: "#065F46", border: "#A7F3D0" },
-  opensource: { accent: "#3A3A3A", light: "#FAFAF9", text: "#3A3A3A", border: "#E7E5E4" },
+  opensource: { accent: brandColors.ink, light: "#FAFAF9", text: brandColors.ink, border: "#E7E5E4" },
   version: { accent: "#6366F1", light: "#EEF2FF", text: "#3730A3", border: "#C7D2FE" },
   cta: { accent: "#F59E0B", light: "#FFFBEB", text: "#92400E", border: "#FDE68A" },
 };

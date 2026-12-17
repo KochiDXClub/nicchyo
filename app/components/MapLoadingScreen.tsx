@@ -4,6 +4,7 @@ import { ROAD_CONFIG } from "@/app/(public)/map/config/roadConfig";
 import { DEFAULT_STALL_PARTS, generateStallSpriteSvg } from "@/app/(public)/map/config/stallParts";
 import { resolveStallColors } from "@/app/(public)/map/config/shopCategories";
 
+import { brandColors } from "@/lib/design/brandColors";
 /**
  * マップの読み込み中に見せる絵。
  *
@@ -23,7 +24,7 @@ const DOT_OFFSET = 9;
 const STALL_SIZE = 15;
 
 /** 屋台の絵。マップの屋台マーカーと同じ描き方で、屋根は緑固定 */
-const STALL_COLORS = resolveStallColors(undefined, "#7ED957");
+const STALL_COLORS = resolveStallColors(undefined, brandColors.primary);
 const STALL_HREF = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
   generateStallSpriteSvg(
     DEFAULT_STALL_PARTS,

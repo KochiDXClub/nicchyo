@@ -1,3 +1,5 @@
+import { brandColors } from "@/lib/design/brandColors";
+
 /**
  * 道の見た目（色・線幅）の唯一の定義元。
  *
@@ -24,7 +26,7 @@ export const ROAD_STYLE = {
   laneColor: '#ffffff',
   laneOpacity: 0.75,
   /** 俯瞰時に道全体へかぶせる色 */
-  overviewTintColor: '#7ED957',
+  overviewTintColor: brandColors.primary,
   overviewTintOpacity: 0.34,
   /** 縮小時の日曜市ハイライト（中心線）の縁取り。道の白い縁と同じ白 */
   highlightCasingColor: '#ffffff',

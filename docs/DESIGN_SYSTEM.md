@@ -16,6 +16,8 @@
 3. その画面にしか無いもの → ページの `components/` に置く
 4. どれでもない → トークン（下の表）を組み合わせて書く。生の hex と素の数値は使わない
 
+Tailwind のクラスが使えない場所（MapLibre の paint・SVG・canvas・OG 画像）でブランド色が要るときは、hex を書かず `@/lib/design/brandColors` の `brandColors.ink` などを使う。値の正は `lib/design/brandColors.json`（`tailwind.config.js` も同じファイルを読む）。
+
 「似ているけど少し違うから別に書く」を繰り返した結果が、統合前の状態
 （EmptyState が3実装、店舗カードが3実装、`cn()` が2つ）だった。
 少し違うだけなら **部品側に variant を足す**。
