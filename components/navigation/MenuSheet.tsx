@@ -430,7 +430,7 @@ export function MenuToggleButton({
 /** 下部バー左右のタブの外枠のクラス。リンクのタブと、押すとメニューが開くタブ（近況の選択など）で共通 */
 export function bottomNavItemClass(isActive: boolean, inlineOnLg = false): string {
   return `group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 transition-colors duration-200 ${
-    isActive ? "text-nicchyo-ink" : "text-nicchyo-ink/70 hover:text-nicchyo-ink"
+    isActive ? "text-nicchyo-ink" : "text-nicchyo-body hover:text-nicchyo-ink"
   } ${inlineOnLg ? "lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5" : ""}`;
 }
 
