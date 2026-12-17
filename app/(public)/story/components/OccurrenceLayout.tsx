@@ -1,25 +1,28 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { PageContainer, PageShell } from "@/components/ui";
+import NavigationBar from "@/app/components/NavigationBar";
 import type { StoryNotice } from "@/lib/story/occurrences";
 
-export function OccurrenceLayout({ title, back, backLabel, children }: {
+export function OccurrenceLayout({ title, back, backLabel, bottomMapBack = false, children }: {
   title: string;
-  back: string;
-  backLabel: string;
+  back?: string;
+  backLabel?: string;
+  bottomMapBack?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <PageShell as="main" bottomNav={false}>
+    <PageShell as="main" bottomNav={bottomMapBack}>
       <PageContainer>
-        <header className="mb-5 border-b border-line-warm pb-3">
-          <Link href={back} prefetch={false} className="inline-flex min-h-tap items-center gap-1 rounded-btn px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-leaf-deep">
+        <header className="mb-5 border-b border-line-warm pb-3 pt-3">
+          {back && <Link href={back} prefetch={false} className="inline-flex min-h-tap items-center gap-1 rounded-btn px-1 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-leaf-deep">
             <ChevronLeft size={16} aria-hidden /> {backLabel}
-          </Link>
+          </Link>}
           <h1 className="text-xl font-bold leading-snug">{title}</h1>
         </header>
         {children}
       </PageContainer>
+      {bottomMapBack && <NavigationBar />}
     </PageShell>
   );
 }
