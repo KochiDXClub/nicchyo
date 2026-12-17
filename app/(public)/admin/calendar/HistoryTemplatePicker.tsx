@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FilterChip } from "@/components/admin";
+import { FilterChip, adminChipRowClass } from "@/components/admin";
 import { getCategoryPresentation, normalizeCategory, type MarketEventCategory } from "@/lib/market/calendar";
 import { getCategoryIcon } from "@/lib/market/categoryIcons";
 import type { MarketEvent } from "@/app/api/admin/events/route";
@@ -41,7 +41,7 @@ export function HistoryTemplatePicker({
       open={open}
       onToggle={() => setOpen(!open)}
     >
-      <div role="group" aria-label="種別で絞り込む" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="種別で絞り込む" className={adminChipRowClass}>
         <FilterChip active={categoryFilter === "all"} onClick={() => setCategoryFilter("all")}>
           すべて
         </FilterChip>
@@ -63,7 +63,8 @@ export function HistoryTemplatePicker({
         })}
       </div>
 
-      <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
+      {/* スマホでは内側でスクロールさせない（画面全体を1つのスクロールにする） */}
+      <div className="mt-3 space-y-2 sm:max-h-64 sm:overflow-y-auto">
         {filtered.length === 0 ? (
           <p className="py-4 text-center text-xs text-nicchyo-ink/70">該当する投稿がありません</p>
         ) : (

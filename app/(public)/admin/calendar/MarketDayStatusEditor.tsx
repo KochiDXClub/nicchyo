@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { AdminButton, AdminField, AdminInput } from "@/components/admin";
+import { AdminButton, AdminField, AdminInput, adminChipRowClass } from "@/components/admin";
 import { Badge, type BadgeProps } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 import { getStatusPresentation, type MarketDayStatus } from "@/lib/market/calendar";
@@ -123,17 +123,17 @@ export function MarketDayStatusEditor({
           />
         </AdminField>
         {recentNotes.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className={cn("mt-2", adminChipRowClass)}>
             {recentNotes.map((note) => (
               <AdminButton
                 key={note}
                 size="sm"
                 disabled={isSaving}
                 onClick={() => onSetNoteDraft(note)}
-                className="max-w-full font-medium"
+                className="max-w-56 font-medium"
                 title={note}
               >
-                <span className="truncate">{note}</span>
+                <span className="min-w-0 truncate">{note}</span>
               </AdminButton>
             ))}
           </div>

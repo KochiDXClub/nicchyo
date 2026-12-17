@@ -57,6 +57,7 @@ export function EventForm({ e, onClose }: { e: AdminEvents; onClose: () => void 
             <span className="ml-1 text-status-critical-fg" aria-hidden="true">
               *
             </span>
+            <span className="sr-only">（必須）</span>
           </legend>
           <div className="mt-1.5 grid grid-cols-2 gap-2">
             {CATEGORY_OPTIONS.map((option) => {

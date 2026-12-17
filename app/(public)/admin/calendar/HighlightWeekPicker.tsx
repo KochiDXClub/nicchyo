@@ -1,5 +1,6 @@
 import { useId, useMemo } from "react";
-import { AdminButton, FilterChip } from "@/components/admin";
+import { AdminButton, FilterChip, adminChipRowClass } from "@/components/admin";
+import { cn } from "@/lib/utils/cn";
 import { formatEventDate, listSundaysInRange } from "@/lib/market/calendar";
 
 /**
@@ -57,7 +58,7 @@ export function HighlightWeekPicker({
         role="group"
         aria-labelledby={labelId}
         aria-describedby={hintId}
-        className="mt-2 flex flex-wrap gap-2"
+        className={cn("mt-2", adminChipRowClass)}
       >
         {sundays.map((dateIso) => (
           <FilterChip key={dateIso} active={selected.includes(dateIso)} onClick={() => toggle(dateIso)}>

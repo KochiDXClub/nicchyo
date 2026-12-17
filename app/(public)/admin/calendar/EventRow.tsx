@@ -61,25 +61,26 @@ export function EventRow({
       : publicEvent.highlight_dates.length > 0;
 
   return (
-    <div className="flex items-start justify-between gap-3 px-4 py-3">
+    // スマホでは操作ボタンを本文の下に横並びにする（右に縦に積むと行が高くなり、題名が細くなる）
+    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={event.is_published ? "good" : "neutral"}>
             {event.is_published ? "公開中" : "非公開"}
           </Badge>
           <Badge variant="neutral">
-            <CategoryIcon className="h-4 w-4" aria-hidden="true" />
+            <CategoryIcon className="h-3.5 w-3.5" aria-hidden="true" />
             {label}
           </Badge>
           {isHighlightHere && (
             <Badge variant="info">
-              <Star className="h-4 w-4" aria-hidden="true" />
+              <Star className="h-3.5 w-3.5" aria-hidden="true" />
               見どころ
             </Badge>
           )}
           {showsRepeat && (
             <Badge variant="neutral">
-              <Repeat className="h-4 w-4" aria-hidden="true" />
+              <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
               連続 {formatEventPeriod(publicEvent)}
             </Badge>
           )}
@@ -99,7 +100,7 @@ export function EventRow({
           <p className="mt-1 line-clamp-2 text-sm text-nicchyo-ink/80">{event.description}</p>
         )}
       </div>
-      <div className="flex shrink-0 flex-col gap-1.5">
+      <div className="flex flex-wrap gap-2 sm:shrink-0 sm:flex-col sm:gap-1.5">
         <AdminButton size="sm" onClick={() => void onTogglePublish(event)}>
           {event.is_published ? "非公開にする" : "公開する"}
         </AdminButton>

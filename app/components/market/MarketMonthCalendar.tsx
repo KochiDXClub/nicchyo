@@ -240,7 +240,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
               <button
                 type="button"
                 onClick={() => onOpenDay(selected.dateIso)}
-                className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
+                className="inline-flex min-h-tap items-center rounded-btn bg-nicchyo-ink/5 px-3 text-xs font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
               >
                 この日のカードを開く
               </button>

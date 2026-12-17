@@ -27,6 +27,8 @@ export default function AdminMonthCalendar({ events, days, onOpenDay }: Props) {
       events={monthEvents}
       days={days}
       onOpenDay={onOpenDay}
+      // 管理画面の面に影は付けない。間隔は AdminPage が取る
+      className="mb-0 shadow-none"
       renderEventStatus={(event) => (
         <Badge variant={event.is_published ? "good" : "neutral"}>
           {event.is_published ? "公開中" : "非公開"}
