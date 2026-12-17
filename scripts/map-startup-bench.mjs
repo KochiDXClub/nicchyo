@@ -81,7 +81,12 @@ try {
         const res = await page.goto(u.href, { waitUntil: "domcontentloaded", timeout: 45000 });
         await page.waitForFunction(() => window.mapStartupProbe?.loadingGone != null, null, { timeout: 45000 });
         // overlay のタイムアウトを、描画完了と取り違えない。
-        await page.waitForFunction(() => !!window.__nicchyoMapLibre?.isStyleLoaded(), null, { timeout: 20000 });
+        await page.waitForFunction(() => {
+          const map = window.__nicchyoMapLibre;
+          if (!map?.isStyleLoaded() || !map.areTilesLoaded()) return false;
+          window.mapStartupProbe.basemapReady ??= performance.now();
+          return true;
+        }, null, { timeout: 20000 });
         if (landmarkDelay) await page.waitForTimeout(landmarkDelay + 300);
         const metrics = await page.evaluate(() => {
           const nav = performance.getEntriesByType("navigation")[0];
@@ -95,7 +100,8 @@ try {
           return {
             ttfb: nav.responseStart, htmlMs: nav.responseEnd - nav.responseStart,
             searchMs: window.mapStartupProbe.searchHit - nav.responseStart,
-            mapMs: window.mapStartupProbe.loadingGone - nav.responseStart,
+            overlayMs: window.mapStartupProbe.loadingGone - nav.responseStart,
+            mapMs: Math.max(window.mapStartupProbe.loadingGone, window.mapStartupProbe.basemapReady) - nav.responseStart,
             backgroundRequests: bg.length,
             configMs: bg.length ? Math.max(...bg.map(r => r.responseEnd)) - Math.min(...bg.map(r => r.startTime)) : null,
             ...timing,
