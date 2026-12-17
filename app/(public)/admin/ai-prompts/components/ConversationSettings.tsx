@@ -13,7 +13,16 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { LoadingButton } from "@/components/admin";
+import {
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPanel,
+  AdminSection,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
 import { showToast } from "@/lib/admin/toast";
 import type { AiConversationSettingKey } from "@/lib/ai/conversationSettings";
 
@@ -84,112 +93,109 @@ export function ConversationSettings() {
     }
   };
 
+  const title = "会話の設定";
+  const description =
+    "発話数・返答の長さ・覚えておく会話の件数。値だけ変えられます。項目を増やすにはコードの対応が要ります。";
+
   if (loadError) {
     return (
-      <section className="rounded-2xl border border-red-200 bg-red-50 p-4">
-        <p className="text-sm text-red-700">{loadError}</p>
-      </section>
+      <AdminSection title={title} description={description}>
+        <AdminNotice tone="critical">{loadError}</AdminNotice>
+      </AdminSection>
     );
   }
 
   if (!items) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <p className="text-sm text-slate-500">読み込み中…</p>
-      </section>
+      <AdminSection title={title} description={description}>
+        <AdminPanel>
+          <AdminLoadingState />
+        </AdminPanel>
+      </AdminSection>
     );
   }
 
+  const hasInvalid = changedKeys.some((item) => {
+    const value = valueOf(item);
+    return value < item.minValue || value > item.maxValue;
+  });
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h2 className="text-base font-bold text-slate-900">会話の設定</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        発話数・返答の長さ・覚えておく会話の件数。値だけ変えられます。項目を増やすには
-        コードの対応が要ります。
-      </p>
-
-      <ul className="mt-4 flex flex-col gap-4">
-        {items.map((item) => {
-          const current = valueOf(item);
-          const isChanged = current !== item.value;
-          const isOutOfRange = current < item.minValue || current > item.maxValue;
-          return (
-            <li key={item.key} className="rounded-xl border border-slate-200 p-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <label
-                  htmlFor={`setting-${item.key}`}
-                  className="text-sm font-semibold text-slate-900"
-                >
-                  {item.label}
-                </label>
-                <span className="text-[11px] text-slate-400">
-                  {item.minValue}〜{item.maxValue} / 既定 {item.defaultValue}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">{item.description}</p>
-              <div className="mt-2 flex items-center gap-3">
-                <input
-                  id={`setting-${item.key}`}
-                  type="number"
-                  inputMode="numeric"
-                  min={item.minValue}
-                  max={item.maxValue}
-                  step={1}
-                  value={current}
-                  onChange={(event) => {
-                    const next = Number(event.target.value);
-                    if (!Number.isFinite(next)) return;
-                    setEdited((prev) => ({ ...prev, [item.key]: Math.trunc(next) }));
-                  }}
-                  className={`w-28 rounded-lg border px-3 py-2 text-sm ${
-                    isOutOfRange ? "border-red-400 bg-red-50" : "border-slate-300"
-                  }`}
-                />
-                {isChanged && !isOutOfRange && (
-                  <span className="text-xs font-semibold text-amber-700">未保存</span>
+    <AdminSection title={title} description={description}>
+      <AdminPanel
+        padding="none"
+        footer={
+          <>
+            {changedKeys.length > 0 && (
+              <AdminButton variant="ghost" onClick={() => setEdited({})}>
+                変更を取り消す
+              </AdminButton>
+            )}
+            <AdminButton
+              variant="primary"
+              onClick={handleSave}
+              loading={isSaving}
+              disabled={changedKeys.length === 0 || hasInvalid}
+            >
+              会話設定を保存
+            </AdminButton>
+          </>
+        }
+      >
+        <ul className="divide-y divide-line">
+          {items.map((item) => {
+            const current = valueOf(item);
+            const isChanged = current !== item.value;
+            const isOutOfRange = current < item.minValue || current > item.maxValue;
+            return (
+              <li key={item.key} className="space-y-3 px-5 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <AdminField
+                    className="min-w-0 flex-1"
+                    label={item.label}
+                    hint={
+                      <>
+                        {item.description}
+                        <span className="mt-0.5 block">
+                          {item.minValue}〜{item.maxValue} / 既定 {item.defaultValue}
+                        </span>
+                      </>
+                    }
+                    error={
+                      isOutOfRange
+                        ? `${item.minValue}〜${item.maxValue} の範囲で入れてください`
+                        : undefined
+                    }
+                  >
+                    <AdminInput
+                      id={`setting-${item.key}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={item.minValue}
+                      max={item.maxValue}
+                      step={1}
+                      value={current}
+                      onChange={(event) => {
+                        const next = Number(event.target.value);
+                        if (!Number.isFinite(next)) return;
+                        setEdited((prev) => ({ ...prev, [item.key]: Math.trunc(next) }));
+                      }}
+                      className="w-28"
+                    />
+                  </AdminField>
+                  {isChanged && !isOutOfRange && <Badge variant="warning">未保存</Badge>}
+                </div>
+                {!item.savedInDb && (
+                  // マイグレーション未適用の環境で「保存しても効かない」に気づけるようにする
+                  <AdminNotice tone="warning">
+                    この設定はまだDBに行がありません。コード側の既定値で動いています。
+                  </AdminNotice>
                 )}
-                {isOutOfRange && (
-                  <span className="text-xs font-semibold text-red-600">
-                    {item.minValue}〜{item.maxValue} の範囲で入れてください
-                  </span>
-                )}
-              </div>
-              {!item.savedInDb && (
-                // マイグレーション未適用の環境で「保存しても効かない」に気づけるようにする
-                <p className="mt-2 text-[11px] text-amber-700">
-                  この設定はまだDBに行がありません。コード側の既定値で動いています。
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="mt-4 flex items-center gap-3">
-        <LoadingButton
-          onClick={handleSave}
-          isLoading={isSaving}
-          className="rounded-full bg-nicchyo-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-95"
-          disabled={
-            changedKeys.length === 0 ||
-            changedKeys.some((item) => {
-              const value = valueOf(item);
-              return value < item.minValue || value > item.maxValue;
-            })
-          }
-        >
-          会話設定を保存
-        </LoadingButton>
-        {changedKeys.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setEdited({})}
-            className="text-sm font-semibold text-slate-500 hover:text-slate-700"
-          >
-            変更を取り消す
-          </button>
-        )}
-      </div>
-    </section>
+              </li>
+            );
+          })}
+        </ul>
+      </AdminPanel>
+    </AdminSection>
   );
 }

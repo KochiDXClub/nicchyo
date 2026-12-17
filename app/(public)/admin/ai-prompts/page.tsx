@@ -16,7 +16,20 @@ export const dynamic = "force-dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader, LoadingButton } from "@/components/admin";
+import {
+  AdminActions,
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  AdminTextarea,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
+import { cn } from "@/lib/utils/cn";
 import { showToast } from "@/lib/admin/toast";
 import {
   AI_PROMPT_DEFS,
@@ -80,77 +93,75 @@ function PromptField({
   const isDirty = value !== savedValue;
   const overLimit = value.trim().length > def.maxLength;
 
+  const counter = `${value.trim().length.toLocaleString()} / ${def.maxLength.toLocaleString()} 文字`;
+
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <label htmlFor={def.key} className="text-sm font-bold text-slate-900">
-          {def.label}
-        </label>
-        {isDirty ? (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-            未保存
-          </span>
-        ) : null}
-        {isDefault ? (
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
-            既定のまま
-          </span>
+    <AdminPanel>
+      <div className="space-y-3">
+        <AdminField
+          label={def.label}
+          hint={def.description}
+          error={!validation.ok ? REJECT_MESSAGES[validation.reason] ?? "保存できません" : undefined}
+        >
+          {def.multiline ? (
+            <AdminTextarea
+              id={def.key}
+              value={value}
+              onChange={(event) => onChange(def.key, event.target.value)}
+              rows={def.key === "consult.operator_note" ? 4 : 12}
+              className="font-mono"
+            />
+          ) : (
+            <AdminInput
+              id={def.key}
+              type="text"
+              value={value}
+              onChange={(event) => onChange(def.key, event.target.value)}
+            />
+          )}
+        </AdminField>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "text-xs",
+                overLimit ? "font-semibold text-status-critical-fg" : "text-nicchyo-ink/70"
+              )}
+            >
+              {counter}
+            </span>
+            {isDirty ? <Badge variant="warning">未保存</Badge> : null}
+            {isDefault ? <Badge variant="neutral">既定のまま</Badge> : null}
+          </div>
+          <AdminActions>
+            <AdminButton
+              size="sm"
+              variant="ghost"
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory((current) => !current)}
+            >
+              {showHistory ? "履歴を閉じる" : "履歴"}
+            </AdminButton>
+            <AdminButton
+              size="sm"
+              onClick={() => onChange(def.key, def.defaultBody)}
+              disabled={isDefault}
+            >
+              既定値に戻す
+            </AdminButton>
+          </AdminActions>
+        </div>
+
+        {showHistory ? (
+          <PromptHistory
+            def={def}
+            onRestored={() => onRestored(def.key)}
+            onClose={() => setShowHistory(false)}
+          />
         ) : null}
       </div>
-      <p className="mt-1 text-[13px] text-slate-500">{def.description}</p>
-
-      {def.multiline ? (
-        <textarea
-          id={def.key}
-          value={value}
-          onChange={(event) => onChange(def.key, event.target.value)}
-          rows={def.key === "consult.operator_note" ? 4 : 12}
-          className="mt-3 w-full rounded-md border border-slate-300 p-2 font-mono text-[13px] leading-relaxed text-slate-800 focus:border-slate-400 focus:outline-none"
-        />
-      ) : (
-        <input
-          id={def.key}
-          type="text"
-          value={value}
-          onChange={(event) => onChange(def.key, event.target.value)}
-          className="mt-3 w-full rounded-md border border-slate-300 p-2 text-[13px] text-slate-800 focus:border-slate-400 focus:outline-none"
-        />
-      )}
-
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <span className={`text-[12px] ${overLimit ? "font-semibold text-red-600" : "text-slate-400"}`}>
-          {value.trim().length.toLocaleString()} / {def.maxLength.toLocaleString()} 文字
-        </span>
-        {!validation.ok ? (
-          <span className="text-[12px] font-semibold text-red-600">
-            {REJECT_MESSAGES[validation.reason] ?? "保存できません"}
-          </span>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => setShowHistory((current) => !current)}
-          className="ml-auto rounded-md border border-slate-300 px-2 py-1 text-[12px] text-slate-600"
-        >
-          {showHistory ? "履歴を閉じる" : "履歴"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(def.key, def.defaultBody)}
-          disabled={isDefault}
-          className="rounded-md border border-slate-300 px-2 py-1 text-[12px] text-slate-600 disabled:opacity-40"
-        >
-          既定値に戻す
-        </button>
-      </div>
-
-      {showHistory ? (
-        <PromptHistory
-          def={def}
-          onRestored={() => onRestored(def.key)}
-          onClose={() => setShowHistory(false)}
-        />
-      ) : null}
-    </div>
+    </AdminPanel>
   );
 }
 
@@ -251,126 +262,103 @@ export default function AdminAiPromptsPage() {
   if (isLoading || !permissions.isAdmin) return null;
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="AI"
-        title="AIの設定"
-        description="にちよさんたちの話し方・答え方と、場面ごとに使うAIモデルを、コードを触らずに調整する"
-      />
+    <AdminPage title="AIの設定" width="form">
+      <AdminNotice>
+        ここで直せるのは話し方と答え方の方針だけです。JSONの出し方などアプリが動くための
+        決まりごとはコード側にあり、この画面からは触れないようになっています。
+        保存すると次の相談から反映されます。
+      </AdminNotice>
 
-      <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-        <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[13px] text-slate-600">
-          ここで直せるのは話し方と答え方の方針だけです。JSONの出し方などアプリが動くための
-          決まりごとはコード側にあり、この画面からは触れないようになっています。
-          保存すると次の相談から反映されます。
-        </p>
-
-        {loading ? (
-          <p className="text-[13px] text-slate-500">読み込み中...</p>
-        ) : (
-          <>
-            {GROUP_ORDER.map((group) => {
-              const defs = AI_PROMPT_DEFS.filter((def) => def.group === group);
-              if (defs.length === 0) return null;
-              return (
-                <section key={group} className="space-y-3">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900">
-                      {GROUP_LABELS[group].title}
-                    </h2>
-                    <p className="text-[13px] text-slate-500">
-                      {GROUP_LABELS[group].description}
-                    </p>
-                  </div>
-                  {defs.map((def) => (
-                    <PromptField
-                      key={def.key}
-                      def={def}
-                      value={draft[def.key]}
-                      savedValue={saved[def.key]}
-                      onChange={handleChange}
-                      onRestored={handleRestored}
-                    />
-                  ))}
-                </section>
-              );
-            })}
-
-            <section className="rounded-lg border border-slate-200 bg-white p-4">
-              <label htmlFor="ai-prompt-note" className="text-sm font-bold text-slate-900">
-                変更した理由（任意）
-              </label>
-              <p className="mt-1 text-[13px] text-slate-500">
-                あとで履歴を見たときに、なぜ直したのかが分かるようにしておくと戻しやすくなります。
-              </p>
-              <input
-                id="ai-prompt-note"
-                type="text"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={200}
-                placeholder="例: 土佐弁が濃すぎたので弱めた"
-                className="mt-3 w-full rounded-md border border-slate-300 p-2 text-[13px] text-slate-800 focus:border-slate-400 focus:outline-none"
-              />
-            </section>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowPreview((value) => !value)}
-                className="rounded-md border border-slate-300 px-3 py-2 text-[13px] font-semibold text-slate-700"
+      {loading ? (
+        <AdminLoadingState />
+      ) : (
+        <>
+          {GROUP_ORDER.map((group) => {
+            const defs = AI_PROMPT_DEFS.filter((def) => def.group === group);
+            if (defs.length === 0) return null;
+            return (
+              <AdminSection
+                key={group}
+                title={GROUP_LABELS[group].title}
+                description={GROUP_LABELS[group].description}
               >
-                {showPreview ? "プレビューを閉じる" : "保存せずにプレビュー"}
-              </button>
-              <LoadingButton
-                onClick={handleSave}
-                isLoading={saving}
-                loadingText="保存中..."
-                disabled={changedKeys.length === 0 || invalidKeys.length > 0}
-                className="rounded-md bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white"
-              >
-                {changedKeys.length > 0 ? `${changedKeys.length}件を保存` : "変更なし"}
-              </LoadingButton>
-              {invalidKeys.length > 0 ? (
-                <span className="text-[13px] font-semibold text-red-600">
-                  入力に問題がある項目があります
-                </span>
-              ) : null}
-              {changedKeys.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setDraft(saved)}
-                  className="text-[13px] text-slate-500 underline"
+                {defs.map((def) => (
+                  <PromptField
+                    key={def.key}
+                    def={def}
+                    value={draft[def.key]}
+                    savedValue={saved[def.key]}
+                    onChange={handleChange}
+                    onRestored={handleRestored}
+                  />
+                ))}
+              </AdminSection>
+            );
+          })}
+
+          <AdminPanel
+            footer={
+              <>
+                <AdminButton onClick={() => setShowPreview((value) => !value)} aria-expanded={showPreview}>
+                  {showPreview ? "プレビューを閉じる" : "保存せずにプレビュー"}
+                </AdminButton>
+                {changedKeys.length > 0 ? (
+                  <AdminButton variant="ghost" onClick={() => setDraft(saved)}>
+                    編集を取り消す
+                  </AdminButton>
+                ) : null}
+                <AdminButton
+                  variant="primary"
+                  onClick={handleSave}
+                  loading={saving}
+                  loadingText="保存中..."
+                  disabled={changedKeys.length === 0 || invalidKeys.length > 0}
                 >
-                  編集を取り消す
-                </button>
+                  {changedKeys.length > 0 ? `${changedKeys.length}件を保存` : "変更なし"}
+                </AdminButton>
+              </>
+            }
+          >
+            <div className="space-y-3">
+              <AdminField
+                label="変更した理由（任意）"
+                hint="あとで履歴を見たときに、なぜ直したのかが分かるようにしておくと戻しやすくなります。"
+              >
+                <AdminInput
+                  id="ai-prompt-note"
+                  type="text"
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  maxLength={200}
+                  placeholder="例: 土佐弁が濃すぎたので弱めた"
+                />
+              </AdminField>
+              {invalidKeys.length > 0 ? (
+                <AdminNotice tone="critical">入力に問題がある項目があります</AdminNotice>
               ) : null}
             </div>
+          </AdminPanel>
 
-            {showPreview ? <PromptPreview prompts={draft} /> : null}
+          {showPreview ? <PromptPreview prompts={draft} /> : null}
 
-            {/*
-              モデル選択は文面の編集とは別の保存ボタンを持つ。
-              文面の「保存」に巻き込むと、書きかけの文章を保存する気がないときにも
-              モデルの変更が本番へ出てしまう
-            */}
-            <hr className="border-slate-200" />
-            <ModelSettings />
+          {/*
+            モデル選択は文面の編集とは別の保存ボタンを持つ。
+            文面の「保存」に巻き込むと、書きかけの文章を保存する気がないときにも
+            モデルの変更が本番へ出てしまう
+          */}
+          <ModelSettings />
 
-            {/* モデルを切り替える前に、その場で返事と所要時間を比べる */}
-            <hr className="border-slate-200" />
-            <ModelPlayground />
+          {/* モデルを切り替える前に、その場で返事と所要時間を比べる */}
+          <ModelPlayground />
 
-            {/*
-              会話設定も文面とは別の保存ボタンを持つ。理由はモデル選択と同じ。
-              発話数・返答の長さは効きが大きいので、書きかけの文面と一緒に
-              本番へ出してしまわないようにする
-            */}
-            <hr className="border-slate-200" />
-            <ConversationSettings />
-          </>
-        )}
-      </div>
-    </AdminLayout>
+          {/*
+            会話設定も文面とは別の保存ボタンを持つ。理由はモデル選択と同じ。
+            発話数・返答の長さは効きが大きいので、書きかけの文面と一緒に
+            本番へ出してしまわないようにする
+          */}
+          <ConversationSettings />
+        </>
+      )}
+    </AdminPage>
   );
 }
