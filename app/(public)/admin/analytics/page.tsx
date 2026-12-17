@@ -361,17 +361,17 @@ export default async function AdminAnalyticsPage() {
             <table className="w-full table-fixed text-left text-sm">
               <thead className="border-b border-line text-xs text-nicchyo-ink/70">
                 <tr>
-                  <th scope="col" className="px-5 py-3 font-medium">店舗名</th>
-                  <th scope="col" className="w-24 whitespace-nowrap px-5 py-3 text-right font-medium">閲覧数</th>
-                  <th scope="col" className="w-32 whitespace-nowrap px-5 py-3 text-right font-medium">マップ流入</th>
+                  <th scope="col" className="px-3 sm:px-5 py-3 font-medium">店舗名</th>
+                  <th scope="col" className="w-20 sm:w-24 whitespace-nowrap px-3 sm:px-5 py-3 text-right font-medium">閲覧数</th>
+                  <th scope="col" className="w-28 sm:w-32 whitespace-nowrap px-3 sm:px-5 py-3 text-right font-medium">マップ流入</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line text-nicchyo-ink/80">
                 {topShops.map((s, i) => (
                   <tr key={i}>
-                    <th scope="row" className="truncate px-5 py-3 font-medium text-nicchyo-ink">{s.name}</th>
-                    <td className="px-5 py-3 text-right tabular-nums">{s.views}</td>
-                    <td className="px-5 py-3 text-right tabular-nums">{s.sourceMap["map"] ?? 0}</td>
+                    <th scope="row" title={s.name} className="truncate px-3 sm:px-5 py-3 font-medium text-nicchyo-ink">{s.name}</th>
+                    <td className="px-3 sm:px-5 py-3 text-right tabular-nums">{s.views}</td>
+                    <td className="px-3 sm:px-5 py-3 text-right tabular-nums">{s.sourceMap["map"] ?? 0}</td>
                   </tr>
                 ))}
               </tbody>

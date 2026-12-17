@@ -404,7 +404,7 @@ export async function TrafficOverview() {
         <AdminPanel
           as="section"
           title="日別の平均滞在時間"
-          description={`平均 ${formatMinutes(webAverageStayMinutes)}`}
+          description={`${formatShortDate(durationSeries[0]?.date ?? todayIso)}〜${formatShortDate(durationSeries[durationSeries.length - 1]?.date ?? todayIso)}・平均 ${formatMinutes(webAverageStayMinutes)}`}
           actions={
             <TrafficLegend
               items={[
@@ -416,7 +416,7 @@ export async function TrafficOverview() {
         >
           <div className="flex gap-2">
             {/* Y軸 */}
-            <div className="flex h-44 w-12 shrink-0 flex-col-reverse justify-between text-right">
+            <div className="flex h-44 w-10 shrink-0 flex-col-reverse justify-between text-right">
               {Array.from(new Set([0, Math.ceil(durationMax / 2), Math.ceil(durationMax)])).map((tick) => (
                 <span key={tick} className="text-xs leading-none tabular-nums text-nicchyo-ink/70">
                   {tick > 0 ? `${tick}分` : "0"}
@@ -451,8 +451,9 @@ export async function TrafficOverview() {
               {/* X軸ラベル */}
               <div className="mt-1.5 flex gap-1 sm:gap-2">
                 {durationSeries.map((item) => (
-                  <div key={item.date} className="min-w-0 flex-1 whitespace-nowrap text-center text-xs text-nicchyo-ink/70">
-                    {formatShortDate(item.date)}
+                  <div key={item.date} className="min-w-0 flex-1 text-center text-xs tabular-nums text-nicchyo-ink/70">
+                    <span className="sm:hidden">{Number(item.date.slice(8))}</span>
+                    <span className="hidden sm:inline">{formatShortDate(item.date)}</span>
                   </div>
                 ))}
               </div>
