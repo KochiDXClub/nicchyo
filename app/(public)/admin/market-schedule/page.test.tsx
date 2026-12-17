@@ -25,7 +25,11 @@ describe("出店予定管理", () => {
     const memberships = [...payload.memberships, { id: "m2", location_id: "p2", vendor_id: "v2", vendor_number: 1 }];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...payload, places, memberships }), { status: 200 })));
     render(<MarketSchedulePage />);
+    const [select] = await screen.findAllByRole("combobox", { name: /の出店変更/ });
+    fireEvent.change(select, { target: { value: "closed" } });
+    expect(select).toHaveValue("closed");
     fireEvent.click(await screen.findByRole("button", { name: "地図から場所を選ぶ p" }));
+    expect(screen.getAllByRole("combobox", { name: /の出店変更/ })[0]).toHaveValue("rule");
     expect((screen.getByLabelText("場所を選ぶ") as HTMLInputElement).value).toContain("184");
     expect(screen.getByRole("button", { name: "店舗1：店B" })).toBeTruthy();
     fireEvent.focus(screen.getByLabelText("場所を選ぶ"));
@@ -56,5 +60,26 @@ describe("出店予定管理", () => {
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(calls[1]).toMatchObject({ confirmed: true, seenCount: 1 });
+  });
+  it("日付別の例外は候補を選ぶだけでは書き込まず、保存操作で初めて反映する", async () => {
+    const calls: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (!init?.method) return new Response(JSON.stringify(payload));
+      calls.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ ok: true }));
+    }));
+    render(<MarketSchedulePage />);
+    const [select] = await screen.findAllByRole("combobox", { name: /の出店変更/ });
+    const [save] = screen.getAllByRole("button", { name: /の出店変更を保存/ });
+    expect(save).toBeDisabled();
+    fireEvent.change(select, { target: { value: "closed" } });
+    expect(save).toBeEnabled();
+    expect(calls).toHaveLength(0);
+    fireEvent.click(save);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({
+      action: "override", locationId: "p", membershipId: null, mode: "set", expected: null,
+    });
+    expect(save).toHaveAccessibleName(`${calls[0].date} の出店変更を保存`);
   });
 });

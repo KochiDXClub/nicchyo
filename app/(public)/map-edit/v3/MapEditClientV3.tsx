@@ -546,7 +546,7 @@ export default function MapEditClientV3() {
                 />
               )}
               {!selection && !isFieldReviewOpen && (
-                <p style={{ margin: 0, padding: 16, fontSize: 12.5, color: "#9A8A6A" }}>
+                <p className="m-0 p-4 text-sm text-nicchyo-ink/80">
                   地図上の道・区画・建物をクリックすると、ここに詳細が出ます。
                 </p>
               )}
