@@ -392,6 +392,8 @@ function MapViewMapLibre({
   landmarksRef.current = landmarks;
   // 画像の登録に成功したランドマーク（ソースに載せたもの）。選択の切り替え時に setData で使う
   const landmarkSpecsRef = useRef<Landmark[]>([]);
+  const selectedSpotRef = useRef(selectedSpotId);
+  selectedSpotRef.current = selectedSpotId;
   // ページ側（「このへん」の出現判定、施設案内の flyTo、ズームスライダー）に渡すカメラ操作
   const [camera, setCamera] = useState<MapCamera | null>(null);
   // ズームスライダーは操作中とその直後だけ出す（Leaflet 版と同じ 3 秒）
@@ -549,6 +551,11 @@ function MapViewMapLibre({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const withPerfMarks = new URLSearchParams(window.location.search).get("perf") === "1";
+    const mark = (phase: string) => {
+      if (withPerfMarks) performance.mark(`nicchyo-map:${phase}`);
+    };
+    mark("init");
 
     const { initialPoints, ensureMarketBounds } = getMarketMapGeometry(routePoints, mapRoute?.roads, initialMarketId, sundayMarketId);
     const center = getRouteCenter(initialPoints);
@@ -636,41 +643,33 @@ function MapViewMapLibre({
     let disposed = false;
     let readyTimer: number | null = null;
 
-    // 屋台スプライトとランドマーク画像は地図（スタイル・タイル）に依存しない。
-    // `load` を待たずここで読み込みを始め、`load` 後の setupOverlays では待つだけにする
-    // （タイル取得とスプライト生成・画像取得が直列にならないようにする）
-    const stallSpritesPromise = buildStallSprites(
-      shopsRef.current,
-      Math.min(3, window.devicePixelRatio || 2)
-    );
-    const landmarkSpecs = landmarks ?? [];
-    const landmarkRatio = Math.min(3, window.devicePixelRatio || 2);
-    const landmarkImagesPromise = Promise.all(
-      landmarkSpecs.map(async (spec) => {
-        try {
-          return await rasterizeImageUrl(spec.url, spec.widthPx, landmarkRatio);
-        } catch (error) {
-          console.warn("[MapViewMapLibre] ランドマーク画像を読めませんでした", spec.key, error);
-          return null;
-        }
-      })
-    );
+    // 屋台は操作に必要なので先に準備。ランドマーク・人影は最初の操作を待たせない。
+    const pixelRatio = Math.min(3, window.devicePixelRatio || 2);
+    const stallSpritesPromise = buildStallSprites(shopsRef.current, pixelRatio);
+    let hydrateCrowd: (() => Promise<void>) | undefined;
+    let hydrateLandmarks: (() => Promise<void>) | undefined;
+    let decorationTimer: number | null = null;
     // load が来る前に破棄された場合の未処理の拒否を防ぐ（拒否は load 側の await で従来どおり扱う）
     stallSpritesPromise.catch(() => {});
 
     // ローディングのゲージ用。スタイルを読み終えた時点を最初の節目として報告する
     map.once("styledata", () => {
-      if (!disposed) onMapStage?.("style");
+      if (!disposed) {
+        mark("style");
+        onMapStage?.("style");
+      }
     });
 
     map.on("load", async () => {
       if (disposed) return;
+      mark("basemap-loaded");
       try {
         await setupOverlays();
       } catch (error) {
         console.error("[MapViewMapLibre] 初期化に失敗しました", error);
       }
       if (disposed) return;
+      mark("critical-layers");
       setMapLoaded(true);
       onMapStage?.("loaded");
       // ページ側の部品に渡すカメラ操作（ズーム値は Leaflet 換算に揃える）
@@ -751,7 +750,14 @@ function MapViewMapLibre({
           window.clearTimeout(readyTimer);
           readyTimer = null;
         }
+        mark("interactive");
         onMapReady?.();
+        // 準備完了の描画と演出の開始を先に反映してから、任意の飾りを読み込む。
+        decorationTimer = window.setTimeout(() => {
+          if (disposed) return;
+          void hydrateCrowd?.().catch(() => {});
+          void hydrateLandmarks?.().catch(() => {});
+        }, 0);
       };
       map.once("idle", reportReady);
       readyTimer = window.setTimeout(reportReady, 2500);
@@ -1028,18 +1034,20 @@ function MapViewMapLibre({
       // 店舗より下のレイヤーに置き、不透明度を落として背景に沈める。
       // クリックハンドラは付けない（触れるものが増えると「主役は屋台」の原則が崩れる）
       if (featureFlags.crowd === "sprite") {
-        const crowdRatio = Math.min(3, window.devicePixelRatio || 2);
-        const crowdSprites = await buildCrowdSprites(crowdRatio);
-        if (disposed) return;
-        for (const sprite of crowdSprites) {
-          if (!map.hasImage(sprite.id)) {
-            map.addImage(sprite.id, sprite.image, { pixelRatio: sprite.pixelRatio });
+        map.addSource(SRC_CROWD, { type: "geojson", data: crowdToGeoJSON([]) });
+        hydrateCrowd = async () => {
+          mark("crowd-start");
+          const sprites = await buildCrowdSprites(pixelRatio);
+          if (disposed) return;
+          for (const sprite of sprites) {
+            if (!map.hasImage(sprite.id)) {
+              map.addImage(sprite.id, sprite.image, { pixelRatio: sprite.pixelRatio });
+            }
           }
-        }
-        const people = buildCrowdPeople(routePoints, {
-          halfWidthMeters: routeConfig.roadHalfWidthMeters,
-        });
-        map.addSource(SRC_CROWD, { type: "geojson", data: crowdToGeoJSON(people) });
+          const people = buildCrowdPeople(routePoints, { halfWidthMeters: routeConfig.roadHalfWidthMeters });
+          map.getSource<maplibregl.GeoJSONSource>(SRC_CROWD)?.setData(crowdToGeoJSON(people));
+          mark("crowd-registered");
+        };
         map.addLayer({
           id: LAYER_CROWD,
           type: "symbol",
@@ -1061,23 +1069,32 @@ function MapViewMapLibre({
 
       // ランドマーク画像（ズームに応じて 1.22^(z-18) 倍、Leaflet 版と同じ式）。
       // SVG も混ざるので、表示幅 × pixelRatio で描き起こしてから登録する
-      const specs = landmarkSpecs;
-      const landmarkImages = await landmarkImagesPromise;
-      specs.forEach((spec, index) => {
-        const data = landmarkImages[index];
-        if (data && !map.hasImage(`landmark:${spec.key}`)) {
-          map.addImage(`landmark:${spec.key}`, data, { pixelRatio: landmarkRatio });
-        }
-      });
-      if (disposed) return;
-      // 選択中（スポットカード表示中）のランドマークは properties.selected を 1 にして
-      // 拡大する。layout プロパティでは feature-state が使えないので、選択が変わるたびに
-      // setData で属性ごと差し替える（buildLandmarkFeatures を共有）
-      landmarkSpecsRef.current = specs.filter((spec) => map.hasImage(`landmark:${spec.key}`));
-      map.addSource(SRC_LANDMARKS, {
-        type: "geojson",
-        data: buildLandmarkFeatures(landmarkSpecsRef.current, null),
-      });
+      landmarkSpecsRef.current = [];
+      map.addSource(SRC_LANDMARKS, { type: "geojson", data: buildLandmarkFeatures([], null) });
+      hydrateLandmarks = async () => {
+        mark("landmarks-start");
+        const loaded = await Promise.all((landmarksRef.current ?? []).map(async (spec) => {
+          try {
+            const image = await rasterizeImageUrl(spec.url, spec.widthPx, pixelRatio);
+            return { spec, image };
+          } catch {
+            return { spec, image: null };
+          }
+        }));
+        if (disposed) return;
+        landmarkSpecsRef.current = loaded.flatMap(({ spec, image }) => {
+          if (!image) return [];
+          const id = `landmark:${spec.key}`;
+          if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio });
+          return [spec];
+        });
+        // 生成待ちの間に選択が変わった場合は最新の選択を使う。
+        const spot = selectedSpotRef.current;
+        const key = spot?.startsWith("landmark:") ? spot.slice("landmark:".length) : null;
+        map.getSource<maplibregl.GeoJSONSource>(SRC_LANDMARKS)
+          ?.setData(buildLandmarkFeatures(landmarkSpecsRef.current, key));
+        mark("landmarks-registered");
+      };
       // 画像は表示幅で登録済みなので、倍率は 1.22^(z-18) だけ（0.5〜2.8 に制限）。
       // スポットカードで選択中のランドマークは 1.18 倍にして目立たせる
       // （"zoom" は interpolate の直下でしか使えないので、選択倍率は各出力側に掛ける）
@@ -1217,7 +1234,9 @@ function MapViewMapLibre({
       }
 
       // 店舗スプライト
+      mark("stall-sprites-wait");
       const sprites = await stallSpritesPromise;
+      mark("stall-sprites-ready");
       if (disposed) return;
       for (const sprite of sprites) {
         if (!map.hasImage(sprite.id)) map.addImage(sprite.id, sprite.image, { pixelRatio: sprite.pixelRatio });
@@ -1571,6 +1590,7 @@ function MapViewMapLibre({
     return () => {
       disposed = true;
       if (readyTimer !== null) window.clearTimeout(readyTimer);
+      if (decorationTimer !== null) window.clearTimeout(decorationTimer);
       chomeMarkersRef.current.forEach((m) => m.remove());
       chomeMarkersRef.current = [];
       setMapLoaded(false);
