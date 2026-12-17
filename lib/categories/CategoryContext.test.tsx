@@ -15,6 +15,8 @@ describe("表示中のマップ・バナーと絞り込み", () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ categories: [{ id: "c1", name: "野菜・果物", presentation_key: "食材" }] }) });
     vi.stubGlobal("fetch", fetcher);
     render(<CategoryProvider initial={[{ id: "c1", name: "食材", presentation_key: "食材" }]}><Consumer /></CategoryProvider>);
+    expect(fetcher).not.toHaveBeenCalled();
+    act(() => window.dispatchEvent(new Event("nicchyo:categories-updated")));
     await waitFor(() => expect(screen.getByTestId("banner").textContent).toBe("野菜・果物"));
     expect(screen.getByTestId("filter").textContent).toBe("野菜・果物");
     expect(refresh).toHaveBeenCalled();
@@ -32,14 +34,15 @@ describe("表示中のマップ・バナーと絞り込み", () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ categories: [{ id: "c1", name: "野菜・果物", presentation_key: "食材" }] }) });
     vi.stubGlobal("fetch", fetcher);
     render(<CategoryProvider initial={[{ id: "c1", name: "食材", presentation_key: "食材" }]}><Consumer /></CategoryProvider>);
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(fetcher).not.toHaveBeenCalled();
     act(() => window.dispatchEvent(new Event("focus")));
     act(() => window.dispatchEvent(new Event("focus")));
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).not.toHaveBeenCalled();
   });
   it("通信失敗でカテゴリや店舗表示を消さない", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     render(<CategoryProvider initial={[{ id: "c1", name: "野菜・果物", presentation_key: "食材" }]}><Consumer /></CategoryProvider>);
+    await act(async () => window.dispatchEvent(new Event("nicchyo:categories-updated")));
     expect(screen.getByTestId("banner").textContent).toBe("野菜・果物");
   });
   it("初回一覧が空でもURLのカテゴリを保持し、再取得後に名前を解決する", async () => {
@@ -61,6 +64,7 @@ it("改名前から選択しているカテゴリで、改名後も同じ店舗�
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ categories: [{ id: "c1", name: "野菜・果物", presentation_key: "食材" }] }) }));
   try {
     render(<CategoryProvider initial={[{ id: "c1", name: "食材", presentation_key: "食材" }]}><MapFilter /></CategoryProvider>);
+    act(() => window.dispatchEvent(new Event("nicchyo:categories-updated")));
     await waitFor(() => expect(screen.getByTestId("results").textContent).toBe("野菜・果物:1"));
   } finally { vi.unstubAllGlobals(); }
 });
