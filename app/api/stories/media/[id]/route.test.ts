@@ -60,3 +60,21 @@ it("不正なIDや画像以外の応答は配信しない", async () => {
   mock.download.mockResolvedValue({ error: null, data: new Blob(["mock"], { type: "image/svg+xml" }) });
   expect((await call()).status).toBe(404);
 });
+
+it("取り下げ後の写真は公開せず、自店の投稿履歴には返す", async () => {
+  expect((await call()).status).toBe(404);
+  expect(mock.download).not.toHaveBeenCalled();
+
+  const eq = vi.fn(() => query);
+  const query = { eq, maybeSingle: mock.own };
+  mock.auth.mockResolvedValue({ ok: true, vendorId: "owner-shop", supabase: {
+    from: () => ({ select: () => query }),
+  } });
+  mock.own.mockResolvedValue({ data: { id: ID }, error: null });
+  const res = await call();
+  expect(res.status).toBe(200);
+  expect(res.headers.get("cache-control")).toBe("private, no-store");
+  expect(eq).toHaveBeenCalledWith("vendor_id", "owner-shop");
+  expect(mock.download).toHaveBeenCalledOnce();
+  expect(mock.download).toHaveBeenCalledWith(`owner-shop/${ID}`);
+});

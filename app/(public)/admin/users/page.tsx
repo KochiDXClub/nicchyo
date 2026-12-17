@@ -4,10 +4,13 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { useRouter } from "next/navigation";
+import { findAdminNavContext } from "@/lib/admin/adminNav";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  AdminButton,
   AdminDataTable,
   AdminLayout,
+  AdminListMobileBar,
   AdminPageHeader,
   BulkActionBar,
   EmptyState,
@@ -16,10 +19,11 @@ import {
   FilterChip,
   ShortcutHelpLauncher,
   StatusBadge,
+  adminChipRowClass,
   type DataColumn,
 } from "@/components/admin";
-import { Plus, Search } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Plus, Search, UserRound, Users } from "lucide-react";
+import { Badge } from "@/components/ui";
 import { CenteredLoading } from "@/components/ui/loading-spinner";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
 import { useAdminUsers, type AdminUser } from "./useAdminUsers";
@@ -27,12 +31,14 @@ import { RoleChangeModal } from "./RoleChangeModal";
 import { InviteUserModal } from "./InviteUserModal";
 import { ROLE_BADGE_VARIANT, ROLE_LABEL } from "./roles";
 
-const DANGER = "text-rose-700 hover:bg-rose-50";
-
 function AdminUsersContent() {
   const { permissions, isLoading } = useAuth();
   const router = useRouter();
+  // 見出しの上の小さな文字は、サイドバーの分類名と同じにする（docs/ADMIN_UI.md）
+  const navGroupLabel = findAdminNavContext(usePathname())?.group.label ?? "管理画面";
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
+  // スマホ幅で並び順の段を開いているか（PC では表の見出しで並べ替える）
+  const [sortOpen, setSortOpen] = useState(false);
 
   // 管理者権限チェック
   useEffect(() => {
@@ -77,14 +83,12 @@ function AdminUsersContent() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={user.avatarUrl} alt={user.name} className="h-10 w-10 rounded-full" />
             ) : (
-              <span className="text-xl text-nicchyo-ink/40" aria-hidden="true">
-                👤
-              </span>
+              <UserRound className="h-5 w-5 text-nicchyo-ink/40" aria-hidden="true" />
             )}
           </div>
           <div className="min-w-0">
             <div className="truncate font-medium text-nicchyo-ink">{user.name}</div>
-            <div className="truncate text-sm text-nicchyo-ink/55">{user.email}</div>
+            <div className="truncate text-sm text-nicchyo-ink/70">{user.email}</div>
           </div>
         </div>
       ),
@@ -97,7 +101,7 @@ function AdminUsersContent() {
       render: (user) => (
         <>
           <Badge variant={ROLE_BADGE_VARIANT[user.role]}>{ROLE_LABEL[user.role]}</Badge>
-          {user.vendorId && <div className="mt-1 text-xs text-nicchyo-ink/55">店舗ID: {user.vendorId}</div>}
+          {user.vendorId && <div className="mt-1 text-xs text-nicchyo-ink/70">店舗ID: {user.vendorId}</div>}
         </>
       ),
     },
@@ -117,48 +121,53 @@ function AdminUsersContent() {
     },
   ];
 
-  const renderUserActions = (user: AdminUser, size: "sm" | "md" = "sm") => (
+  const renderUserActions = (user: AdminUser) => (
     <>
-      <Button variant="quiet" size={size} onClick={() => u.handleOpenRoleChange(user)} aria-label={`${user.name}の権限を変更`}>
+      <AdminButton variant="secondary" size="sm" onClick={() => u.handleOpenRoleChange(user)} aria-label={`${user.name}の権限を変更`}>
         権限変更
-      </Button>
+      </AdminButton>
       {user.status === "active" ? (
-        <Button variant="quiet" size={size} className={DANGER} onClick={() => u.handleSuspendUser(user)} aria-label={`${user.name}を停止`}>
+        <AdminButton variant="dangerSecondary" size="sm" onClick={() => u.handleSuspendUser(user)} aria-label={`${user.name}を停止`}>
           停止
-        </Button>
+        </AdminButton>
       ) : (
-        <Button variant="quiet" size={size} onClick={() => u.handleRestoreUser(user)} aria-label={`${user.name}を復帰`}>
+        <AdminButton variant="secondary" size="sm" onClick={() => u.handleRestoreUser(user)} aria-label={`${user.name}を復帰`}>
           復帰
-        </Button>
+        </AdminButton>
       )}
     </>
   );
 
   return (
-    // 画面いっぱいの高さに収め、スクロールは表の本体だけにする（Supabase の Users と同じ形）
+    // PC 幅では画面いっぱいの高さに収め、スクロールは表の本体だけにする（Supabase の Users と同じ形）。
+    // スマホ幅では高さを決めず、画面全体を1つのスクロールにする（一覧を小さな箱に閉じ込めない）
     <AdminLayout withBottomPadding={false}>
-      <div className="flex h-[100dvh] flex-col">
+      <div className="sm:flex sm:h-[calc(100dvh-3.5rem)] sm:flex-col">
       <div className="shrink-0">
         <AdminPageHeader
-          eyebrow="User Admin"
+          eyebrow={navGroupLabel}
           title="ユーザー管理"
           actions={
             <>
-              <Button className="flex-1 px-4 sm:flex-none" onClick={u.handleCreateUser} aria-label="新規ユーザーを追加">
-                <Plus size={18} aria-hidden="true" />
+              <AdminButton
+                variant="primary"
+                className="flex-1 sm:flex-none"
+                onClick={u.handleCreateUser}
+                aria-label="新規ユーザーを追加"
+                icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              >
                 ユーザーを追加
-              </Button>
+              </AdminButton>
               <ExportActions compact onCsv={u.exportCsv} onJson={u.exportJson} loading={u.isExporting} />
             </>
           }
         />
       </div>
 
-      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-24 pt-3 sm:pb-4 sm:pt-4">
-        {/* 件数・検索・絞り込みを、できるだけ少ない段で収める */}
-        {/* 絞り込み（左）と検索（右）を一行に並べる。PC では一行に収まり、スマホでは検索が次の段に回る */}
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-36 pt-3 sm:pb-4 sm:pt-4">
+        {/* 絞り込み（左）と検索（右）。PC では一行に収まり、スマホでは絞り込みを横スクロールの1行にして検索を次の段に置く */}
         <div className="mb-3 flex shrink-0 flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div role="group" aria-label="状態で絞り込む" className="flex min-w-0 flex-wrap gap-2">
+          <div role="group" aria-label="状態で絞り込む" className={adminChipRowClass}>
             {[
               { key: "all", label: "すべて", count: u.stats.total },
               { key: "admin", label: "管理者", count: u.stats.admins },
@@ -181,51 +190,48 @@ function AdminUsersContent() {
               placeholder="名前・メールアドレスで検索... (/)"
               value={u.searchQuery}
               onChange={(e) => u.setSearchQuery(e.target.value)}
-              className="h-11 w-full rounded-btn border border-line bg-white pl-9 pr-3 text-base text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30 sm:h-10 sm:text-sm"
+              className="min-h-tap w-full rounded-btn bg-white pl-9 pr-3 text-base text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/45 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink sm:text-sm"
             />
           </div>
         </div>
 
-        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm text-nicchyo-ink/70 sm:hidden">
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={u.selection.allSelected} onChange={u.selection.toggleAll} disabled={u.sortedData.length === 0} className="h-5 w-5 accent-amber-600" />
-            表示中をすべて選択
-          </label>
-          <span aria-live="polite">{u.filteredUsers.length}人</span>
-          <div className="flex w-full items-center gap-2">
-            <label htmlFor="mobile-user-sort" className="shrink-0">並び順</label>
-            <select id="mobile-user-sort" value={u.sortKey ?? "name"} onChange={(event) => u.handleSort(event.target.value)} className="h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-3 text-sm text-nicchyo-ink">
-              {columns.filter((column) => column.sortKey).map((column) => <option key={column.key} value={column.sortKey}>{column.header}</option>)}
-            </select>
-            <Button variant="quiet" className="shrink-0 px-3" onClick={() => u.handleSort(u.sortKey ?? "name")} aria-label="並び順を反転">
-              {u.sortDirection === "asc" ? "昇順 ↑" : "降順 ↓"}
-            </Button>
-          </div>
-        </div>
+        <AdminListMobileBar
+          selectAll={{ checked: u.selection.allSelected, onChange: u.selection.toggleAll, disabled: u.sortedData.length === 0 }}
+          countLabel={`${u.filteredUsers.length}人`}
+          sort={{
+            options: columns.filter((column) => column.sortKey).map((column) => ({ value: column.sortKey!, label: column.header })),
+            value: u.sortKey ?? "name",
+            direction: u.sortDirection,
+            onSort: u.handleSort,
+          }}
+          filtersOpen={sortOpen}
+          onToggleFilters={() => setSortOpen((open) => !open)}
+          toggleLabel="並び順"
+        />
 
         <div className="shrink-0">
         <BulkActionBar count={u.selection.selectedIds.length} unit="人" onClear={u.selection.clear}>
-          <Button variant="quiet" size="sm" onClick={() => u.handleBulk("restore", "アクティブ化")} disabled={u.bulkLoading}>
+          <AdminButton variant="secondary" size="sm" onClick={() => u.handleBulk("restore", "アクティブ化")} disabled={u.bulkLoading}>
             一括アクティブ化
-          </Button>
-          <Button variant="quiet" size="sm" onClick={() => u.handleBulk("suspend", "停止")} disabled={u.bulkLoading}>
+          </AdminButton>
+          <AdminButton variant="secondary" size="sm" onClick={() => u.handleBulk("suspend", "停止")} disabled={u.bulkLoading}>
             一括停止
-          </Button>
-          <Button variant="quiet" size="sm" className={DANGER} onClick={() => u.handleBulk("delete", "削除")} disabled={u.bulkLoading}>
+          </AdminButton>
+          <AdminButton variant="dangerSecondary" size="sm" onClick={() => u.handleBulk("delete", "削除")} disabled={u.bulkLoading}>
             一括削除
-          </Button>
+          </AdminButton>
         </BulkActionBar>
         </div>
 
         {u.isLoadingUsers ? (
           <CenteredLoading padding="py-16" className="text-nicchyo-ink/40" />
         ) : u.loadError ? (
-          <div role="alert" className="rounded-card bg-status-critical-bg p-6 text-sm text-status-critical-fg ring-1 ring-status-critical-line">
+          <div role="alert" className="rounded-card bg-status-critical-bg p-4 text-sm text-status-critical-fg ring-1 ring-status-critical-line">
             {u.loadError}
           </div>
         ) : u.filteredUsers.length === 0 ? (
           <EmptyState
-            icon="👥"
+            icon={Users}
             title="ユーザーが見つかりません"
             description={
               u.debouncedSearchQuery
@@ -253,21 +259,21 @@ function AdminUsersContent() {
             mobileCard={(user, index) => (
               <div className="flex items-start gap-2 px-3 py-3">
                 <label className="flex h-11 w-11 shrink-0 items-center justify-center">
-                  <input type="checkbox" aria-label={`ユーザー「${user.name}」を選択`} checked={u.selection.isSelected(user.id)} onChange={() => u.selection.toggle(user.id, index)} className="h-5 w-5 accent-amber-600" />
+                  <input type="checkbox" aria-label={`ユーザー「${user.name}」を選択`} checked={u.selection.isSelected(user.id)} onChange={() => u.selection.toggle(user.id, index)} className="h-5 w-5 accent-nicchyo-ink" />
                 </label>
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-semibold text-nicchyo-ink">{user.name}</p>
-                  <p className="break-all text-sm text-nicchyo-ink/55">{user.email}</p>
+                  <p className="break-all text-sm text-nicchyo-ink/70">{user.email}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Badge variant={ROLE_BADGE_VARIANT[user.role]}>{ROLE_LABEL[user.role]}</Badge>
                     {user.status === "suspended" && <StatusBadge status="suspended" customLabel="停止中" />}
                   </div>
-                  {user.vendorId && <p className="mt-1 text-xs text-nicchyo-ink/55">店舗ID: {user.vendorId}</p>}
+                  {user.vendorId && <p className="mt-1 text-xs text-nicchyo-ink/70">店舗ID: {user.vendorId}</p>}
                   <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                    <div><dt className="text-nicchyo-ink/55">登録日</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{user.registeredDate}</dd></div>
-                    <div><dt className="text-nicchyo-ink/55">最終ログイン</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{user.lastLogin}</dd></div>
+                    <div><dt className="text-nicchyo-ink/70">登録日</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{user.registeredDate}</dd></div>
+                    <div><dt className="text-nicchyo-ink/70">最終ログイン</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{user.lastLogin}</dd></div>
                   </dl>
-                  <div className="mt-3 flex flex-wrap gap-2">{renderUserActions(user, "md")}</div>
+                  <div className="mt-3 flex flex-wrap gap-2">{renderUserActions(user)}</div>
                 </div>
               </div>
             )}

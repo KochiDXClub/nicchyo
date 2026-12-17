@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { DEFAULT_SITE_COPY } from "@/lib/site-copy/content";
 import SiteCopyAdminPage from "./page";
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/components/admin", () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/admin/site-copy" }));
+// 画面は本物の共通部品（AdminPage など）で描く。サイドバーを含む外枠（AdminLayout）だけ外す
+vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it("下書きを編集し、差分確認を経て公開する", async () => {

@@ -34,6 +34,49 @@ create trigger keep_story_archive_identity
   before update on public.vendor_contents
   for each row execute function public.keep_story_archive_identity();
 
+create or replace function public.guard_vendor_contents_moderation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user in ('service_role', 'postgres', 'supabase_admin') then
+    return new;
+  end if;
+  -- 運営 API は service_role で書くが、キー未設定時は運営本人のセッションで書く（createAdminClient() ?? supabase）
+  if current_user = 'authenticated' and (select public.is_operator()) then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.status := 'active';
+    new.created_at := now();
+    return new;
+  end if;
+
+  -- Let a posting member withdraw only their own opted-in post. Keep
+  -- reactivation and all other moderation changes reserved for operators.
+  if current_user = 'authenticated'
+    and old.archive_opted_in and old.status = 'active' and new.status = 'hidden'
+    and (to_jsonb(new) - 'status') = (to_jsonb(old) - 'status')
+    and public.has_shop_permission(old.vendor_id, 'post')
+  then
+    return new;
+  end if;
+
+  if new.status is distinct from old.status
+     or new.created_at is distinct from old.created_at then
+    raise exception '近況の公開状態と投稿日時は運営だけが変更できます'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+comment on function public.guard_vendor_contents_moderation() is
+  '同意済み投稿の本人による取り下げのみ許可し、再公開と投稿日時の変更は運営に限定する。';
+
 -- The anniversary starts at midnight JST. PostgreSQL clamps a leap-day
 -- anniversary to February 28 in a non-leap year. Reuse for feed RLS and counts.
 create function public.story_post_in_public_window(
