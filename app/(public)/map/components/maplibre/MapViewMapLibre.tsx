@@ -73,6 +73,7 @@ import {
   toLngLatBoundsPair,
 } from "@/lib/map/mapViewSettings";
 import { resolveChomeBadge, type ChomeBadgeSetting } from "@/lib/map/chomeBadge";
+import { REDUCED_MOTION_QUERY, revealLandmarkLayers } from "./landmarkEntrance";
 import { PUBLIC_VECTOR_STYLE_PATH } from "../../config/basemap";
 import { applyIllustratedBasemap } from "./illustratedBasemap";
 import {
@@ -649,6 +650,7 @@ function MapViewMapLibre({
     let hydrateCrowd: (() => Promise<void>) | undefined;
     let hydrateLandmarks: (() => Promise<void>) | undefined;
     let decorationTimer: number | null = null;
+    let stopLandmarkEntrance: (() => void) | undefined;
     // load が来る前に破棄された場合の未処理の拒否を防ぐ（拒否は load 側の await で従来どおり扱う）
     stallSpritesPromise.catch(() => {});
 
@@ -1070,6 +1072,12 @@ function MapViewMapLibre({
       // ランドマーク画像（ズームに応じて 1.22^(z-18) 倍、Leaflet 版と同じ式）。
       // SVG も混ざるので、表示幅 × pixelRatio で描き起こしてから登録する
       landmarkSpecsRef.current = [];
+      const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+      const fadeLandmarks = !reducedMotion.matches;
+      // 縮小時の既存の濃さを、フェード後も維持する。
+      const iconOpacity: ExpressionSpecification = [
+        "interpolate", ["linear"], ["zoom"], 9, 0.7, LANDMARK_DETAIL_MIN_ZOOM, 1,
+      ];
       map.addSource(SRC_LANDMARKS, { type: "geojson", data: buildLandmarkFeatures([], null) });
       hydrateLandmarks = async () => {
         mark("landmarks-start");
@@ -1091,9 +1099,20 @@ function MapViewMapLibre({
         // 生成待ちの間に選択が変わった場合は最新の選択を使う。
         const spot = selectedSpotRef.current;
         const key = spot?.startsWith("landmark:") ? spot.slice("landmark:".length) : null;
-        map.getSource<maplibregl.GeoJSONSource>(SRC_LANDMARKS)
-          ?.setData(buildLandmarkFeatures(landmarkSpecsRef.current, key));
+        const source = map.getSource<maplibregl.GeoJSONSource>(SRC_LANDMARKS);
+        if (!source || landmarkSpecsRef.current.length === 0) return;
+        await source.setData(buildLandmarkFeatures(landmarkSpecsRef.current, key));
+        if (disposed) return;
         mark("landmarks-registered");
+        if (fadeLandmarks) {
+          stopLandmarkEntrance = revealLandmarkLayers(map, {
+            sourceId: SRC_LANDMARKS,
+            iconLayers: LANDMARK_ICON_LAYERS,
+            labelLayers: [LAYER_LANDMARK_LABELS, LAYER_LANDMARK_DETAIL_LABELS],
+            iconOpacity,
+            getReducedMotion: () => reducedMotion.matches,
+          });
+        }
       };
       // 画像は表示幅で登録済みなので、倍率は 1.22^(z-18) だけ（0.5〜2.8 に制限）。
       // スポットカードで選択中のランドマークは 1.18 倍にして目立たせる
@@ -1130,7 +1149,7 @@ function MapViewMapLibre({
       };
       // 大きく縮小したときだけ薄くして背景に退ける（13.5 以上は従来どおり不透明）
       const landmarkPaint = {
-        "icon-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.7, LANDMARK_DETAIL_MIN_ZOOM, 1] as ExpressionSpecification,
+        "icon-opacity": fadeLandmarks ? 0 : iconOpacity,
       };
       // 主要な建物（showAtMinZoom）は常に出す。副次的な建物は従来どおり minZoom + 0.8 から、
       // 停留場・電車（minor）は従来どおり minZoom から。どちらも LANDMARK_DETAIL_MIN_ZOOM より縮小したときは出さない
@@ -1168,7 +1187,7 @@ function MapViewMapLibre({
         maxzoom: DETAIL_ZOOM,
         filter: ["==", ["get", "decorative"], true],
         layout: landmarkLayout,
-        paint: landmarkPaint,
+        paint: { "icon-opacity": iconOpacity },
       });
       // ランドマークのタップ → スポットカード（店舗バナーは閉じる）
       const handleLandmarkClick = (e: maplibregl.MapLayerMouseEvent) => {
@@ -1206,6 +1225,7 @@ function MapViewMapLibre({
           "text-color": "#3a3a3a",
           "text-halo-color": "rgba(255,255,255,0.92)",
           "text-halo-width": 1.6,
+          "text-opacity": fadeLandmarks ? 0 : 1,
         },
       };
       // 最大縮小付近は「日曜市」の文字が主役なので、建物の名前は LANDMARK_NAME_MIN_ZOOM まで寄ってから出す
@@ -1591,6 +1611,7 @@ function MapViewMapLibre({
       disposed = true;
       if (readyTimer !== null) window.clearTimeout(readyTimer);
       if (decorationTimer !== null) window.clearTimeout(decorationTimer);
+      stopLandmarkEntrance?.();
       chomeMarkersRef.current.forEach((m) => m.remove());
       chomeMarkersRef.current = [];
       setMapLoaded(false);

@@ -89,3 +89,17 @@ test("背景タイルを待たず商品検索から店舗詳細を開ける", { 
   await result.click();
   await expect(page).toHaveURL(/\/shops\/1001$/, { timeout: 25000 });
 });
+
+test("検索欄の演出は動きを減らす設定で無効になり、どちらでも入力できる", async ({ page }) => {
+  const search = page.getByRole("textbox", { name: "お店をさがす" });
+  const shell = page.locator(".map-search-entrance");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(shell).toHaveCSS("animation-duration", "0.14s");
+  await search.click();
+  await search.fill("小なす");
+  await expect(page.getByRole("link", { name: /空色農園/ })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(shell).toHaveCSS("animation-name", "none");
+  await search.fill("春キャベツ");
+  await expect(page.getByRole("link", { name: /若葉青果/ })).toBeVisible();
+});
