@@ -2,8 +2,7 @@ import { fetchMapFeatureFlags } from '@/lib/mapFeatureFlags.server';
 import {
   CARTO_PRECONNECT_ORIGINS,
   OPENFREEMAP_ORIGIN,
-  OPENFREEMAP_STYLE_URL,
-  OPENFREEMAP_TILEJSON_URL,
+  PUBLIC_VECTOR_STYLE_PATH,
 } from './config/basemap';
 
 /**
@@ -39,9 +38,8 @@ export default async function MapLayout({ children }: { children: React.ReactNod
         <>
           {/* DNS + TLS を先に済ませる */}
           <link rel="preconnect" href={OPENFREEMAP_ORIGIN} crossOrigin="anonymous" />
-          {/* style.json と TileJSON の 2 往復を critical path から外す */}
-          <link rel="preload" as="fetch" href={OPENFREEMAP_STYLE_URL} crossOrigin="anonymous" />
-          <link rel="preload" as="fetch" href={OPENFREEMAP_TILEJSON_URL} crossOrigin="anonymous" />
+          {/* 背景設定をサイトと同じ接続で先に受け取る。タイル本体は従来どおり直接取得する。 */}
+          <link rel="preload" as="fetch" href={PUBLIC_VECTOR_STYLE_PATH} crossOrigin="anonymous" />
         </>
       )}
       {children}

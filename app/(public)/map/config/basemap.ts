@@ -9,15 +9,10 @@ export const OPENFREEMAP_ORIGIN = "https://tiles.openfreemap.org";
 /** MapLibre に渡すスタイル */
 export const OPENFREEMAP_STYLE_URL = `${OPENFREEMAP_ORIGIN}/styles/positron`;
 
-/**
- * style.json の `sources.openmaptiles.url` が指す TileJSON。
- *
- * style を読み終えてから更にここへ 1 往復して、ようやくタイル URL が決まる。
- * この 2 往復が地図表示の critical path に乗っているので HTML の時点で先読みしておく。
- * TileJSON が返すタイル URL は日付入り（例: /planet/20260830_080001_pt/{z}/{x}/{y}.pbf）で
- * 定期的に切り替わるため、タイル URL 自体は直書きしない。
- */
+/** スタイルが参照する TileJSON。タイル本体は更新されるため URL を固定しない。 */
 export const OPENFREEMAP_TILEJSON_URL = `${OPENFREEMAP_ORIGIN}/planet`;
+/** 公開マップ用：スタイルと TileJSON を同じサイトから一度に受け取る。 */
+export const PUBLIC_VECTOR_STYLE_PATH = "/api/map/basemap-style";
 
 /**
  * ラスター背景（CARTO）で先に接続しておく origin。
