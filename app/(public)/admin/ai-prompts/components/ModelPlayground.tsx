@@ -407,8 +407,9 @@ export function ModelPlayground() {
 
       <div className="space-y-2">
         <AdminActions align="start">
+          {/* 試すだけで何も保存しないので primary にしない（primary は保存の操作に残す） */}
           <AdminButton
-            variant="primary"
+            variant="secondary"
             onClick={() => {
               if (totalCalls === 0) {
                 showToast.error("モデルと質問を1つ以上選んでください");

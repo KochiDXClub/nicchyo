@@ -15,7 +15,7 @@ export type AdminButtonSize = "sm" | "md";
 
 type AdminButtonClassOptions = {
   /**
-   * primary         … その画面でいちばんしてほしい操作（保存・送信）。1画面に1つ（ダイアログの中は別に1つ）
+   * primary         … その画面でいちばんしてほしい操作（保存・送信）。1画面に1つ（ダイアログの中は別に1つ。別々に保存する AdminSection が並ぶ画面は見出しごとに1つ）
    * secondary       … 二番手の操作（キャンセル・下書き保存・行の操作）
    * ghost           … 面を持たない。表の中やアイコンだけの操作
    * danger          … 消す・止めるなど戻せない操作の確定ボタン（確認ダイアログの中）
