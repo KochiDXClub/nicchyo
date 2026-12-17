@@ -14,9 +14,24 @@ describe("buttonClass", () => {
   it("variant ごとに面の指定が変わる", () => {
     expect(buttonClass({ variant: "primary" })).toContain("bg-citrus");
     expect(buttonClass({ variant: "ink" })).toContain("bg-nicchyo-ink");
-    expect(buttonClass({ variant: "secondary" })).toContain("bg-sun");
+    expect(buttonClass({ variant: "secondary" })).toContain("bg-sun-soft");
     expect(buttonClass({ variant: "quiet" })).toContain("bg-white");
     expect(buttonClass({ variant: "ghost" })).toContain("hover:bg-nicchyo-ink/[0.06]");
+  });
+
+  it("主操作だけにシールの影を残し、副操作も枠でボタンだと分かる", () => {
+    expect(buttonClass().split(" ")).toContain("sticker");
+    for (const variant of ["secondary", "quiet"] as const) {
+      const classes = buttonClass({ variant }).split(" ");
+      expect(classes).not.toContain("sticker");
+      expect(classes).toContain("border-nicchyo-ink/65");
+    }
+  });
+
+  it("すべての種類で影と独立したフォーカスの輪郭を出す", () => {
+    for (const variant of ["primary", "ink", "secondary", "quiet", "ghost"] as const) {
+      expect(buttonClass({ variant })).toContain("focus-visible:outline-nicchyo-ink");
+    }
   });
 
   it("size ごとに高さが変わる", () => {

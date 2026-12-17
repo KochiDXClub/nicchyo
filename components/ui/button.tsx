@@ -4,9 +4,8 @@ import { cn } from "@/lib/utils/cn";
 /**
  * ボタン。
  *
- * 見た目は「いま画面にあるボタン」から採った。いちばん多い主ボタンは
- * 丸（rounded-full）・amber-600・ホバーで一段明るくなる、という形をしている。
- * ホバーで暗くするのは旧世代の名残なので、新しく書くときは明るくする側に揃える。
+ * 主操作にイラストと同じシールの輪郭を使い、副操作の色と影を抑える。
+ * キーボードのフォーカスはボタン自身の影に依存しない。
  *
  * どれを使うかは docs/DESIGN_SYSTEM.md を見る。
  */
@@ -14,7 +13,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   /**
    * primary   … その画面でいちばんしてほしいこと。1画面に1つ
    * ink       … 読み物のページの主ボタン。amber を使うと本文より目立ちすぎる場面用
-   * secondary … primary と並べる二番手。amber の縁取り
+   * secondary … primary と並べる二番手。淡い黄色と見える輪郭
    * quiet     … 主張させたくない操作（閉じる・あとで・切り替え）
    * ghost     … 面を持たない。アイコンだけのものや、密に並ぶもの
    */
@@ -27,8 +26,8 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 const variantClass: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary:   "sticker bg-citrus text-nicchyo-ink hover:brightness-105",
   ink:       "sticker bg-nicchyo-ink text-white hover:bg-black",
-  secondary: "sticker bg-sun text-nicchyo-ink hover:brightness-105",
-  quiet:     "sticker bg-white text-nicchyo-ink hover:bg-nicchyo-base",
+  secondary: "border-2 border-nicchyo-ink/65 bg-sun-soft text-nicchyo-ink hover:bg-sun",
+  quiet:     "border border-nicchyo-ink/65 bg-white text-nicchyo-ink hover:bg-nicchyo-base",
   ghost:     "text-nicchyo-ink/70 hover:bg-nicchyo-ink/[0.06]",
 };
 
@@ -55,7 +54,7 @@ export function buttonClass({
     "transition duration-200 ease-out-soft",
     // 押した感触。reduced motion のときは動かさない
     "active:scale-95 motion-reduce:active:scale-100 motion-reduce:transition-none",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 focus-visible:ring-offset-2",
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nicchyo-ink",
     "disabled:pointer-events-none disabled:opacity-45",
     shape === "pill" ? "rounded-chip" : "rounded-btn",
     variantClass[variant],
