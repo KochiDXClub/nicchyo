@@ -4,9 +4,7 @@ import { type FormEvent } from "react";
 import Image from "next/image";
 import { AlertCircle, Loader2, Send, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import { cn } from "@/lib/utils/cn";
-import type { ExpirationPreset } from "../../_types";
-import { EXPIRATION_OPTIONS, formatExpiresAt, localDateTimeInputValue } from "../expiration";
+import type { StoryOccurrence } from "@/lib/story/occurrences";
 
 import PostOccurrenceSelect from "./PostOccurrenceSelect";
 
@@ -18,14 +16,8 @@ type Props = {
   shopImageUrl: string | null;
   text: string;
   onTextChange: (text: string) => void;
-  preset: ExpirationPreset;
-  onPresetChange: (preset: ExpirationPreset) => void;
-  customDateTime: string;
-  onCustomDateTimeChange: (value: string) => void;
-  /** 選んだ期間で出しておける期限。決まっていなければ null */
-  expiresAt: Date | null;
-  occurrence?: { marketId: string; date: string };
-  onOccurrenceChange: (value?: { marketId: string; date: string }) => void;
+  occurrence?: StoryOccurrence;
+  onOccurrenceChange: (value?: StoryOccurrence) => void;
   submitting: boolean;
   error: string | null;
   onDiscard: () => void;
@@ -42,11 +34,6 @@ export default function StoryComposer({
   shopImageUrl,
   text,
   onTextChange,
-  preset,
-  onPresetChange,
-  customDateTime,
-  onCustomDateTimeChange,
-  expiresAt,
   occurrence,
   onOccurrenceChange,
   submitting,
@@ -128,50 +115,6 @@ export default function StoryComposer({
 
       <PostOccurrenceSelect value={occurrence} onChange={onOccurrenceChange} disabled={submitting} />
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold text-nicchyo-ink/70">出しておく期間</legend>
-        <div className="flex flex-wrap gap-2">
-          {EXPIRATION_OPTIONS.map((option) => {
-            const selected = preset === option.preset;
-            return (
-              <button
-                key={option.preset}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onPresetChange(option.preset)}
-                className={cn(
-                  "h-11 rounded-chip px-4 text-sm font-semibold transition",
-                  selected
-                    ? "bg-nicchyo-ink text-white shadow-chip"
-                    : "bg-white text-nicchyo-ink/70 ring-1 ring-line hover:bg-nicchyo-base"
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-        {preset === "custom" && (
-          <label className="mt-3 block">
-            <span className="mb-1.5 block text-sm text-nicchyo-ink/70">いつまで出す？</span>
-            <input
-              type="datetime-local"
-              value={customDateTime}
-              onChange={(e) => onCustomDateTimeChange(e.target.value)}
-              min={localDateTimeInputValue(new Date())}
-              aria-describedby={expiresAt ? undefined : "post-expires-hint"}
-              className="w-full rounded-btn bg-white px-3 py-3 text-base text-nicchyo-ink outline-none ring-1 ring-line focus:ring-2 focus:ring-amber-400"
-            />
-            {/* 日時が無い・過ぎているあいだは出すボタンを押せないので、理由をここに出す */}
-            {!expiresAt && (
-              <span id="post-expires-hint" className="mt-1.5 block text-sm text-amber-800">
-                {customDateTime ? "これから先の日時を選んでください" : "日時を選ぶと出せます"}
-              </span>
-            )}
-          </label>
-        )}
-      </fieldset>
-
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-btn bg-rose-50 px-4 py-3 text-sm text-rose-700">
           <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -179,7 +122,7 @@ export default function StoryComposer({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="w-full" disabled={submitting || !expiresAt}>
+      <Button type="submit" size="lg" className="w-full" disabled={submitting || !occurrence}>
         {submitting ? (
           <>
             <Loader2 size={18} className="animate-spin" aria-hidden="true" />
@@ -189,9 +132,6 @@ export default function StoryComposer({
           <>
             <Send size={18} aria-hidden="true" />
             近況に出す
-            {expiresAt && (
-              <span className="text-sm font-normal opacity-80">（{formatExpiresAt(preset, expiresAt)}）</span>
-            )}
           </>
         )}
       </Button>

@@ -1,9 +1,9 @@
 import { createClient } from "@/utils/supabase/client";
 import { createPostImage, imageUploadInfo } from "@/lib/image/clientCompression";
 import type { Post } from "../_types";
-import { getNextSundayExpiry } from "@/lib/utils/date";
 import { chunkArray } from "@/lib/story/reactionCounts";
 import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
+import { storyMapExpiry } from "../posts/expiration";
 import { POST_STATS_MAX_IDS, type PostStats } from "@/lib/story/postStats";
 
 const POST_FIELDS = "id, vendor_id, body, image_url, expires_at, created_at, market_id, market_date, market:markets!vendor_contents_market_id_fkey(name)";
@@ -78,10 +78,9 @@ async function fetchPostStats(ids: string[]): Promise<Record<string, PostStats>>
 export async function createPost(
   vendorId: string,
   text: string,
-  expiresAt: Date,
+  occurrence: { marketId: string; date: string },
   imageFile?: File,
-  existingImageUrl?: string,
-  occurrence?: { marketId: string; date: string }
+  existingImageUrl?: string
 ): Promise<Post> {
   // 近況フィード（/api/stories）は画像なし投稿を表示対象から除外するため、
   // 画像付き投稿のみを正式な近況投稿として認める（UI側のガードに加えた二重防御）
@@ -89,6 +88,8 @@ export async function createPost(
     throw new Error("画像を選択してください");
   }
 
+  if (!occurrence?.marketId || !occurrence.date) throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
+  const expiresAt = storyMapExpiry(occurrence.date);
   const supabase = createClient();
   let imageUrl: string | null = existingImageUrl ?? null;
   let uploadedPath: string | null = null;
@@ -124,8 +125,8 @@ export async function createPost(
       body: text || null,
       image_url: imageUrl,
       expires_at: expiresAt.toISOString(),
-      market_id: occurrence?.marketId ?? null,
-      market_date: occurrence?.date ?? null,
+      market_id: occurrence.marketId,
+      market_date: occurrence.date,
     })
     .select(POST_FIELDS)
     .single();
@@ -136,7 +137,7 @@ export async function createPost(
       const { error: removeError } = await supabase.storage.from("vendor-images").remove([uploadedPath]);
       if (removeError) console.warn("[createPost] 使われない画像の削除に失敗しました:", removeError.message);
     }
-    if (occurrence && error?.code === "23514") throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
+    if (error?.code === "23514") throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
     throw error ?? new Error("投稿の保存に失敗しました");
   }
   return contentToPost(data as DbContent);
@@ -152,34 +153,6 @@ export function postTitle(text: string): string {
 
 /** 画像のない過去の投稿を再投稿しようとしたとき（画面にそのまま出す） */
 export const REPOST_NO_IMAGE_MESSAGE = "画像のない投稿は再投稿できません。画像を追加して新規投稿してください";
-
-export async function repostContent(
-  vendorId: string,
-  originalPost: Post
-): Promise<Post> {
-  // 画像必須化前の過去投稿（画像なし）をそのまま再投稿できてしまわないようガード
-  if (!originalPost.image_url) {
-    throw new Error(REPOST_NO_IMAGE_MESSAGE);
-  }
-
-  const eod = getNextSundayExpiry();
-
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from("vendor_contents")
-    .insert({
-      vendor_id: vendorId,
-      title: postTitle(originalPost.text),
-      body: originalPost.text,
-      image_url: originalPost.image_url ?? null,
-      expires_at: eod.toISOString(),
-    })
-    .select(POST_FIELDS)
-    .single();
-
-  if (error || !data) throw error ?? new Error("再投稿に失敗しました");
-  return contentToPost(data as DbContent);
-}
 
 /** 投稿の見本に出す、お店の名前と写真（近況の名札と同じもの） */
 export async function fetchPostIdentity(
