@@ -30,6 +30,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "@/lib/map/maplibreWorker";
 import { isWebGLAvailable } from "@/lib/map/webgl";
 import MapWebglUnsupported from "./MapWebglUnsupported";
+import { prepareBasemapWithoutSprite } from "./deferredBasemapSprite";
 import type { MapViewProps } from "../../types/mapView";
 import type { Shop } from "../../data/shops";
 import type { Landmark } from "../../types/landmark";
@@ -584,7 +585,7 @@ function MapViewMapLibre({
     try {
       map = new maplibregl.Map({
         container,
-        style: useVector ? PUBLIC_VECTOR_STYLE_PATH : buildRasterStyle(featureFlags.tileOpacityByZoom, minZoom),
+        style: useVector ? undefined : buildRasterStyle(featureFlags.tileOpacityByZoom, minZoom),
         center: initialCenter,
         zoom: minZoom,
         minZoom,
@@ -652,6 +653,7 @@ function MapViewMapLibre({
     let hydrateLandmarks: (() => Promise<void>) | undefined;
     let decorationTimer: number | null = null;
     let stopLandmarkEntrance: (() => void) | undefined;
+    let backgroundSprite: ReturnType<typeof prepareBasemapWithoutSprite>["deferred"];
     // load が来る前に破棄された場合の未処理の拒否を防ぐ（拒否は load 側の await で従来どおり扱う）
     stallSpritesPromise.catch(() => {});
 
@@ -758,6 +760,16 @@ function MapViewMapLibre({
         // 準備完了の描画と演出の開始を先に反映してから、任意の飾りを読み込む。
         decorationTimer = window.setTimeout(() => {
           if (disposed) return;
+          if (backgroundSprite) {
+            mark("background-sprite-start");
+            map.setSprite(backgroundSprite.sprite);
+            for (const id of backgroundSprite.layers) {
+              // 自前の丁目の札に重なるラベルは従来どおり非表示。
+              if (!/poi|place|housenumber|label_city/.test(id) && map.getLayer(id)) {
+                map.setLayoutProperty(id, "visibility", "visible");
+              }
+            }
+          }
           void hydrateCrowd?.().catch(() => {});
           void hydrateLandmarks?.().catch(() => {});
         }, 0);
@@ -1607,6 +1619,16 @@ function MapViewMapLibre({
         }
       }
     };
+
+    if (useVector) {
+      map.setStyle(PUBLIC_VECTOR_STYLE_PATH, {
+        transformStyle: (_previous, style) => {
+          const prepared = prepareBasemapWithoutSprite(style);
+          backgroundSprite = prepared.deferred;
+          return prepared.style;
+        },
+      });
+    }
 
     return () => {
       disposed = true;
