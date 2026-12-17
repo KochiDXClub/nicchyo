@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildMonthGrid, getMonthDayInfo, shiftMonth, toneForStatus } from "./monthCalendar";
-import type { MarketDay, MarketEvent } from "./calendar";
+import { buildMonthGrid, getMonthDayInfo, indexMonthDaysFromDates, shiftMonth, toneForStatus } from "./monthCalendar";
+import type { MarketCalendarDate, MarketDay, MarketEvent } from "./calendar";
 
 const baseEvent: MarketEvent = {
   id: "e1",
@@ -80,5 +80,51 @@ describe("getMonthDayInfo", () => {
     const midweek = { ...baseEvent, id: "e2", event_date: "2026-12-02" };
     expect(getMonthDayInfo("2026-12-06", [baseEvent, midweek], []).events.map((e) => e.id)).toEqual(["e1", "e2"]);
     expect(getMonthDayInfo("2026-12-13", [baseEvent, midweek], []).events).toEqual([]);
+  });
+});
+
+describe("indexMonthDaysFromDates", () => {
+  const entry = (
+    marketId: string,
+    dateIso: string,
+    status: MarketCalendarDate["status"],
+    extra: Partial<MarketCalendarDate> = {}
+  ): MarketCalendarDate => ({
+    marketId,
+    marketName: marketId === "sun" ? "日曜市" : "木曜市",
+    dateIso,
+    dateLabel: dateIso,
+    relativeLabel: "",
+    isThisWeek: false,
+    day: null,
+    highlight: null,
+    events: [],
+    status,
+    ...extra,
+  });
+
+  it("市ごとの開催日を日付で引けるようにし、木曜も開催日にする", () => {
+    const index = indexMonthDaysFromDates([entry("thu", "2026-12-17", "open"), entry("sun", "2026-12-20", "cancelled")]);
+    expect(index.get("2026-12-17")).toMatchObject({ isMarketDay: true, status: "open", tone: "open" });
+    expect(index.get("2026-12-20")).toMatchObject({ status: "cancelled", tone: "alert" });
+    expect(index.has("2026-12-13")).toBe(false);
+  });
+
+  it("予定だけの日はタップできるが色は塗らず、見どころも予定に含める", () => {
+    const highlight = { ...baseEvent, id: "h1" };
+    const other = { ...baseEvent, id: "e2" };
+    const index = indexMonthDaysFromDates([entry("thu", "2026-12-16", null, { highlight, events: [other] })]);
+    const info = index.get("2026-12-16");
+    expect(info).toMatchObject({ isMarketDay: true, status: null, tone: "none" });
+    expect(info?.events.map((e) => e.id)).toEqual(["h1", "e2"]);
+  });
+
+  it("同じ日に複数の市があれば中止を優先し、市の名前を並べる（求めたときだけ）", () => {
+    const dates = [entry("sun", "2026-12-20", "open"), entry("thu", "2026-12-20", "closed")];
+    expect(indexMonthDaysFromDates(dates, { showMarketName: true }).get("2026-12-20")).toMatchObject({
+      status: "closed",
+      label: "日曜市・木曜市",
+    });
+    expect(indexMonthDaysFromDates(dates).get("2026-12-20")?.label).toBeUndefined();
   });
 });

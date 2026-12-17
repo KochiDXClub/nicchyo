@@ -49,18 +49,42 @@ describe("MarketMonthCalendar", () => {
     expect(onOpenDay).toHaveBeenCalledWith("2026-12-06");
   });
 
-  it("データの範囲外の日曜は開催と見せず、タップもできない", () => {
+  it("getDayInfo で渡した日だけを開催日にし、木曜も塗れる", () => {
+    const info = (dateIso: string, status: "open" | null = "open") => ({
+      dateIso,
+      isMarketDay: true,
+      status,
+      tone: status ? ("open" as const) : ("none" as const),
+      events: [],
+      label: "木曜市",
+    });
+    const days = new Map([["2026-12-10", info("2026-12-10")]]);
+    render(<MarketMonthCalendar getDayInfo={(iso) => days.get(iso)} />);
+    expect(screen.getByRole("button", { name: /12\/10（木）、木曜市、開催/ })).toBeTruthy();
+    // 渡していない日曜は未定として空けて描き、タップできない
+    expect(screen.queryByRole("button", { name: /12\/6（日）/ })).toBeNull();
+  });
+
+  it("次の開催日を色の付いた太枠で目立たせ、はじめからその日を開いておく", () => {
+    const days = new Map([
+      ["2027-01-03", { dateIso: "2027-01-03", isMarketDay: true, status: "open" as const, tone: "open" as const, events: [event] }],
+    ]);
     render(
       <MarketMonthCalendar
-        events={[]}
-        days={[]}
-        knownRange={{ from: "2026-12-01", to: "2026-12-13" }}
-        onOpenDay={() => {}}
+        getDayInfo={(iso) => days.get(iso)}
+        initialSelectedIso="2027-01-03"
+        emphasizedIso="2027-01-03"
       />
     );
-    expect(screen.getByRole("button", { name: /12\/6（日）、開催/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /12\/20（日）/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "この日のカードを開く" })).toBeNull();
+    // 今日が12月でも、次の開催日の月を出す
+    expect(screen.getByText("2027年1月")).toBeTruthy();
+    const day = screen.getByRole("button", { name: /1\/3（日）、次の開催、開催、予定1件/ });
+    expect(day).toHaveAttribute("aria-pressed", "true");
+    // 文字の印ではなく枠で目立たせる。読み上げは aria-label の「次の開催」で伝える
+    expect(day).toHaveClass("border-leaf-deep");
+    expect(screen.queryByText("次回")).toBeNull();
+    // 開いた日の予定がはじめから見える
+    expect(screen.getByText("文旦フェア")).toBeTruthy();
   });
 
   it("月を切り替えられる", () => {

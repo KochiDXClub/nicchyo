@@ -2,11 +2,11 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import MarketMonthCalendar from "@/app/components/market/MarketMonthCalendar";
-import MarketStatusCalendar from "@/app/components/market/MarketStatusCalendar";
 import UpcomingMarketDates from "@/app/components/market/UpcomingMarketDates";
-import { PageContainer, Surface } from "@/components/ui";
+import { PageContainer } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
-import type { MarketCalendarDate, MarketDay, MarketEvent } from "@/lib/market/calendar";
+import type { MarketCalendarDate } from "@/lib/market/calendar";
+import { indexMonthDaysFromDates } from "@/lib/market/monthCalendar";
 import { filterDatesByMarket, findNextMarketDate, listMarketOptions } from "../marketFilter";
 
 type Props = {
@@ -17,39 +17,39 @@ type Props = {
   notice?: ReactNode;
   /** 一覧の下に添える案内とリンク */
   footer?: ReactNode;
-  /** 日曜市の月カレンダー。日曜市が見えているときだけ出す */
-  monthCalendar?: {
-    marketId: string;
-    events: MarketEvent[];
-    days: MarketDay[];
-    knownRange: { from: string; to: string };
-  } | null;
+  /**
+   * 月カレンダー（「開催予定」）に塗る開催日。一覧より長い期間を渡す。
+   * ここに無い日は未定として空けて描く。
+   */
+  monthDates: MarketCalendarDate[];
 };
 
-/**
- * PC で2列にするときの列。左が「月で見る」、右が「日ごとの一覧」。
- * 見出し帯と本文で同じ列を使い、上下で端がそろうようにする（バラつくと落ち着かない）。
- */
+/** PC で2列にするときの列。左が月カレンダー「開催予定」、右が「日ごとの一覧」 */
 const COLUMNS = "lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-x-8";
 
 /**
  * 市の開催カレンダーの本体。
  *
  * 来訪者が知りたいのは「どの市が・いつ・いつもどおり開くか」。そのために
- * - いちばん上に「次の開催」を1枚だけ持ち上げて置く（画面の主役は1つ）
+ * - 月カレンダー「開催予定」を主役にし、次の開催日に「次回」の印を付けて、はじめから開いておく
  * - 市が2つ以上あるときだけ「すべて／日曜市／木曜市…」のチップで絞り込めるようにする
- * - 日曜市が見えているときは月カレンダーを添え、PC では左に月・右に日ごとの一覧を並べる
- * スマホは上から「見出し → 次の開催 → 月 → 一覧」の1列で読む。
+ *   （絞り込むと、月カレンダーの塗り・「次回」・開いておく日もその市に合わせる）
+ * - PC では左に月・右に日ごとの一覧を並べる
+ * スマホは上から「見出し → 月 → 一覧」の1列で読む。
  */
-export default function MarketCalendarView({ heading, dates, notice, footer, monthCalendar }: Props) {
+export default function MarketCalendarView({ heading, dates, notice, footer, monthDates }: Props) {
   const options = useMemo(() => listMarketOptions(dates), [dates]);
   const [marketId, setMarketId] = useState<string | null>(null);
   const visibleDates = useMemo(() => filterDatesByMarket(dates, marketId), [dates, marketId]);
-  const next = findNextMarketDate(visibleDates);
-  const month =
-    monthCalendar && (marketId === null || marketId === monthCalendar.marketId) ? monthCalendar : null;
-  const width = month ? "wide" : "narrow";
+  const visibleMonthDates = useMemo(() => filterDatesByMarket(monthDates, marketId), [monthDates, marketId]);
   const hasMarketNames = dates.some((date) => date.marketName);
+  const monthDays = useMemo(
+    () => indexMonthDaysFromDates(visibleMonthDates, { showMarketName: marketId === null && hasMarketNames }),
+    [visibleMonthDates, marketId, hasMarketNames]
+  );
+  const next = findNextMarketDate(visibleMonthDates);
+  const showMonth = monthDates.length > 0;
+  const width = showMonth ? "wide" : "narrow";
 
   const list = (
     <section aria-labelledby="calendar-list-heading" className="min-w-0">
@@ -71,35 +71,21 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
       <div className="border-b-3 border-nicchyo-ink bg-sun-soft pt-safe-top">
         {/* PC は右上に「もどる」が浮くので、その下から見出しを始める */}
         <PageContainer width={width} className="pb-2 pt-6 lg:pt-20">
-          <div className={cn(month && COLUMNS, "lg:items-end")}>
-            <div className="min-w-0">
-              {heading}
+          <div className="min-w-0">
+            {heading}
 
-              {options.length > 1 && (
-                <div role="group" aria-label="市で絞り込む" className="-mx-1 mt-4 flex flex-wrap gap-2 px-1">
-                  <MarketChip label="すべて" selected={marketId === null} onClick={() => setMarketId(null)} />
-                  {options.map((option) => (
-                    <MarketChip
-                      key={option.id}
-                      label={option.name}
-                      selected={marketId === option.id}
-                      onClick={() => setMarketId(option.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {next && (
-              // 画面の主役。PC では見出しの右に、一覧のカードと右端をそろえて置く
-              <Surface elevation="lifted" padding="sm" className="mt-5 lg:mt-0 lg:justify-self-end lg:pr-6">
-                <MarketStatusCalendar
-                  key={`${next.marketId}:${next.dateIso}`}
-                  date={next}
-                  link={false}
-                  unregisteredLabel="開催予定"
-                />
-              </Surface>
+            {options.length > 1 && (
+              <div role="group" aria-label="市で絞り込む" className="-mx-1 mt-4 flex flex-wrap gap-2 px-1">
+                <MarketChip label="すべて" selected={marketId === null} onClick={() => setMarketId(null)} />
+                {options.map((option) => (
+                  <MarketChip
+                    key={option.id}
+                    label={option.name}
+                    selected={marketId === option.id}
+                    onClick={() => setMarketId(option.id)}
+                  />
+                ))}
+              </div>
             )}
           </div>
           {notice}
@@ -107,16 +93,16 @@ export default function MarketCalendarView({ heading, dates, notice, footer, mon
       </div>
 
       <PageContainer width={width} className="mt-6 lg:mt-8">
-        {month ? (
+        {showMonth ? (
           <div className={cn(COLUMNS, "lg:items-start")}>
             <section aria-labelledby="calendar-month-heading" className="mb-8 lg:sticky lg:top-6 lg:mb-0">
-              <SectionHeading id="calendar-month-heading">
-                月で見る
-              </SectionHeading>
+              <SectionHeading id="calendar-month-heading">開催予定</SectionHeading>
               <MarketMonthCalendar
-                events={month.events}
-                days={month.days}
-                knownRange={month.knownRange}
+                // 市を切り替えたら、その市の次の開催日を開き直す
+                key={marketId ?? "all"}
+                getDayInfo={(dateIso) => monthDays.get(dateIso)}
+                initialSelectedIso={next?.dateIso ?? null}
+                emphasizedIso={next?.dateIso ?? null}
                 className="mb-0 mt-2 rounded-card border-0 p-4 shadow-card ring-1 ring-line"
               />
             </section>
