@@ -18,6 +18,7 @@ import { useLocale, useT } from "@/lib/i18n/LocaleContext";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import type { Shop } from "./data/shops";
 import type { ShopProfile } from "./types/shopData";
+import SearchResultsSheet from "./components/SearchResultsSheet";
 import { UnplacedSearchResults } from "./components/UnplacedSearchResults";
 import type { Landmark } from "./types/landmark";
 import type { MapRoute } from "./types/mapRoute";
@@ -147,6 +148,7 @@ export default function MapPageClient({
   // 直アクセスやリロードでは、ハイドレーションが済むまで Provider のオーバーレイが出せない。
   // その間はこのページ自身が同じ画面をサーバー描画に含めておき、Provider 側が立ち上がったら引き渡す
   const [mapLoadingHandedOff, setMapLoadingHandedOff] = useState(false);
+  const [startedSearch, setStartedSearch] = useState(false);
   useEffect(() => {
     takeOverMapLoading();
   }, [takeOverMapLoading]);
@@ -237,10 +239,10 @@ export default function MapPageClient({
   const mapArrived = mapLoadingHandedOff && mapLoadingStatus === "idle";
   const introRequested = searchParams?.get("panel") === MAP_INTRO_PANEL_VALUE;
   const introHasDeepLink = useMemo(
-    () => !!marketRequested || hasMapDeepLink(searchParams ?? null),
+    () => startedSearch || !!marketRequested || hasMapDeepLink(searchParams ?? null),
     // searchParams オブジェクトは毎レンダー同一とは限らないので文字列で比較する
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [marketRequested, searchParamsKey]
+    [marketRequested, searchParamsKey, startedSearch]
   );
   const { open: introOpen, close: dismissIntro } = useMapIntro({
     requested: introRequested,
@@ -863,6 +865,8 @@ export default function MapPageClient({
   }, [nearbyState, mapInstance, closeNearbyPanel]);
 
   const shouldShowNavigationBar = !isShopBannerOpen && !guideActive;
+  const resultIds = searchMarkerPayload?.ids ?? mapSearchShopIds;
+  const sheetIds = resultIds?.length ? resultIds : aiMarkerPayload?.ids;
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50">
@@ -883,6 +887,9 @@ export default function MapPageClient({
         }`}
       >
         <div className="relative h-full overflow-hidden">
+            {(!mapLoadingHandedOff || mapLoadingStatus !== "idle") && (
+              <MapLoadingOverlay mapOnly minStage="page" leaving={mapLoadingStatus === "leaving"} />
+            )}
             {showVendorPrompt && vendorShopName && (
               <VendorShopPrompt
                 shopName={vendorShopName}
@@ -956,6 +963,8 @@ export default function MapPageClient({
                   <input
                     type="text"
                     placeholder="お店をさがす"
+                    aria-label="お店をさがす"
+                    onFocus={() => setStartedSearch(true)}
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
                     className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
@@ -1016,8 +1025,7 @@ export default function MapPageClient({
               chomeBadgeSettings={chomeBadgeSettings}
               initialShopId={initialShopId}
               openInitialShopBanner={!isAiFocusMode && !navigateParam}
-              searchShopIds={searchMarkerPayload?.ids ?? mapSearchShopIds}
-              searchHighlightQuery={mapSearchQuery || (searchMarkerPayload?.label.split(" / ")[0] ?? "")}
+              searchShopIds={resultIds}
               aiShopIds={aiMarkerPayload?.ids}
               onMapReady={markMapReady}
               onMapStage={reportMapStage}
@@ -1028,7 +1036,6 @@ export default function MapPageClient({
               selectedSpotId={selectedSpot?.id}
               onUserLocationUpdate={handleUserLocationUpdate}
               spotlightShopId={spotlightShopId ?? undefined}
-              onClearSearch={handleClearSearch}
               // おでかけサポート表示中は施設に合わせた画角を優先し、
               // 現在地取得時の自動ズームで上書きされないようにする。
               // ?shop= で店を指定して開いたときも、その店の表示を現在地への移動で上書きしない
@@ -1063,6 +1070,17 @@ export default function MapPageClient({
                 ) : undefined
               }
             />
+
+            {sheetIds && sheetIds.length > 0 && (
+              <SearchResultsSheet
+                shops={shops}
+                searchShopIds={sheetIds}
+                map={mapInstance}
+                onClearSearch={handleClearSearch}
+                badgeBottom={nearbyState ? "calc(4.5rem + env(safe-area-inset-bottom,0px) + 5.5rem + 25px)" : undefined}
+                highlightQuery={mapSearchQuery || (searchMarkerPayload?.label.split(" / ")[0] ?? "")}
+              />
+            )}
 
             {/* 地図を動かしているあいだだけ、屋台マーカーの上に写真と名前を重ねる。
                 静止時は地図の絵を優先し、探しているときだけ情報を前に出す。
@@ -1240,7 +1258,6 @@ export default function MapPageClient({
         />
       )}
 
-      {!mapLoadingHandedOff && <MapLoadingOverlay minStage="page" />}
     </div>
   );
 }

@@ -8,6 +8,7 @@
  * Leaflet 版・MapLibre 版で共用するため、地図は MapCamera だけを使う。
  */
 
+import Link from 'next/link';
 import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Shop } from '../data/shops';
@@ -180,19 +181,8 @@ export default function SearchResultsSheet({
           {searchShops.map((shop) => {
             const matched = pickMatchingProducts(shop.products ?? [], searchTerms);
             const photos = buildRowPhotos(shop, matched.items);
-            return (
-              <div
-                key={shop.id}
-                className={`border-b-8 border-nicchyo-ink/10 py-3 transition-colors ${
-                  focusedId === shop.id ? 'bg-amber-50' : 'bg-white'
-                }`}
-              >
-                {/* 店名・カテゴリー（タップで店へ寄る） */}
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }}
-                  className="flex w-full flex-col gap-1 px-5 text-left"
-                >
+            const rowLabel = (
+              <>
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <p className="min-w-0 text-base font-bold leading-tight text-nicchyo-ink">{shop.name}</p>
                     {shop.position && (
@@ -202,7 +192,25 @@ export default function SearchResultsSheet({
                   {shop.category && (
                     <span className="text-sm text-nicchyo-ink/70">{shopCategoryLabel(shop)}</span>
                   )}
-                </button>
+              </>
+            );
+            return (
+              <div
+                key={shop.id}
+                className={`border-b-8 border-nicchyo-ink/10 py-3 transition-colors ${
+                  focusedId === shop.id ? 'bg-amber-50' : 'bg-white'
+                }`}
+              >
+                {/* 描画前は地図を動かせないので、店舗情報へ直接進める。 */}
+                {map ? (
+                  <button type="button" onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }} className="flex w-full flex-col gap-1 px-5 text-left">
+                    {rowLabel}
+                  </button>
+                ) : (
+                  <Link href={`/shops/${shop.id}`} className="flex w-full flex-col gap-1 px-5 text-left">
+                    {rowLabel}
+                  </Link>
+                )}
 
                 {/* 写真を横に並べる（店の写真 → 一致した商品の写真） */}
                 {photos.length > 0 && (

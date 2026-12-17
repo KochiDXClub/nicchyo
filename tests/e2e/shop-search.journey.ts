@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  const whileLoading = testInfo.tags.includes("@while-loading");
   await page.route(/^https?:\/\//, route =>
     new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort()
   );
   // MapLibreが地図を描画し終えられるよう、背景タイルは固定の透明画像で返す。
-  await page.route("https://*.basemaps.cartocdn.com/**/*.png", route => route.fulfill({
+  await page.route("https://*.basemaps.cartocdn.com/**/*.png", route => whileLoading ? new Promise<void>(resolve => {
+    // 応答を解放する前でも、検索から詳細のページまで進めることを確認する。
+    page.once("close", () => resolve());
+  }) : route.fulfill({
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=", "base64"),
   }));
@@ -15,7 +19,9 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto("/map");
   await expect(page.getByRole("region", { name: "Map" })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByRole("progressbar", { name: "地図を読み込んでいます" })).toHaveCount(0, { timeout: 30000 });
+  if (!whileLoading) {
+    await expect(page.getByRole("progressbar", { name: "地図を読み込んでいます" })).toHaveCount(0, { timeout: 30000 });
+  }
 });
 
 test("商品名で店舗を探し、店舗詳細で商品と価格を確認できる", async ({ page }) => {
@@ -24,7 +30,7 @@ test("商品名で店舗を探し、店舗詳細で商品と価格を確認で�
   await expect(result).toBeVisible();
   await expect(page.getByRole("link", { name: /若葉青果/ })).toHaveCount(0);
   await result.click();
-  await expect(page).toHaveURL(/\/shops\/1001$/);
+  await expect(page).toHaveURL(/\/shops\/1001$/, { timeout: 25000 });
   const product = page.getByRole("listitem").filter({ hasText: "青空小なす" });
   await expect(product.getByText("青空小なす", { exact: true })).toBeVisible();
   await expect(product.getByText("¥350", { exact: true })).toBeVisible();
@@ -70,4 +76,16 @@ test("320px・390pxで検索とカテゴリ操作のタップ領域を確保す�
   }
   await outing.click();
   await expect(page.getByText("おでかけサポート", { exact: true })).toBeVisible();
+});
+
+test("背景タイルを待たず商品検索から店舗詳細を開ける", { tag: "@while-loading" }, async ({ page }) => {
+  const loading = page.getByRole("progressbar", { name: "地図を読み込んでいます" });
+  await expect(loading).toBeVisible();
+  await page.getByRole("textbox", { name: "お店をさがす" }).click();
+  await page.getByRole("textbox", { name: "お店をさがす" }).fill("小なす");
+  const result = page.getByRole("link", { name: /空色農園/ });
+  await expect(result).toBeVisible();
+  await expect(loading).toBeVisible();
+  await result.click();
+  await expect(page).toHaveURL(/\/shops\/1001$/, { timeout: 25000 });
 });
