@@ -16,8 +16,9 @@ type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
    * ai       … にちよさん（AI）由来
    * info     … 検索でヒットした、など情報の印
    * caution  … 注意。中止・受付終了など
+   * good / warning / critical … 状態の良否（管理画面の「公開中」「確認待ち」「停止中」など）
    */
-  variant?: "neutral" | "amber" | "solid" | "favorite" | "ai" | "info" | "caution";
+  variant?: "neutral" | "amber" | "solid" | "favorite" | "ai" | "info" | "caution" | "good" | "warning" | "critical";
 };
 
 const variantClass: Record<NonNullable<BadgeProps["variant"]>, string> = {
@@ -28,6 +29,9 @@ const variantClass: Record<NonNullable<BadgeProps["variant"]>, string> = {
   ai:       "ring-1 ring-ai-line bg-ai-bg text-ai-fg",
   info:     "ring-1 ring-info-line bg-info-bg text-info-fg",
   caution:  "ring-1 ring-rose-200 bg-rose-50 text-rose-700",
+  good:     "ring-1 ring-status-good-line bg-status-good-bg text-status-good-fg",
+  warning:  "ring-1 ring-status-warning-line bg-status-warning-bg text-status-warning-fg",
+  critical: "ring-1 ring-status-critical-line bg-status-critical-bg text-status-critical-fg",
 };
 
 export function Badge({ className, variant = "neutral", ...props }: BadgeProps) {

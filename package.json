@@ -22,6 +22,7 @@
     "code-health:diff": "node scripts/code-health/cli.mjs --base origin/develop --strict",
     "code-health:save": "node scripts/code-health/cli.mjs --save",
     "migrate:vendor-images": "node scripts/migrate-vendor-images.mjs",
+    "admin-ui:audit": "node scripts/admin-ui-audit.mjs",
     "code-health:a11y": "playwright test --config=scripts/code-health/browser/playwright.config.mjs"
   },
   "lint-staged": {

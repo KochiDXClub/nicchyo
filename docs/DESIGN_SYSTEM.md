@@ -119,7 +119,7 @@ Tailwind のクラスが使えない場所（MapLibre の paint・SVG・canvas�
 
 ## 4. 部品
 
-すべて `@/components/ui` から読む。
+すべて `@/components/ui` から読む。管理画面（`/admin/*`）は、この上に乗る管理画面用の部品と決まりがある（`docs/ADMIN_UI.md`）。
 
 ### ページの外枠
 

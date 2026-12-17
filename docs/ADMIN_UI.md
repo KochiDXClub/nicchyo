@@ -1,0 +1,169 @@
+# 管理画面の作り方（ADMIN_UI）
+
+管理画面（`/admin/*`）は、来訪者向けの画面とは目的が違う。**毎日使う道具**なので、
+目立たせるより「迷わない・揃っている・読み取りやすい」を優先する。
+
+この文書は `docs/DESIGN_SYSTEM.md`（全体のトークンと部品）の上に乗る、管理画面だけの決まり。
+部品はすべて `@/components/admin` のバレルから読む。
+
+---
+
+## 1. 判断の順番
+
+1. まず `AdminPage` を使う。外枠・見出し・横幅・余白はここで決まる
+2. 中身は `AdminSection`（見出し付きのまとまり）と `AdminPanel`（白い面）で組む
+3. ボタン・入力欄・お知らせ・一覧は下の部品を使う
+4. 部品に無い見た目が要るときは、ページ内に書かずに `components/admin/` へ部品を足す
+
+ページ内で `rounded-xl border bg-white` のようなカードを手で書いたら、それは部品の出番。
+
+---
+
+## 2. ページの外枠：`AdminPage`
+
+```tsx
+<AdminPage title="お問い合わせ" width="list" actions={<AdminButton variant="primary">…</AdminButton>}>
+  <AdminSection title="未対応">…</AdminSection>
+</AdminPage>
+```
+
+- **小さな見出し（eyebrow）と説明は、`lib/admin/adminNav.ts` から自動で引く。**
+  ナビのグループ名（「データ管理」など）が見出しの上に、ナビ項目の説明が下に出る。
+  ナビに無いページは「管理画面」。英語の eyebrow は使わない
+- 説明を変えたいときは `description` を渡す（ナビの説明より優先）
+- タブは `tabs` に渡す（見出しの下、本文の上に入る）。タブの幅は `width` に自動でそろう
+- `AdminLayout` + `AdminPageHeader` を直接組むのは、`AdminPage` に収まらない特殊な画面だけ
+
+### 横幅は4種類だけ
+
+| `width` | 幅 | 使いどころ |
+|---|---|---|
+| `form` | `max-w-3xl` | 1件の編集・設定フォーム |
+| `list` | `max-w-5xl` | 受付箱・一覧・ダッシュボード（既定） |
+| `wide` | `max-w-7xl` | 表の列が多い一覧、地図の編集 |
+| `full` | 制限なし | 地図・グラフを画面いっぱいに使うとき |
+
+見出し・タブ・本文は同じ幅で揃う。ページごとに `max-w-*` を書かない。
+
+---
+
+## 3. 部品
+
+| 部品 | 役割 |
+|---|---|
+| `AdminSection` | 見出し（h2）・説明・右上の操作が付いたまとまり。`section` に見出しで名前が付く。中の `AdminPanel` の見出しは自動で h3 になる |
+| `AdminPanel` | 白い面。見出しの段・本文・下端の操作（footer）を持てる。`padding="none"` で一覧を端まで |
+| `AdminToolbar` | 絞り込み・検索を並べる帯 |
+| `AdminActions` | ボタンを横に並べる（折り返す） |
+| `AdminButton` / `adminButtonClass()` | ボタン。リンクをボタンの見た目にするときは `adminButtonClass()` |
+| `AdminField` | 入力欄の見出し・補足・エラー。中の入力欄に id と読み上げのつながりを自動で付ける |
+| `AdminInput` / `AdminTextarea` / `AdminSelect` / `AdminCheckbox` | 入力欄 |
+| `AdminNotice` | お知らせ枠。保存した・失敗した・注意など |
+| `AdminList` / `AdminListItem` | 行の一覧。`href` を渡すと行全体がリンクになる（そのときの `trailing` は札・文字だけ。ボタンを入れない） |
+| `AdminDefinitionList` | 「項目名：値」の並び（詳細画面） |
+| `AdminLoadingState` | 読み込み中 |
+| `EmptyState` | 0件のとき |
+| `StatusBadge` / `Badge` | 状態の札 |
+| `StatCard` | 数字1つを大きく見せる |
+| `AdminDataTable` | 並べ替え・選択のある表 |
+| `Modal` | 確認・編集のダイアログ |
+
+### ボタン
+
+| `variant` | 使いどころ |
+|---|---|
+| `primary` | その画面でいちばん大事な操作。**1画面に1つまで**（濃いインクの塗り） |
+| `secondary` | ふつうの操作（既定。白地＋細い枠） |
+| `ghost` | 「すべて見る」など、控えめな操作 |
+| `danger` | 削除・停止など取り消せない操作の確定ボタン |
+| `dangerSecondary` | 削除の入口など、赤く見せたいが確定ではない操作 |
+
+- 高さは `sm` も `md` も 44px 以上（指で押せる大きさ）。`h-8` などで小さくしない
+- 送信中は `loading`（押しても動かない。`disabled` にはせず、キーボードのフォーカスはボタンに残る）
+- 既定は `type="button"`。フォームの送信ボタンだけ `type="submit"` を書く
+- 来訪者向けの `Button`（ステッカー風）は管理画面の新しいコードでは使わない
+
+### 入力欄
+
+```tsx
+<AdminField label="店名" hint="看板の表記どおりに" error={errors.name} required>
+  <AdminInput value={name} onChange={…} />
+</AdminField>
+```
+
+`label` と入力欄を手でつながない（`htmlFor` / `aria-describedby` / `aria-invalid` は `AdminField` が付ける）。
+`AdminCheckbox` は自分でラベルを持つので `AdminField` の中に入れない。
+
+### お知らせ
+
+`tone` は `neutral` / `info` / `success` / `warning` / `critical`。
+読み上げで知らせるのは、操作の結果として出す帯だけ。そのときは `announce="polite"`（失敗は `"assertive"`）を渡す。
+画面を開いたときからある補足には付けない（開くたびに読み上げられる）。
+赤や緑の枠をページ内で手書きしない。
+
+---
+
+## 4. 見た目の決まり
+
+### 色
+
+- 管理画面の主色は **インク**（`nicchyo-ink`）。来訪者向けの黄色（amber）は件数の札など拾ってほしいものだけ
+- 状態の良否は `status-good` / `status-warning` / `status-critical` の3段だけ。`green-700` や `red-600` を直接書かない
+- 中立の文字は ink の不透明度（本文 `text-nicchyo-ink`、補足は `text-nicchyo-ink/70`）、罫は `line`
+  - 補足を `/55` や `/60` にしない。14px の文字で白地とのコントラストが 4.5:1 に届かない
+- フォーカスの輪は `ring-nicchyo-ink`（黄色の輪は白地で見えにくい）。入力欄の枠は `ring-nicchyo-ink/55`（欄の境目が 3:1 で見える）
+- `slate-*` / `gray-*` は使わない
+
+### 文字
+
+| 用途 | クラス |
+|---|---|
+| ページの見出し | `AdminPage` が決める（text-xl〜2xl） |
+| まとまりの見出し | `AdminSection` が決める（h2・text-lg 太字）。パネルの中は h3・text-base |
+| 本文・入力欄 | `text-sm`（16px） |
+| 補足・日時・表の小さな文字 | `text-xs`（14px） |
+
+`text-[13px]` `text-[12px]` などの直書きはしない。11px は札（Badge）の中だけ。
+
+### 角丸・影
+
+- 面は `AdminPanel`（`rounded-card`、影なし）。管理画面の面に影は付けない
+- ボタン・入力欄・お知らせは `rounded-btn`
+- `rounded-lg` / `rounded-xl` / `rounded-2xl` を直書きしない
+
+### 絵文字
+
+状態や見出しに絵文字を使わない。アイコンは `lucide-react`。
+
+---
+
+## 5. 数えて確かめる
+
+```bash
+npm run admin-ui:audit            # 管理画面だけの集計
+npm run admin-ui:audit -- --files # ファイルごとの内訳
+npm run admin-ui:audit -- --json  # 前後比較用
+```
+
+「その場で書いた見た目の合計」（slate/gray・色の直書き・角丸の直書き・文字サイズの直書き・素の
+`<button>` など）が減り、「共通ボタン」「共通の面」「共通の入力欄」が増えるのが正しい方向。
+部品そのもののファイル（`AdminButton.tsx` など）は数えない。
+
+PR ではこの数字の前後を本文に書く。リポジトリ全体の健康診断（`npm run code-health:diff`）も従来どおり通す。
+
+---
+
+## 6. 移行の状況
+
+一度に全画面は変えない。テーマごとに PR を分けて寄せる。
+
+| テーマ | 画面 | 状態 |
+|---|---|---|
+| 土台 | 部品・ダッシュボード | 済み |
+| 受付箱 | 通報・お問い合わせ・出店者の問い合わせ・お知らせ・出店意向・投稿 | これから |
+| データ管理 | カテゴリ・スポット・市場・開催日程・カレンダー・サイト文言 | これから |
+| 設定・運用 | 設定・稼働状況・監査ログ・埋め込み・Web Vitals・ユーザー・送信箱・AI設定 | これから |
+| 店舗 | 店舗一覧・店舗詳細・現地確認 | これから |
+| 分析 | アクセス解析・地図の表示速度・地図の表示範囲・コードの健康診断 | これから |
+
+移行が終わったら `LoadingButton` と、使われなくなった古い部品を消す。

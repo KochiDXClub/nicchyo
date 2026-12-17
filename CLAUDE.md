@@ -145,7 +145,7 @@ nicchyo-soft-green: #A0D7A7  （淡い緑）
 - ページ固有のコンポーネントはそのページディレクトリ内の `components/` に置く
 - **UIを書く前に `docs/DESIGN_SYSTEM.md` を読む**：色・角丸・影・余白・ボタン・ページの外枠はすべてトークンと共通部品にある。生の hex、`slate-*`/`gray-*` の新規追加、`rounded-2xl` などの直書きはしない
 - 共通UIコンポーネントは `components/ui/`（`@/components/ui` のバレルから読む）。同じものを2回目に書こうとしたら、ページ内に作らずここへ足す
-- 管理画面コンポーネントは `components/admin/`
+- 管理画面コンポーネントは `components/admin/`。**管理画面のUIを書く前に `docs/ADMIN_UI.md` を読む**（外枠は `AdminPage`、ボタン・入力欄・お知らせ・一覧は Admin 部品。横幅は4種類だけ）
 - ユーティリティ関数は `lib/utils/cn.ts`（`clsx` + `tailwind-merge` のラッパー）
 - **サイト文言**（`content/site-copy/*.json`）はコードの初期値。公開版は管理画面（`/admin/site-copy`）で編集し Supabase の `site_copy_state` に保存する（公開版の読み込みは `getPublishedSiteCopy()`、画面では `siteText(key)` / `useSiteText`）。運用は `docs/SITE_COPY.md`
 
