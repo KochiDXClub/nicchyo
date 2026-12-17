@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // MapLibreが地図を描画し終えられるよう、背景タイルは固定の透明画像で返す。
   await page.route("https://*.basemaps.cartocdn.com/**/*.png", route => whileLoading ? new Promise<void>(resolve => {
     // 応答を解放する前でも、検索から詳細のページまで進めることを確認する。
-    page.once("close", resolve);
+    page.once("close", () => resolve());
   }) : route.fulfill({
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=", "base64"),
