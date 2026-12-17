@@ -239,6 +239,18 @@ body.grandma-chat-open .leaflet-container {
   pointer-events: none;
 }
 
+/* 位置・大きさ・タップ判定は変えず、検索欄がわずかに馴染む。 */
+@media (prefers-reduced-motion: no-preference) {
+  .map-search-entrance {
+    animation: map-search-entrance 140ms ease-out;
+  }
+}
+
+@keyframes map-search-entrance {
+  from { opacity: 0.92; }
+  to { opacity: 1; }
+}
+
 .map-loading-overlay.is-leaving .map-loading-silhouette {
   transform: scale(1.14) translateY(-6px);
   opacity: 0;

@@ -956,7 +956,7 @@ export default function MapPageClient({
                 {marketCalendarError ? <p role="status" className="sticker rounded-chip bg-sun-soft px-4 py-2 text-sm font-bold">開催状況を取得できません</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
 
                 {/* 検索バー */}
-                <div className={`flex min-h-[2.75rem] items-center gap-2 rounded-chip border border-line py-0.5 pl-2 pr-2.5 shadow-chip lg:rounded-btn ${
+                <div className={`map-search-entrance flex min-h-[2.75rem] items-center gap-2 rounded-chip border border-line py-0.5 pl-2 pr-2.5 shadow-chip lg:rounded-btn ${
                   hasMapFilter ? 'bg-sun' : 'bg-white'
                 }`}>
                   <SymbolSearch className="h-7 w-7 shrink-0" />
