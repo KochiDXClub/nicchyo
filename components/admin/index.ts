@@ -8,6 +8,28 @@ export { Toaster } from "./Toaster";
 export { AdminSidebar } from "./AdminSidebar";
 export { AdminLayout } from "./AdminLayout";
 export { AdminPageHeader } from "./AdminPageHeader";
+// ---- 管理画面の画面部品（docs/ADMIN_UI.md）。ページはまずこれで組み立てる ----
+export { AdminPage } from "./AdminPage";
+export { ADMIN_PAGE_WIDTH_CLASS, type AdminPageWidth } from "./adminPageWidth";
+export { AdminSection, AdminPanel, AdminActions, AdminToolbar } from "./AdminSection";
+export {
+  AdminButton,
+  adminButtonClass,
+  type AdminButtonProps,
+  type AdminButtonVariant,
+  type AdminButtonSize,
+} from "./AdminButton";
+export {
+  AdminField,
+  AdminInput,
+  AdminSelect,
+  AdminTextarea,
+  AdminCheckbox,
+  adminInputClass,
+} from "./AdminField";
+export { AdminNotice, type AdminNoticeTone } from "./AdminNotice";
+export { AdminList, AdminListItem, AdminDefinitionList } from "./AdminList";
+export { AdminLoadingState } from "./AdminLoadingState";
 export { AdminTabs, type AdminTab } from "./AdminTabs";
 export { Modal, type ModalProps } from "../overlay/Modal";
 export { ReviewStats, type ReviewStat, type ReviewStatTone } from "./ReviewStats";

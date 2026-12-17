@@ -355,3 +355,17 @@ export function getAllAdminNavItems(): AdminNavItem[] {
 export function getAllAdminNavHrefs(): string[] {
   return getAllAdminNavItems().flatMap((item) => [item.href, ...(item.relatedHrefs ?? [])]);
 }
+
+/**
+ * 今のパスがナビのどのメイン・サブに当たるかを返す（見出しの上の小さな見出しなどに使う）。
+ * 権限では絞らない（表示中のページの位置を示すだけのため）。当たらなければ null。
+ */
+export function findAdminNavContext(
+  pathname: string | null
+): { group: AdminNavGroup; item: AdminNavItem } | null {
+  for (const group of ADMIN_NAV_GROUPS) {
+    const item = group.items.find((candidate) => isAdminNavItemCurrent(candidate, pathname));
+    if (item) return { group, item };
+  }
+  return null;
+}
