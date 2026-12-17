@@ -66,9 +66,13 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=
 # 互換用: NEXT_PUBLIC_SUPABASE_ANON_KEY=
 OPENAI_API_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+CRON_SECRET=
 ```
 
-任意の変数を含む全体は `.env.example` を参照する。
+任意の変数を含む全体は `.env.example` を参照する。本番で必須の一覧（管理画面・cron・レート制限）は `docs/RELEASE.md` §4.3 を参照する。
 
 ## Architecture
 
@@ -151,7 +155,7 @@ nicchyo-soft-green: #A0D7A7  （淡い緑）
 
 ## 重要な制約
 
-- `reactStrictMode: false` は意図的（Leaflet互換性のため変更しない）
+- `reactStrictMode: false` は意図的（旧 Leaflet 地図の名残。Leaflet 版は撤去済み。変更するなら地図の動作を確認する）
 - Supabase Storageの画像URLは `*.supabase.co` ドメイン（`next.config.js` の `remotePatterns` に設定済み）
 - **入力データファイルをリポジトリに載せない**：CSV などの投入・インポート用データ（店舗リスト、出店者・アカウントの一覧、パスワードを含むファイル、個人情報を含むデータ）はコミットしない。代わりに、一時的なマイグレーションまたは one-off スクリプトでデータベースへ直接投入し、投入後にそのファイルを削除する。リポジトリに残してよいのは、コードが必要とする小さく個人情報を含まない参照データだけ。コミットしたものは git 履歴に残り消せないため、個人情報がないことを確認してからコミットする
   - 例外: ローカル専用の架空デモ seed（`supabase/seed.sql`、開発用 DB から書き出した架空の出店者・店舗データ）は、`supabase db reset` でローカルにだけ読み込まれる前提で、個人情報がないことを確認したうえでコミットしてよい。実在の人物・連絡先は含めない。
