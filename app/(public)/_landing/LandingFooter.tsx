@@ -3,6 +3,7 @@ import { PageContainer } from "@/components/ui";
 import { getT } from "@/lib/i18n/server";
 
 const links = [
+  { href: "/calendar", label: "日曜市カレンダー" },
   { href: "/about", label: "nicchyoについて" },
   { href: "/privacy", label: "プライバシーポリシー" },
   { href: "/about/versions", label: "更新履歴" },
