@@ -1528,6 +1528,7 @@ export type Database = {
       }
       vendor_contents: {
         Row: {
+          archive_opted_in: boolean
           body: string | null
           category_id: string | null
           created_at: string | null
@@ -1541,6 +1542,7 @@ export type Database = {
           vendor_id: string
         }
         Insert: {
+          archive_opted_in?: boolean
           body?: string | null
           category_id?: string | null
           created_at?: string | null
@@ -1554,6 +1556,7 @@ export type Database = {
           vendor_id: string
         }
         Update: {
+          archive_opted_in?: boolean
           body?: string | null
           category_id?: string | null
           created_at?: string | null

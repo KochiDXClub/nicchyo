@@ -106,3 +106,6 @@ begin
 end $$;
 
 rollback;
+
+-- 同じ公開面を使う1年アーカイブもマイグレーションCIで検証する。
+\ir story_public_archive.sql

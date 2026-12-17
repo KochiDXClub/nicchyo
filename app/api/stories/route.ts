@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
       }, { headers });
     }
     if (market && date) {
-      const { occurrences } = await loadStoryOccurrences();
+      const { occurrences } = await loadStoryOccurrences({ month: date.slice(0, 7) });
       if (!occurrences.some((entry) => entry.marketId === market && entry.date === date)) {
         return NextResponse.json({ error: "開催回が見つかりません" }, { status: 404, headers });
       }
@@ -88,10 +88,10 @@ export async function GET(request: NextRequest) {
     .eq("status", "active")
     .eq("vendor.listing_status", "allowed")
     .not("image_url", "is", null)
-    // 地図に載せる期限とは別に、近況の既存の公開期間で読む。
-    .gte("created_at", new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString())
+    // 公開RLSで、従来投稿は31日、新規アーカイブ投稿は開催日から1年に制限する。
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
+  if (!paged) storiesQuery = storiesQuery.gte("created_at", new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString());
   if (market && date) storiesQuery = storiesQuery.eq("market_id", market).eq("market_date", date);
   if (unassigned) storiesQuery = storiesQuery.is("market_id", null);
   if (content) storiesQuery = storiesQuery.eq("id", content);

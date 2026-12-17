@@ -60,3 +60,22 @@ export function storyOccurrenceStatus(status: MarketDayStatus, future: boolean):
     case "cancelled": return "中止";
   }
 }
+
+
+/** 公開アーカイブの月送り下限。2/29 は前年の2/28に丸める。 */
+export function storyArchiveStart(today: string) {
+  const [year, month, day] = today.split("-").map(Number);
+  const maxDay = new Date(Date.UTC(year - 1, month, 0)).getUTCDate();
+  return `${year - 1}-${String(month).padStart(2, "0")}-${String(Math.min(day, maxDay)).padStart(2, "0")}`;
+}
+
+/** 月ごとに取得し、公開範囲より前と4週間より先は問い合わせない。 */
+export function storyArchiveMonthRange(month: string, today: string, futureEnd: string) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
+  const start = storyArchiveStart(today);
+  if (month < start.slice(0, 7) || month > futureEnd.slice(0, 7)) return null;
+  const [year, monthNumber] = month.split("-").map(Number);
+  const first = `${month}-01`;
+  const last = `${month}-${new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()}`;
+  return { p_from: first < start ? start : first, p_to: last > futureEnd ? futureEnd : last };
+}

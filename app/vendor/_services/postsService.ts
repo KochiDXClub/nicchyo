@@ -4,9 +4,10 @@ import type { Post } from "../_types";
 import { chunkArray } from "@/lib/story/reactionCounts";
 import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
 import { storyMapExpiry } from "../posts/expiration";
+import { isPrivateStoryImage, STORY_ARCHIVE_BUCKET, storyMediaPath } from "@/lib/story/privateMedia";
 import { POST_STATS_MAX_IDS, type PostStats } from "@/lib/story/postStats";
 
-const POST_FIELDS = "id, vendor_id, body, image_url, expires_at, created_at, market_id, market_date, market:markets!vendor_contents_market_id_fkey(name)";
+const POST_FIELDS = "id, vendor_id, body, image_url, expires_at, created_at, status, archive_opted_in, market_id, market_date, market:markets!vendor_contents_market_id_fkey(name)";
 
 type DbContent = {
   id: string;
@@ -14,6 +15,8 @@ type DbContent = {
   body: string | null;
   image_url: string | null;
   expires_at: string;
+  status: string;
+  archive_opted_in: boolean;
   market_id: string | null;
   market_date: string | null;
   market?: { name: string } | null;
@@ -31,7 +34,8 @@ function contentToPost(c: DbContent): Post {
     market_id: c.market_id,
     market_date: c.market_date,
     market_name: c.market?.name ?? null,
-    status: new Date(c.expires_at) > new Date() ? "active" : "expired",
+    status: c.status === "hidden" || c.status === "deleted" ? "hidden" : new Date(c.expires_at) > new Date() ? "active" : "expired",
+    archive_opted_in: c.archive_opted_in === true,
   };
 }
 
@@ -75,72 +79,97 @@ async function fetchPostStats(ids: string[]): Promise<Record<string, PostStats>>
   return merged;
 }
 
+const STORY_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const REPOST_IMAGE_UNAVAILABLE_MESSAGE = "前の写真を読み込めませんでした。写真を選び直してください。";
+
+async function fetchRepostPhoto(imageUrl: string): Promise<File> {
+  try {
+    // Private images use our own cookie-authorized proxy. Legacy images are fetched without credentials.
+    const sameProxy = isPrivateStoryImage(imageUrl);
+    if (!sameProxy && new URL(imageUrl).protocol !== "https:") throw new Error();
+    const response = await fetch(imageUrl, {
+      cache: "no-store",
+      credentials: sameProxy ? "same-origin" : "omit",
+      referrerPolicy: "no-referrer",
+    });
+    if (!response.ok) throw new Error();
+    const blob = await response.blob();
+    if (!blob.size || !blob.type.startsWith("image/")) throw new Error();
+    return new File([blob], "repost", { type: blob.type });
+  } catch {
+    throw new Error(REPOST_IMAGE_UNAVAILABLE_MESSAGE);
+  }
+}
+
 export async function createPost(
   vendorId: string,
   text: string,
   occurrence: { marketId: string; date: string },
   imageFile?: File,
-  existingImageUrl?: string
+  existingImageUrl?: string,
+  archiveOptedIn = false,
 ): Promise<Post> {
-  // 近況フィード（/api/stories）は画像なし投稿を表示対象から除外するため、
-  // 画像付き投稿のみを正式な近況投稿として認める（UI側のガードに加えた二重防御）
-  if (!imageFile && !existingImageUrl) {
-    throw new Error("画像を選択してください");
-  }
-
+  if (archiveOptedIn !== true) throw new Error("公開期間を確認してください");
+  if (!imageFile && !existingImageUrl) throw new Error("画像を選択してください");
   if (!occurrence?.marketId || !occurrence.date) throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
+
   const expiresAt = storyMapExpiry(occurrence.date);
   const supabase = createClient();
-  let imageUrl: string | null = existingImageUrl ?? null;
-  let uploadedPath: string | null = null;
-
-  if (imageFile) {
-    const imageBlob = await createPostImage(imageFile);
-    // WebP を書き出せないブラウザでは JPEG/PNG になるので、実際の形式で保存する
-    const { contentType, ext } = imageUploadInfo(imageBlob);
-    const path = `${vendorId}/${Date.now()}.${ext}`;
-    const { error: uploadError } = await supabase.storage
-      .from("vendor-images")
-      // 投稿ごとに新しい名前（時刻）で保存し上書きしないので、長くキャッシュしてよい（#663）
-      .upload(path, imageBlob, { contentType, upsert: false, cacheControl: "31536000" });
-
-    if (!uploadError) {
-      const { data: urlData } = supabase.storage
-        .from("vendor-images")
-        .getPublicUrl(path);
-      imageUrl = urlData.publicUrl;
-      uploadedPath = path;
-    } else {
-      console.warn("[createPost] 画像のアップロードに失敗しました:", uploadError.message);
-      throw uploadError;
-    }
+  const postId = crypto.randomUUID();
+  const path = `${vendorId}/${postId}`;
+  const bucket = supabase.storage.from(STORY_ARCHIVE_BUCKET);
+  const sourceFile = imageFile ?? await fetchRepostPhoto(existingImageUrl!);
+  let imageBlob: Blob;
+  try {
+    imageBlob = await createPostImage(sourceFile);
+  } catch (err) {
+    if (!imageFile) throw new Error(REPOST_IMAGE_UNAVAILABLE_MESSAGE);
+    throw err;
   }
+  const { contentType } = imageUploadInfo(imageBlob);
+  if (!["image/webp", "image/jpeg", "image/png"].includes(contentType) || imageBlob.size > STORY_IMAGE_MAX_BYTES) {
+    throw new Error("写真を保存できる形式・大きさにできませんでした。別の写真を選んでください。");
+  }
+  const { error: uploadError } = await bucket.upload(path, imageBlob, { contentType, upsert: false, cacheControl: "0" });
+  if (uploadError) throw uploadError;
 
   const { data, error } = await supabase
     .from("vendor_contents")
     .insert({
+      id: postId,
       vendor_id: vendorId,
       title: postTitle(text),
-      // ひとこと無しの投稿は、空文字ではなく null で持つ（読む側は body ?? "" で扱う）
       body: text || null,
-      image_url: imageUrl,
+      image_url: storyMediaPath(postId),
       expires_at: expiresAt.toISOString(),
       market_id: occurrence.marketId,
       market_date: occurrence.date,
+      archive_opted_in: true,
     })
     .select(POST_FIELDS)
     .single();
 
   if (error || !data) {
-    // 投稿を保存できなかったら、今回上げた画像は使われないので消す（Storage に溜めない）
-    if (uploadedPath) {
-      const { error: removeError } = await supabase.storage.from("vendor-images").remove([uploadedPath]);
-      if (removeError) console.warn("[createPost] 使われない画像の削除に失敗しました:", removeError.message);
-    }
+    const { error: removeError } = await bucket.remove([path]);
+    if (removeError) console.warn("[createPost] 使われない画像の削除に失敗しました:", removeError.message);
     if (error?.code === "23514") throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
     throw error ?? new Error("投稿の保存に失敗しました");
   }
   return contentToPost(data as DbContent);
+}
+
+/** The database's post permission policy still applies. Keep the row and its photo in the vendor history. */
+export async function hideVendorPost(vendorId: string, postId: string): Promise<void> {
+  const { data, error } = await createClient()
+    .from("vendor_contents")
+    .update({ status: "hidden" })
+    .eq("vendor_id", vendorId)
+    .eq("id", postId)
+    .eq("status", "active")
+    .select("id");
+  if (error || !data?.some(({ id }) => id === postId)) {
+    throw new Error("非公開にできませんでした。最新の状態を読み込み直して、もう一度お試しください。");
+  }
 }
 
 /**

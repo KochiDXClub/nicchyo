@@ -10,8 +10,9 @@ import { formatJaDateTime } from "@/lib/utils/date";
 import { STORY_OCCURRENCE_CHANGED_MESSAGE, type StoryOccurrence } from "@/lib/story/occurrences";
 import { sumPostStats } from "@/lib/story/postStats";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { hasShopPermission } from "@/lib/vendor/shopPermissions";
 import { canDecodeImage, imageErrorMessage, IMAGE_DECODE_ERROR_MESSAGE } from "@/lib/image/clientCompression";
-import { createPost, fetchPostIdentity, fetchVendorPosts, REPOST_NO_IMAGE_MESSAGE } from "../_services/postsService";
+import { createPost, fetchPostIdentity, fetchVendorPosts, hideVendorPost, REPOST_IMAGE_UNAVAILABLE_MESSAGE, REPOST_NO_IMAGE_MESSAGE } from "../_services/postsService";
 import type { Post, PostStatus } from "../_types";
 import {
   Pencil, Clock, CheckCircle2,
@@ -39,7 +40,7 @@ function StatusBadge({ status }: { status: PostStatus }) {
   const Icon = active ? CheckCircle2 : XCircle;
   return (
     <Badge variant={active ? "good" : "neutral"}>
-      <Icon size={12} aria-hidden="true" />{active ? "マップ掲載期限内" : "マップ掲載期限切れ"}
+      <Icon size={12} aria-hidden="true" />{status === "hidden" ? "非公開" : active ? "マップ掲載期限内" : "マップ掲載期限切れ"}
     </Badge>
   );
 }
@@ -47,9 +48,13 @@ function StatusBadge({ status }: { status: PostStatus }) {
 function PostCard({
   post,
   onEditRepost,
+  onHide,
+  hiding,
 }: {
   post: Post;
   onEditRepost: (post: Post) => void;
+  onHide?: (post: Post) => void;
+  hiding: boolean;
 }) {
   return (
     <Surface padding="sm">
@@ -78,6 +83,9 @@ function PostCard({
           {post.market_date && (
             <p className="mt-1 text-xs">開催回 {formatEventDate(post.market_date)} {post.market_name ?? "（市名は表示できません）"}</p>
           )}
+          {post.archive_opted_in && post.status !== "hidden" && (
+            <p className="mt-1 text-xs text-nicchyo-ink/70">開催日から1年間は近況の履歴の公開対象です。</p>
+          )}
           <PostStatsRow post={post} />
         </div>
       </div>
@@ -85,6 +93,11 @@ function PostCard({
         <Button variant="ghost" size="sm" shape="soft" className="flex-1" onClick={() => onEditRepost(post)}>
           <Pencil size={15} aria-hidden="true" />編集して再投稿
         </Button>
+        {onHide && post.status !== "hidden" && (
+          <Button variant="secondary" size="sm" disabled={hiding} onClick={() => onHide(post)}>
+            {hiding ? "非公開にしています…" : "非公開にする"}
+          </Button>
+        )}
       </div>
     </Surface>
   );
@@ -154,11 +167,14 @@ export default function VendorPostsPage() {
   const { user } = useAuth();
   // 店舗の ID はアカウントの ID（user.id）とは別。必ず所属店舗の ID を使う
   const vendorId = user?.vendorId;
+  const canHide = hasShopPermission(user?.shopMembership, "post");
 
   // ── 履歴 ──
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [posts, setPosts]         = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hidingPost, setHidingPost] = useState<string | null>(null);
+  const hideInFlight = useRef(false);
   const [error, setError]         = useState<string | null>(null);
 
   // ── 近況を出す ──
@@ -172,6 +188,7 @@ export default function VendorPostsPage() {
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [occurrence, setOccurrence] = useState<StoryOccurrence>();
+  const [archiveOptedIn, setArchiveOptedIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [composeError, setComposeError] = useState<string | null>(null);
@@ -222,12 +239,14 @@ export default function VendorPostsPage() {
       return;
     }
     setComposeError(null);
+    setArchiveOptedIn(false);
     setImageFile(file);
     setExistingImageUrl(null);
     setImagePreview(URL.createObjectURL(file));
   }
 
   function discardPhoto() {
+    setArchiveOptedIn(false);
     setImageFile(null);
     setImagePreview(null);
     setExistingImageUrl(null);
@@ -243,12 +262,12 @@ export default function VendorPostsPage() {
   async function handleSubmit() {
     if (!vendorId || submittingRef.current) return;
     if (!imageFile && !existingImageUrl) return;
-    if (!occurrence) return;
+    if (!occurrence || !archiveOptedIn) return;
     submittingRef.current = true;
     setSubmitting(true);
     setComposeError(null);
     try {
-      const post = await createPost(vendorId, text.trim(), occurrence, imageFile ?? undefined, existingImageUrl ?? undefined);
+      const post = await createPost(vendorId, text.trim(), occurrence, imageFile ?? undefined, existingImageUrl ?? undefined, archiveOptedIn);
       const marketDate = post.market_date ?? occurrence.date;
       const marketName = post.market_name ?? occurrence.marketName;
       setDone({
@@ -259,12 +278,29 @@ export default function VendorPostsPage() {
       // 出した近況を、戻ったときの一覧にすぐ出す
       setPosts((prev) => [{ ...post, viewCount: 0, heartCount: 0 }, ...prev]);
     } catch (err) {
-      setComposeError(err instanceof Error && err.message === STORY_OCCURRENCE_CHANGED_MESSAGE
+      setComposeError(err instanceof Error && [STORY_OCCURRENCE_CHANGED_MESSAGE, REPOST_IMAGE_UNAVAILABLE_MESSAGE].includes(err.message)
         ? err.message
         : imageErrorMessage(err, "うまく出せませんでした。もう一度お試しください。"));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
+    }
+  }
+
+  async function handleHide(post: Post) {
+    if (!vendorId || !canHide || hideInFlight.current || post.vendor_id !== vendorId) return;
+    if (!window.confirm("この近況をマップと公開履歴から非公開にしますか？ お店の投稿履歴には残ります。")) return;
+    hideInFlight.current = true;
+    setHidingPost(post.id);
+    setError(null);
+    try {
+      await hideVendorPost(vendorId, post.id);
+      setPosts((prev) => prev.map((entry) => entry.id === post.id ? { ...entry, status: "hidden" } : entry));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "非公開にできませんでした。もう一度お試しください。");
+    } finally {
+      hideInFlight.current = false;
+      setHidingPost(null);
     }
   }
 
@@ -309,6 +345,8 @@ export default function VendorPostsPage() {
             onTextChange={setText}
             occurrence={occurrence}
             onOccurrenceChange={setOccurrence}
+            archiveOptedIn={archiveOptedIn}
+            onArchiveOptedInChange={setArchiveOptedIn}
             submitting={submitting}
             error={composeError}
             onDiscard={discardPhoto}
@@ -329,7 +367,7 @@ export default function VendorPostsPage() {
             {!isLoading && <ActiveSummary posts={posts} />}
 
             {error && (
-              <div className="mb-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
+              <div role="alert" className="mb-4 rounded-card border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
             )}
 
             <h2 className="mb-3 text-sm font-bold text-nicchyo-ink/70">これまでの近況・もう一度出す</h2>
@@ -357,6 +395,8 @@ export default function VendorPostsPage() {
                     key={post.id}
                     post={post}
                     onEditRepost={handleEditRepost}
+                    onHide={canHide ? (entry) => void handleHide(entry) : undefined}
+                    hiding={hidingPost === post.id}
                   />
                 ))}
               </div>

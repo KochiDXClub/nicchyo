@@ -245,6 +245,7 @@ export default function MyShopPage() {
                           <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-amber-50">
                             <Image
                               src={post.image_url}
+                              unoptimized={post.image_url.startsWith("/api/stories/media/")}
                               alt=""
                               fill
                               sizes="64px"
@@ -267,7 +268,7 @@ export default function MyShopPage() {
                                   : "bg-slate-100 text-slate-400"
                               }`}
                             >
-                              {post.status === "active" ? "掲載中" : "掲載終了"}
+                              {post.status === "hidden" ? "非公開" : post.status === "active" ? "マップ掲載中" : "マップ掲載終了"}
                             </span>
                           </div>
                         </div>

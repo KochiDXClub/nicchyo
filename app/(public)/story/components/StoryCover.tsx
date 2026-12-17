@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { isPrivateStoryImage } from "@/lib/story/privateMedia";
 import type { ReactNode } from "react";
 import type { StoryItem } from "../types";
 import {
@@ -40,7 +41,7 @@ export default function StoryCover({ story, count, headerAction, footer, priorit
   return (
     <div className="relative h-full w-full overflow-hidden bg-black text-left">
       <Image
-        src={story.image_url}
+        src={story.image_url} unoptimized={isPrivateStoryImage(story.image_url)}
         alt={story.body ?? shopName}
         fill
         className="object-contain select-none"

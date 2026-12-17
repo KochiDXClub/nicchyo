@@ -5,7 +5,9 @@ import { ChevronRight } from "lucide-react";
 import { getLocale, getSiteText } from "@/lib/i18n/server";
 import { localizePath } from "@/lib/i18n/config";
 import { loadStoryOccurrences } from "@/lib/story/occurrences.server";
-import { isStoryId } from "@/lib/story/occurrences";
+import { toIsoDate } from "@/lib/market/calendar";
+import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
+import { getStoryOccurrencePeriod, storyArchiveMonthRange, isStoryId } from "@/lib/story/occurrences";
 import { OccurrenceLayout } from "./components/OccurrenceLayout";
 import OccurrencePosts from "./components/OccurrencePosts";
 import StoryMonthCalendar from "./components/StoryMonthCalendar";
@@ -28,16 +30,29 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const calendar = await loadStoryOccurrences({ withCounts: true }).catch(() => null);
+  const now = new Date();
+  const { today, p_to } = getStoryOccurrencePeriod(now);
+  const requested = typeof params.month === "string" ? params.month : "";
+  const month = storyArchiveMonthRange(requested, today, p_to) ? requested : toIsoDate(now).slice(0, 7);
+  const [calendar, publicMarkets] = await Promise.all([
+    loadStoryOccurrences({ withCounts: true, month, now }).catch(() => null),
+    fetchPublicMarkets().catch(() => []),
+  ]);
   const all = calendar?.occurrences ?? [];
-  const filter = all.some((row) => row.marketSlug === params.market) ? params.market : undefined;
-  const search = filter ? `?market=${encodeURIComponent(filter)}` : "";
-  const month = typeof params.month === "string" ? params.month : undefined;
+  const marketOptions = [...new Map([
+    ...publicMarkets.map(({ slug, name }) => [slug, name] as const),
+    ...all.map(({ marketSlug, marketName }) => [marketSlug, marketName] as const),
+  ])];
+  const filter = marketOptions.some(([slug]) => slug === params.market) ? params.market : undefined;
+  const searchParamsForBack = new URLSearchParams();
+  if (filter) searchParamsForBack.set("market", filter);
+  if (requested === month) searchParamsForBack.set("month", month);
+  const search = searchParamsForBack.size ? `?${searchParamsForBack}` : "";
 
   return (
     <OccurrenceLayout title="近況" bottomMapBack>
       {calendar ? <StoryMonthCalendar key={`${filter ?? ""}:${month ?? ""}`} occurrences={all} today={calendar.today}
-        path={path} filter={filter} requestedMonth={month} />
+        path={path} filter={filter} marketOptions={marketOptions} requestedMonth={month} />
         : <p className="mb-6 text-sm" role="alert">開催回を取得できませんでした。</p>}
       <Link href={`${path}/other${search}`} prefetch={false}
         className="mb-6 flex min-h-tap items-center justify-between gap-2 rounded-card border border-line bg-white px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-leaf-deep">

@@ -11,9 +11,11 @@ export default async function StoryOccurrencePage({ params, searchParams }: {
   params: Promise<{ market: string; date: string }>;
   searchParams: Promise<{ market?: string }>;
 }) {
-  const [{ market, date }, filters, locale, calendar] = await Promise.all([
-    params, searchParams, getLocale(), loadStoryOccurrences().catch(() => null),
+  const [{ market, date }, filters, locale] = await Promise.all([
+    params, searchParams, getLocale(),
   ]);
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) notFound();
+  const calendar = await loadStoryOccurrences({ month: date.slice(0, 7) }).catch(() => null);
   const path = localizePath("/story", locale);
   if (!calendar) return <OccurrenceLayout title="開催回" back={path} backLabel="近況に戻る"><p role="alert">開催回を取得できませんでした。</p></OccurrenceLayout>;
   const occurrence = calendar.occurrences.find((row) => row.marketSlug === market && row.date === date);
@@ -29,6 +31,9 @@ export default async function StoryOccurrencePage({ params, searchParams }: {
         {occurrence.note && <p className="mt-1 whitespace-pre-wrap break-words">{occurrence.note}</p>}
       </div>
       <OccurrenceNotices notices={notices?.filter((notice) => noticeMatchesOccurrence(notice, occurrence)) ?? []} failed={!notices} />
+      {date < calendar.today && <p className="mb-3 rounded-card border border-line-warm px-3 py-2 text-sm text-nicchyo-ink/75">
+        過去の開催回です。投稿は当時の記録で、現在の出店・販売状況とは異なる場合があります。
+      </p>}
       <OccurrencePosts query={new URLSearchParams({ market: occurrence.marketId, date }).toString()} />
     </OccurrenceLayout>
   );
