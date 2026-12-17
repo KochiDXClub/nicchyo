@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 const PERMISSION = "store_edit" as const;
 
 /** GET: 受付中の調査と、自分の店舗の回答、選べる場所。currentPlaceId は今出店している場所（初期選択に使う） */
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireVendorContext({ permission: PERMISSION });
   if (!auth.ok) return auth.response;
 
@@ -37,6 +37,9 @@ export async function GET() {
   try {
     const season = await findOpenIntentionSeason(db);
     const response = season ? await readOwnIntentionResponse(db, season.seasonYear, auth.vendorId) : null;
+    if (new URL(request.url).searchParams.get("view") === "summary") {
+      return NextResponse.json({ season, answered: response !== null }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     const places = season ? await listIntentionPlaces(db) : [];
     const currentPlaceId = season ? await readVendorCurrentPlaceId(db, auth.vendorId) : null;
     return NextResponse.json({ season, response, places, currentPlaceId, editable: season !== null });
