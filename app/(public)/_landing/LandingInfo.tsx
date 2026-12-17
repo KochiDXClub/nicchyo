@@ -32,7 +32,7 @@ export default async function LandingInfo({ marketDays, showSundayDetails }: { m
           <div className="min-w-0">
             <div className="flex items-baseline justify-between gap-3">
               <p className="text-[15px] font-black text-nicchyo-ink">{next.marketName ? t("開催日と開催状況") : s("landing.info.upcoming")}</p>
-              <Link href="/calendar" className="text-[13px] font-bold text-amber-700 hover:text-amber-600">
+              <Link href="/calendar" prefetch={false} className="text-[13px] font-bold text-amber-700 hover:text-amber-600">
                 {s("landing.info.calendarLink")} →
               </Link>
             </div>

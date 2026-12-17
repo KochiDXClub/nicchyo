@@ -115,6 +115,7 @@ export default async function LandingHeroPc({ marketDays, showOutingSupport = fa
           {next && (
             <Link
               href="/calendar"
+              prefetch={false}
               aria-label={s("landing.hero.calendarLink")}
               className="absolute -right-7 -top-9 z-10 origin-top-right scale-[0.8] transition-transform hover:-translate-y-1 motion-reduce:transition-none"
             >
