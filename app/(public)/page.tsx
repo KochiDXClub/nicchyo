@@ -4,18 +4,15 @@ import { PageShell } from "@/components/ui";
 import { getLocale, getSiteText } from "@/lib/i18n/server";
 import { SUNDAY_MARKET_JSON_LD } from "@/lib/seo/sundayMarketJsonLd";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
-import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
 import { fetchPublicShops } from "./map/services/shopCache";
 import { isPathVisibleToCurrentUser } from "@/lib/pageVisibility/server";
 import PreparingNotice from "../components/PreparingNotice";
 import LandingHero from "./_landing/LandingHero";
 import LandingGenres from "./_landing/LandingGenres";
 import LandingHowTo from "./_landing/LandingHowTo";
-import LandingInfo from "./_landing/LandingInfo";
 import LandingHighlights from "./_landing/LandingHighlights";
 import LandingAbout from "./_landing/LandingAbout";
 import LandingFooter from "./_landing/LandingFooter";
-import { buildLandingMarketDays } from "./_landing/upcomingMarketDays";
 import { pickLandingShopPhotos } from "./_landing/pickLandingShops";
 import PublicMarketChoice from "@/app/components/market/PublicMarketChoice";
 import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
@@ -56,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * 「何のサイトか」「日曜市とは」を分かり、そのまま使い始められる案内のページにした。
  *
  * 並びは「すぐ使う → 知る → 信頼する」の順（市場の公式サイトのような案内型）:
- * 開催状況・さがす・地図（最初の画面）→ ジャンル → 使い方 → 開催のご案内 → 日曜市のいいところ → nicchyo について。
+ * さがす・地図（最初の画面）→ ジャンル → 使い方 → 日曜市のいいところ → nicchyo について。開催日へのリンクはフッターに置く。
  * 装飾は足さず、情報の順番で見せる。説明は一言にして、実際の画面の形と写真で見せる。
  *
  * 「出店しているお店から」の写真は、地図と同じ公開店舗（fetchPublicShops。キャッシュ済み）から選ぶ。
@@ -67,14 +64,12 @@ export default async function HomePage() {
   if (!(await isPathVisibleToCurrentUser("/"))) return <PreparingNotice />;
 
   const locale = await getLocale();
-  const [shops, calendar, showOutingSupport] = await Promise.all([
+  const [shops, markets, showOutingSupport] = await Promise.all([
     fetchPublicShops(locale).catch(() => []),
-    loadPublicMarketCalendar().catch(() => null),
+    fetchPublicMarkets(),
     canShowOutingSupport(),
   ]);
-  const markets = calendar?.markets ?? await fetchPublicMarkets();
   const showSundayDetails = markets.some((market) => market.slug === "nichiyo");
-  const marketDays = calendar ? buildLandingMarketDays(calendar) : [];
   const photos = pickLandingShopPhotos(shops);
 
   return (
@@ -83,12 +78,10 @@ export default async function HomePage() {
       {/* 日曜市の開催情報（/map と同じもの）。検索結果に開催日と場所を出してもらう */}
       {showSundayDetails && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(SUNDAY_MARKET_JSON_LD) }} />}
       <main>
-        <LandingHero marketDays={marketDays} showOutingSupport={showOutingSupport} />
+        <LandingHero showOutingSupport={showOutingSupport} />
         <PublicMarketChoice markets={markets} />
-        {!calendar && <p role="status" className="mx-auto max-w-4xl px-5 py-4">開催状況を取得できませんでした。時間をおいて再度ご確認ください。</p>}
         <LandingGenres />
         <LandingHowTo />
-        <LandingInfo marketDays={marketDays} showSundayDetails={showSundayDetails} />
         <LandingHighlights shopPhotos={photos} />
         <LandingAbout />
       </main>
