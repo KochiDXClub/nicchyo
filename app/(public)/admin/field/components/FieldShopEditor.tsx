@@ -228,7 +228,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
   if (!shop || !form) return <AdminLoadingState />;
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <FieldCard title="掲載の許可" hint="出店者本人から、掲載してよいか・写真を使ってよいかを聞いて記録します。「許可済み」の店舗だけが来訪者に表示されます。">
         <AdminFieldset legend="掲載許可">
           <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
@@ -237,6 +237,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
                 key={status}
                 name="listing_status"
                 label={LISTING_STATUS_LABELS[status]}
+                hint={status === "allowed" ? "来訪者に表示されます" : "来訪者には表示されません"}
                 checked={form.listing_status === status}
                 onChange={() => update("listing_status", status)}
               />
@@ -391,7 +392,7 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
       </FieldCard>
 
       {/* 保存はいつでも押せるよう、画面の下に固定する（スマホで長いフォームを下まで送らなくてよい） */}
-      <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:px-6", CONSOLE_SIDEBAR_PANEL_LEFT_CLASS)}>
+      <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6", CONSOLE_SIDEBAR_PANEL_LEFT_CLASS)}>
         <div className={cn("mx-auto flex gap-2", ADMIN_PAGE_WIDTH_CLASS.form)}>
           <Link href="/admin/field" className={adminButtonClass({ variant: "secondary" })}>
             一覧へ

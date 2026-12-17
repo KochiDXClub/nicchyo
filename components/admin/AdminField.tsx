@@ -154,10 +154,15 @@ export function AdminFieldset({
   className?: string;
   children: React.ReactNode;
 }) {
+  const hintId = React.useId();
   return (
-    <fieldset className={cn("min-w-0", className)}>
+    <fieldset className={cn("min-w-0", className)} aria-describedby={hint ? hintId : undefined}>
       <legend className="text-xs font-semibold text-nicchyo-ink/80">{legend}</legend>
-      {hint ? <p className="mt-0.5 text-xs text-nicchyo-ink/70">{hint}</p> : null}
+      {hint ? (
+        <p id={hintId} className="mt-0.5 text-xs text-nicchyo-ink/70">
+          {hint}
+        </p>
+      ) : null}
       <div className="mt-1">{children}</div>
     </fieldset>
   );

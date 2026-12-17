@@ -63,7 +63,10 @@ export function FieldMemoCard({ shopId }: { shopId: string }) {
         </AdminButton>
       </AdminActions>
       {message && (
-        <AdminNotice tone={message === "メモを保存しました" ? "success" : "critical"} announce="polite">
+        <AdminNotice
+          tone={message === "メモを保存しました" ? "success" : "critical"}
+          announce={message === "メモを保存しました" ? "polite" : "assertive"}
+        >
           {message}
         </AdminNotice>
       )}
