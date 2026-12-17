@@ -73,7 +73,7 @@ import {
   toLngLatBoundsPair,
 } from "@/lib/map/mapViewSettings";
 import { resolveChomeBadge, type ChomeBadgeSetting } from "@/lib/map/chomeBadge";
-import { OPENFREEMAP_STYLE_URL } from "../../config/basemap";
+import { PUBLIC_VECTOR_STYLE_PATH } from "../../config/basemap";
 import { applyIllustratedBasemap } from "./illustratedBasemap";
 import {
   DETAIL_STALL_SCALE,
@@ -575,7 +575,7 @@ function MapViewMapLibre({
     try {
       map = new maplibregl.Map({
         container,
-        style: useVector ? OPENFREEMAP_STYLE_URL : buildRasterStyle(featureFlags.tileOpacityByZoom, minZoom),
+        style: useVector ? PUBLIC_VECTOR_STYLE_PATH : buildRasterStyle(featureFlags.tileOpacityByZoom, minZoom),
         center: initialCenter,
         zoom: minZoom,
         minZoom,
