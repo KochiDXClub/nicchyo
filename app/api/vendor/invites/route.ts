@@ -16,7 +16,8 @@ const LIST_LIMIT = 30;
 
 /**
  * GET: この店舗の招待リンクの一覧（メンバーの管理ができる人だけ）。
- * 有効かつ呼び出し元が付与できる権限の招待にだけ再共有URLを付ける。
+ * 有効かつ呼び出し元が付与できる権限の招待にだけ再共有URLを付ける（同じ招待を指す、署名付きの別URL。何度でも出し直せる）。
+ * 署名用の秘密（INVITE_SIGNING_SECRET）が無いときは付けない。
  */
 export async function GET(request: Request) {
   const auth = await requireMembersApi(request, { permission: "members_manage" });
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
   const invites = (data ?? []).map((row) => {
     const invite = toInviteView(row as unknown as InviteViewRow);
     if (invite.state !== "active" || !canGrantPermissions(auth.membership, invite.permissions)) return invite;
-    return { ...invite, url: `${origin}/join/${reshareInviteToken(invite.id, row.token_hash)}` };
+    const token = reshareInviteToken(invite.id, row.token_hash);
+    return token ? { ...invite, url: `${origin}/join/${token}` } : invite;
   });
 
   return NextResponse.json({ invites }, { headers: privateNoStoreHeaders() });
@@ -44,7 +46,8 @@ export async function GET(request: Request) {
 /**
  * POST: 招待リンクを作る（メンバーの管理ができる人だけ）。
  * 有効期限は 7 日、人数は 1〜5 人。付ける権限は、作る人が付けてよい範囲だけ（lib/vendor/memberRules.ts）。
- * 返す url は、この 1 回だけ（サーバーにはハッシュしか残さない）。
+ * 返す url（発行時のランダムなトークン）は、この 1 回だけ（サーバーにはハッシュしか残さない）。
+ * 有効な間は、GET の一覧から同じ招待を指す再共有URLを出し直せる。
  */
 export async function POST(request: Request) {
   const auth = await requireMembersApi(request, {
