@@ -67,7 +67,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   **おでかけサポート（`/facilities` は `/map?guide=menu` へのリダイレクトのみ）**
     *   起動は `OdekakeLaunchButton`、カテゴリと候補は `OdekakeGuidePanel`、詳細は `OdekakeSpotDetail`（`SpotCard` から表示）、案内中は `GuideNavigationBar`。状態は `hooks/useOdekakeGuide.ts` が持つ。旧 URL `?facility=<カテゴリ>` も受け付ける。
     *   現在地取得・最寄りスポットのランキング・道なり経路は `lib/guide/`（`ranking.ts` / `routing.ts` など）と `lib/facilities/`、地図への描画は `GuideLayer`。
-    *   「のりもの」は静的データを持たず、マップ上のランドマーク（路面電車停留場・JR駅。`lib/facilities/transitLandmarks.ts`）から動的に生成する。
+    *   「のりもの」は静的データを持たず、マップ上のランドマーク（路面電車停留場・JR駅。`lib/spots/adapters.ts` の `resolveLandmarkKind`）から動的に生成する。
     *   利用ログは `guide_events`（[ANALYTICS_EVENTS.md](./ANALYTICS_EVENTS.md)）。
     *   許可済みなら開くと現在地を取得し、未許可・許可状態不明なら「現在地を使う」を押して取得する。通常はお手洗いを初期カテゴリとする。URL で複数カテゴリが指定された場合は初回のみすべて表示し、チップを押すとそのカテゴリだけを表示する。選択中のカテゴリのピンを表示し、パネルは選択中の1件と候補の展開を提供する。現在地が日曜市の道から約1kmを超える場合は候補の徒歩時間を表示しない。経路は案内開始後に描く。
 
