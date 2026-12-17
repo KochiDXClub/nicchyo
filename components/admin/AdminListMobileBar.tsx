@@ -88,7 +88,8 @@ export function AdminListMobileBar({
         </AdminButton>
       </div>
 
-      <div id={panelId} hidden={!filtersOpen} className="mt-2 flex items-center gap-2">
+      {/* hidden 属性ではなくクラスで隠す（hidden 属性は flex クラスに負けて消えないため） */}
+      <div id={panelId} className={cn(filtersOpen ? "flex" : "hidden", "mt-2 items-center gap-2")}>
         <label htmlFor={sortId} className="shrink-0">
           並び順
         </label>
@@ -130,4 +131,4 @@ export function AdminListMobileBar({
  * PC 幅では折り返す。ピルが何段にも積み上がって一覧を押し下げないようにする。
  */
 export const adminChipRowClass =
-  "-mx-4 flex min-w-0 flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0";
+  "-mx-4 -my-1 flex min-w-0 flex-nowrap gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:my-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0";

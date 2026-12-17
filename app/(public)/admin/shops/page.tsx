@@ -278,7 +278,7 @@ function AdminShopsContent() {
     // PC 幅では画面いっぱいの高さに収め、スクロールは表の本体だけにする（ユーザー管理と同じ形）。
     // スマホ幅では高さを決めず、画面全体を1つのスクロールにする（一覧を小さな箱に閉じ込めない）
     <AdminLayout withBottomPadding={false}>
-      <div className="sm:flex sm:h-[100dvh] sm:flex-col">
+      <div className="sm:flex sm:h-[calc(100dvh-3.5rem)] sm:flex-col">
         <div className="shrink-0">
           <AdminPageHeader
             eyebrow={navGroupLabel}
@@ -287,7 +287,7 @@ function AdminShopsContent() {
           />
         </div>
 
-        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-24 pt-3 sm:pb-4 sm:pt-4">
+        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-36 pt-3 sm:pb-4 sm:pt-4">
           {fetchError && (
             <div role="alert" className="mb-3 flex shrink-0 items-center justify-between rounded-card bg-status-critical-bg p-4 text-status-critical-fg ring-1 ring-status-critical-line">
               <p className="text-sm">{fetchError}</p>
@@ -322,7 +322,7 @@ function AdminShopsContent() {
                     placeholder="店舗名・オーナーで検索... (/)"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="min-h-tap w-full rounded-btn bg-white pl-9 pr-3 text-base text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/55 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink sm:text-sm"
+                    className="min-h-tap w-full rounded-btn bg-white pl-9 pr-3 text-base text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/45 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink sm:text-sm"
                   />
                 </div>
               </div>

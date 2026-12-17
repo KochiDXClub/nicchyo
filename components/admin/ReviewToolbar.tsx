@@ -44,7 +44,8 @@ export function FilterChip({
       className={cn(
         "inline-flex shrink-0 items-center whitespace-nowrap rounded-chip font-medium transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink focus-visible:ring-offset-2",
-        size === "md" ? "min-h-tap px-4 text-sm" : "px-3 py-1 text-xs",
+        // sm はスマホ幅では指で押せる高さ（44px）を保ち、PC 幅だけ詰める
+        size === "md" ? "min-h-tap px-4 text-sm" : "min-h-tap px-3 text-xs sm:min-h-0 sm:py-1",
         active ? "bg-nicchyo-ink text-white" : "bg-nicchyo-ink/[0.06] text-nicchyo-ink/80 hover:bg-nicchyo-ink/10"
       )}
     >

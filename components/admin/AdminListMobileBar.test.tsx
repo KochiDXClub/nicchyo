@@ -36,10 +36,14 @@ describe("AdminListMobileBar", () => {
     const toggle = screen.getByRole("button", { name: /絞り込み・並び順/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.textContent).toContain("1");
-    expect(screen.queryByRole("combobox", { name: "並び順" })).toBeNull();
+    // 閉じているときは並び順の段を隠す（hidden 属性は flex クラスに負けるので、クラスで隠していること）
+    const panel = () => screen.getByRole("combobox", { name: "並び順" }).parentElement!;
+    expect(panel().className.split(/\s+/)).toContain("hidden");
+    expect(panel().className.split(/\s+/)).not.toContain("flex");
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(panel().className.split(/\s+/)).toContain("flex");
     fireEvent.change(screen.getByRole("combobox", { name: "並び順" }), { target: { value: "date" } });
     expect(onSort).toHaveBeenLastCalledWith("date");
     // 向きのボタンは同じ列をもう一度渡して反転させる

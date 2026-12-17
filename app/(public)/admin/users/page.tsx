@@ -142,7 +142,7 @@ function AdminUsersContent() {
     // PC 幅では画面いっぱいの高さに収め、スクロールは表の本体だけにする（Supabase の Users と同じ形）。
     // スマホ幅では高さを決めず、画面全体を1つのスクロールにする（一覧を小さな箱に閉じ込めない）
     <AdminLayout withBottomPadding={false}>
-      <div className="sm:flex sm:h-[100dvh] sm:flex-col">
+      <div className="sm:flex sm:h-[calc(100dvh-3.5rem)] sm:flex-col">
       <div className="shrink-0">
         <AdminPageHeader
           eyebrow={navGroupLabel}
@@ -164,7 +164,7 @@ function AdminUsersContent() {
         />
       </div>
 
-      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-24 pt-3 sm:pb-4 sm:pt-4">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-36 pt-3 sm:pb-4 sm:pt-4">
         {/* 絞り込み（左）と検索（右）。PC では一行に収まり、スマホでは絞り込みを横スクロールの1行にして検索を次の段に置く */}
         <div className="mb-3 flex shrink-0 flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div role="group" aria-label="状態で絞り込む" className={adminChipRowClass}>
@@ -190,7 +190,7 @@ function AdminUsersContent() {
               placeholder="名前・メールアドレスで検索... (/)"
               value={u.searchQuery}
               onChange={(e) => u.setSearchQuery(e.target.value)}
-              className="min-h-tap w-full rounded-btn bg-white pl-9 pr-3 text-base text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/70 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink sm:text-sm"
+              className="min-h-tap w-full rounded-btn bg-white pl-9 pr-3 text-base text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/45 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink sm:text-sm"
             />
           </div>
         </div>
