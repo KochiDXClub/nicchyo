@@ -59,12 +59,13 @@ export function ProductPhotoCell({
         />
       </label>
       {imageUrl && !busy ? (
-        // 見た目は角の小さな丸。確認なしで外れるため、押せる範囲は隣の入力欄にかからない 32px にとどめる（44px の例外）
+        // 見た目は角の小さな丸。確認なしで外れるため、押せる範囲は写真（変える）にかからない 32px にとどめる（44px の例外）。
+        // AdminButton の min-h-tap は tailwind-merge では消えず、CSS の並びで勝つため、!min-h-0 で打ち消す
         <AdminButton
           variant="ghost"
           onClick={onRemove}
           aria-label={`${label}の写真を外す`}
-          className="absolute -right-2 -top-2 z-10 h-8 min-h-0 w-8 p-0 hover:bg-transparent"
+          className="absolute -right-2 -top-2 z-10 h-8 !min-h-0 w-8 p-0 hover:bg-transparent"
         >
           <span className="grid size-6 place-items-center rounded-chip bg-white text-nicchyo-ink/70 ring-1 ring-line">
             <X className="h-3.5 w-3.5" aria-hidden="true" />

@@ -73,7 +73,7 @@ export function FieldEnglishCard({ saving = false, source, productNames, draft, 
         <>
           {status ? (
             <div className="flex flex-wrap items-center gap-2">
-              {status ? <Badge variant={status === "auto" ? "info" : "good"}>{status === "auto" ? "AI翻訳のまま（未確認）" : "手直し済み"}</Badge> : null}
+              <Badge variant={status === "auto" ? "info" : "good"}>{status === "auto" ? "AI翻訳のまま（未確認）" : "手直し済み"}</Badge>
               {state === "fresh" && status === "auto" ? <span className="text-xs text-nicchyo-ink/70">AIが訳した下書きです。内容を確かめてから保存してください。</span> : null}
             </div>
           ) : null}
