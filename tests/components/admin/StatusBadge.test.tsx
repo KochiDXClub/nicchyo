@@ -38,6 +38,6 @@ describe('StatusBadge', () => {
   it('知らない状態でも落ちずに、そのまま出す', () => {
     // @ts-expect-error - deliberately testing runtime behavior with invalid input
     render(<StatusBadge status="unknown" />);
-    expect(screen.getByText('unknown')).toHaveClass('text-nicchyo-ink/65');
+    expect(screen.getByText('unknown')).toHaveClass('text-nicchyo-ink/70');
   });
 });

@@ -22,7 +22,7 @@ type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
 };
 
 const variantClass: Record<NonNullable<BadgeProps["variant"]>, string> = {
-  neutral:  "ring-1 ring-line bg-white text-nicchyo-ink/65",
+  neutral:  "ring-1 ring-line bg-white text-nicchyo-ink/70",
   amber:    "ring-1 ring-amber-200 bg-amber-50 text-amber-800",
   solid:    "bg-nicchyo-ink/70 text-white backdrop-blur-sm",
   favorite: "ring-1 ring-favorite-line bg-favorite-bg text-favorite-fg",

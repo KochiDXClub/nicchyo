@@ -42,10 +42,10 @@ export function FilterChip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-chip font-medium transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60",
-        size === "md" ? "px-3.5 py-1.5 text-sm" : "px-3 py-1 text-xs",
-        active ? "bg-nicchyo-ink text-white" : "bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 hover:bg-nicchyo-ink/10"
+        "inline-flex items-center rounded-chip font-medium transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink focus-visible:ring-offset-2",
+        size === "md" ? "min-h-tap px-4 text-sm" : "px-3 py-1 text-xs",
+        active ? "bg-nicchyo-ink text-white" : "bg-nicchyo-ink/[0.06] text-nicchyo-ink/80 hover:bg-nicchyo-ink/10"
       )}
     >
       {children}
@@ -62,7 +62,7 @@ function ReviewToolbarInner<T extends string>(
   searchRef: React.ForwardedRef<HTMLInputElement>
 ) {
   return (
-    <Surface padding="sm" className="mb-4 space-y-3">
+    <Surface elevation="flat" padding="sm" className="mb-4 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <div role="group" aria-label="状態で絞り込む" className="flex flex-wrap gap-2">
           {filters.map((f) => (
@@ -86,7 +86,7 @@ function ReviewToolbarInner<T extends string>(
               placeholder={search.placeholder}
               value={search.value}
               onChange={(e) => search.onChange(e.target.value)}
-              className="w-full rounded-btn border border-line bg-white py-2 pl-8 pr-3 text-sm text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+              className="min-h-tap w-full rounded-btn bg-white py-2 pl-8 pr-3 text-sm text-nicchyo-ink ring-1 ring-inset ring-nicchyo-ink/55 placeholder:text-nicchyo-ink/45 focus:outline-none focus:ring-2 focus:ring-nicchyo-ink"
             />
           </div>
         </div>
