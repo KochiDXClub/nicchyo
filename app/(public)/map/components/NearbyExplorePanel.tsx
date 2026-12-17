@@ -15,12 +15,13 @@ export type NearbyAreaShop = {
   imageUrl?: string;
 };
 
-export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, onGenreFilter, onClose }: {
+export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, onGenreFilter, onClose, onFocusFallback }: {
   summary: NearbyViewportSummary;
   areaShops: NearbyAreaShop[];
   onSelectShop: (shopId: number) => void;
   onGenreFilter?: (genre: string | null, shopIds: number[]) => void;
   onClose: () => void;
+  onFocusFallback?: () => void;
 }) {
   const categories = useCategories();
   const [selected, setSelected] = useState<string | null>(null);
@@ -69,11 +70,14 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
     if (!opener.current && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
     closeButton.current?.focus({ preventScroll: true });
     return () => {
-      if (opener.current?.isConnected && document.activeElement === document.body) {
+      if (document.activeElement !== document.body) return;
+      if (opener.current?.isConnected && opener.current.tabIndex >= 0 && !opener.current.closest('[aria-hidden="true"]')) {
         opener.current.focus({ preventScroll: true });
+      } else {
+        onFocusFallback?.();
       }
     };
-  }, []);
+  }, [onFocusFallback]);
 
   useEffect(() => {
     if (selected !== null) {

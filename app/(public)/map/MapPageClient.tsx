@@ -185,6 +185,17 @@ export default function MapPageClient({
   // そこで開閉は画面内の状態で即座に反映し、URL は共有・リロード用に
   // history.replaceState で静かに合わせるだけにする。サーバーへは行かない。
   const [guideOverride, setGuideOverride] = useState<GuideQuery | null | undefined>(undefined);
+  const outingLauncherRef = useRef<HTMLButtonElement>(null);
+  const outingReturnRef = useRef<HTMLButtonElement>(null);
+  const outingFocusTarget = useRef<"guide" | "map" | null>(null);
+  const mapSearchInputRef = useRef<HTMLInputElement>(null);
+  const mapControlsRef = useRef<HTMLDivElement | null>(null);
+  const focusMapControls = useCallback(() => {
+    mapControlsRef.current?.focus({ preventScroll: true });
+  }, []);
+  const focusMapSearch = useCallback(() => {
+    mapSearchInputRef.current?.focus({ preventScroll: true });
+  }, []);
   // おでかけサポートの公開設定（地図の一部だが、機能として単独で切り替えられる）
   //   public   : 通常どおり
   //   unlisted : 入口（起動ボタン・「ここへ案内」）を出さない。?guide= の URL からは開ける
@@ -324,6 +335,7 @@ export default function MapPageClient({
   const [trackingButtonTop, setTrackingButtonTop] = useState(112); // 112px = top-28 (7rem) — Tailwind デフォルト基準値
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const searchAreaRef = useCallback((el: HTMLDivElement | null) => {
+    mapControlsRef.current = el;
     if (resizeObserverRef.current) {
       resizeObserverRef.current.disconnect();
       resizeObserverRef.current = null;
@@ -508,6 +520,16 @@ export default function MapPageClient({
 
   const guide = useOdekakeGuide({ query: guideQuery, landmarks, mapRoute, preload: odekakeEntryVisible });
   const guideActive = guide.active;
+  useEffect(() => {
+    if (guideActive && outingFocusTarget.current === "guide") {
+      outingFocusTarget.current = null;
+      outingReturnRef.current?.focus({ preventScroll: true });
+    } else if (!guideActive && outingFocusTarget.current === "map") {
+      outingFocusTarget.current = null;
+      if (outingLauncherRef.current) outingLauncherRef.current.focus({ preventScroll: true });
+      else focusMapControls();
+    }
+  }, [guideActive, focusMapControls]);
   const selectGuideSpot = guide.select;
   const selectGuidePin = useCallback((spot: MapSpot) => {
     selectGuideSpot(spot.id);
@@ -918,7 +940,11 @@ export default function MapPageClient({
                     <Navigation size={15} />
                   </span>
                   <p className="flex-1 text-sm font-bold">おでかけサポート</p>
-                  <button type="button" onClick={() => { closeSpotCard(); closeGuide(); }}
+                  <button ref={outingReturnRef} type="button" onClick={() => {
+                    outingFocusTarget.current = "map";
+                    closeSpotCard();
+                    closeGuide();
+                  }}
                     className="min-h-tap shrink-0 rounded-chip bg-nicchyo-ink/[0.06] px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
                     地図に戻る
                   </button>
@@ -941,6 +967,9 @@ export default function MapPageClient({
             {!nearbyState && !guideActive && (
               <div
                 ref={searchAreaRef}
+                role="group"
+                aria-label="地図の検索と絞り込み"
+                tabIndex={-1}
                 className={cn(
                   "absolute left-3 right-3 top-3 z-[1001] flex flex-col gap-1.5 lg:left-4 lg:right-auto lg:top-4 lg:w-[22rem] lg:gap-3 lg:rounded-card lg:bg-white/95 lg:p-3 lg:shadow-card lg:ring-1 lg:ring-line lg:backdrop-blur",
                   hideWhilePanningClass(isPanning)
@@ -961,19 +990,20 @@ export default function MapPageClient({
                 }`}>
                   <SymbolSearch className="h-7 w-7 shrink-0" />
                   <input
+                    ref={mapSearchInputRef}
                     type="text"
                     placeholder="お店をさがす"
                     aria-label="お店をさがす"
                     onFocus={() => setStartedSearch(true)}
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
-                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
+                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none focus-visible:ring-2 focus-visible:ring-amber-400 placeholder:font-medium placeholder:text-nicchyo-ink/60"
                   />
-                  {hasMapFilter && (
-                    <span className="shrink-0 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white">
-                      {mapResultCount + unplacedResults.length}件
-                    </span>
-                  )}
+                  <span role="status" aria-atomic="true" className={hasMapFilter
+                    ? "shrink-0 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white"
+                    : "sr-only"}>
+                    {hasMapFilter && <><span className="sr-only">検索結果 </span>{mapResultCount + unplacedResults.length}件</>}
+                  </span>
                   {hasMapFilter && (
                     <button
                       type="button"
@@ -981,6 +1011,7 @@ export default function MapPageClient({
                         setMapSearchQuery('');
                         setMapSearchCategory(null);
                         setFavoritesOnly(false);
+                        focusMapSearch();
                       }}
                       // 表示がコンパクトでもタップ領域は44pxを保つ。
                       className="flex h-tap w-tap shrink-0 items-center justify-center rounded-chip bg-nicchyo-ink/[0.06] text-nicchyo-ink transition-colors hover:bg-nicchyo-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
@@ -994,6 +1025,11 @@ export default function MapPageClient({
                 </div>
 
                 <UnplacedSearchResults shops={unplacedResults} />
+                {hasMapFilter && mapResultCount + unplacedResults.length === 0 && (
+                  <p className="rounded-btn bg-white px-3 py-2 text-sm shadow-chip">
+                    条件に合うお店はありません。キーワードや絞り込みを変えてみてください。
+                  </p>
+                )}
 
                 {/* ジャンルフィルター */}
                 <GenreFilter
@@ -1006,7 +1042,10 @@ export default function MapPageClient({
                   onToggleFavorites={() => setFavoritesOnly((prev) => !prev)}
                   trailing={
                     odekakeEntryVisible && !isShopBannerOpen ? (
-                      <OdekakeLaunchButton onClick={openGuideMenu} />
+                      <OdekakeLaunchButton buttonRef={outingLauncherRef} onClick={() => {
+                        outingFocusTarget.current = "guide";
+                        openGuideMenu();
+                      }} />
                     ) : null
                   }
                 />
@@ -1066,6 +1105,7 @@ export default function MapPageClient({
                       );
                     }}
                     onClose={closeNearbyPanel}
+                    onFocusFallback={focusMapControls}
                   />
                 ) : undefined
               }

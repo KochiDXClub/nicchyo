@@ -97,3 +97,20 @@ it('0店では空メッセージと閉じる操作を見せる', () => {
   expect(screen.queryByRole('heading', { name: 'カテゴリからお店を探す' })).toBeNull();
   expect(screen.getByRole('button', { name: '閉じる' })).toHaveFocus();
 });
+
+it('閉じたときに元のボタンが消えていたら、代わりの操作にフォーカスを戻す', () => {
+  const fallback = vi.fn();
+  function Shell({ show, hidden = false }: { show: boolean; hidden?: boolean }) {
+    return <>
+      <div aria-hidden={hidden}><button type="button" tabIndex={hidden ? -1 : 0}>このへんを開く</button></div>
+      {show && <NearbyExplorePanel summary={summary} areaShops={areaShops}
+        onSelectShop={vi.fn()} onClose={vi.fn()} onFocusFallback={fallback} />}
+    </>;
+  }
+  const { rerender } = render(<Shell show={false} />);
+  screen.getByRole('button', { name: 'このへんを開く' }).focus();
+  rerender(<Shell show />);
+  expect(screen.getByRole('button', { name: '閉じる' })).toHaveFocus();
+  rerender(<Shell show={false} hidden />);
+  expect(fallback).toHaveBeenCalledOnce();
+});

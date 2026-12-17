@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, LocateFixed } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { MapSpot } from '@/lib/spots';
@@ -32,6 +32,18 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
   const selected = guide.selected ?? guide.nearest;
   const others = guide.ranked.filter((entry) => entry.spot.id !== selected?.spot.id);
   const canRequest = ['prompt', 'error'].includes(guide.geoStatus);
+  const locationStatus = useRef<HTMLParagraphElement>(null);
+  const locationActionInitiated = useRef(false);
+  const selectedKind = useRef<HTMLButtonElement>(null);
+  const extraCandidatesId = useId();
+
+  useEffect(() => {
+    if (!locationActionInitiated.current || !guide.origin) return;
+    locationActionInitiated.current = false;
+    if (document.activeElement === document.body) {
+      (firstCandidate.current ?? selectedKind.current)?.focus({ preventScroll: true });
+    }
+  }, [guide.origin]);
 
   useEffect(() => setExpanded(false), [kind]);
 
@@ -81,6 +93,7 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
         {GUIDE_KIND_OPTIONS.map((option) => (
           <button
             key={option.kind}
+            ref={kind === option.kind ? selectedKind : undefined}
             type="button"
             aria-pressed={kind === option.kind}
             className={cn(FOCUS_RING, 'flex min-h-tap items-center gap-1 rounded-chip border border-line px-2 text-xs font-bold sm:text-sm',
@@ -99,9 +112,15 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
         )}
         {!guide.origin && (
           <div className="mb-2 rounded-card bg-nicchyo-base px-3 py-2">
-            <p role="status" className="text-xs leading-relaxed">{locationMessages[guide.geoStatus]}</p>
+            <p ref={locationStatus} role="status" tabIndex={-1} className="rounded-btn text-xs leading-relaxed">
+              {locationMessages[guide.geoStatus]}
+            </p>
             {canRequest && (
-              <button type="button" onClick={guide.requestLocation}
+              <button type="button" onClick={() => {
+                locationActionInitiated.current = true;
+                locationStatus.current?.focus({ preventScroll: true });
+                guide.requestLocation();
+              }}
                 className={cn(FOCUS_RING, 'mt-1 inline-flex min-h-tap items-center gap-1 rounded-chip px-1 text-xs font-bold underline underline-offset-4')}>
                 <LocateFixed size={14} aria-hidden /> {guide.geoStatus === 'error' ? '現在地を取得し直す' : '現在地を使う'}
               </button>
@@ -110,16 +129,19 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
         )}
         <h2 className="mb-2 text-sm font-bold">{guide.origin && !guide.outsideMarket ? '近くの' : '日曜市周辺の'}{label}</h2>
         {selected ? (
-          <ul className="grid gap-2">
-            {candidate(selected, true)}
-            {expanded && others.map((entry) => candidate(entry, false))}
-          </ul>
+          <ul className="grid gap-2">{candidate(selected, true)}</ul>
         ) : <p className="py-2 text-sm">該当する施設はありません。</p>}
         {others.length > 0 && (
-          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-            className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-chip border border-line px-2 text-sm font-bold')}>
-            {expanded ? '候補をたたむ' : `ほかの${label}を見る`}
-          </button>
+          <>
+            <button type="button" aria-expanded={expanded} aria-controls={extraCandidatesId} onClick={() => setExpanded(!expanded)}
+              className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-chip border border-line px-2 text-sm font-bold')}>
+              {expanded ? '候補をたたむ' : `ほかの${label}を見る`}
+            </button>
+            <ul id={extraCandidatesId} hidden={!expanded} className={cn(expanded && "mt-2 grid gap-2")}
+              aria-label={`ほかの${label}`}>
+              {expanded && others.map((entry) => candidate(entry, false))}
+            </ul>
+          </>
         )}
       </div>
     </section>

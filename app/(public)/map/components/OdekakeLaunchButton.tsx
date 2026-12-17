@@ -9,6 +9,7 @@
  * 見た目は MAP_QUIET_CONTROL_CLASS で揃え、周りを抑える。
  */
 
+import type { Ref } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { SymbolCompass } from '@/components/ui';
 import { MAP_QUIET_CONTROL_CLASS } from './mapControlStyles';
@@ -16,12 +17,15 @@ import { MAP_QUIET_CONTROL_CLASS } from './mapControlStyles';
 export default function OdekakeLaunchButton({
   onClick,
   className,
+  buttonRef,
 }: {
   onClick: () => void;
   className?: string;
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={(e) => {
         e.stopPropagation();
