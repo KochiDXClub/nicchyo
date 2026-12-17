@@ -12,14 +12,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { showToast } from "@/lib/admin/toast";
 import { findSameNameShops } from "@/lib/admin/shopName";
+import {
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminInput,
+  AdminNotice,
+  AdminPanel,
+  AdminSelect,
+} from "@/components/admin";
 
 type Category = { id: string; name: string };
 type FieldMarker = { markerId: string; marketId: string; markerNumber: number | null };
 type FieldMarket = { id: string; name: string };
 type ExistingShop = { id: string; name: string; storeNumber: number | null };
-
-const inputClass =
-  "w-full rounded-lg border border-line bg-white px-3 py-3 text-base text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200";
 
 export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose: () => void }) {
   const router = useRouter();
@@ -92,105 +98,98 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
   };
 
   return (
-    <section className="space-y-3 rounded-card border border-amber-300 bg-amber-50 p-4" aria-label="新しい店舗を登録">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-bold text-nicchyo-ink">新しい店舗を登録</h2>
-        <button type="button" onClick={onClose} className="text-sm text-nicchyo-ink/60 underline">
+    <AdminPanel
+      as="section"
+      title="新しい店舗を登録"
+      description="2024年の住所録に無い店舗を作ります。作った店舗は「許可が未取得」で、許可を取って「許可済み」にするまで来訪者には出ません。"
+      actions={
+        <AdminButton variant="ghost" size="sm" onClick={onClose}>
           閉じる
-        </button>
-      </div>
-      <p className="text-[13px] text-nicchyo-ink/60">
-        2024年の住所録に無い店舗を作ります。作った店舗は「許可が未取得」で、許可を取って「許可済み」にするまで来訪者には出ません。
-      </p>
-      <label className="block">
-        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">店名</span>
-        <input
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setConfirmedDuplicate(false);
-          }}
-          maxLength={100}
-          className={inputClass}
-        />
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">市</span>
-        <select
-          value={marketId}
-          onChange={(e) => {
-            // 市を変えたら、前の市の出店位置は外す（別の市の位置が残らないように）
-            setMarketId(e.target.value);
-            setMarkerId("");
-          }}
-          className={inputClass}
-        >
-          <option value="">市を選んでください</option>
-          {markets.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">出店位置（あとで選んでもよい）</span>
-        <select
-          value={markerId}
-          onChange={(e) => setMarkerId(e.target.value)}
-          className={inputClass}
-          disabled={marketId === ""}
-        >
-          <option value="">（選ばない）</option>
-          {markers
-            .filter((m) => m.marketId === marketId)
-            .map((m) => (
-              <option key={m.markerId} value={m.markerId}>
-                出店位置 {m.markerNumber ?? "（番号なし）"}
+        </AdminButton>
+      }
+    >
+      <div className="space-y-4">
+        <AdminField label="店名">
+          <AdminInput
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setConfirmedDuplicate(false);
+            }}
+            maxLength={100}
+          />
+        </AdminField>
+        <AdminField label="市">
+          <AdminSelect
+            value={marketId}
+            onChange={(e) => {
+              // 市を変えたら、前の市の出店位置は外す（別の市の位置が残らないように）
+              setMarketId(e.target.value);
+              setMarkerId("");
+            }}
+          >
+            <option value="">市を選んでください</option>
+            {markets.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
               </option>
             ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">カテゴリ（あとで入れてもよい）</span>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={inputClass}>
-          <option value="">未設定</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {duplicates.length > 0 ? (
-        <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-white p-3 text-sm">
-          <p className="font-semibold text-red-700">同じ名前の店舗がすでにあります</p>
-          <ul className="space-y-1">
-            {duplicates.map((s) => (
-              <li key={s.id}>
-                <Link href={`/admin/field/${s.id}`} className="text-nicchyo-ink underline">
-                  {s.name}
-                  {s.storeNumber != null ? `（店番 ${s.storeNumber}）` : ""}
-                </Link>
-              </li>
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="出店位置（あとで選んでもよい）">
+          <AdminSelect value={markerId} onChange={(e) => setMarkerId(e.target.value)} disabled={marketId === ""}>
+            <option value="">（選ばない）</option>
+            {markers
+              .filter((m) => m.marketId === marketId)
+              .map((m) => (
+                <option key={m.markerId} value={m.markerId}>
+                  出店位置 {m.markerNumber ?? "（番号なし）"}
+                </option>
+              ))}
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="カテゴリ（あとで入れてもよい）">
+          <AdminSelect value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="">未設定</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
             ))}
-          </ul>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={confirmedDuplicate} onChange={(e) => setConfirmedDuplicate(e.target.checked)} />
-            <span>別の店舗なので、新しく作る</span>
-          </label>
-        </div>
-      ) : null}
+          </AdminSelect>
+        </AdminField>
 
-      <button
-        type="button"
-        onClick={() => void create()}
-        disabled={busy || name.trim() === "" || (duplicates.length > 0 && !confirmedDuplicate)}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-amber-500 px-4 py-3 text-base font-semibold text-white disabled:opacity-50"
-      >
-        {busy ? "作っています…" : "この店舗を作る"}
-      </button>
-    </section>
+        {duplicates.length > 0 ? (
+          <AdminNotice tone="warning" announce="assertive" title="同じ名前の店舗がすでにあります">
+            <ul className="space-y-1">
+              {duplicates.map((s) => (
+                <li key={s.id}>
+                  <Link href={`/admin/field/${s.id}`} className="inline-flex min-h-tap items-center text-nicchyo-ink underline">
+                    {s.name}
+                    {s.storeNumber != null ? `（店番 ${s.storeNumber}）` : ""}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <AdminCheckbox
+              label="別の店舗なので、新しく作る"
+              checked={confirmedDuplicate}
+              onChange={(e) => setConfirmedDuplicate(e.target.checked)}
+            />
+          </AdminNotice>
+        ) : null}
+
+        <AdminButton
+          variant="primary"
+          block
+          onClick={() => void create()}
+          loading={busy}
+          loadingText="作っています…"
+          disabled={name.trim() === "" || (duplicates.length > 0 && !confirmedDuplicate)}
+        >
+          この店舗を作る
+        </AdminButton>
+      </div>
+    </AdminPanel>
   );
 }

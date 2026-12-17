@@ -23,6 +23,8 @@ type AdminListItemProps = {
   meta?: ReactNode;
   /** 左のアイコン（lucide）。行の種類を見分けるとき */
   icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+  /** 左に置く任意の要素（店番の札など）。icon より自由な形が要るとき。icon と同時には使わない */
+  leading?: ReactNode;
   /**
    * 右端（件数の札・操作ボタンなど）。
    * href があるときは行全体がリンクになるので、札・文字だけにする（ボタンやリンクを入れない）
@@ -33,9 +35,10 @@ type AdminListItemProps = {
   className?: string;
 };
 
-export function AdminListItem({ title, meta, icon: Icon, trailing, href, className }: AdminListItemProps) {
+export function AdminListItem({ title, meta, icon: Icon, leading, trailing, href, className }: AdminListItemProps) {
   const body = (
     <>
+      {leading ?? null}
       {Icon ? (
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-nicchyo-ink/[0.05] text-nicchyo-ink/70">
           <Icon className="h-[18px] w-[18px]" aria-hidden="true" />

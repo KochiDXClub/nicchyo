@@ -57,10 +57,11 @@
 | `AdminActions` | ボタンを横に並べる（折り返す） |
 | `AdminButton` / `adminButtonClass()` | ボタン。リンクをボタンの見た目にするときは `adminButtonClass()` |
 | `AdminField` | 入力欄の見出し・補足・エラー。中の入力欄に id と読み上げのつながりを自動で付ける |
-| `AdminInput` / `AdminTextarea` / `AdminSelect` / `AdminCheckbox` | 入力欄 |
+| `AdminInput` / `AdminTextarea` / `AdminSelect` / `AdminCheckbox` / `AdminRadio` | 入力欄。`AdminRadio` は `AdminCheckbox` と同じ形のラジオボタン |
+| `AdminFieldset` | チェックボックス・ラジオボタンの組を `<fieldset>` と `<legend>` で囲む（見出しは `AdminField` のラベルと同じ見た目） |
 | `AdminNotice` | お知らせ枠。保存した・失敗した・注意など |
 | `ReviewCard` / `ReviewStats` / `ReviewToolbar` | 写真付きの投稿を1件ずつ見て「非表示・削除」する一覧の行・上の件数・絞り込み帯。状態を順に進める受付（通報・問い合わせ）は `AdminPanel` の `footer` に操作を置く |
-| `AdminList` / `AdminListItem` | 行の一覧。`href` を渡すと行全体がリンクになる（そのときの `trailing` は札・文字だけ。ボタンを入れない） |
+| `AdminList` / `AdminListItem` | 行の一覧。`href` を渡すと行全体がリンクになる（そのときの `trailing` は札・文字だけ。ボタンを入れない）。左に店番の札などを置くときは `leading` |
 | `AdminDefinitionList` | 「項目名：値」の並び（詳細画面） |
 | `AdminLoadingState` | 読み込み中 |
 | `EmptyState` | 0件のとき |
@@ -75,7 +76,7 @@
 
 | `variant` | 使いどころ |
 |---|---|
-| `primary` | その画面でいちばん大事な操作。**1画面に1つまで**（濃いインクの塗り）。ただし、別々に保存する見出し（`AdminSection`）が並ぶ画面では、見出しごとの保存・送信に1つずつ使ってよい。試す・絞り込むなど何も保存しない操作には使わない |
+| `primary` | その画面でいちばん大事な操作。**1画面に1つまで**（濃いインクの塗り）。ただし、別々に保存するまとまり（`AdminSection`・見出し付きの `AdminPanel`）が並ぶ画面では、まとまりごとの保存・送信に1つずつ使ってよい。試す・絞り込むなど何も保存しない操作には使わない |
 | `secondary` | ふつうの操作（既定。白地＋細い枠） |
 | `ghost` | 「すべて見る」など、控えめな操作 |
 | `danger` | 削除・停止など取り消せない操作の確定ボタン |
@@ -95,7 +96,7 @@
 ```
 
 `label` と入力欄を手でつながない（`htmlFor` / `aria-describedby` / `aria-invalid` は `AdminField` が付ける）。
-`AdminCheckbox` は自分でラベルを持つので `AdminField` の中に入れない。
+`AdminCheckbox` と `AdminRadio` は自分でラベルを持つので `AdminField` の中に入れない（組にするときは `AdminFieldset`）。
 
 ### お知らせ
 
@@ -179,7 +180,8 @@ PR ではこの数字の前後を本文に書く。リポジトリ全体の健�
 | 運用 | 稼働状況・監査ログ・埋め込み・Web Vitals・送信箱 | 済み（横に長い表は、スマホ幅では縦の一覧に切り替える） |
 | 設定（AI） | AI設定 | 済み（モデルの対話テストの表は、スマホ幅では質問ごとの縦の一覧に切り替える） |
 | 設定 | 設定 | これから |
-| 店舗 | 店舗詳細・現地確認 | これから |
+| 現地確認 | 現場登録（店舗の一覧・1店舗の登録） | 済み（スマホ幅が主役。保存は画面の下に固定。写真・位置・メモは見出しごとに保存） |
+| 店舗 | 店舗詳細 | これから |
 | 分析 | アクセス解析・地図の表示速度・地図の表示範囲・コードの健康診断 | これから |
 
 移行が終わったら `LoadingButton` と、使われなくなった古い部品を消す。
