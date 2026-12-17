@@ -18,6 +18,8 @@ type Props = {
   onTextChange: (text: string) => void;
   occurrence?: StoryOccurrence;
   onOccurrenceChange: (value?: StoryOccurrence) => void;
+  archiveOptedIn: boolean;
+  onArchiveOptedInChange: (value: boolean) => void;
   submitting: boolean;
   error: string | null;
   onDiscard: () => void;
@@ -36,6 +38,8 @@ export default function StoryComposer({
   onTextChange,
   occurrence,
   onOccurrenceChange,
+  archiveOptedIn,
+  onArchiveOptedInChange,
   submitting,
   error,
   onDiscard,
@@ -43,7 +47,7 @@ export default function StoryComposer({
 }: Props) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    onSubmit();
+    if (archiveOptedIn) onSubmit();
   }
 
   const nearLimit = text.length > MAX_TEXT * 0.9;
@@ -58,7 +62,7 @@ export default function StoryComposer({
           sizes="(min-width: 640px) 32rem, 100vw"
           className="select-none object-contain"
           // 端末の中の写真（blob URL）は最適化を通せない
-          unoptimized={imageUrl.startsWith("blob:")}
+          unoptimized={imageUrl.startsWith("blob:") || imageUrl.startsWith("/api/stories/media/")}
         />
 
         <div className="absolute inset-x-0 top-0 flex items-center gap-2.5 bg-gradient-to-b from-black/60 to-transparent px-4 pb-8 pt-4">
@@ -115,6 +119,22 @@ export default function StoryComposer({
 
       <PostOccurrenceSelect value={occurrence} onChange={onOccurrenceChange} disabled={submitting} />
 
+      <label className="flex cursor-pointer items-start gap-3 rounded-card border border-line bg-white p-4 text-sm leading-relaxed text-nicchyo-ink">
+        <input
+          type="checkbox"
+          checked={archiveOptedIn}
+          onChange={(event) => onArchiveOptedInChange(event.target.checked)}
+          disabled={submitting}
+          required
+          className="mt-0.5 h-5 w-5 shrink-0"
+        />
+        <span>
+          <span className="block font-bold">公開期間を確認しました</span>
+          <span className="mt-1 block">マップへの掲載が終わった後も、写真とひとことは開催日から1年間、近況の履歴で誰でも見られます。投稿一覧からいつでも非公開にできます。</span>
+          <span className="mt-1 block">来場者などが写っている写真は、掲載の許可を得るか、個人が分からないようにしてから投稿してください。</span>
+        </span>
+      </label>
+
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-btn bg-rose-50 px-4 py-3 text-sm text-rose-700">
           <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -122,7 +142,7 @@ export default function StoryComposer({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="w-full" disabled={submitting || !occurrence}>
+      <Button type="submit" size="lg" className="w-full" disabled={submitting || !occurrence || !archiveOptedIn}>
         {submitting ? (
           <>
             <Loader2 size={18} className="animate-spin" aria-hidden="true" />

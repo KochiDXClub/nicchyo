@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StoryPage from "./page";
+import StoryOccurrencePage from "./[market]/[date]/page";
 
 const { load, notFound } = vi.hoisted(() => ({
   load: vi.fn(),
@@ -8,7 +9,10 @@ const { load, notFound } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/lib/i18n/server", () => ({ getLocale: async () => "ja" }));
-vi.mock("@/lib/story/occurrences.server", () => ({ loadStoryOccurrences: load }));
+vi.mock("@/lib/story/occurrences.server", () => ({ loadStoryOccurrences: load, loadStoryNotices: async () => [] }));
+vi.mock("@/lib/market/publicMarkets.server", () => ({
+  fetchPublicMarkets: async () => [{ slug: "mokuyo", name: "木曜市" }, { slug: "nichiyo", name: "日曜市" }],
+}));
 vi.mock("@/app/components/NavigationBar", () => ({
   default: () => <nav aria-label="戻るナビ"><a href="/map">マップにもどる</a></nav>,
 }));
@@ -18,8 +22,11 @@ vi.mock("./components/OccurrencePosts", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.setSystemTime(new Date("2026-12-17T03:00:00Z"));
   load.mockResolvedValue({ today: "2026-12-14", occurrences: [] });
 });
+
+afterEach(() => vi.useRealTimers());
 
 const thursday = { marketId: "thu", marketSlug: "mokuyo", marketName: "木曜市", date: "2026-12-17", status: "open", note: null, count: 2 };
 const sunday = { marketId: "sun", marketSlug: "nichiyo", marketName: "日曜市", date: "2026-12-20", status: "closed", note: null, count: 0 };
@@ -37,14 +44,23 @@ it("月から開催回を直接開ける。通常日は非操作で、休市が�
   expect(other.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-it("月を切り替え、絞り込みのリンクにも表示中の月を残す", async () => {
-  load.mockResolvedValue({ today: "2026-12-17", occurrences: [thursday, sunday, { ...sunday, date: "2027-01-03", status: "open" }] });
-  render(await StoryPage({ searchParams: Promise.resolve({}) }));
-  fireEvent.click(screen.getByRole("button", { name: "次の月" }));
-  expect(screen.getByText("2027年1月")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "次の月" })).toBeDisabled();
-  expect(screen.getByRole("link", { name: "日曜市" })).toHaveAttribute("href", "/story?month=2027-01&market=nichiyo");
-  expect(screen.getByRole("link", { name: /日曜市、開催予定/ })).toHaveAttribute("href", "/story/nichiyo/2027-01-03");
+it("月送りで市を保持し、表示月だけを取得する", async () => {
+  load.mockResolvedValue({ today: "2026-12-17", occurrences: [thursday, sunday] });
+  render(await StoryPage({ searchParams: Promise.resolve({ month: "2026-12", market: "nichiyo" }) }));
+  expect(load).toHaveBeenCalledWith(expect.objectContaining({ withCounts: true, month: "2026-12" }));
+  expect(screen.getByRole("link", { name: "次の月" })).toHaveAttribute("href", "/story?month=2027-01&market=nichiyo");
+  expect(screen.getByRole("link", { name: "前の月" })).toHaveAttribute("href", "/story?month=2026-11&market=nichiyo");
+});
+
+it("古い開催回の直リンクでその月を取得し、過去の情報と明示する", async () => {
+  load.mockResolvedValue({ today: "2026-12-17", occurrences: [{ ...thursday, date: "2026-01-01" }] });
+  render(await StoryOccurrencePage({
+    params: Promise.resolve({ market: "mokuyo", date: "2026-01-01" }),
+    searchParams: Promise.resolve({ market: "mokuyo" }),
+  }));
+  expect(load).toHaveBeenCalledWith({ month: "2026-01" });
+  expect(screen.getByText(/現在の出店・販売状況とは異なる/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "近況に戻る" })).toHaveAttribute("href", "/story?month=2026-01&market=mokuyo#day-2026-01-01");
 });
 
 it("同じ日に複数の市があるときだけ市の選択肢を開く", async () => {
@@ -59,7 +75,7 @@ it("同じ日に複数の市があるときだけ市の選択肢を開く", asyn
 it("開催回から戻った月と市を引き継ぐ", async () => {
   load.mockResolvedValue({ today: "2026-12-17", occurrences: [thursday, { ...sunday, date: "2027-01-03", status: "open" }] });
   render(await StoryPage({ searchParams: Promise.resolve({ market: "nichiyo", month: "2027-01" }) }));
-  expect(screen.getByText("2027年1月")).toBeInTheDocument();
+  expect(screen.getAllByText("2027年1月")[0]).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /日曜市、開催予定/ })).toHaveAttribute("href", "/story/nichiyo/2027-01-03?market=nichiyo");
 });
 

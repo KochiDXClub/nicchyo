@@ -1,6 +1,6 @@
 import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { normalizeStatus } from "@/lib/market/calendar";
-import { getStoryOccurrencePeriod, storyOccurrenceKey, type StoryNotice, type StoryOccurrence } from "./occurrences";
+import { getStoryOccurrencePeriod, storyArchiveMonthRange, storyOccurrenceKey, type StoryNotice, type StoryOccurrence } from "./occurrences";
 
 function client() {
   const db = createTypedAdminClient();
@@ -8,10 +8,11 @@ function client() {
   return db;
 }
 
-export async function loadStoryOccurrences({ withCounts = false, futureOnly = false, now = new Date() } = {}) {
+export async function loadStoryOccurrences({ withCounts = false, futureOnly = false, month, now = new Date() }: { withCounts?: boolean; futureOnly?: boolean; month?: string; now?: Date } = {}) {
   const db = client();
   const { today, p_from, p_to } = getStoryOccurrencePeriod(now);
-  const range = { p_from: futureOnly ? today : p_from, p_to };
+  const range = month !== undefined ? storyArchiveMonthRange(month, today, p_to) : { p_from: futureOnly ? today : p_from, p_to };
+  if (!range) return { today, occurrences: [] };
   const [days, counts] = await Promise.all([
     db.rpc("story_market_occurrences", range),
     withCounts ? db.rpc("count_story_occurrence_posts", range) : null,

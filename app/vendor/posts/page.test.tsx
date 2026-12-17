@@ -4,11 +4,12 @@ import { afterEach, vi } from "vitest";
 import VendorPostsPage from "./page";
 
 const createPost = vi.fn();
+const hideVendorPost = vi.fn();
 const fetchVendorPostsMock = vi.fn();
 
 // 本物と同じく、描き直しても同じ user を返す
 // 店舗の ID（shop-1）はアカウントの ID（v1）と別の値にして、user.id を店舗 ID に使っていないことも確かめる
-const AUTH = { user: { id: "v1", name: "yamada", vendorId: "shop-1" } };
+const AUTH = { user: { id: "v1", name: "yamada", vendorId: "shop-1", shopMembership: { role: "owner", permissions: [] } } };
 vi.mock("@/lib/auth/AuthContext", () => ({
   useAuth: () => AUTH,
 }));
@@ -21,6 +22,8 @@ vi.mock("@/lib/image/clientCompression", () => ({
 
 vi.mock("../_services/postsService", () => ({
   createPost: (...args: unknown[]) => createPost(...args),
+  hideVendorPost: (...args: unknown[]) => hideVendorPost(...args),
+  REPOST_IMAGE_UNAVAILABLE_MESSAGE: "前の写真を読み込めませんでした。写真を選び直してください。",
   fetchPostIdentity: async () => ({ shopName: "山田農園", shopImageUrl: null }),
   fetchVendorPosts: (...args: unknown[]) => fetchVendorPostsMock(...args),
   REPOST_NO_IMAGE_MESSAGE: "画像のない投稿は再投稿できません。画像を追加して新規投稿してください",
@@ -39,6 +42,10 @@ async function pickPhoto() {
   });
   await flush();
   return file;
+}
+
+function acceptArchive() {
+  fireEvent.click(screen.getByRole("checkbox", { name: /公開期間を確認しました/ }));
 }
 
 const SUNDAY = { marketId: "sun", marketName: "日曜市", date: "2026-12-20" };
@@ -65,6 +72,8 @@ const OLD_POST = {
 describe("近況ページ（近況を出す＋投稿履歴）", () => {
   beforeEach(() => {
     mockOptions();
+    hideVendorPost.mockReset();
+    hideVendorPost.mockResolvedValue(undefined);
     createPost.mockReset();
     fetchVendorPostsMock.mockReset();
     fetchVendorPostsMock.mockResolvedValue([OLD_POST]);
@@ -102,12 +111,15 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
 
     expect(screen.getByAltText("投稿する写真")).toHaveAttribute("src", "blob:preview");
     expect(screen.getByText("山田農園")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "近況に出す" })).toBeDisabled();
+    expect(screen.getByText(/開催日から1年間/)).toBeInTheDocument();
 
+    acceptArchive();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /近況に出す/ }));
     });
 
-    expect(createPost).toHaveBeenCalledWith("shop-1", "", SUNDAY, file, undefined);
+    expect(createPost).toHaveBeenCalledWith("shop-1", "", SUNDAY, file, undefined, true);
     expect(screen.getByRole("status")).toHaveTextContent("近況に出しました！");
     expect(screen.getByRole("link", { name: /近況で見てみる/ })).toHaveAttribute("href", "/story?content=p1");
   });
@@ -122,9 +134,10 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     expect(screen.queryByText("指定なし")).not.toBeInTheDocument();
     expect(screen.queryByText("マップに出しておく期間")).not.toBeInTheDocument();
     fireEvent.change(select, { target: { value: "thu:2026-12-17" } });
+    acceptArchive();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "近況に出す" })));
     expect(fetchOptions).toHaveBeenCalledWith("/api/vendor/posts/occurrences", expect.anything());
-    expect(createPost).toHaveBeenCalledWith("shop-1", "", THURSDAY, file, undefined);
+    expect(createPost).toHaveBeenCalledWith("shop-1", "", THURSDAY, file, undefined, true);
     expect(screen.getByText("12/17（木） 木曜市")).toBeInTheDocument();
   });
 
@@ -154,6 +167,7 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     await pickPhoto();
     fireEvent.change(screen.getByLabelText("ひとこと（なくても出せます）"), { target: { value: "トマト入荷" } });
 
+    acceptArchive();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /近況に出す/ }));
     });
@@ -176,6 +190,7 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     render(<VendorPostsPage />);
     await flush();
     await pickPhoto();
+    acceptArchive();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /近況に出す/ }));
     });
@@ -207,8 +222,35 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     expect(screen.getByLabelText("ひとこと（なくても出せます）")).toHaveValue("前のひとこと");
     expect(createPost).not.toHaveBeenCalled();
     await flush();
+    acceptArchive();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "近況に出す" })));
-    expect(createPost).toHaveBeenCalledWith("shop-1", OLD_POST.text, SUNDAY, undefined, OLD_POST.image_url);
+    expect(createPost).toHaveBeenCalledWith("shop-1", OLD_POST.text, SUNDAY, undefined, OLD_POST.image_url, true);
+  });
+
+  it("非公開にしても履歴に残す。失敗した場合は前の状態を保持する", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    hideVendorPost.mockRejectedValueOnce(new Error("非公開にできませんでした"));
+    render(<VendorPostsPage />);
+    await flush();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "非公開にする" })));
+    expect(screen.getByRole("alert")).toHaveTextContent("非公開にできませんでした");
+    expect(screen.getByRole("button", { name: "非公開にする" })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "非公開にする" })));
+    expect(hideVendorPost).toHaveBeenCalledWith("shop-1", OLD_POST.id);
+    expect(screen.getByText("非公開", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText(OLD_POST.text)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "非公開にする" })).not.toBeInTheDocument();
+    vi.mocked(window.confirm).mockRestore();
+  });
+
+  it("再投稿で非公開の画像プロキシを画像最適化に渡さない", async () => {
+    const imageUrl = "/api/stories/media/old-id";
+    fetchVendorPostsMock.mockResolvedValue([{ ...OLD_POST, image_url: imageUrl }]);
+    render(<VendorPostsPage />);
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /編集して再投稿/ }));
+    expect(screen.getByAltText("投稿する写真")).toHaveAttribute("src", imageUrl);
+    expect(screen.getByRole("checkbox", { name: /公開期間を確認しました/ })).not.toBeChecked();
   });
 });
 

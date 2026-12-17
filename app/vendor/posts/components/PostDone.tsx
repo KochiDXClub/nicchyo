@@ -25,7 +25,7 @@ export default function PostDone({ postId, imageUrl, occurrenceLabel, onAnother,
           sizes="7.5rem"
           className="rounded-card bg-black object-cover shadow-lift"
           // 端末の中の写真（blob URL）は最適化を通せない
-          unoptimized={imageUrl.startsWith("blob:")}
+          unoptimized={imageUrl.startsWith("blob:") || imageUrl.startsWith("/api/stories/media/")}
         />
         <CheckCircle2
           size={40}

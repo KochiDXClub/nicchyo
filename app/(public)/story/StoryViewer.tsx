@@ -4,6 +4,7 @@ import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
+import { isPrivateStoryImage } from "@/lib/story/privateMedia";
 import Link from "next/link";
 import {
   formatRelativeTime,
@@ -346,7 +347,7 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
           className="absolute inset-0 cursor-grab active:cursor-grabbing"
         >
           <Image
-            src={story.image_url}
+            src={story.image_url} unoptimized={isPrivateStoryImage(story.image_url)}
             alt={story.body ?? shopName}
             fill
             // 枠は画面幅いっぱい（PC では高さの 9/16 幅）。sizes が無いと 100vw 扱いで最大 1920px を要求する

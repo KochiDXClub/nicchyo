@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import { isPrivateStoryImage } from "@/lib/story/privateMedia";
 import { ChevronDown, Heart } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { getStoryAgeBucket, STORY_AGE_LABEL, STORY_AGE_ORDER } from "../age";
@@ -141,7 +142,7 @@ function StoryTileBody({ story, shopName, hearts }: BodyProps) {
     <>
       <div className="flex w-full items-center gap-3 px-3 py-3">
         <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-nicchyo-ink/5">
-          <Image src={story.vendor?.shop_image_url ?? story.image_url} alt="" fill sizes="40px" className="object-cover" />
+          <Image src={story.vendor?.shop_image_url ?? story.image_url} unoptimized={isPrivateStoryImage(story.vendor?.shop_image_url ?? story.image_url)} alt="" fill sizes="40px" className="object-cover" />
         </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold text-nicchyo-ink">{shopName}</span>
@@ -150,7 +151,7 @@ function StoryTileBody({ story, shopName, hearts }: BodyProps) {
       </div>
       <div className="relative aspect-video w-full overflow-hidden bg-nicchyo-ink/5">
         <Image
-          src={story.image_url}
+          src={story.image_url} unoptimized={isPrivateStoryImage(story.image_url)}
           alt=""
           fill
           className="object-cover transition duration-300 md:group-hover:scale-[1.03] motion-reduce:transition-none"

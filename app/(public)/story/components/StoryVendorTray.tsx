@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import Image from "next/image";
+import { isPrivateStoryImage } from "@/lib/story/privateMedia";
 import { cn } from "@/lib/utils/cn";
 import { getStoryAgeBucket } from "../age";
 import type { StoryItem } from "../types";
@@ -59,6 +60,7 @@ export default function StoryVendorTray({ stories, onOpen }: Props) {
                   <span className="relative block h-14 w-14 overflow-hidden rounded-full bg-nicchyo-soft-green">
                     <Image
                       src={vendor.imageUrl}
+                      unoptimized={isPrivateStoryImage(vendor.imageUrl)}
                       alt=""
                       fill
                       sizes="56px"

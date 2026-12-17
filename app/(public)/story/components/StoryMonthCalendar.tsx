@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatEventDate } from "@/lib/market/calendar";
 import { buildMonthGrid, shiftMonth } from "@/lib/market/monthCalendar";
-import { getStoryOccurrencePeriod, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
+import { getStoryOccurrencePeriod, storyArchiveStart, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
 import { cn } from "@/lib/utils/cn";
 
 type Row = StoryOccurrence & { count: number };
@@ -14,32 +14,45 @@ const cellClass = "flex min-h-tap min-w-0 flex-col items-center justify-center r
 const actionClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-leaf-deep";
 const isClosed = (row: Row) => row.status === "cancelled" || row.status === "closed";
 
-export default function StoryMonthCalendar({ occurrences, today, path, filter, requestedMonth }: {
+export default function StoryMonthCalendar({ occurrences, today, path, filter, requestedMonth, marketOptions }: {
   occurrences: Row[];
   today: string;
   path: string;
   filter?: string;
-  requestedMonth?: string;
+  requestedMonth: string;
+  marketOptions: Array<[string, string]>;
 }) {
-  const { p_from, p_to } = getStoryOccurrencePeriod(new Date(`${today}T00:00:00+09:00`));
-  const firstMonth = p_from.slice(0, 7);
+  const { p_to } = getStoryOccurrencePeriod(new Date(`${today}T00:00:00+09:00`));
+  const firstMonth = storyArchiveStart(today).slice(0, 7);
   const lastMonth = p_to.slice(0, 7);
-  const initialMonth = requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) &&
-    requestedMonth >= firstMonth && requestedMonth <= lastMonth ? requestedMonth : today.slice(0, 7);
-  const [month, setMonth] = useState(initialMonth);
+  const month = requestedMonth;
   const [choice, setChoice] = useState<string | null>(null);
   const [year, monthNumber] = month.split("-").map(Number);
   const byDate = new Map<string, Row[]>();
-  const options = [...new Map(occurrences.map((row) => [row.marketSlug, row.marketName]))];
+  const options = marketOptions;
   for (const row of occurrences) {
     if (filter && filter !== row.marketSlug) continue;
     byDate.set(row.date, [...(byDate.get(row.date) ?? []), row]);
   }
-  const monthChanged = (delta: number) => {
-    const next = shiftMonth(year, monthNumber, delta);
-    setMonth(`${next.year}-${String(next.month).padStart(2, "0")}`);
-    setChoice(null);
+  const monthHref = (value: string) => {
+    const query = new URLSearchParams({ month: value });
+    if (filter) query.set("market", filter);
+    return `${path}?${query}`;
   };
+  const monthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
+  const monthNavigation = (delta: -1 | 1) => {
+    const next = shiftMonth(year, monthNumber, delta);
+    const key = monthKey(next.year, next.month);
+    const name = delta < 0 ? "前の月" : "次の月";
+    const Icon = delta < 0 ? ChevronLeft : ChevronRight;
+    const classes = cn("flex size-11 items-center justify-center rounded-btn border border-line aria-disabled:opacity-35", actionClass);
+    return key < firstMonth || key > lastMonth
+      ? <span aria-label={name} aria-disabled="true" className={classes}><Icon size={18} aria-hidden /></span>
+      : <Link href={monthHref(key)} prefetch={false} aria-label={name} className={classes}><Icon size={18} aria-hidden /></Link>;
+  };
+  const [firstYear, firstM] = firstMonth.split("-").map(Number);
+  const months = Array.from({ length: 15 }, (_, delta) => shiftMonth(firstYear, firstM, delta))
+    .filter(({ year, month }) => monthKey(year, month) <= lastMonth).reverse();
   const href = (row: Row) => `${path}/${encodeURIComponent(row.marketSlug)}/${row.date}${filter ? `?market=${encodeURIComponent(filter)}` : ""}`;
   const status = (row: Row) => storyOccurrenceStatus(row.status, row.date > today);
   const label = (row: Row) => `${row.marketName}、${status(row)}、投稿${row.count}件`;
@@ -67,16 +80,25 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
       )}
       <div className="-mx-2 mt-3 rounded-card border border-line-warm bg-white p-2 sm:mx-0 sm:p-3">
         <div className="mb-1 flex items-center justify-between">
-          <button type="button" aria-label="前の月" disabled={month <= firstMonth} onClick={() => monthChanged(-1)}
-            className={cn("flex size-11 items-center justify-center rounded-btn border border-line disabled:opacity-35", actionClass)}>
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <p aria-live="polite" className="font-bold">{year}年{monthNumber}月</p>
-          <button type="button" aria-label="次の月" disabled={month >= lastMonth} onClick={() => monthChanged(1)}
-            className={cn("flex size-11 items-center justify-center rounded-btn border border-line disabled:opacity-35", actionClass)}>
-            <ChevronRight size={18} aria-hidden />
-          </button>
+          {monthNavigation(-1)}
+          <p className="font-bold">{year}年{monthNumber}月</p>
+          {monthNavigation(1)}
         </div>
+        <details className="mb-2 text-sm">
+          <summary className={cn("mx-auto w-fit cursor-pointer rounded-btn px-2 py-2 font-semibold underline underline-offset-4", actionClass)}>
+            過去の月を選ぶ
+          </summary>
+          <nav aria-label="表示月" className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+            {months.map(({ year, month: n }) => {
+              const key = monthKey(year, n);
+              return <Link key={key} href={monthHref(key)} prefetch={false}
+                aria-current={key === month ? "page" : undefined}
+                className={cn("flex min-h-tap items-center justify-center rounded-btn border border-line aria-[current=page]:bg-sun-soft aria-[current=page]:font-bold", actionClass)}>
+                {year}年{n}月
+              </Link>;
+            })}
+          </nav>
+        </details>
         <div className="grid grid-cols-7 gap-1 text-center">
           {weekdays.map((day) => <span key={day} className="py-1 text-xs text-nicchyo-ink/70">{day}</span>)}
           {days.map(({ dateIso, day, inMonth }) => {
