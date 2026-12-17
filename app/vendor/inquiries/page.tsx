@@ -67,7 +67,7 @@ export default function VendorInquiriesPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] pb-24">
+    <div className="min-h-screen bg-nicchyo-base pb-24">
       <div className="px-4 pt-6">
         <h1 className="mx-auto max-w-2xl text-xl font-bold text-nicchyo-ink">運営・市役所との連絡</h1>
       </div>

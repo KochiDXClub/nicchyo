@@ -18,28 +18,45 @@ import {
   buildMonthGrid,
   getMonthDayInfo,
   shiftMonth,
+  type MonthDayInfo,
   type MonthDayTone,
 } from "@/lib/market/monthCalendar";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
-/** 開催日の色。平常は淡い緑、中止・休市は赤、特別開催は黄のアクセント */
+/**
+ * 次の開催日の太枠。淡い緑・白・黄の日は濃い緑の枠（地との差 3:1 以上）。
+ * 中止・休市の赤い日は緑だと見分けにくいので、文字色と同じ濃い色の枠にする。
+ */
+function emphasisFrameClass(tone: MonthDayTone): string {
+  return tone === "alert" ? "border-3 border-nicchyo-ink" : "border-3 border-leaf-deep";
+}
+
+/** 開催日の色。平常は淡い緑、中止・休市は赤、特別開催は黄のアクセント。予定だけの日は塗らない */
 const TONE_CLASS: Record<MonthDayTone, string> = {
-  none: "",
+  none: "bg-white text-nicchyo-ink",
   open: "bg-nicchyo-soft-green/35 text-nicchyo-ink",
   alert: "bg-rose-500 text-white",
   highlight: "bg-nicchyo-accent text-nicchyo-ink",
 };
 
+type DayInfo<T extends MarketEvent> = Omit<MonthDayInfo, "events"> & { events: T[] };
+
 type Props<T extends MarketEvent> = {
-  events: T[];
-  days: { market_date: string; status: string }[];
+  /** 日曜市の予定（運営側）。getDayInfo を渡すときは使わない */
+  events?: T[];
+  /** 日曜市の開催状況（運営側）。getDayInfo を渡すときは使わない */
+  days?: { market_date: string; status: string }[];
   /**
-   * データを持っている日付の範囲（YYYY-MM-DD、両端を含む）。
-   * 来訪者向けは取得した期間だけを確かな情報として塗り、範囲外の日曜は「未定」として空けて描く。
-   * 指定しないときは全ての日曜を通常どおり描く（運営側）。
+   * 1日分の表示情報を返す（来訪者向け。複数の市・曜日に対応する）。
+   * 返さない日は開催日として扱わず、空けて描く（取得した期間の外の日は「未定」になる）。
+   * 指定しないときは events・days から日曜市として組み立てる（運営側）。
    */
-  knownRange?: { from: string; to: string };
+  getDayInfo?: (dateIso: string) => DayInfo<T> | undefined;
+  /** はじめから開いておく日。その日の月を表示する。指定がなければ今週の日曜の月を出し、どの日も開かない */
+  initialSelectedIso?: string | null;
+  /** 色の付いた太枠で目立たせる日（次の開催日）。読み上げでは「次の開催」と伝える */
+  emphasizedIso?: string | null;
   /** 日を開いて、その日曜の一覧カードへ移動する。指定がなければボタンを出さない */
   onOpenDay?: (dateIso: string) => void;
   /** 予定ごとに出す追加の印（運営側の公開・非公開など） */
@@ -49,23 +66,26 @@ type Props<T extends MarketEvent> = {
 };
 
 /**
- * 日曜市の月カレンダー。運営の画面と来訪者のカレンダーで同じ見た目を使う。
- * 開催日（日曜）を色で示し、中止・休市は赤で塗る。予定がある日は件数を文字で出し、
- * タップするとその日の予定を下に出す。どちらの画面でも編集はできない（編集は運営の一覧カードで行う）。
+ * 市の月カレンダー。運営の日曜市の画面と、来訪者の開催カレンダー（「開催予定」）で同じ見た目を使う。
+ * 開催日を色で示し、中止・休市は赤で塗る。予定がある日は件数を文字で出し、
+ * タップするとその日の予定を下に出す。次の開催日は色の付いた太枠で目立たせられる。
+ * どちらの画面でも編集はできない（編集は運営の一覧カードで行う）。
  */
 export default function MarketMonthCalendar<T extends MarketEvent>({
   events,
   days,
-  knownRange,
+  getDayInfo,
+  initialSelectedIso = null,
+  emphasizedIso = null,
   onOpenDay,
   renderEventStatus,
   className,
 }: Props<T>) {
   const todayIso = toIsoDate(new Date());
-  const initial = getUpcomingSundayIso().slice(0, 7);
+  const initial = (initialSelectedIso ?? getUpcomingSundayIso()).slice(0, 7);
   const [viewYear, setViewYear] = useState(Number(initial.slice(0, 4)));
   const [viewMonth, setViewMonth] = useState(Number(initial.slice(5, 7)));
-  const [selectedIso, setSelectedIso] = useState<string | null>(null);
+  const [selectedIso, setSelectedIso] = useState<string | null>(initialSelectedIso);
 
   const weeks = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
   const shift = (delta: number) => {
@@ -73,13 +93,11 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
     setViewYear(next.year);
     setViewMonth(next.month);
   };
-  const isKnown = (dateIso: string) =>
-    !knownRange || (dateIso >= knownRange.from && dateIso <= knownRange.to);
+  const dayInfo = (dateIso: string): DayInfo<T> | undefined =>
+    getDayInfo ? getDayInfo(dateIso) : getMonthDayInfo(dateIso, events ?? [], days ?? []);
 
-  const selectedInfo = selectedIso && isKnown(selectedIso) ? getMonthDayInfo(selectedIso, events, days) : null;
-  const selectedEvents = selectedInfo
-    ? events.filter((event) => selectedInfo.events.some((e) => e.id === event.id))
-    : [];
+  const selectedInfo = selectedIso ? dayInfo(selectedIso) : undefined;
+  const selected = selectedInfo?.isMarketDay ? selectedInfo : null;
 
   return (
     <section
@@ -121,20 +139,21 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
           if (!cell.inMonth) {
             return <span key={cell.dateIso} className="min-h-14 bg-white" aria-hidden />;
           }
-          const known = isKnown(cell.dateIso);
-          const info = known ? getMonthDayInfo(cell.dateIso, events, days) : null;
+          const info = dayInfo(cell.dateIso);
+          const isMarketDay = info?.isMarketDay ?? false;
           const count = info ? info.events.length : 0;
           const isToday = cell.dateIso === todayIso;
           const isSelected = cell.dateIso === selectedIso;
+          const isEmphasized = isMarketDay && cell.dateIso === emphasizedIso;
           const status: MarketDayStatus | null = info ? info.status : null;
           const tone = info ? info.tone : "none";
           const base = `flex min-h-14 flex-col items-center gap-0.5 px-0.5 py-1 text-sm ${
-            cell.isMarketDay && known ? TONE_CLASS[tone] : "bg-white text-nicchyo-ink/45"
+            isMarketDay ? TONE_CLASS[tone] : "bg-white text-nicchyo-ink/45"
           }`;
           const content = (
             <>
               <span className={`font-bold ${isToday ? "underline underline-offset-2" : ""}`}>{cell.day}</span>
-              {cell.isMarketDay && status && status !== "open" && (
+              {isMarketDay && status && status !== "open" && (
                 <span className="text-xs font-semibold leading-tight">{getStatusPresentation(status).label}</span>
               )}
               {count > 0 && (
@@ -145,7 +164,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
             </>
           );
 
-          if (!cell.isMarketDay || !known) {
+          if (!isMarketDay) {
             return (
               <span key={cell.dateIso} className={base}>
                 {content}
@@ -155,6 +174,8 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
 
           const label = [
             formatEventDate(cell.dateIso),
+            info?.label,
+            isEmphasized ? "次の開催" : null,
             status ? getStatusPresentation(status).label : null,
             count > 0 ? `予定${count}件` : null,
           ]
@@ -168,7 +189,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
               aria-label={label}
               aria-pressed={isSelected}
               onClick={() => setSelectedIso(cell.dateIso)}
-              className={`${base} ${isSelected ? "ring-2 ring-inset ring-nicchyo-ink" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500`}
+              className={`${base} ${isEmphasized ? emphasisFrameClass(tone) : ""} ${isSelected ? "ring-2 ring-inset ring-nicchyo-ink" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500`}
             >
               {content}
             </button>
@@ -189,24 +210,36 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
           <span className="inline-block h-3 w-3 rounded-sm bg-nicchyo-accent" aria-hidden />
           特別開催
         </li>
+        {emphasizedIso && (
+          <li className="flex items-center gap-1">
+            <span className="inline-block h-3 w-3 rounded-sm border-2 border-leaf-deep" aria-hidden />
+            次の開催
+          </li>
+        )}
         <li>予定1件以上の日は件数を表示</li>
       </ul>
 
-      {selectedInfo && (
+      {selected && (
         <div className="mt-3 border-t border-line pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold text-nicchyo-ink">
-              {formatEventDate(selectedInfo.dateIso)}
-              {selectedInfo.status && (
+              {formatEventDate(selected.dateIso)}
+              {selected.label && <span className="ml-2">{selected.label}</span>}
+              {selected.status && (
                 <span className="ml-2 text-xs font-semibold text-nicchyo-ink/70">
-                  {getStatusPresentation(selectedInfo.status).label}
+                  {getStatusPresentation(selected.status).label}
+                </span>
+              )}
+              {selected.dateIso === emphasizedIso && (
+                <span className="ml-2 rounded-full border-2 border-leaf-deep bg-white px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
+                  次の開催
                 </span>
               )}
             </p>
             {onOpenDay && (
               <button
                 type="button"
-                onClick={() => onOpenDay(selectedInfo.dateIso)}
+                onClick={() => onOpenDay(selected.dateIso)}
                 className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
               >
                 この日のカードを開く
@@ -214,11 +247,11 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
             )}
           </div>
 
-          {selectedEvents.length === 0 ? (
+          {selected.events.length === 0 ? (
             <p className="mt-2 text-sm text-nicchyo-ink/55">予定はありません</p>
           ) : (
             <ul className="mt-2 divide-y divide-line">
-              {selectedEvents.map((event) => (
+              {selected.events.map((event) => (
                 <MonthDayEventItem key={event.id} event={event} renderEventStatus={renderEventStatus} />
               ))}
             </ul>
