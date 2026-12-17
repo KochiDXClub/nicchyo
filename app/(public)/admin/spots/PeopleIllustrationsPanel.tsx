@@ -219,9 +219,9 @@ export default function PeopleIllustrationsPanel() {
                 onChange={(event) => update("enabled", event.target.checked)}
               />
             </fieldset>
-            <AdminActions align="start">
-              <AdminButton type="submit" variant="primary" disabled={busy || !location || editor.weekdays.length === 0}>保存</AdminButton>
+            <AdminActions>
               <AdminButton disabled={busy} onClick={() => setEditor(null)}>キャンセル</AdminButton>
+              <AdminButton type="submit" variant="primary" disabled={busy || !location || editor.weekdays.length === 0}>保存</AdminButton>
             </AdminActions>
           </form>
         </AdminPanel>

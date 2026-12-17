@@ -14,6 +14,7 @@ import {
   adminInputClass,
 } from "@/components/admin";
 import { DEFAULT_MARKET_MARKER_COLOR, resolveMarkerColor } from "@/lib/market/markerColor";
+import { Badge } from "@/components/ui";
 import MarketAreasEditor from "./components/MarketAreasEditor";
 
 type Market = {
@@ -121,8 +122,9 @@ export default function AdminMarketsPage() {
                     {market.name}
                   </p>
                   <p className="text-xs text-nicchyo-ink/70">
-                    /{market.slug} ・ 毎週{WEEKDAYS[market.weekday]}曜 ・ {market.is_public ? "公開中" : "非公開"}
+                    /{market.slug} ・ 毎週{WEEKDAYS[market.weekday]}曜
                   </p>
+                  <Badge variant={market.is_public ? "good" : "neutral"} className="mt-1">{market.is_public ? "公開中" : "非公開"}</Badge>
                 </div>
                 <AdminButton size="sm" onClick={() => startEdit(market)}>
                   編集

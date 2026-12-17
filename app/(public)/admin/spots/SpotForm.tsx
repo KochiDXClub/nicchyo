@@ -220,7 +220,6 @@ export function SpotForm({
             value={form.name_en}
             onChange={(e) => update("name_en", e.target.value)}
             maxLength={SPOT_NAME_EN_MAX}
-            aria-label="English name（英語名）"
           />
         </AdminField>
         <AdminField label="English description（英語の説明）" hint="空のあいだは、英語の画面でも日本語の説明のまま出ます">
@@ -229,7 +228,6 @@ export function SpotForm({
             value={form.description_en}
             onChange={(e) => update("description_en", e.target.value)}
             maxLength={SPOT_DESCRIPTION_MAX}
-            aria-label="English description（英語の説明）"
           />
         </AdminField>
         <p className="text-xs text-nicchyo-ink/70">
@@ -283,7 +281,8 @@ export function SpotForm({
           onChange={(e) => update("verified", e.target.checked)}
         />
       </div>
-      <AdminActions align="start">
+      <AdminActions>
+        <AdminButton onClick={onCancel}>キャンセル</AdminButton>
         <AdminButton
           variant="primary"
           onClick={onSave}
@@ -293,7 +292,6 @@ export function SpotForm({
         >
           {isNew ? "作成" : "保存"}
         </AdminButton>
-        <AdminButton onClick={onCancel}>キャンセル</AdminButton>
       </AdminActions>
     </div>
   );

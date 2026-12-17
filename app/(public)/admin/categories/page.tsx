@@ -193,7 +193,7 @@ export default function AdminCategoriesPage() {
         title="カテゴリを追加"
         footer={
           <AdminButton
-            variant="primary"
+            variant={editingId ? "secondary" : "primary"}
             icon={<Plus className="h-4 w-4" aria-hidden="true" />}
             onClick={() => void handleAdd()}
             disabled={!newName.trim()}

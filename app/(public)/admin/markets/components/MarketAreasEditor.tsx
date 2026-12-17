@@ -153,7 +153,6 @@ export default function MarketAreasEditor({ marketId, marketName }: { marketId: 
           <AdminInput value={newLabel} maxLength={MARKET_AREA_LABEL_MAX_LENGTH} onChange={(e) => setNewLabel(e.target.value)} />
         </AdminField>
         <AdminButton
-          variant="primary"
           icon={<Plus className="h-4 w-4" aria-hidden="true" />}
           disabled={busy || newLabel.trim() === ""}
           onClick={() => void add()}

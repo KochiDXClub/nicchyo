@@ -241,11 +241,11 @@ function SpotsPanel() {
                     </AdminButton>
                     {confirmingKey === spot.key ? (
                       <>
-                        <AdminButton size="sm" variant="danger" onClick={() => void remove(spot)}>
-                          削除する
-                        </AdminButton>
                         <AdminButton size="sm" onClick={() => setConfirmingKey(null)}>
                           やめる
+                        </AdminButton>
+                        <AdminButton size="sm" variant="danger" onClick={() => void remove(spot)}>
+                          削除する
                         </AdminButton>
                       </>
                     ) : (
@@ -279,7 +279,11 @@ export default function AdminIllustrationsPage() {
       width="list"
       tabs={<AdminTabs tabs={KIND_TABS} value={kind} onChange={setKind} ariaLabel="イラストの種類" />}
     >
-      {permissions.isAdmin && (kind === "person" ? <PeopleIllustrationsPanel /> : <SpotsPanel />)}
+      {permissions.isAdmin && (
+        <div role="tabpanel" aria-label={kind === "person" ? "人" : "スポット"} className="space-y-8">
+          {kind === "person" ? <PeopleIllustrationsPanel /> : <SpotsPanel />}
+        </div>
+      )}
     </AdminPage>
   );
 }
