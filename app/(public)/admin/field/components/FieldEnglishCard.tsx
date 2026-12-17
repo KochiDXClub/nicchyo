@@ -2,7 +2,9 @@
 
 import { Badge } from "@/components/ui";
 import { SHOP_TRANSLATION_FIELD_MAX, SHOP_TRANSLATION_PRODUCT_MAX } from "@/lib/admin/shopTranslationInput";
-import { Card, buttonClass, inputClass } from "./fieldFormParts";
+import { Languages } from "lucide-react";
+import { AdminButton, AdminField, AdminFieldset, AdminInput, AdminNotice, AdminTextarea } from "@/components/admin";
+import { FieldCard } from "./fieldFormParts";
 
 /** 画面で編集する英語版。店名は「読み（ローマ字）」。空文字は「その項目は訳さない」 */
 export type EnglishDraft = {
@@ -51,85 +53,92 @@ export function FieldEnglishCard({ saving = false, source, productNames, draft, 
   const set = (patch: Partial<EnglishDraft>) => onChange({ ...current, ...patch });
 
   return (
-    <Card
+    <FieldCard
       title="英語版（AI翻訳 → 確認）"
       hint="日本語を入れたら、英語に翻訳して確認できます。直したいところは直してから、下の「内容を保存」で日本語と一緒に保存します。"
     >
       {state === "none" ? (
-        <div className="space-y-2 rounded-lg bg-amber-50/60 p-3 text-[13px] leading-relaxed text-nicchyo-ink/70">
-          <p>英語版を作らずに保存すると、あとで自動の翻訳が（確認なしで）英語版を作ります。ここで確認して保存すると、その英語版が使われ、自動では上書きされません。</p>
-          <button type="button" onClick={onTranslate} disabled={!canTranslate || locked} className={`${buttonClass} w-full border border-amber-500 bg-white text-amber-700`}>
-            {translating ? "翻訳しています…" : "AIで英語に翻訳する"}
-          </button>
-          {!canTranslate ? <p className="text-[12px] text-nicchyo-ink/55">店名などの日本語を入れると押せます。</p> : null}
-        </div>
+        <>
+          <AdminNotice tone="info">
+            英語版を作らずに保存すると、あとで自動の翻訳が（確認なしで）英語版を作ります。ここで確認して保存すると、その英語版が使われ、自動では上書きされません。
+          </AdminNotice>
+          <div className="space-y-1.5">
+            <AdminButton block icon={<Languages className="h-4 w-4" aria-hidden="true" />} onClick={onTranslate} disabled={!canTranslate || locked}>
+              {translating ? "翻訳しています…" : "AIで英語に翻訳する"}
+            </AdminButton>
+            {!canTranslate ? <p className="text-xs text-nicchyo-ink/70">店名などの日本語を入れると押せます。</p> : null}
+          </div>
+        </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {status ? <Badge variant={status === "auto" ? "info" : "amber"}>{status === "auto" ? "AI翻訳のまま（未確認）" : "手直し済み"}</Badge> : null}
-            {state === "fresh" && status === "auto" ? <span className="text-[13px] text-nicchyo-ink/70">AIが訳した下書きです。内容を確かめてから保存してください。</span> : null}
-          </div>
+          {status ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {status ? <Badge variant={status === "auto" ? "info" : "good"}>{status === "auto" ? "AI翻訳のまま（未確認）" : "手直し済み"}</Badge> : null}
+              {state === "fresh" && status === "auto" ? <span className="text-xs text-nicchyo-ink/70">AIが訳した下書きです。内容を確かめてから保存してください。</span> : null}
+            </div>
+          ) : null}
           {state === "fresh" && status === "auto" ? (
-            <button type="button" onClick={onConfirmFresh} disabled={locked} className={`${buttonClass} w-full border border-line bg-white text-nicchyo-ink/80`}>
+            <AdminButton block onClick={onConfirmFresh} disabled={locked}>
               この英語でよい（確認済みにする）
-            </button>
+            </AdminButton>
           ) : null}
           {state === "stale" ? (
-            <div role="alert" className="space-y-2 rounded-lg bg-rose-50 p-3 text-[13px] leading-relaxed text-rose-700">
-              <p>日本語を変更しました。英語版は変更前の内容のままです（来訪者には、日本語に合っていない英語は出ません）。「もう一度翻訳」で作り直すか、英語を直して「日本語に合っています」を押してください。</p>
-              <button type="button" onClick={onConfirmFresh} disabled={locked} className={`${buttonClass} w-full border border-rose-300 bg-white text-rose-700`}>
+            <div className="space-y-2">
+              <AdminNotice tone="warning" announce="assertive">
+                日本語を変更しました。英語版は変更前の内容のままです（来訪者には、日本語に合っていない英語は出ません）。「もう一度翻訳」で作り直すか、英語を直して「日本語に合っています」を押してください。
+              </AdminNotice>
+              <AdminButton block onClick={onConfirmFresh} disabled={locked}>
                 英語版は日本語に合っています
-              </button>
+              </AdminButton>
             </div>
           ) : null}
 
-          <label className="block">
-            <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">店名の読み（ローマ字）　<span lang="ja" className="font-normal">{source.name}</span></span>
-            <input lang="en" value={current.name} onChange={(e) => set({ name: e.target.value })} maxLength={SHOP_TRANSLATION_FIELD_MAX} disabled={locked} className={inputClass} />
-          </label>
-          <p className="-mt-2 text-[12px] text-nicchyo-ink/55">店名は訳さず、読みを足して「Romaji (日本語)」で出します。看板と見比べられるようにするためです。</p>
+          <AdminField
+            label={<>店名の読み（ローマ字）　<span lang="ja" className="font-normal">{source.name}</span></>}
+            hint="店名は訳さず、読みを足して「Romaji (日本語)」で出します。看板と見比べられるようにするためです。"
+          >
+            <AdminInput lang="en" value={current.name} onChange={(e) => set({ name: e.target.value })} maxLength={SHOP_TRANSLATION_FIELD_MAX} disabled={locked} />
+          </AdminField>
           {source.strength.trim() ? (
-            <label className="block">
-              <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">こだわり・ひとこと　<span lang="ja" className="font-normal">{source.strength.slice(0, 30)}{source.strength.length > 30 ? "…" : ""}</span></span>
-              <textarea lang="en" value={current.strength} onChange={(e) => set({ strength: e.target.value })} rows={3} maxLength={SHOP_TRANSLATION_FIELD_MAX} disabled={locked} className={inputClass} />
-            </label>
+            <AdminField label={<>こだわり・ひとこと　<span lang="ja" className="font-normal">{source.strength.slice(0, 30)}{source.strength.length > 30 ? "…" : ""}</span></>}>
+              <AdminTextarea lang="en" value={current.strength} onChange={(e) => set({ strength: e.target.value })} rows={3} maxLength={SHOP_TRANSLATION_FIELD_MAX} disabled={locked} />
+            </AdminField>
           ) : null}
           {source.style.trim() ? (
-            <label className="block">
-              <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">出店スタイル　<span lang="ja" className="font-normal">{source.style.slice(0, 30)}{source.style.length > 30 ? "…" : ""}</span></span>
-              <input lang="en" value={current.style} onChange={(e) => set({ style: e.target.value })} maxLength={SHOP_TRANSLATION_FIELD_MAX} disabled={locked} className={inputClass} />
-            </label>
+            <AdminField label={<>出店スタイル　<span lang="ja" className="font-normal">{source.style.slice(0, 30)}{source.style.length > 30 ? "…" : ""}</span></>}>
+              <AdminInput lang="en" value={current.style} onChange={(e) => set({ style: e.target.value })} maxLength={SHOP_TRANSLATION_FIELD_MAX} disabled={locked} />
+            </AdminField>
           ) : null}
           {productNames.length > 0 ? (
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-[13px] font-medium text-nicchyo-ink/70">商品名</legend>
-              {productNames.map((name) => (
-                <div key={name} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2">
-                  <span lang="ja" className="truncate text-sm text-nicchyo-ink/80">{name}</span>
-                  <input
-                    lang="en"
-                    aria-label={`${name}の英語名`}
-                    value={current.products[name] ?? ""}
-                    onChange={(e) => set({ products: { ...current.products, [name]: e.target.value } })}
-                    maxLength={SHOP_TRANSLATION_PRODUCT_MAX}
-                    disabled={locked}
-                    className={inputClass}
-                  />
-                </div>
-              ))}
-            </fieldset>
+            <AdminFieldset legend="商品名">
+              <div className="space-y-2">
+                {productNames.map((name) => (
+                  <div key={name} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-2">
+                    <span lang="ja" className="truncate text-sm text-nicchyo-ink/80">{name}</span>
+                    <AdminInput
+                      lang="en"
+                      aria-label={`${name}の英語名`}
+                      value={current.products[name] ?? ""}
+                      onChange={(e) => set({ products: { ...current.products, [name]: e.target.value } })}
+                      maxLength={SHOP_TRANSLATION_PRODUCT_MAX}
+                      disabled={locked}
+                    />
+                  </div>
+                ))}
+              </div>
+            </AdminFieldset>
           ) : null}
 
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={onTranslate} disabled={!canTranslate || locked} className={`${buttonClass} border border-amber-500 bg-white text-amber-700`}>
+            <AdminButton className="whitespace-normal" onClick={onTranslate} disabled={!canTranslate || locked}>
               {translating ? "翻訳しています…" : "もう一度翻訳"}
-            </button>
-            <button type="button" onClick={onClear} disabled={locked} className={`${buttonClass} border border-line bg-white text-nicchyo-ink/70`}>
+            </AdminButton>
+            <AdminButton className="whitespace-normal" onClick={onClear} disabled={locked}>
               英語版を消す
-            </button>
+            </AdminButton>
           </div>
         </>
       )}
-    </Card>
+    </FieldCard>
   );
 }

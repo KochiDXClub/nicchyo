@@ -96,6 +96,73 @@ export const AdminCheckbox = React.forwardRef<HTMLInputElement, AdminCheckboxPro
   );
 });
 
+type AdminRadioProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  label: React.ReactNode;
+  /** ラベルの下に添える補足 */
+  hint?: React.ReactNode;
+};
+
+/**
+ * ラジオボタン（とラベル）。AdminCheckbox と同じ形で、行全体が押せる大きさ（44px）になる。
+ * 同じ name のものを <fieldset> と <legend> で囲んで1つの選択にする。AdminField の中には入れない
+ */
+export const AdminRadio = React.forwardRef<HTMLInputElement, AdminRadioProps>(function AdminRadio(
+  { label, hint, className, id, "aria-describedby": describedByProp, ...props },
+  ref
+) {
+  const autoId = React.useId();
+  const inputId = id ?? autoId;
+  const hintId = hint ? `${inputId}-hint` : undefined;
+  const labelId = `${inputId}-label`;
+  return (
+    <label htmlFor={inputId} className={cn("flex min-h-tap cursor-pointer items-start gap-3 py-2.5", className)}>
+      <input
+        ref={ref}
+        id={inputId}
+        type="radio"
+        aria-labelledby={labelId}
+        aria-describedby={[describedByProp, hintId].filter(Boolean).join(" ") || undefined}
+        className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-nicchyo-ink disabled:cursor-not-allowed"
+        {...props}
+      />
+      <span className="min-w-0">
+        <span id={labelId} className="block text-sm text-nicchyo-ink">
+          {label}
+        </span>
+        {hint ? (
+          <span id={hintId} className="mt-0.5 block text-xs text-nicchyo-ink/70">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+    </label>
+  );
+});
+
+/**
+ * チェックボックス・ラジオボタンの組の見出し。<fieldset> と <legend> で囲み、組に名前を付ける。
+ * 見出しの見た目は AdminField のラベルと同じ
+ */
+export function AdminFieldset({
+  legend,
+  hint,
+  className,
+  children,
+}: {
+  legend: React.ReactNode;
+  hint?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className={cn("min-w-0", className)}>
+      <legend className="text-xs font-semibold text-nicchyo-ink/80">{legend}</legend>
+      {hint ? <p className="mt-0.5 text-xs text-nicchyo-ink/70">{hint}</p> : null}
+      <div className="mt-1">{children}</div>
+    </fieldset>
+  );
+}
+
 type AdminFieldProps = {
   label: React.ReactNode;
   /** 入力の目安・書き方（エラーが無いときも出す） */

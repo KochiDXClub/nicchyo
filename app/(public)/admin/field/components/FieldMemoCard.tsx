@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Card } from "./fieldFormParts";
+import { AdminActions, AdminButton, AdminNotice, AdminTextarea } from "@/components/admin";
+import { FieldCard } from "./fieldFormParts";
 
 /** 現場登録の自由記述メモ。地図には反映しない。店舗の位置の記録とは別に保存する。 */
 export function FieldMemoCard({ shopId }: { shopId: string }) {
@@ -46,24 +47,26 @@ export function FieldMemoCard({ shopId }: { shopId: string }) {
 
   const dirty = memo.trim() !== saved;
   return (
-    <Card title="現場のメモ" hint="現地で聞いたことを自由に書き留めます。地図には反映されません。">
-      <textarea
+    <FieldCard title="現場のメモ" hint="現地で聞いたことを自由に書き留めます。地図には反映されません。">
+      <AdminTextarea
         aria-label="現場のメモ"
         value={memo}
         disabled={!loaded || busy}
         onChange={(e) => setMemo(e.target.value)}
         rows={4}
         maxLength={2000}
-        className="w-full rounded-card border border-line bg-nicchyo-base p-2 text-sm text-nicchyo-ink"
         placeholder="例: 駐車場側の角。雨の日は休みが多い など"
       />
-      <div className="mt-2 flex items-center gap-3">
-        <button type="button" onClick={() => void save()} disabled={!loaded || busy || !dirty}
-          className="rounded-card bg-nicchyo-primary px-4 py-2 text-sm font-bold text-nicchyo-ink disabled:opacity-50">
-          {busy ? "保存中…" : "メモを保存"}
-        </button>
-        {message && <p role="status" className="text-sm text-nicchyo-ink/70">{message}</p>}
-      </div>
-    </Card>
+      <AdminActions align="start">
+        <AdminButton variant="primary" onClick={() => void save()} loading={busy} loadingText="保存中…" disabled={!loaded || !dirty}>
+          メモを保存
+        </AdminButton>
+      </AdminActions>
+      {message && (
+        <AdminNotice tone={message === "メモを保存しました" ? "success" : "critical"} announce="polite">
+          {message}
+        </AdminNotice>
+      )}
+    </FieldCard>
   );
 }

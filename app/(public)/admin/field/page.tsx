@@ -3,10 +3,26 @@
 export const dynamic = "force-dynamic";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader, ErrorBoundary } from "@/components/admin";
+import { Plus, Store } from "lucide-react";
+import {
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminList,
+  AdminListItem,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  EmptyState,
+  ErrorBoundary,
+  FilterChip,
+  adminChipRowClass,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
+import { cn } from "@/lib/utils/cn";
 import type { AdminShop } from "@/app/api/admin/shops/route";
 import { ListingStatusBadge } from "../shops/ListingStatusBadge";
 import { NewShopForm } from "./components/NewShopForm";
@@ -66,86 +82,85 @@ function FieldListContent() {
   if (isLoading || !permissions.isAdmin) return null;
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="Field" title="現場登録" description="日曜市の現地で、店舗の情報・掲載許可・写真・位置を登録します" />
-      <div className="mx-auto max-w-2xl space-y-3 px-4 py-4">
-        {isCreating ? (
-          <NewShopForm shops={shops} onClose={() => setIsCreating(false)} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsCreating(true)}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-amber-500 bg-white px-4 py-3 text-base font-semibold text-amber-700"
-          >
-            ＋ 新しい店舗を登録（住所録に無い店）
-          </button>
-        )}
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="店名、または店番の数字"
-          aria-label="店舗を探す"
-          className="w-full rounded-lg border border-line bg-white px-3 py-3 text-base focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
-        />
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+    <AdminPage title="現場登録" width="list">
+      {isCreating ? (
+        <NewShopForm shops={shops} onClose={() => setIsCreating(false)} />
+      ) : (
+        <AdminButton
+          className="w-full sm:w-auto"
+          icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => setIsCreating(true)}
+        >
+          新しい店舗を登録（住所録に無い店）
+        </AdminButton>
+      )}
+      <section aria-label="店舗の一覧" className="space-y-3">
+        <AdminField label="店舗を探す">
+          <AdminInput
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="店名、または店番の数字"
+          />
+        </AdminField>
+        <div className={adminChipRowClass}>
           {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              onClick={() => setFilter(f.key)}
-              aria-pressed={filter === f.key}
-              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium ${
-                filter === f.key ? "border-nicchyo-ink bg-nicchyo-ink text-white" : "border-line bg-white text-nicchyo-ink/70"
-              }`}
-            >
+            <FilterChip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>
               {f.label} {loading ? "" : counts[f.key]}
-            </button>
+            </FilterChip>
           ))}
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+          <AdminNotice tone="critical" announce="assertive">
             {error}
-          </p>
+          </AdminNotice>
         ) : loading ? (
-          <p className="text-sm text-nicchyo-ink/55">読み込み中…</p>
+          <AdminLoadingState />
         ) : visible.length === 0 ? (
-          <p className="py-8 text-center text-sm text-nicchyo-ink/55">該当する店舗がありません</p>
+          <EmptyState icon={Store} title="該当する店舗がありません" />
         ) : (
-          <ul className="space-y-2">
-            {visible.map((shop) => (
-              <li key={shop.id}>
-                <Link
-                  href={`/admin/field/${shop.id}`}
-                  className="flex min-h-16 items-center gap-3 rounded-card border border-line bg-white p-3 shadow-sm active:bg-nicchyo-base"
-                >
-                  <span
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-lg font-bold ${
-                      shop.storeNumber !== null || shop.hasLocation ? "bg-green-50 text-green-700" : "bg-nicchyo-base text-nicchyo-ink/40"
-                    }`}
-                    aria-label={(shop.places?.length ?? 0) > 1 ? "出店場所が複数" : shop.storeNumber !== null ? `店番 ${shop.storeNumber}` : shop.hasLocation ? "店番なし・位置は記録済み" : "位置が未登録"}
-                  >
-                    {(shop.places?.length ?? 0) > 1 ? "複数" : shop.storeNumber ?? "–"}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-base font-semibold text-nicchyo-ink">{shop.name}</span>
-                    {shop.placeName && <span className="mt-1 block truncate text-xs text-nicchyo-ink/70">出店場所：{shop.placeName}</span>}
-                    {(shop.places?.length ?? 0) > 1 && <span className="mt-1 block text-xs text-nicchyo-ink/70">登録場所（旧配置を含む）：{shop.places?.map((place) => place.name || String(place.storeNumber)).join("、")}</span>}
-                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <ListingStatusBadge status={shop.listingStatus} />
-                      {!shop.hasPhoto ? <span className="text-[11px] text-nicchyo-ink/55">写真なし</span> : null}
-                      {shop.category !== "未分類" ? <span className="text-[11px] text-nicchyo-ink/55">{shop.category}</span> : null}
-                    </span>
-                  </span>
-                  <span aria-hidden className="text-nicchyo-ink/40">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <AdminPanel padding="none">
+            <AdminList label="店舗">
+              {visible.map((shop) => {
+                const multiple = (shop.places?.length ?? 0) > 1;
+                return (
+                  <AdminListItem
+                    key={shop.id}
+                    href={`/admin/field/${shop.id}`}
+                    leading={
+                      <span
+                        className={cn(
+                          "flex h-12 w-12 shrink-0 items-center justify-center rounded-btn text-lg font-bold",
+                          shop.storeNumber !== null || shop.hasLocation
+                            ? "bg-status-good-bg text-status-good-fg"
+                            : "bg-nicchyo-ink/[0.05] text-nicchyo-ink/70"
+                        )}
+                        aria-label={multiple ? "出店場所が複数" : shop.storeNumber !== null ? `店番 ${shop.storeNumber}` : shop.hasLocation ? "店番なし・位置は記録済み" : "位置が未登録"}
+                      >
+                        {multiple ? "複数" : shop.storeNumber ?? "–"}
+                      </span>
+                    }
+                    title={<span className="block truncate text-base font-semibold">{shop.name}</span>}
+                    meta={
+                      <>
+                        {shop.placeName && <span className="block truncate">出店場所：{shop.placeName}</span>}
+                        {multiple && <span className="block">登録場所（旧配置を含む）：{shop.places?.map((place) => place.name || String(place.storeNumber)).join("、")}</span>}
+                        <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <ListingStatusBadge status={shop.listingStatus} />
+                          {!shop.hasPhoto ? <Badge>写真なし</Badge> : null}
+                          {shop.category !== "未分類" ? <Badge>{shop.category}</Badge> : null}
+                        </span>
+                      </>
+                    }
+                  />
+                );
+              })}
+            </AdminList>
+          </AdminPanel>
         )}
-      </div>
-    </AdminLayout>
+      </section>
+    </AdminPage>
   );
 }
 
