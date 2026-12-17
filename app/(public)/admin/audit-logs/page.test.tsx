@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/admin/audit-logs" }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ permissions: { isAdmin: true }, isLoading: false }) }));
-// 表・絞り込み・件数・出力は本物の共通部品で描く。サイドバーだけ外す
-vi.mock("@/components/admin", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/admin")>()),
-  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
+// 画面は本物の共通部品（AdminPage・表・絞り込み・件数・出力）で描く。サイドバーを含む外枠（AdminLayout）だけ外す
+vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 
 import AuditLogsPage from "./page";
 
@@ -53,7 +50,9 @@ describe("監査ログ（共通基盤の一覧表で描く）", () => {
     expect(screen.getByText("総ログ数").nextSibling?.textContent).toBe("42");
     expect(screen.getByText("管理者操作").nextSibling?.textContent).toBe("30");
     expect(actorsInTable()).toEqual(["admin@example.com管理者", "mod@example.comモデレーター", "old@example.com管理者"]);
-    expect(screen.getByText("店舗を削除")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("店舗を削除")).toBeTruthy();
+    // スマホ幅では同じ行を横スクロールの表ではなく縦の一覧で出す（表と一覧の両方に描き、幅で切り替える）
+    expect(screen.getAllByText("店舗を削除")).toHaveLength(2);
     // 条件に合う件数が読み込んだ件数より多いときは、絞ると古い記録も出ることを添える
     expect(screen.getByText(/3 件表示 \/ 条件に合う 42 件（新しい順に 3 件まで読み込み/)).toBeTruthy();
   });
