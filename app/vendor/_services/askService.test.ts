@@ -39,6 +39,12 @@ function fakeClient() {
       };
       return builder;
     },
+    // rpc も respond で返事を決める（table は "rpc:関数名"）
+    rpc(name: string, args: unknown) {
+      const call: Call = { table: `rpc:${name}`, op: "rpc", payload: args, filters: [] };
+      calls.push(call);
+      return Promise.resolve(respond(call));
+    },
     storage: {
       from: () => ({
         list: storageList,
@@ -433,5 +439,29 @@ describe("fetchAskSnapshot", () => {
       { name: "なす", price: null, imageUrl: undefined, seasons: [] },
     ]);
     expect(snapshot.signatureProduct?.name).toBe("トマト");
+  });
+  describe("代表者かどうか（店主名の質問を出すか）", () => {
+    const base = (isOwner: Result) => (call: Call): Result => {
+      if (call.table === "rpc:is_shop_owner") return isOwner;
+      if (call.table === "vendors") return { data: { shop_name: "店" }, error: null };
+      return { data: call.table === "vendor_weekly_status" || call.table === "vendor_owner_profiles" ? null : [], error: null };
+    };
+
+    it("is_shop_owner をこの店で呼び、代表者なら isShopOwner は true", async () => {
+      respond = base({ data: true, error: null });
+      const snapshot = await fetchAskSnapshot("v1", "2026-10-04");
+      expect(snapshot.isShopOwner).toBe(true);
+      expect(calls.find((call) => call.table === "rpc:is_shop_owner")?.payload).toEqual({ p_vendor_id: "v1" });
+    });
+
+    it("代表者でないメンバーなら false", async () => {
+      respond = base({ data: false, error: null });
+      expect((await fetchAskSnapshot("v1", "2026-10-04")).isShopOwner).toBe(false);
+    });
+
+    it("判定に失敗しても画面は開き、代表者でないとみなす", async () => {
+      respond = base({ data: null, error: { message: "timeout" } });
+      expect((await fetchAskSnapshot("v1", "2026-10-04")).isShopOwner).toBe(false);
+    });
   });
 });

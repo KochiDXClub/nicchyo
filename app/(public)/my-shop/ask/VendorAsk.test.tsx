@@ -33,6 +33,7 @@ const FULL: VendorAskSnapshot = {
   categoryOptions: [],
   styleTags: [],
   ownerNamePublic: false,
+  isShopOwner: true,
   products: [],
   schedule: [],
   businessHoursStart: "06:00",

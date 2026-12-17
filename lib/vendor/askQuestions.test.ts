@@ -14,6 +14,7 @@ const EMPTY: VendorAskSnapshot = {
   categoryOptions: [],
   styleTags: [],
   ownerNamePublic: false,
+  isShopOwner: true,
   products: [],
   schedule: [],
   paymentMethods: [],
@@ -130,6 +131,14 @@ describe("編集画面の章立て", () => {
       (group) => group.questions.map((q) => q.id)
     );
     expect(withSignature).toContain("signature-pr");
+  });
+
+  it("店主名の質問は代表者にだけ出す（メンバーは店主名を読めず、保存もできないため）", () => {
+    const member = { ...EMPTY, isShopOwner: false };
+    const studioIds = (snapshot: VendorAskSnapshot) =>
+      studioQuestions(snapshot).flatMap((group) => group.questions.map((q) => q.id));
+    expect(studioIds(EMPTY)).toContain("owner");
+    expect(studioIds(member)).not.toContain("owner");
   });
 });
 
