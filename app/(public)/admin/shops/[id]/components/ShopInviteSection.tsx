@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Link2, Printer } from "lucide-react";
-import { AdminActions, AdminButton, AdminList, AdminNotice, AdminPanel, EmptyState } from "@/components/admin";
+import { Copy, Printer } from "lucide-react";
+import { AdminActions, AdminButton, AdminList, AdminNotice, AdminPanel } from "@/components/admin";
 import InviteSummary from "@/app/vendor/members/components/InviteSummary";
 import QrSheet from "../../components/QrSheet";
 import { formatJaDateTime } from "@/lib/utils/date";
@@ -126,14 +126,14 @@ export function ShopInviteSection({ claim }: { claim: ShopClaimRow }) {
         )}
 
         {invites === null ? null : invites.length === 0 ? (
-          <EmptyState icon={Link2} title="まだ招待リンクはありません" />
+          <p className="text-sm text-nicchyo-ink/70">まだ招待リンクはありません</p>
         ) : (
           <AdminList label="作った招待リンク" className="border-t border-line">
             {invites.map((invite) => (
               <li key={invite.id} className="space-y-1.5 py-3 last:pb-0">
                 <InviteSummary invite={invite}>
                   {invite.state === "active" && (
-                    <AdminButton size="sm" variant="dangerSecondary" className="ml-auto" onClick={() => handleRevoke(invite.id)}>
+                    <AdminButton size="sm" variant="secondary" className="ml-auto" onClick={() => handleRevoke(invite.id)}>
                       取り消す
                     </AdminButton>
                   )}
