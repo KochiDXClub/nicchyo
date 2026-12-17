@@ -59,12 +59,12 @@ export function ProductPhotoCell({
         />
       </label>
       {imageUrl && !busy ? (
-        // 見た目は角の小さな丸。押せる範囲は 44px の透明なボタンで取る
+        // 見た目は角の小さな丸。確認なしで外れるため、押せる範囲は隣の入力欄にかからない 32px にとどめる（44px の例外）
         <AdminButton
           variant="ghost"
           onClick={onRemove}
           aria-label={`${label}の写真を外す`}
-          className="absolute -right-5 -top-5 z-10 w-tap p-0 hover:bg-transparent"
+          className="absolute -right-2 -top-2 z-10 h-8 min-h-0 w-8 p-0 hover:bg-transparent"
         >
           <span className="grid size-6 place-items-center rounded-chip bg-white text-nicchyo-ink/70 ring-1 ring-line">
             <X className="h-3.5 w-3.5" aria-hidden="true" />
