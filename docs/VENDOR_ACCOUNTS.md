@@ -21,7 +21,7 @@ vendor_activity_logs  操作ログ（追記専用）
 - **`vendors.id` は店舗のキー**（アカウントの ID ではない）。コードで「自分の店舗の ID」が要るときは、`user.id` を使わず、`user.vendorId`（画面）／`requireVendorContext()` の `vendorId`（API）を使う。
 - **権限キー**（`lib/vendor/shopPermissions.ts` が単一の情報源。DB の check 制約と対応）: `store_edit` 店舗情報・商品・写真・出店日 / `post` 近況 / `ai_notes` にちよさんの覚えごと / `inquiries` 運営・市役所との連絡 / `analytics` お店の分析 / `audit_view` 操作ログ / `members_manage` メンバーの管理（副代表）。**代表者は常に全権限**。
 - 判定は 2 重に守る: **DB**（RLS。`has_shop_permission(店舗, 権限)`）と **API**（`requireVendorContext({ permission })`）。
-- Storage（`vendor-images`）は、ファイル名の形で権限を決める（`vendor_image_permission()`）: `<店舗ID>/inquiries/…` → `inquiries`、`store-main.*`・`store-thumb.*`・`product-*` → `store_edit`、それ以外（近況の写真）→ `post`。
+- Storage（`vendor-images`）は、ファイル名の形で権限を決める（`vendor_image_permission()`）: `<店舗ID>/inquiries/…` → `inquiries`、`store-main.*`・`store-thumb.*`・`product-*` → `store_edit`、旧来の近況写真 → `post`。新規の近況写真は下記の専用の非公開バケットを使う。
 
 ## 2. マイグレーションの適用
 
@@ -121,9 +121,11 @@ node scripts/create-shop-boxes.mjs             # 作る（向き先の URL を�
 - **プライバシーポリシー・利用規約**の改訂（出店者の情報・操作ログの扱い・退会時の削除範囲）。
 - **複数店舗を持つ人**: 1 アカウントが入れる店舗は 1 つ（`shop_members_one_shop_per_user`）。必要になったら、この索引を外して店舗の切り替え画面を足す。
 
-## 近況投稿の開催回
+## 近況の投稿データと公開
 
 - 投稿（再投稿を含む）では今日から4週間の公開開催回を選ぶ。休市と中止は選べない。自店の次の出店を確認できれば初期選択し、確認できなければ自分で選ぶ。
-- 地図への掲載期限は選んだ開催日の翌日午前0時（日本時間）で、投稿時には選ばない。従来の投稿は投稿日から31日が公開の上限。新しく公開期間を確認して出した投稿は開催日から1年間、来訪者が開催回ごとに読める。公開終了後も出店者の履歴に残り、自動削除はしない。
+- 地図への掲載期限は選んだ開催日の翌日午前0時（日本時間）で、投稿時には選ばない。従来の投稿は投稿日から31日が公開の上限。明示的に同意して出した新規投稿は、開催日の翌年同日午前0時（JST、うるう日の翌年は2月28日）まで、来訪者が開催回ごとに読める。店の掲載許可・市の公開状態・投稿の公開状態も必要。公開終了後も自店の履歴に残り、本文や画像を期限到達で自動削除しない。
 
-- 出店者は投稿履歴から近況を非公開にできる。新規投稿の写真は非公開バケットに保存し、公開できる投稿または投稿権限のある自店メンバーにだけ、キャッシュを禁止して配信する。従来の投稿は自動で再公開しない。
+- 投稿権限のあるメンバーは、自店の同意済みの投稿を履歴から取り下げられる。出店者が非公開を解除することはできない。旧投稿はアーカイブへ遡及移行しない。現状は旧投稿にも取り下げボタンが表示されることがあるが、出店者権限での保存は DB が拒否する。
+- 新規投稿の写真は非公開の `story-archive-images` に保存し、[写真API](../app/api/stories/media/[id]/route.ts) が公開条件を満たす投稿、または投稿権限のある自店メンバーにだけキャッシュ禁止で返す。マップ掲載終了だけでは写真は非公開にならない。旧バケットの画像URLや外部に保存されたコピーは、この配信制御の対象外。
+- 根拠: [投稿処理](../app/vendor/_services/postsService.ts)、[開催回の選択肢](../app/api/vendor/posts/occurrences/route.ts)、[公開期間・取り下げ・画像権限](../supabase/migrations/20261217065729_story_public_archive.sql)、[SQL回帰テスト](../supabase/tests/story_public_archive.sql)。
