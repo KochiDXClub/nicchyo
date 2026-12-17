@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Map as MapIcon, Plus } from "lucide-react";
 import {
   AdminActions,
@@ -29,6 +29,35 @@ import type { ScheduleAdminData } from "@/lib/market-schedule/adminTypes";
 function placeLabel(place: ScheduleAdminData["places"][number]) {
   const address = place.official_number == null ? `住所未設定（区画 ${place.marker_code ?? place.store_number}）` : `住所 ${formatMarketAddress({ main: place.official_number, branch: place.branch_number })}`;
   return [place.district, place.place_name, address].filter(Boolean).join(" / ");
+}
+
+function ScheduleOverrideField({ date, value, busy, children, onSave }: {
+  date: string;
+  value: string;
+  busy: boolean;
+  children: ReactNode;
+  onSave: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <div className="space-y-2">
+      <AdminField label={`${date} の出店変更`} hint="選んだだけでは保存されません。">
+        <AdminSelect value={draft} onChange={(event) => setDraft(event.target.value)} disabled={busy}>
+          <option value="rule">繰り返しに従う</option>
+          <option value="closed">休み</option>
+          {children}
+        </AdminSelect>
+      </AdminField>
+      <AdminButton
+        size="sm"
+        disabled={busy || draft === value}
+        aria-label={`${date} の出店変更を保存`}
+        onClick={() => onSave(draft)}
+      >
+        この日の変更を保存
+      </AdminButton>
+    </div>
+  );
 }
 
 export default function MarketSchedulePage() {
@@ -176,7 +205,19 @@ export default function MarketSchedulePage() {
           {plan.map((item) => { const override = data.overrides.find((entry) => entry.location_id === location && entry.market_date === item.date); return <li key={item.date} className="grid items-center gap-2 py-3 sm:grid-cols-[130px_1fr_220px]">
             <strong className="text-sm text-nicchyo-ink">{item.date}（日）</strong>
             <span className={item.state === "conflict" ? "text-sm font-bold text-status-warning-fg" : item.state === "scheduled" ? "text-sm font-bold text-nicchyo-ink" : "text-sm text-nicchyo-ink/70"}>{item.state === "conflict" ? "予定が競合しています" : item.state === "market_closed" ? "日曜市は中止・休み" : item.state === "closed" ? "休み" : item.state === "unplanned" ? "未設定" : item.vendorIds.map(vendorName).join("、")} {item.source === "override" ? "（この日だけ）" : ""}</span>
-            <AdminField label="この日の変更"><AdminSelect disabled={busy} value={override && !override.is_cleared ? override.membership_id ?? "closed" : "rule"} onChange={(e) => { const value = e.target.value; void mutate({ action: "override", locationId: location, date: item.date, membershipId: value === "closed" || value === "rule" ? null : value, mode: value === "rule" ? "clear" : "set", expected: override?.revision ?? null }); }}><option value="rule">繰り返しに従う</option><option value="closed">休み</option>{locationMembers.map((member) => <option key={member.id} value={member.id}>店舗{member.vendor_number}：{vendorName(member.vendor_id)}</option>)}</AdminSelect></AdminField>
+            <ScheduleOverrideField
+              key={`${location}:${item.date}:${override?.revision ?? "none"}`}
+              date={item.date}
+              busy={busy}
+              value={override && !override.is_cleared ? override.membership_id ?? "closed" : "rule"}
+              onSave={(value) => void mutate({
+                action: "override", locationId: location, date: item.date,
+                membershipId: value === "closed" || value === "rule" ? null : value,
+                mode: value === "rule" ? "clear" : "set", expected: override?.revision ?? null,
+              })}
+            >
+              {locationMembers.map((member) => <option key={member.id} value={member.id}>店舗{member.vendor_number}：{vendorName(member.vendor_id)}</option>)}
+            </ScheduleOverrideField>
           </li>; })}
         </ul>
       </AdminPanel>
