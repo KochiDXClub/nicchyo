@@ -227,7 +227,18 @@ describe("近況ページ（近況を出す＋投稿履歴）", () => {
     expect(createPost).toHaveBeenCalledWith("shop-1", OLD_POST.text, SUNDAY, undefined, OLD_POST.image_url, true);
   });
 
+  it("旧方式の投稿は履歴から再投稿できるが、無効な非公開操作は表示しない", async () => {
+    render(<VendorPostsPage />);
+    await flush();
+
+    expect(screen.getByText(OLD_POST.text)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "編集して再投稿" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "非公開にする" })).not.toBeInTheDocument();
+    expect(hideVendorPost).not.toHaveBeenCalled();
+  });
+
   it("非公開にしても履歴に残す。失敗した場合は前の状態を保持する", async () => {
+    fetchVendorPostsMock.mockResolvedValue([{ ...OLD_POST, archive_opted_in: true }]);
     vi.spyOn(window, "confirm").mockReturnValue(true);
     hideVendorPost.mockRejectedValueOnce(new Error("非公開にできませんでした"));
     render(<VendorPostsPage />);

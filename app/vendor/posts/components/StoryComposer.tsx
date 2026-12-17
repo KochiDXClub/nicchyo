@@ -89,14 +89,14 @@ export default function StoryComposer({
             type="button"
             onClick={onDiscard}
             disabled={submitting}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-chip bg-black/40 text-white transition hover:bg-black/60 disabled:opacity-45"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-chip bg-black/40 text-white transition hover:bg-black/60 disabled:opacity-45"
             aria-label="写真を選び直す"
           >
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-4 pt-16">
+        <div className="absolute inset-x-0 bottom-0 bg-black/75 px-4 pb-4 pt-3">
           <label htmlFor="post-text" className="sr-only">
             ひとこと（なくても出せます）
           </label>
@@ -107,7 +107,7 @@ export default function StoryComposer({
             placeholder="ひとこと添える（なくてもOK）"
             maxLength={MAX_TEXT}
             rows={3}
-            className="w-full resize-none bg-transparent text-base leading-relaxed text-white placeholder-white/70 outline-none [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]"
+            className="w-full resize-none bg-transparent text-base leading-relaxed text-white placeholder-white/85 focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]"
           />
           {nearLimit && (
             <p className="text-right text-xs text-white/80">
