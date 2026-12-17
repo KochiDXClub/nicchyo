@@ -4,9 +4,11 @@ import { type FormEvent } from "react";
 import Image from "next/image";
 import { AlertCircle, Loader2, Send, X } from "lucide-react";
 import { Button } from "@/components/ui";
+import { formatJaDateTime } from "@/lib/utils/date";
+import type { StoryOccurrence } from "@/lib/story/occurrences";
 import { cn } from "@/lib/utils/cn";
 import type { ExpirationPreset } from "../../_types";
-import { EXPIRATION_OPTIONS, formatExpiresAt, localDateTimeInputValue } from "../expiration";
+import { EXPIRATION_OPTIONS, localDateTimeInputValue } from "../expiration";
 
 import PostOccurrenceSelect from "./PostOccurrenceSelect";
 
@@ -24,8 +26,8 @@ type Props = {
   onCustomDateTimeChange: (value: string) => void;
   /** 選んだ期間で出しておける期限。決まっていなければ null */
   expiresAt: Date | null;
-  occurrence?: { marketId: string; date: string };
-  onOccurrenceChange: (value?: { marketId: string; date: string }) => void;
+  occurrence?: StoryOccurrence;
+  onOccurrenceChange: (value?: StoryOccurrence) => void;
   submitting: boolean;
   error: string | null;
   onDiscard: () => void;
@@ -129,7 +131,7 @@ export default function StoryComposer({
       <PostOccurrenceSelect value={occurrence} onChange={onOccurrenceChange} disabled={submitting} />
 
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold text-nicchyo-ink/70">出しておく期間</legend>
+        <legend className="mb-2 text-sm font-semibold text-nicchyo-ink/70">マップに出しておく期間</legend>
         <div className="flex flex-wrap gap-2">
           {EXPIRATION_OPTIONS.map((option) => {
             const selected = preset === option.preset;
@@ -170,6 +172,12 @@ export default function StoryComposer({
             )}
           </label>
         )}
+        {expiresAt && (
+          <p className="mt-2 text-sm text-nicchyo-ink/70">
+            マップ掲載期限：{preset === "1h" ? "投稿から1時間" : `${formatJaDateTime(expiresAt.toISOString())}（日本時間）まで`}
+          </p>
+        )}
+        <p className="mt-1 text-xs text-nicchyo-ink/70">近況一覧に表示される期間とは別です。</p>
       </fieldset>
 
       {error && (
@@ -189,9 +197,6 @@ export default function StoryComposer({
           <>
             <Send size={18} aria-hidden="true" />
             近況に出す
-            {expiresAt && (
-              <span className="text-sm font-normal opacity-80">（{formatExpiresAt(preset, expiresAt)}）</span>
-            )}
           </>
         )}
       </Button>

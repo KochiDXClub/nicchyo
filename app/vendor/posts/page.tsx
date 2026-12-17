@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { CenteredLoading, EmptyMessage, PageContainer, PageShell, PageTitle, Surface } from "@/components/ui";
 import { formatEventDate } from "@/lib/market/calendar";
-import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
+import { formatJaDateTime } from "@/lib/utils/date";
+import { STORY_OCCURRENCE_CHANGED_MESSAGE, type StoryOccurrence } from "@/lib/story/occurrences";
 import { sumPostStats } from "@/lib/story/postStats";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { canDecodeImage, imageErrorMessage, IMAGE_DECODE_ERROR_MESSAGE } from "@/lib/image/clientCompression";
@@ -16,7 +17,7 @@ import {
   RotateCcw, Pencil, Clock, CheckCircle2,
   XCircle, Image as ImageIcon, Heart, Eye,
 } from "lucide-react";
-import { calcExpiresAt, formatExpiresAt } from "./expiration";
+import { calcExpiresAt } from "./expiration";
 import PhotoPicker from "./components/PhotoPicker";
 import StoryComposer from "./components/StoryComposer";
 import PostDone from "./components/PostDone";
@@ -38,13 +39,13 @@ function StatusBadge({ status }: { status: PostStatus }) {
   if (status === "active") {
     return (
       <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-        <CheckCircle2 size={10} />公開中
+        <CheckCircle2 size={10} />マップ掲載期限内
       </span>
     );
   }
   return (
     <span className="flex items-center gap-1 rounded-full bg-nicchyo-ink/5 px-2 py-0.5 text-[10px] font-medium text-nicchyo-ink/70">
-      <XCircle size={10} />期限切れ
+      <XCircle size={10} />マップ掲載期限切れ
     </span>
   );
 }
@@ -85,6 +86,9 @@ function PostCard({
               <Clock size={10} />{timeAgo(post.created_at)}
             </span>
           </div>
+          {post.expiration_time && (
+            <p className="mt-1 text-xs text-nicchyo-ink/70">マップ掲載期限：{formatJaDateTime(post.expiration_time)}（日本時間）</p>
+          )}
           {post.market_date && (
             <p className="mt-1 text-xs">開催回 {formatEventDate(post.market_date)} {post.market_name ?? "（市名は表示できません）"}</p>
           )}
@@ -141,7 +145,7 @@ function ActiveSummary({ posts }: { posts: Post[] }) {
   const total = sumPostStats(active.map((post) => ({ views: post.viewCount ?? 0, hearts: post.heartCount ?? 0 })));
   return (
     <Surface className="mb-4">
-      <h2 className="text-sm font-bold text-nicchyo-ink/70">公開中の近況（{active.length}件）</h2>
+      <h2 className="text-sm font-bold text-nicchyo-ink/70">マップ掲載期限内の近況（{active.length}件）</h2>
       <dl className="mt-3 grid grid-cols-2 gap-3">
         <div className="rounded-btn bg-nicchyo-base px-4 py-3">
           <dt className="flex items-center gap-1.5 text-sm text-nicchyo-ink/70">
@@ -203,12 +207,12 @@ export default function VendorPostsPage() {
   /** 前の投稿をもとに出し直すときの、すでに保存されている写真 */
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [occurrence, setOccurrence] = useState<{ marketId: string; date: string }>();
+  const [occurrence, setOccurrence] = useState<StoryOccurrence>();
   const [preset, setPreset] = useState<ExpirationPreset>("sunday");
   const [customDateTime, setCustomDateTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [composeError, setComposeError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ id: string; imageUrl: string; label: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; imageUrl: string; expiresLabel: string; occurrenceLabel: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -251,7 +255,7 @@ export default function VendorPostsPage() {
 
   const TABS: { key: FilterTab; label: string; count: number }[] = [
     { key: "all",     label: "すべて",  count: posts.length },
-    { key: "active",  label: "公開中",  count: posts.filter((p) => p.status === "active").length },
+    { key: "active",  label: "期限内",  count: posts.filter((p) => p.status === "active").length },
     { key: "expired", label: "期限切れ",count: posts.filter((p) => p.status === "expired").length },
   ];
 
@@ -294,7 +298,14 @@ export default function VendorPostsPage() {
     setComposeError(null);
     try {
       const post = await createPost(vendorId, text.trim(), at, imageFile ?? undefined, existingImageUrl ?? undefined, occurrence);
-      setDone({ id: post.id, imageUrl: post.image_url ?? imagePreview ?? "", label: formatExpiresAt(preset, at) });
+      const marketDate = post.market_date ?? occurrence?.date;
+      const marketName = post.market_name ?? occurrence?.marketName;
+      setDone({
+        id: post.id,
+        imageUrl: post.image_url ?? imagePreview ?? "",
+        expiresLabel: formatJaDateTime(post.expiration_time ?? at.toISOString()),
+        occurrenceLabel: marketDate ? [formatEventDate(marketDate), marketName].filter(Boolean).join(" ") : "指定なし",
+      });
       // 出した近況を、戻ったときの一覧にすぐ出す
       setPosts((prev) => [{ ...post, viewCount: 0, heartCount: 0 }, ...prev]);
     } catch (err) {
@@ -354,7 +365,8 @@ export default function VendorPostsPage() {
           <PostDone
             postId={done.id}
             imageUrl={done.imageUrl}
-            expiresLabel={done.label}
+            expiresLabel={done.expiresLabel}
+            occurrenceLabel={done.occurrenceLabel}
             onAnother={backToList}
             onBack={backToList}
           />
@@ -398,7 +410,7 @@ export default function VendorPostsPage() {
             <h2 className="mb-3 text-sm font-bold text-nicchyo-ink/70">これまでの近況・もう一度出す</h2>
             <div className="mb-4 flex gap-1.5 rounded-3xl border border-line bg-white p-1.5 shadow-sm">
               {TABS.map((tab) => (
-                <button type="button" key={tab.key} onClick={() => setActiveTab(tab.key)}
+                <button type="button" key={tab.key} aria-pressed={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-3 text-sm font-semibold transition ${activeTab === tab.key ? "bg-amber-500 text-white shadow-sm" : "text-nicchyo-ink/70 hover:text-nicchyo-ink"}`}
                 >
                   {tab.label}

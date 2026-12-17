@@ -218,8 +218,12 @@ it("木曜市を選んで保存すると、投稿期限とは別に開催回を�
   render(<VendorPostsPage />);
   const file = await pickPhoto();
   await screen.findByRole("option", { name: /木曜市/ });
+  expect(screen.getByRole("combobox", { name: "開催回（任意）" })).toHaveValue("");
+  expect(screen.getByText(/マップ掲載期限：.*日本時間/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("開催回（任意）"), { target: { value: "thu:2026-12-17" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: /近況に出す/ })); });
   expect(fetchOptions).toHaveBeenCalledWith("/api/stories?options=1", expect.anything());
   expect(createPost).toHaveBeenLastCalledWith("shop-1", "", expect.any(Date), file, undefined, occurrence);
+  expect(screen.getByText("12/17（木） 木曜市")).toBeInTheDocument();
+  expect(screen.getByText("表示はお店と投稿の公開状態に従います。")).toBeInTheDocument();
 });

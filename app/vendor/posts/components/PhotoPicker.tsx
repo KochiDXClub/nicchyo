@@ -26,7 +26,7 @@ export default function PhotoPicker({ onPick }: Props) {
   return (
     <div className="flex flex-col items-center text-center">
       <p className="text-base font-bold text-nicchyo-ink">今日のお店を、写真1枚で</p>
-      <p className="mt-1 text-sm text-nicchyo-ink/70">近況とマップのお店に出ます</p>
+      <p className="mt-1 text-sm text-nicchyo-ink/70">選んだ写真を確認してから投稿できます</p>
 
       <div className="mt-4 grid w-full grid-cols-2 gap-3">
         <button

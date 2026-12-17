@@ -5,8 +5,8 @@ import { formatEventDate } from "@/lib/market/calendar";
 import { storyOccurrenceKey, type StoryOccurrence } from "@/lib/story/occurrences";
 
 export default function PostOccurrenceSelect({ value, onChange, disabled }: {
-  value?: { marketId: string; date: string };
-  onChange: (value?: { marketId: string; date: string }) => void;
+  value?: StoryOccurrence;
+  onChange: (value?: StoryOccurrence) => void;
   disabled: boolean;
 }) {
   const [options, setOptions] = useState<StoryOccurrence[] | null>(null);
@@ -25,7 +25,7 @@ export default function PostOccurrenceSelect({ value, onChange, disabled }: {
   return (
     <div className="space-y-1">
       <label htmlFor="post-occurrence" className="block text-sm font-semibold">開催回（任意）</label>
-      <select id="post-occurrence" value={value ? storyOccurrenceKey(value.marketId, value.date) : ""}
+      <select id="post-occurrence" aria-describedby="post-occurrence-hint" value={value ? storyOccurrenceKey(value.marketId, value.date) : ""}
         disabled={disabled || !options?.length}
         onChange={(event) => onChange(options?.find((option) => storyOccurrenceKey(option.marketId, option.date) === event.target.value))}
         className="min-h-tap w-full rounded-btn border border-line bg-white px-3 text-sm">
@@ -36,10 +36,10 @@ export default function PostOccurrenceSelect({ value, onChange, disabled }: {
           </option>
         ))}
       </select>
-      <p className="text-xs text-nicchyo-ink/70">
+      <p id="post-occurrence-hint" className="text-sm text-nicchyo-ink/70">
         {error ? "開催回を取得できません。指定なしで投稿できます。"
           : !options ? "開催回を読み込み中"
-            : "選んだ日の「近況」に表示されます。地図に出しておく期間は下で選びます。"}
+            : "選んだ市・日の近況にひもづきます。指定しなくても投稿できます。"}
       </p>
     </div>
   );
