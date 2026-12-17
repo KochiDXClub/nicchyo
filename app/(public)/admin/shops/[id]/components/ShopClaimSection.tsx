@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui";
-import { LoadingButton } from "@/components/admin";
+import { AdminButton, AdminPanel } from "@/components/admin";
 import { showToast } from "@/lib/admin/toast";
 import { issueClaims, type IssueResult, type ShopClaimRow } from "@/lib/admin/shopClaimsClient";
 import { ClaimStateBadge } from "../../components/ClaimStateBadge";
@@ -38,41 +37,40 @@ export function ShopClaimSection({ claim, onChanged }: { claim: ShopClaimRow; on
   };
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-nicchyo-ink">代表者（QRコード）</h3>
-      <div className="flex flex-wrap items-center gap-3">
-        <ClaimStateBadge state={claim.state} />
-        <span className="text-sm text-nicchyo-ink/70">メンバー {claim.memberCount}人</span>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="quiet" size="sm" onClick={() => setLogTarget(claim)}>操作ログ</Button>
+    <AdminPanel
+      as="section"
+      title="代表者（QRコード）"
+      description="出店者に配るQRコードで、Googleアカウントを店舗の代表者として紐づけます。再発行すると前のQRは使えなくなります。"
+      footer={
+        <>
+          <AdminButton size="sm" onClick={() => setLogTarget(claim)}>操作ログ</AdminButton>
           {claim.state === "claimed" ? (
-            <Button variant="quiet" size="sm" className="text-rose-700 hover:bg-rose-50" onClick={() => setUnlinkTarget(claim)}>
+            <AdminButton variant="dangerSecondary" size="sm" onClick={() => setUnlinkTarget(claim)}>
               紐づけを解除
-            </Button>
+            </AdminButton>
           ) : (
-            <LoadingButton
-              isLoading={issuing}
-              loadingText="発行しています…"
-              onClick={handleIssue}
-              className="rounded-chip bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500"
-            >
+            <AdminButton variant="primary" size="sm" loading={issuing} loadingText="発行しています…" onClick={handleIssue}>
               {claim.state === "qr_issued" ? "QRを再発行" : "QRを発行"}
-            </LoadingButton>
+            </AdminButton>
           )}
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <ClaimStateBadge state={claim.state} />
+          <span className="text-sm text-nicchyo-ink/70">メンバー {claim.memberCount}人</span>
         </div>
-      </div>
-      <p className="text-[13px] text-nicchyo-ink/55">
-        出店者に配るQRコードで、Googleアカウントを店舗の代表者として紐づけます。再発行すると前のQRは使えなくなります。
-      </p>
 
-      {results && results.some((r) => r.status === "ok") && (
-        <IssuedQrPanel onClose={() => setResults(null)}>
-          <QrSheet results={results} />
-        </IssuedQrPanel>
-      )}
+        {results && results.some((r) => r.status === "ok") && (
+          <IssuedQrPanel onClose={() => setResults(null)}>
+            <QrSheet results={results} />
+          </IssuedQrPanel>
+        )}
+      </div>
 
       <UnlinkShopModal shop={unlinkTarget} onClose={() => setUnlinkTarget(null)} onUnlinked={onChanged} />
       <ShopActivityModal shop={logTarget} onClose={() => setLogTarget(null)} />
-    </div>
+    </AdminPanel>
   );
 }
