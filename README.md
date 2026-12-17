@@ -16,14 +16,14 @@ nicchyo（ニッチョ） は、高知・日曜市を訪れる初来訪者の「
 nicchyoは、以下の「主機能」と体験を補助する「副機能」で構成されています。
 
 ### 主機能
-*   **Webデジタルマップ**: インストール不要。現在地と全体の雰囲気を直感的に把握できる軽量マップ（Leaflet、MapLibre GL への移行を並走検証中）。
+*   **Webデジタルマップ**: インストール不要。現在地と全体の雰囲気を直感的に把握できる軽量マップ（MapLibre GL JS）。
 *   **AI案内役「にちよさん」**: RAG技術を用いたAIチャットボット。検索では拾いきれない曖昧な悩みや「おすすめ」を相談でき、現地での会話へ橋渡しします。
 *   **検索機能**: 「確実に知りたい」ニーズに対応するカテゴリ・キーワード検索。
 *   **ショップバナー**: 店舗の最小情報を表示。詳細を書きすぎず、店主に話しかけるきっかけを作ります。
 
 ### 補助機能
 *   **お気に入り**: 気になる店舗を保存して見返せる機能（`/favorites`、現状は端末内保存）。買い物バッグ機能は廃止しました。
-*   **近況**: 出店者が投稿する今週の写真・お知らせを一覧で見られる機能（`/story`）。来場者からの投稿は行わず、出店者・運営者からの片方向発信のみで構成しています。
+*   **近況**: 市と開催日ごとに、出店者の写真付き投稿やお知らせを見られる機能（`/story`）。来場者からの投稿は行わず、出店者・運営者からの片方向発信のみで構成しています。
 *   **日曜市カレンダー**: 開催予定・荒天中止・特別開催などのお知らせをまとめて確認できる機能（`/calendar`）。
 *   **おでかけサポート**: お手洗い・休憩用ベンチ・最寄りの公共交通のりばをマップ上で探し、そこまで案内する機能（`/map?guide=menu`）。
 
@@ -40,8 +40,8 @@ nicchyoは、以下の「主機能」と体験を補助する「副機能」で�
 *   **Frontend**: Next.js 16 (App Router), React 18, TypeScript 5.9
 *   **Styling**: Tailwind CSS
 *   **Backend / DB**: Supabase
-*   **Map Library**: Leaflet + react-leaflet（`reactStrictMode: false` は意図的）。MapLibre GL は並走検証中
-*   **AI / Search**: OpenAI API (RAG構成。使用モデルは管理画面から切替可能、`lib/ai/models.ts`)
+*   **Map Library**: MapLibre GL JS（WebGL）
+*   **AI / Search**: OpenAI Embeddings と Supabase の検索、OpenAI / Anthropic の会話モデル（`lib/ai/models.ts`）
 *   **Rate limit**: Upstash Redis
 *   **Test**: Vitest + React Testing Library
 
@@ -49,7 +49,7 @@ nicchyoは、以下の「主機能」と体験を補助する「副機能」で�
 ※開発の進捗により、独立ページは統合・整理されています。
 
 *   `app/(public)/map`: マップ UI（メイン機能。地図コンポーネント一式は `map/components/` 配下）
-*   `app/(public)/search`: 店舗検索
+*   `app/(public)/map`: 店舗検索も同ページ内（`/search` は旧URLの転送）
 *   `app/(public)/favorites`: お気に入り
 *   `app/(public)/consult`: AI相談「にちよさん」
 *   `app/(public)/story`: 近況（出店者からの一方向発信）
@@ -108,6 +108,7 @@ PR を出す前の確認（`npm run code-health:diff` など）は [docs/CODE_HE
 |---|---|
 | ロール別（来訪者・出店者・管理者）の機能要件と重要度 | [docs/requirements/](docs/requirements/README.md) |
 | なぜ作るか・何を作らないか（企画） | [docs/CONCEPT.md](docs/CONCEPT.md) / [docs/FEATURES.md](docs/FEATURES.md) |
+| システム全体の実装・データの流れ | [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) |
 | マップ・相談まわりの実装仕様 | [docs/map-spec.md](docs/map-spec.md) |
 | UI を書くときのトークン・共通部品 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
 | リリース運用・DBマイグレーション | [docs/RELEASE.md](docs/RELEASE.md) |
