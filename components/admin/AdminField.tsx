@@ -53,18 +53,15 @@ export const AdminSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLA
   }
 );
 
-type AdminCheckboxProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & {
+type AdminChoiceProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & {
   label: React.ReactNode;
   /** ラベルの下に添える補足 */
   hint?: React.ReactNode;
 };
 
-/**
- * チェックボックス（とラベル）。行全体が押せる大きさ（44px）になる。
- * 自分でラベルを持つので AdminField の中には入れない
- */
-export const AdminCheckbox = React.forwardRef<HTMLInputElement, AdminCheckboxProps>(function AdminCheckbox(
-  { label, hint, className, id, "aria-describedby": describedByProp, ...props },
+/** チェックボックスとラジオで共通の「入力＋ラベル＋補足」の行。行全体が押せる大きさ（44px）になる */
+const AdminChoice = React.forwardRef<HTMLInputElement, AdminChoiceProps & { type: "checkbox" | "radio" }>(function AdminChoice(
+  { label, hint, className, id, type, "aria-describedby": describedByProp, ...props },
   ref
 ) {
   const autoId = React.useId();
@@ -76,7 +73,7 @@ export const AdminCheckbox = React.forwardRef<HTMLInputElement, AdminCheckboxPro
       <input
         ref={ref}
         id={inputId}
-        type="checkbox"
+        type={type}
         aria-labelledby={labelId}
         aria-describedby={[describedByProp, hintId].filter(Boolean).join(" ") || undefined}
         className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-nicchyo-ink disabled:cursor-not-allowed"
@@ -96,47 +93,24 @@ export const AdminCheckbox = React.forwardRef<HTMLInputElement, AdminCheckboxPro
   );
 });
 
-type AdminRadioProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & {
-  label: React.ReactNode;
-  /** ラベルの下に添える補足 */
-  hint?: React.ReactNode;
-};
+type AdminCheckboxProps = AdminChoiceProps;
 
 /**
- * ラジオボタン（とラベル）。AdminCheckbox と同じ形で、行全体が押せる大きさ（44px）になる。
- * 同じ name のものを <fieldset> と <legend> で囲んで1つの選択にする。AdminField の中には入れない
+ * チェックボックス（とラベル）。行全体が押せる大きさ（44px）になる。
+ * 自分でラベルを持つので AdminField の中には入れない
  */
-export const AdminRadio = React.forwardRef<HTMLInputElement, AdminRadioProps>(function AdminRadio(
-  { label, hint, className, id, "aria-describedby": describedByProp, ...props },
-  ref
-) {
-  const autoId = React.useId();
-  const inputId = id ?? autoId;
-  const hintId = hint ? `${inputId}-hint` : undefined;
-  const labelId = `${inputId}-label`;
-  return (
-    <label htmlFor={inputId} className={cn("flex min-h-tap cursor-pointer items-start gap-3 py-2.5", className)}>
-      <input
-        ref={ref}
-        id={inputId}
-        type="radio"
-        aria-labelledby={labelId}
-        aria-describedby={[describedByProp, hintId].filter(Boolean).join(" ") || undefined}
-        className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-nicchyo-ink disabled:cursor-not-allowed"
-        {...props}
-      />
-      <span className="min-w-0">
-        <span id={labelId} className="block text-sm text-nicchyo-ink">
-          {label}
-        </span>
-        {hint ? (
-          <span id={hintId} className="mt-0.5 block text-xs text-nicchyo-ink/70">
-            {hint}
-          </span>
-        ) : null}
-      </span>
-    </label>
-  );
+export const AdminCheckbox = React.forwardRef<HTMLInputElement, AdminCheckboxProps>(function AdminCheckbox(props, ref) {
+  return <AdminChoice ref={ref} type="checkbox" {...props} />;
+});
+
+type AdminRadioProps = AdminChoiceProps;
+
+/**
+ * ラジオボタン（とラベル）。AdminCheckbox と同じ形。
+ * 同じ name のものを AdminFieldset（fieldset と legend）で囲んで1つの選択にする。AdminField の中には入れない
+ */
+export const AdminRadio = React.forwardRef<HTMLInputElement, AdminRadioProps>(function AdminRadio(props, ref) {
+  return <AdminChoice ref={ref} type="radio" {...props} />;
 });
 
 /**
