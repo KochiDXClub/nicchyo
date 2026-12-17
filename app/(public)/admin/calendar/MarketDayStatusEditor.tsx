@@ -1,5 +1,10 @@
+import { useId } from "react";
+import { AdminButton, AdminField, AdminInput } from "@/components/admin";
+import { Badge, type BadgeProps } from "@/components/ui";
+import { cn } from "@/lib/utils/cn";
 import { getStatusPresentation, type MarketDayStatus } from "@/lib/market/calendar";
 import type { useAdminMarketDays } from "./useAdminMarketDays";
+import { CalendarImageField } from "./CalendarImageField";
 
 const STATUS_OPTIONS: { value: MarketDayStatus; hint: string }[] = [
   { value: "open", hint: "通常どおり開催" },
@@ -8,24 +13,21 @@ const STATUS_OPTIONS: { value: MarketDayStatus; hint: string }[] = [
   { value: "closed", hint: "臨時休市" },
 ];
 
-const STATUS_BUTTON_CLASS: Record<MarketDayStatus, string> = {
-  open: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  cancelled: "border-rose-300 bg-rose-50 text-rose-800",
-  special: "border-amber-300 bg-amber-50 text-amber-800",
-  closed: "border-slate-300 bg-slate-100 text-slate-700",
+/** 札の色。開催は良、中止・休市は注意、特別開催は情報 */
+const STATUS_BADGE_VARIANT: Record<MarketDayStatus, NonNullable<BadgeProps["variant"]>> = {
+  open: "good",
+  cancelled: "warning",
+  special: "info",
+  closed: "warning",
 };
 
 /** カードを畳んだままでも今の公開状態が分かる小さな札 */
 export function MarketDayStatusChip({ status }: { status: MarketDayStatus | null }) {
   if (!status) {
-    return (
-      <span className="rounded-full bg-slate-50 px-2 py-0.5 text-[11px] text-slate-400">未設定</span>
-    );
+    return <Badge variant="neutral">未設定</Badge>;
   }
   const { label } = getStatusPresentation(status);
-  const tone =
-    status === "open" ? "bg-emerald-50 text-emerald-700" : "bg-amber-100 text-amber-800";
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{label}</span>;
+  return <Badge variant={STATUS_BADGE_VARIANT[status]}>{label}</Badge>;
 }
 
 /**
@@ -63,28 +65,23 @@ export function MarketDayStatusEditor({
   onSetNoteDraft: (note: string) => void;
   onSave: () => void;
 }) {
+  const statusLabelId = useId();
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-slate-600">開催ステータス</span>
+        <span id={statusLabelId} className="text-xs font-semibold text-nicchyo-ink/80">
+          開催ステータス
+        </span>
         {committedStatus ? (
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-            公開中：{getStatusPresentation(committedStatus).label}
-          </span>
+          <Badge variant="neutral">公開中：{getStatusPresentation(committedStatus).label}</Badge>
         ) : (
-          <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs text-slate-400">
-            未設定（通常開催として扱われます）
-          </span>
+          <Badge variant="neutral">未設定（通常開催として扱われます）</Badge>
         )}
-        {isDirty && (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-            未保存の変更があります
-          </span>
-        )}
+        {isDirty && <Badge variant="warning">未保存の変更があります</Badge>}
       </div>
 
       {/* 選ぶだけ。ここではまだ保存しない */}
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="group" aria-labelledby={statusLabelId} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {STATUS_OPTIONS.map((option) => {
           const isSelected = draftStatus === option.value;
           return (
@@ -92,17 +89,21 @@ export function MarketDayStatusEditor({
               key={option.value}
               type="button"
               disabled={isSaving}
+              aria-pressed={isSelected}
               onClick={() => onSelectStatus(option.value)}
-              className={`rounded-xl border-2 px-3 py-2.5 text-left transition disabled:opacity-40 ${
+              className={cn(
+                "min-h-tap rounded-btn px-3 py-2.5 text-left text-nicchyo-ink transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink focus-visible:ring-offset-2",
+                "disabled:opacity-45",
                 isSelected
-                  ? STATUS_BUTTON_CLASS[option.value]
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-              }`}
+                  ? "bg-nicchyo-ink/[0.06] ring-2 ring-inset ring-nicchyo-ink"
+                  : "bg-white ring-1 ring-inset ring-line hover:bg-nicchyo-ink/[0.04]"
+              )}
             >
               <span className="block text-sm font-bold">
                 {getStatusPresentation(option.value).label}
               </span>
-              <span className="mt-0.5 block text-[11px] leading-tight opacity-70">
+              <span className="mt-0.5 block text-xs leading-tight text-nicchyo-ink/70">
                 {option.hint}
               </span>
             </button>
@@ -111,29 +112,29 @@ export function MarketDayStatusEditor({
       </div>
 
       <div className="mt-3">
-        <label className="text-xs font-semibold text-slate-600">一言（任意・200文字まで）</label>
-        <input
-          type="text"
-          value={noteDraft}
-          disabled={isSaving}
-          maxLength={200}
-          placeholder="雨天のため中止します／判断は当日朝6時"
-          onChange={(e) => onSetNoteDraft(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
-        />
+        <AdminField label="一言（任意・200文字まで）">
+          <AdminInput
+            type="text"
+            value={noteDraft}
+            disabled={isSaving}
+            maxLength={200}
+            placeholder="雨天のため中止します／判断は当日朝6時"
+            onChange={(e) => onSetNoteDraft(e.target.value)}
+          />
+        </AdminField>
         {recentNotes.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-2">
             {recentNotes.map((note) => (
-              <button
+              <AdminButton
                 key={note}
-                type="button"
+                size="sm"
                 disabled={isSaving}
                 onClick={() => onSetNoteDraft(note)}
-                className="max-w-full truncate rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-500 hover:border-amber-300 hover:bg-amber-50"
+                className="max-w-full font-medium"
                 title={note}
               >
-                {note}
-              </button>
+                <span className="truncate">{note}</span>
+              </AdminButton>
             ))}
           </div>
         )}
@@ -141,56 +142,35 @@ export function MarketDayStatusEditor({
 
       {image && (
         <div className="mt-3">
-          <label className="text-xs font-semibold text-nicchyo-ink/70">画像（任意）</label>
-          {image.url ? (
-            <div className="mt-1 flex items-center gap-2">
-              {/* 管理画面のプレビューなので next/image の最適化は不要 */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image.url}
-                alt="プレビュー"
-                className="h-16 w-24 rounded-lg object-cover"
-              />
-              <button
-                type="button"
-                disabled={isSaving || image.uploading}
-                onClick={image.onRemove}
-                className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs text-nicchyo-ink/70 hover:bg-nicchyo-ink/10 disabled:opacity-40"
-              >
-                削除
-              </button>
-            </div>
-          ) : (
-            <div className="mt-1">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={isSaving || image.uploading}
-                onChange={(ev) => {
-                  const file = ev.target.files?.[0];
-                  if (file) image.onUpload(file);
-                  // 同じファイルを選び直せるように値を空に戻す
-                  ev.target.value = "";
-                }}
-                className="w-full text-sm text-nicchyo-ink/70 file:mr-3 file:rounded-lg file:border-0 file:bg-nicchyo-ink/5 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-nicchyo-ink"
-              />
-              <p className="mt-1 text-[11px] text-nicchyo-ink/40">
-                {image.uploading ? "アップロード中..." : "JPG / PNG / WEBP・5MB以内"}
-              </p>
-            </div>
-          )}
+          <CalendarImageField
+            label="画像（任意）"
+            url={image.url}
+            uploading={image.uploading}
+            removeDisabled={isSaving || image.uploading}
+            inputDisabled={isSaving || image.uploading}
+            onRemove={image.onRemove}
+            onFileChange={(ev) => {
+              const file = ev.target.files?.[0];
+              if (file) image.onUpload(file);
+              // 同じファイルを選び直せるように値を空に戻す
+              ev.target.value = "";
+            }}
+          />
         </div>
       )}
 
-      <button
-        type="button"
+      <AdminButton
+        variant="primary"
+        block
         disabled={isSaving || image?.uploading || !draftStatus || !isDirty}
+        loading={isSaving}
+        loadingText="保存中..."
         title={!draftStatus ? "先にステータスを選んでください" : undefined}
         onClick={onSave}
-        className="mt-3 w-full rounded-xl bg-amber-500 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+        className="mt-3"
       >
-        {isSaving ? "保存中..." : "保存する（公開されます）"}
-      </button>
+        保存する（公開されます）
+      </AdminButton>
     </div>
   );
 }

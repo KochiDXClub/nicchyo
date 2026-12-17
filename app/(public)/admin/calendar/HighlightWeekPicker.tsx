@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
+import { AdminButton, FilterChip } from "@/components/admin";
 import { formatEventDate, listSundaysInRange } from "@/lib/market/calendar";
 
 /**
@@ -21,6 +22,8 @@ export function HighlightWeekPicker({
   onChange: (dates: string[]) => void;
 }) {
   const sundays = useMemo(() => listSundaysInRange(eventDate, endDate), [eventDate, endDate]);
+  const labelId = useId();
+  const hintId = useId();
 
   const toggle = (dateIso: string) => {
     onChange(
@@ -32,48 +35,35 @@ export function HighlightWeekPicker({
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-600">見どころにする週</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span id={labelId} className="text-xs font-semibold text-nicchyo-ink/80">
+          見どころにする週
+        </span>
         {sundays.length > 1 && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => onChange(sundays)}
-              className="text-[11px] font-semibold text-amber-600 hover:underline"
-            >
+          <div className="flex gap-1">
+            <AdminButton variant="ghost" size="sm" onClick={() => onChange(sundays)}>
               すべて選択
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange([])}
-              className="text-[11px] font-semibold text-slate-400 hover:underline"
-            >
+            </AdminButton>
+            <AdminButton variant="ghost" size="sm" onClick={() => onChange([])}>
               すべて解除
-            </button>
+            </AdminButton>
           </div>
         )}
       </div>
-      <p className="mt-0.5 text-[11px] text-slate-400">
+      <p id={hintId} className="mt-0.5 text-xs text-nicchyo-ink/70">
         選んだ週だけカードの主役として大きく表示されます。1週につき1件までです
       </p>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {sundays.map((dateIso) => {
-          const checked = selected.includes(dateIso);
-          return (
-            <button
-              key={dateIso}
-              type="button"
-              onClick={() => toggle(dateIso)}
-              className={`rounded-full border-2 px-2.5 py-1 text-xs font-semibold transition ${
-                checked
-                  ? "border-amber-400 bg-amber-50 text-amber-800"
-                  : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-              }`}
-            >
-              {formatEventDate(dateIso)}
-            </button>
-          );
-        })}
+      <div
+        role="group"
+        aria-labelledby={labelId}
+        aria-describedby={hintId}
+        className="mt-2 flex flex-wrap gap-2"
+      >
+        {sundays.map((dateIso) => (
+          <FilterChip key={dateIso} active={selected.includes(dateIso)} onClick={() => toggle(dateIso)}>
+            {formatEventDate(dateIso)}
+          </FilterChip>
+        ))}
       </div>
     </div>
   );
