@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { requireVendorContext } from "@/lib/vendor/shopContext.server";
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
     const season = await findOpenIntentionSeason(db);
     const response = season ? await readOwnIntentionResponse(db, season.seasonYear, auth.vendorId) : null;
     if (new URL(request.url).searchParams.get("view") === "summary") {
-      return NextResponse.json({ season, answered: response !== null }, { headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json({ season, answered: response !== null }, { headers: privateNoStoreHeaders() });
     }
     const places = season ? await listIntentionPlaces(db) : [];
     const currentPlaceId = season ? await readVendorCurrentPlaceId(db, auth.vendorId) : null;
