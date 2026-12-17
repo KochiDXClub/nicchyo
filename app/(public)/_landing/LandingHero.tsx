@@ -69,7 +69,7 @@ export default async function LandingHero({
 
         <div className="px-4 pb-[calc(6rem+var(--safe-bottom,0px))] pt-4">
           {/* 写真：日曜市の実際の通り（市場らしさを写真で伝える） */}
-          <div className="sticker relative aspect-[4/3] overflow-hidden rounded-tile bg-sky">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-tile bg-sky-soft ring-1 ring-line-warm">
             <Image
               src={PHOTOS.overview.src}
               alt={s("landing.hero.photoAlt")}
@@ -105,7 +105,7 @@ export default async function LandingHero({
             action="/map"
             method="get"
             role="search"
-            className="sticker mt-4 flex min-w-0 items-center gap-2 rounded-chip bg-white py-1 pl-2 pr-1.5"
+            className="mt-4 flex min-w-0 items-center gap-2 rounded-chip border border-nicchyo-ink/65 bg-white py-1 pl-2 pr-1.5"
           >
             <SymbolSearch className="h-9 w-9 shrink-0" />
             <label htmlFor="landing-search" className="sr-only">
@@ -117,11 +117,11 @@ export default async function LandingHero({
               type="search"
               enterKeyHint="search"
               placeholder={s("landing.hero.searchPlaceholder")}
-              className="h-12 min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none placeholder:font-medium placeholder:text-nicchyo-ink/60"
+              className="h-12 min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink focus-visible:rounded-btn focus-visible:outline focus-visible:outline-2 focus-visible:outline-nicchyo-ink placeholder:font-medium placeholder:text-nicchyo-ink/70"
             />
             <button
               type="submit"
-              className="min-h-tap shrink-0 rounded-chip bg-nicchyo-ink px-4 text-sm font-bold text-white"
+              className="min-h-tap shrink-0 rounded-chip bg-nicchyo-ink px-4 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nicchyo-ink"
             >
               {s("landing.hero.searchButton")}
             </button>

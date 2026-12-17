@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatEventDate } from "@/lib/market/calendar";
@@ -27,6 +27,11 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
   const lastMonth = p_to.slice(0, 7);
   const month = requestedMonth;
   const [choice, setChoice] = useState<string | null>(null);
+  const firstMarketLink = useRef<HTMLAnchorElement>(null);
+  const choiceTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (choice) firstMarketLink.current?.focus();
+  }, [choice]);
   const [year, monthNumber] = month.split("-").map(Number);
   const byDate = new Map<string, Row[]>();
   const options = marketOptions;
@@ -62,7 +67,7 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
   return (
     <section aria-labelledby="story-calendar-heading" className="mb-5">
       <h2 id="story-calendar-heading" className="font-bold">開催日を選ぶ</h2>
-      <p className="mt-1 text-sm text-nicchyo-ink/75">色のついた日を押すと、その日の投稿やお知らせが見られます。</p>
+      <p className="mt-1 text-sm text-nicchyo-ink/75">市の名前や開催状況が書かれた日を選ぶと、その日の投稿やお知らせが見られます。</p>
       {options.length > 1 && (
         <nav aria-label="市で絞る" className="mt-3 flex flex-wrap gap-2">
           {([["", "すべて"], ...options] as [string, string][]).map(([slug, name]) => {
@@ -86,7 +91,7 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
         </div>
         <details className="mb-2 text-sm">
           <summary className={cn("mx-auto w-fit cursor-pointer rounded-btn px-2 py-2 font-semibold underline underline-offset-4", actionClass)}>
-            過去の月を選ぶ
+            表示する月を選ぶ
           </summary>
           <nav aria-label="表示月" className="grid grid-cols-2 gap-1 sm:grid-cols-3">
             {months.map(({ year, month: n }) => {
@@ -118,19 +123,26 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
               <Link key={dateIso} id={`day-${dateIso}`} href={href(rows[0])} prefetch={false}
                 aria-label={name} aria-current={dateIso === today ? "date" : undefined} className={cls}>{body}</Link>
             ) : (
-              <button key={dateIso} id={`day-${dateIso}`} type="button" aria-label={name} aria-expanded={choice === dateIso}
+              <button key={dateIso} id={`day-${dateIso}`} type="button" aria-label={name} aria-expanded={choice === dateIso} aria-controls={choice === dateIso ? "story-market-choices" : undefined}
                 aria-current={dateIso === today ? "date" : undefined} className={cls}
-                onClick={() => setChoice(choice === dateIso ? null : dateIso)}>{body}</button>
+                onClick={(event) => { choiceTrigger.current = event.currentTarget; setChoice(choice === dateIso ? null : dateIso); }}>{body}</button>
             );
           })}
         </div>
         {choice && (
-          <section aria-label={`${formatEventDate(choice)}の市`} className="mt-3 border-t border-line-warm pt-2">
+          <section id="story-market-choices" aria-label={`${formatEventDate(choice)}の市`}
+            className="mt-3 border-t border-line-warm pt-2"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              choiceTrigger.current?.focus();
+              setChoice(null);
+            }}>
             <p role="status" className="text-sm font-bold">{formatEventDate(choice)}の市を選ぶ</p>
             <ul>
-              {byDate.get(choice)?.map((row) => (
+              {byDate.get(choice)?.map((row, index) => (
                 <li key={row.marketId}>
-                  <Link href={href(row)} prefetch={false} className={cn("flex min-h-tap items-center justify-between gap-1 rounded-btn px-2 text-sm font-semibold", actionClass)}>
+                  <Link ref={index === 0 ? firstMarketLink : undefined} href={href(row)} prefetch={false} className={cn("flex min-h-tap items-center justify-between gap-1 rounded-btn px-2 text-sm font-semibold", actionClass)}>
                     {row.marketName}・{status(row)} <ChevronRight size={16} aria-hidden />
                   </Link>
                 </li>

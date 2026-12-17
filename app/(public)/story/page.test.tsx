@@ -66,10 +66,19 @@ it("古い開催回の直リンクでその月を取得し、過去の情報と�
 it("同じ日に複数の市があるときだけ市の選択肢を開く", async () => {
   load.mockResolvedValue({ today: "2026-12-17", occurrences: [thursday, { ...sunday, date: thursday.date }] });
   render(await StoryPage({ searchParams: Promise.resolve({}) }));
-  fireEvent.click(screen.getByRole("button", { name: /市を選ぶ/ }));
+  const trigger = screen.getByRole("button", { name: /市を選ぶ/ });
+  trigger.focus();
+  fireEvent.click(trigger);
+  expect(trigger).toHaveAttribute("aria-controls", "story-market-choices");
   const chooser = screen.getByRole("region", { name: /の市$/ });
   expect(within(chooser).getByRole("link", { name: /木曜市/ })).toHaveAttribute("href", "/story/mokuyo/2026-12-17");
   expect(within(chooser).getByRole("link", { name: /日曜市/ })).toHaveAttribute("href", "/story/nichiyo/2026-12-17");
+  const first = within(chooser).getByRole("link", { name: /木曜市/ });
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: "Escape" });
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(chooser).not.toBeInTheDocument();
 });
 
 it("開催回から戻った月と市を引き継ぐ", async () => {
