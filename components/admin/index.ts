@@ -39,7 +39,8 @@ export { ReviewCard } from "./ReviewCard";
 // （クライアントコンポーネントから読み込まれると next/headers でビルドが壊れる）
 export { AdminDataTable, type DataColumn } from "./AdminDataTable";
 export { BulkActionBar } from "./BulkActionBar";
-export { AdminListMobileBar, adminChipRowClass } from "./AdminListMobileBar";
+export { AdminListMobileBar } from "./AdminListMobileBar";
+export { adminChipClass, adminChipRowClass } from "./adminChipStyles";
 export { ExportActions } from "./ExportActions";
 export { ShortcutHelpLauncher } from "./ShortcutHelpLauncher";
 export { useRowSelection, type RowSelection } from "./useRowSelection";

@@ -5,8 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
-import { AdminTabs, type AdminTab } from "@/components/admin/AdminTabs";
+import { AdminPage, AdminTabs, type AdminTab } from "@/components/admin";
 import { SiteAnnouncementSection } from "./components/SiteAnnouncementSection";
 import { BroadcastEmailSection } from "./components/BroadcastEmailSection";
 import { VendorNoticeSection } from "./components/VendorNoticeSection";
@@ -55,18 +54,15 @@ export default function OutboxPage() {
   if (authLoading || !permissions.isAdmin) return null;
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="お知らせ"
-        title="お知らせを送る"
-        description="サイト内のお知らせの投稿、出店者へのお知らせ、登録ユーザーへのお知らせメールを送ります。届いたものの確認は「受信トレイ」で行います。"
-      />
-      <AdminTabs tabs={OUTBOX_TABS} value={tab} onChange={handleTabChange} ariaLabel="お知らせの送り先" />
-      <div className="mx-auto max-w-3xl px-4 py-8 pb-20">
-        {tab === "site" && <SiteAnnouncementSection />}
-        {tab === "vendor" && <VendorNoticeSection />}
-        {tab === "email" && <BroadcastEmailSection />}
-      </div>
-    </AdminLayout>
+    <AdminPage
+      title="お知らせ"
+      width="form"
+      description="サイト内のお知らせの投稿、出店者へのお知らせ、登録ユーザーへのお知らせメールを送ります。届いたものの確認は「受信トレイ」で行います。"
+      tabs={<AdminTabs tabs={OUTBOX_TABS} value={tab} onChange={handleTabChange} ariaLabel="お知らせの送り先" />}
+    >
+      {tab === "site" && <SiteAnnouncementSection />}
+      {tab === "vendor" && <VendorNoticeSection />}
+      {tab === "email" && <BroadcastEmailSection />}
+    </AdminPage>
   );
 }

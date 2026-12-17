@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Surface } from "@/components/ui";
+import { AdminPanel } from "./AdminSection";
 import type { SecuritySignals } from "@/lib/observability/securitySignals";
 
 /**
@@ -34,21 +34,20 @@ export function SecuritySignalsCard() {
   ];
 
   return (
-    <Surface className="mb-4" aria-label="管理操作の拒否と失敗">
-      <h2 className="text-sm font-bold">管理操作の拒否・失敗（このサーバーの起動以降）</h2>
-      <dl className="mt-2 grid gap-3 sm:grid-cols-3">
+    <AdminPanel as="section" title="管理操作の拒否・失敗（このサーバーの起動以降）">
+      <dl className="grid gap-4 sm:grid-cols-3">
         {items.map((item) => (
           <div key={item.label}>
-            <dt className="text-xs text-nicchyo-ink/55">{item.label}</dt>
-            <dd className="text-xl font-bold tabular-nums">{item.value}</dd>
-            <p className="text-[11px] text-nicchyo-ink/55">{item.hint}</p>
+            <dt className="text-xs text-nicchyo-ink/70">{item.label}</dt>
+            <dd className="text-xl font-bold tabular-nums text-nicchyo-ink">{item.value}</dd>
+            <p className="text-xs text-nicchyo-ink/70">{item.hint}</p>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[11px] text-nicchyo-ink/55">
+      <p className="mt-3 text-xs text-nicchyo-ink/70">
         {new Date(signals.since).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })} 以降の回数です。インスタンスごとに別で、再起動で戻ります。
         履歴は Vercel のログで <code>security.admin_api_forbidden</code> などを検索してください。メール・IP は記録していません。
       </p>
-    </Surface>
+    </AdminPanel>
   );
 }

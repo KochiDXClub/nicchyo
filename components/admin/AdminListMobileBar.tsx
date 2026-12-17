@@ -125,10 +125,3 @@ export function AdminListMobileBar({
     </div>
   );
 }
-
-/**
- * スマホ幅で絞り込みのピルを1行に並べ、はみ出した分は横にスクロールさせるクラス。
- * PC 幅では折り返す。ピルが何段にも積み上がって一覧を押し下げないようにする。
- */
-export const adminChipRowClass =
-  "-mx-4 -my-1 flex min-w-0 flex-nowrap gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:my-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0";

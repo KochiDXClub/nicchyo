@@ -5,16 +5,18 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { ScrollText } from "lucide-react";
 import {
   AdminDataTable,
-  AdminLayout,
-  AdminPageHeader,
+  AdminLoadingState,
+  AdminPage,
   EmptyState,
   ExportActions,
   FilterChip,
   ReviewStats,
   ReviewToolbar,
   SecuritySignalsCard,
+  adminChipRowClass,
   useListExport,
   type DataColumn,
 } from "@/components/admin";
@@ -22,7 +24,7 @@ import { useSortableData } from "@/components/admin/desktop/SortableTableHeader"
 import { showToast } from "@/lib/admin/toast";
 import { excelText } from "@/lib/admin/exportUtils";
 import { Badge } from "@/components/ui";
-import { CenteredLoading } from "@/components/ui/loading-spinner";
+import { cn } from "@/lib/utils/cn";
 import type { AuditLogPeriod, AuditLogRoleFilter } from "@/app/api/admin/audit-logs/route";
 import { describeAuditLog, roleLabel, type AuditFact, type AuditLogView } from "@/lib/audit/auditLogDisplay";
 
@@ -45,10 +47,8 @@ type AuditLogRow = AuditLog & { view: AuditLogView; actionLabel: string };
 
 /** 操作の札。消す・止める＝注意、作る・承認＝良い、変える＝情報、それ以外は無地 */
 function ActionBadge({ view }: { view: AuditLogView }) {
-  if (view.tone === "caution") return <Badge variant="caution">{view.actionLabel}</Badge>;
-  if (view.tone === "good") {
-    return <Badge className="bg-status-good-bg text-status-good-fg ring-status-good-line">{view.actionLabel}</Badge>;
-  }
+  if (view.tone === "caution") return <Badge variant="critical">{view.actionLabel}</Badge>;
+  if (view.tone === "good") return <Badge variant="good">{view.actionLabel}</Badge>;
   if (view.tone === "info") return <Badge variant="info">{view.actionLabel}</Badge>;
   return <Badge>{view.actionLabel}</Badge>;
 }
@@ -68,7 +68,7 @@ function FactList({ facts }: { facts: AuditFact[] }) {
     <dl className="space-y-0.5 text-xs">
       {facts.map((f) => (
         <div key={f.label} className="flex gap-1.5">
-          <dt className="shrink-0 text-nicchyo-ink/55">{f.label}：</dt>
+          <dt className="shrink-0 text-nicchyo-ink/70">{f.label}：</dt>
           <dd className="min-w-0 break-words text-nicchyo-ink/80">{f.value}</dd>
         </div>
       ))}
@@ -92,7 +92,7 @@ const COLUMNS: DataColumn<AuditLogRow>[] = [
     render: (log) => (
       <>
         <div className="break-all font-medium text-nicchyo-ink">{log.actor_email ?? "—"}</div>
-        {log.actor_role && <div className="text-xs text-nicchyo-ink/55">{roleLabel(log.actor_role)}</div>}
+        {log.actor_role && <div className="text-xs text-nicchyo-ink/70">{roleLabel(log.actor_role)}</div>}
       </>
     ),
   },
@@ -100,7 +100,7 @@ const COLUMNS: DataColumn<AuditLogRow>[] = [
     key: "action",
     header: "何をした",
     sortKey: "actionLabel",
-    className: "min-w-[280px]",
+    className: "min-w-72",
     render: (log) => (
       <div className="space-y-1">
         <ActionBadge view={log.view} />
@@ -111,21 +111,44 @@ const COLUMNS: DataColumn<AuditLogRow>[] = [
   {
     key: "details",
     header: "くわしく",
-    className: "min-w-[240px]",
-    render: (log) => (
-      <div className="space-y-1.5">
-        {log.view.facts.length > 0 ? <FactList facts={log.view.facts} /> : <span className="text-xs text-nicchyo-ink/40">—</span>}
-        {/* ID や元の値は、調べものをする人のためにしまっておく */}
-        <details className="text-xs">
-          <summary className="cursor-pointer text-nicchyo-ink/40 hover:text-nicchyo-ink/70">技術的な情報</summary>
-          <div className="mt-1 rounded-btn bg-nicchyo-ink/[0.04] p-2">
-            <FactList facts={log.view.technical} />
-          </div>
-        </details>
-      </div>
-    ),
+    className: "min-w-60",
+    render: (log) => <LogDetails view={log.view} />,
   },
 ];
+
+/** くわしく（事実の一覧と、しまってある技術的な情報）。表のセルとスマホの行で共通 */
+function LogDetails({ view }: { view: AuditLogView }) {
+  return (
+    <div className="space-y-1.5">
+      {view.facts.length > 0 ? <FactList facts={view.facts} /> : <span className="text-xs text-nicchyo-ink/70">—</span>}
+      {/* ID や元の値は、調べものをする人のためにしまっておく */}
+      <details className="text-xs">
+        <summary className="inline-flex min-h-tap cursor-pointer items-center text-nicchyo-ink/70 hover:text-nicchyo-ink sm:min-h-0">技術的な情報</summary>
+        <div className="mt-1 rounded-btn bg-nicchyo-ink/[0.04] p-2">
+          <FactList facts={view.technical} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** スマホ幅の1行。横に長い表を横スクロールさせず、縦に読む */
+function AuditLogMobileRow({ log }: { log: AuditLogRow }) {
+  return (
+    <div className="space-y-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-2">
+        <ActionBadge view={log.view} />
+        <span className="shrink-0 text-xs tabular-nums text-nicchyo-ink/70">{formatDate(log.created_at)}</span>
+      </div>
+      <p className="text-sm text-nicchyo-ink">{log.view.summary}</p>
+      <p className="break-all text-xs text-nicchyo-ink/70">
+        {log.actor_email ?? "—"}
+        {log.actor_role && `（${roleLabel(log.actor_role)}）`}
+      </p>
+      <LogDetails view={log.view} />
+    </div>
+  );
+}
 
 function toCsvRow(l: AuditLogRow) {
   return {
@@ -223,16 +246,16 @@ export default function AuditLogsPage() {
   if (authLoading || !permissions.isAdmin) return null;
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="Audit"
-        title="監査ログ"
-        actions={<ExportActions onCsv={exportCsv} onJson={exportJson} loading={isExporting} />}
-      />
+    <AdminPage
+      title="監査ログ"
+      width="wide"
+      actions={<ExportActions onCsv={exportCsv} onJson={exportJson} loading={isExporting} />}
+    >
+      <SecuritySignalsCard />
 
-      <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
-        <SecuritySignalsCard />
+      <div>
         <ReviewStats
+          compact
           items={[
             { label: "総ログ数", value: stats.total },
             { label: "本日のアクション", value: stats.today, tone: "info" },
@@ -251,20 +274,22 @@ export default function AuditLogsPage() {
           onChange={setRoleFilter}
           search={{ value: search, onChange: setSearch, placeholder: "誰が・何を・内容で検索..." }}
         >
-          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-            <span className="text-xs font-medium text-nicchyo-ink/55">期間</span>
-            {DATE_FILTERS.map((f) => (
-              <FilterChip size="sm" key={f.key} active={dateFilter === f.key} onClick={() => setDateFilter(f.key)}>
-                {f.label}
-              </FilterChip>
-            ))}
+          <div className="border-t border-line pt-3">
+            <div role="group" aria-label="期間で絞り込む" className={cn(adminChipRowClass, "items-center")}>
+              <span className="shrink-0 text-xs font-medium text-nicchyo-ink/70">期間</span>
+              {DATE_FILTERS.map((f) => (
+                <FilterChip size="sm" key={f.key} active={dateFilter === f.key} onClick={() => setDateFilter(f.key)}>
+                  {f.label}
+                </FilterChip>
+              ))}
+            </div>
           </div>
         </ReviewToolbar>
 
         {isLoading ? (
-          <CenteredLoading padding="py-16" className="text-nicchyo-ink/40" />
+          <AdminLoadingState />
         ) : filtered.length === 0 ? (
-          <EmptyState icon="📋" title="ログが見つかりません" description="条件に一致する操作ログはありません。" />
+          <EmptyState icon={ScrollText} title="ログが見つかりません" description="条件に一致する操作ログはありません。" />
         ) : (
           <>
             <AdminDataTable
@@ -272,14 +297,16 @@ export default function AuditLogsPage() {
               getRowId={(log) => String(log.id)}
               columns={COLUMNS}
               sort={{ key: sortKey, direction: sortDirection, onSort: handleSort }}
+              mobileCard={(log) => <AuditLogMobileRow log={log} />}
+              mobileLayout="list"
             />
-            <p className="mt-3 text-xs text-nicchyo-ink/40">
+            <p className="mt-3 text-xs text-nicchyo-ink/70">
               {filtered.length} 件表示 / 条件に合う {totalCount} 件
               {totalCount > logs.length && `（新しい順に ${logs.length} 件まで読み込み。期間やロールで絞ると古い記録も出ます）`}
             </p>
           </>
         )}
       </div>
-    </AdminLayout>
+    </AdminPage>
   );
 }

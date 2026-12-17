@@ -1,7 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, Button, Surface } from "@/components/ui";
+import { Languages, Pencil, Trash2 } from "lucide-react";
+import {
+  AdminActions,
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminInput,
+  AdminList,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPanel,
+  AdminSection,
+  AdminTextarea,
+  EmptyState,
+} from "@/components/admin";
+import { Badge, type BadgeProps } from "@/components/ui";
 import { showToast } from "@/lib/admin/toast";
 import {
   ANNOUNCEMENT_BODY_EN_MAX,
@@ -16,21 +31,27 @@ import {
 import { TRANSLATION_STATUS_LABEL, englishState } from "@/lib/announcements/translationState";
 import { formatAnnouncementDate, fromJstInputValue, toJstInputValue } from "@/lib/announcements/format";
 
-const fieldClass =
-  "w-full rounded-btn border border-line bg-white px-3 py-2 text-sm text-nicchyo-ink focus:border-amber-400 focus:outline-none";
-
 const STATUS_LABEL: Record<AnnouncementStatus, string> = {
   active: "公開中",
   scheduled: "公開前",
   ended: "終了",
   hidden: "非公開",
 };
-const STATUS_VARIANT: Record<AnnouncementStatus, "amber" | "info" | "neutral" | "caution"> = {
-  active: "amber",
+/** 状態の札（docs/ADMIN_UI.md：良否の3段＋中立） */
+const STATUS_VARIANT: Record<AnnouncementStatus, NonNullable<BadgeProps["variant"]>> = {
+  active: "good",
   scheduled: "info",
   ended: "neutral",
-  hidden: "caution",
+  hidden: "warning",
 };
+const TRANSLATION_VARIANT: Record<TranslationStatus, NonNullable<BadgeProps["variant"]>> = {
+  auto: "info",
+  stale: "warning",
+  reviewed: "good",
+};
+
+/** 日本語・英語の2つの書き場所。パネルの中の区切り（面を入れ子にしない） */
+const blockClass = "space-y-4 rounded-btn p-4 ring-1 ring-inset ring-line";
 
 type FormState = {
   title: string;
@@ -282,207 +303,220 @@ export function SiteAnnouncementSection({
   };
 
   return (
-    <Surface>
-      <h2 className="text-lg font-bold text-nicchyo-ink">サイト内のお知らせ</h2>
-      <p className="mt-1 text-xs text-nicchyo-ink/55">
-        公開期間のあいだ、地図ページの上部のバナーと「お知らせ」ページ（/news）に出ます。来訪者の誰にでも見えます。
-      </p>
+    <AdminSection
+      title="サイト内のお知らせ"
+      description="公開期間のあいだ、地図ページの上部のバナーと「お知らせ」ページ（/news）に出ます。来訪者の誰にでも見えます。"
+    >
+      <AdminPanel
+        title={editingId ? "お知らせを編集しています" : "新しいお知らせを投稿します"}
+        footer={
+          <>
+            <p className="mr-auto text-xs text-nicchyo-ink/70">
+              {english === "none" ? "公開される言語：日本語のみ（英語の来訪者にも日本語で表示されます）" : "公開される言語：日本語 + 英語（来訪者の言語に合わせて切り替わります）"}
+            </p>
+            <AdminActions>
+              {editingId && (
+                <AdminButton onClick={reset} disabled={saving}>
+                  編集をやめる
+                </AdminButton>
+              )}
+              <AdminButton
+                variant="primary"
+                loading={saving}
+                loadingText="保存しています..."
+                disabled={translating}
+                onClick={() => void submit()}
+              >
+                {editingId ? "更新する" : form.published ? (english === "none" ? "日本語のみで投稿する" : "日本語と英語で投稿する") : "下書きを保存"}
+              </AdminButton>
+            </AdminActions>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section aria-labelledby="annJaHeading" className={blockClass}>
+              <h4 id="annJaHeading" className="flex items-center gap-2 text-sm font-bold text-nicchyo-ink">
+                <Badge variant="neutral">1</Badge>日本語で書く
+              </h4>
+              <AdminField label="タイトル">
+                <AdminInput
+                  id="annTitle"
+                  type="text"
+                  lang="ja"
+                  value={form.title}
+                  maxLength={ANNOUNCEMENT_TITLE_MAX}
+                  onChange={(e) => set("title", e.target.value)}
+                  placeholder="例：10月19日の日曜市は雨天のため中止します"
+                />
+              </AdminField>
+              <AdminField label="本文" hint={`${form.body.length} / ${ANNOUNCEMENT_BODY_MAX}`}>
+                <AdminTextarea
+                  id="annBody"
+                  lang="ja"
+                  value={form.body}
+                  maxLength={ANNOUNCEMENT_BODY_MAX}
+                  onChange={(e) => set("body", e.target.value)}
+                  rows={8}
+                />
+              </AdminField>
+            </section>
 
-      <div className="mt-4 rounded-btn bg-amber-50/60 p-3 text-xs text-nicchyo-ink/70">
-        {editingId ? "お知らせを編集しています。" : "新しいお知らせを投稿します。"}
-      </div>
+            <section aria-labelledby="annEnHeading" className={blockClass}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 id="annEnHeading" className="flex items-center gap-2 text-sm font-bold text-nicchyo-ink">
+                  <Badge variant="neutral">2</Badge>英語版（AI翻訳 → 確認）
+                </h4>
+                {english !== "none" && form.translationStatus && (
+                  <Badge variant={TRANSLATION_VARIANT[form.translationStatus]}>{TRANSLATION_STATUS_LABEL[form.translationStatus]}</Badge>
+                )}
+              </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <section aria-labelledby="annJaHeading" className="rounded-btn border border-line p-3">
-          <h3 id="annJaHeading" className="flex items-center gap-2 text-sm font-bold text-nicchyo-ink">
-            <Badge variant="neutral">1</Badge>日本語で書く
-          </h3>
-          <label htmlFor="annTitle" className="mb-2 mt-3 block text-sm font-medium text-nicchyo-ink">
-            タイトル
-          </label>
-          <input
-            id="annTitle"
-            type="text"
-            lang="ja"
-            value={form.title}
-            maxLength={ANNOUNCEMENT_TITLE_MAX}
-            onChange={(e) => set("title", e.target.value)}
-            placeholder="例：10月19日の日曜市は雨天のため中止します"
-            className={fieldClass}
-          />
-          <label htmlFor="annBody" className="mb-2 mt-4 block text-sm font-medium text-nicchyo-ink">
-            本文
-          </label>
-          <textarea
-            id="annBody"
-            lang="ja"
-            value={form.body}
-            maxLength={ANNOUNCEMENT_BODY_MAX}
-            onChange={(e) => set("body", e.target.value)}
-            rows={8}
-            className={fieldClass}
-          />
-          <p className="mt-1 text-right text-[11px] text-nicchyo-ink/40">
-            {form.body.length} / {ANNOUNCEMENT_BODY_MAX}
-          </p>
-        </section>
-
-        <section aria-labelledby="annEnHeading" className="rounded-btn border border-line p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="annEnHeading" className="flex items-center gap-2 text-sm font-bold text-nicchyo-ink">
-              <Badge variant="neutral">2</Badge>英語版（AI翻訳 → 確認）
-            </h3>
-            {english !== "none" && form.translationStatus && (
-              <Badge variant={form.translationStatus === "auto" ? "info" : form.translationStatus === "stale" ? "caution" : "amber"}>{TRANSLATION_STATUS_LABEL[form.translationStatus]}</Badge>
-            )}
+              {english === "none" && !translating ? (
+                <AdminNotice>
+                  <p>日本語を書いたら、英語に翻訳できます。翻訳は下書きとして出るので、公開する前に内容を確かめて、直したいところは直せます。</p>
+                  <p className="mt-1">英語版を作らずに投稿すると、英語で見ている来訪者にも日本語のまま表示されます。</p>
+                  <AdminButton
+                    className="mt-3"
+                    size="sm"
+                    icon={<Languages className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => void translate()}
+                    disabled={!jaReady}
+                  >
+                    AIで英語に翻訳する
+                  </AdminButton>
+                  {!jaReady && <p className="mt-2 text-xs text-nicchyo-ink/70">日本語のタイトルと本文を入れると押せます。</p>}
+                </AdminNotice>
+              ) : translating && english === "none" ? (
+                <AdminNotice tone="info" announce="polite">
+                  英語に翻訳しています...（10秒ほどかかります）
+                </AdminNotice>
+              ) : (
+                <>
+                  {english === "stale" && (
+                    <AdminNotice
+                      tone="warning"
+                      announce="assertive"
+                      action={
+                        <AdminButton size="sm" onClick={confirmEnglish} disabled={translating}>
+                          英語版は日本語に合っています
+                        </AdminButton>
+                      }
+                    >
+                      日本語を変更しました。英語版は変更前の内容のままです。「もう一度翻訳」で作り直すか、英語を直して「英語版は日本語に合っています」を押してください。
+                    </AdminNotice>
+                  )}
+                  {english === "fresh" && form.translationStatus === "auto" && (
+                    <AdminNotice tone="info">
+                      AIが訳した下書きです。日時・数字・場所が日本語と合っているかを確かめてから公開してください。
+                    </AdminNotice>
+                  )}
+                  <AdminField label="Title">
+                    <AdminInput
+                      id="annTitleEn"
+                      type="text"
+                      lang="en"
+                      value={form.titleEn}
+                      maxLength={ANNOUNCEMENT_TITLE_EN_MAX}
+                      onChange={(e) => editEnglish("titleEn", e.target.value)}
+                      disabled={translating}
+                    />
+                  </AdminField>
+                  <AdminField label="Body" hint={`${form.bodyEn.length} / ${ANNOUNCEMENT_BODY_EN_MAX}`}>
+                    <AdminTextarea
+                      id="annBodyEn"
+                      lang="en"
+                      value={form.bodyEn}
+                      maxLength={ANNOUNCEMENT_BODY_EN_MAX}
+                      onChange={(e) => editEnglish("bodyEn", e.target.value)}
+                      disabled={translating}
+                      rows={8}
+                    />
+                  </AdminField>
+                  <AdminActions align="start">
+                    <AdminButton
+                      size="sm"
+                      icon={<Languages className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => void translate()}
+                      disabled={translating || !jaReady}
+                    >
+                      {translating ? "翻訳しています..." : "もう一度翻訳"}
+                    </AdminButton>
+                    <AdminButton variant="ghost" size="sm" onClick={clearEnglish} disabled={translating}>
+                      英語版を使わない
+                    </AdminButton>
+                  </AdminActions>
+                </>
+              )}
+            </section>
           </div>
 
-          {english === "none" && !translating ? (
-            <div className="mt-3 rounded-btn bg-amber-50/60 p-3 text-xs leading-relaxed text-nicchyo-ink/70">
-              <p>日本語を書いたら、英語に翻訳できます。翻訳は下書きとして出るので、公開する前に内容を確かめて、直したいところは直せます。</p>
-              <p className="mt-1">英語版を作らずに投稿すると、英語で見ている来訪者にも日本語のまま表示されます。</p>
-              <Button className="mt-3" variant="secondary" size="sm" onClick={() => void translate()} disabled={!jaReady}>
-                AIで英語に翻訳する
-              </Button>
-              {!jaReady && <p className="mt-2 text-[11px] text-nicchyo-ink/55">日本語のタイトルと本文を入れると押せます。</p>}
-            </div>
-          ) : translating && english === "none" ? (
-            <p role="status" className="mt-3 rounded-btn bg-amber-50/60 p-3 text-sm text-nicchyo-ink/70">
-              英語に翻訳しています...（10秒ほどかかります）
-            </p>
-          ) : (
-            <>
-              {english === "stale" && (
-                <div role="alert" className="mt-3 rounded-btn bg-rose-50 p-3 text-xs leading-relaxed text-rose-700">
-                  日本語を変更しました。英語版は変更前の内容のままです。「もう一度翻訳」で作り直すか、英語を直して「英語版は日本語に合っています」を押してください。
-                  <Button className="mt-2" variant="quiet" size="sm" onClick={confirmEnglish} disabled={translating}>
-                    英語版は日本語に合っています
-                  </Button>
-                </div>
-              )}
-              {english === "fresh" && form.translationStatus === "auto" && (
-                <p className="mt-3 rounded-btn bg-info-bg p-3 text-xs leading-relaxed text-info-fg">
-                  AIが訳した下書きです。日時・数字・場所が日本語と合っているかを確かめてから公開してください。
-                </p>
-              )}
-              <label htmlFor="annTitleEn" className="mb-2 mt-3 block text-sm font-medium text-nicchyo-ink">
-                Title
-              </label>
-              <input
-                id="annTitleEn"
-                type="text"
-                lang="en"
-                value={form.titleEn}
-                maxLength={ANNOUNCEMENT_TITLE_EN_MAX}
-                onChange={(e) => editEnglish("titleEn", e.target.value)}
-                disabled={translating}
-                className={fieldClass}
-              />
-              <label htmlFor="annBodyEn" className="mb-2 mt-4 block text-sm font-medium text-nicchyo-ink">
-                Body
-              </label>
-              <textarea
-                id="annBodyEn"
-                lang="en"
-                value={form.bodyEn}
-                maxLength={ANNOUNCEMENT_BODY_EN_MAX}
-                onChange={(e) => editEnglish("bodyEn", e.target.value)}
-                disabled={translating}
-                rows={8}
-                className={fieldClass}
-              />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => void translate()} disabled={translating || !jaReady}>
-                    {translating ? "翻訳しています..." : "もう一度翻訳"}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={clearEnglish} disabled={translating}>
-                    英語版を使わない
-                  </Button>
-                </div>
-                <p className="text-[11px] text-nicchyo-ink/40">
-                  {form.bodyEn.length} / {ANNOUNCEMENT_BODY_EN_MAX}
-                </p>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AdminField label="公開開始（日本時間）" hint="空なら、保存した時点からすぐ公開します。">
+              <AdminInput id="annStarts" type="datetime-local" value={form.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
+            </AdminField>
+            <AdminField label="公開終了（日本時間）" hint="空なら、自分で非公開にするまで出し続けます。">
+              <AdminInput id="annEnds" type="datetime-local" value={form.endsAt} onChange={(e) => set("endsAt", e.target.value)} />
+            </AdminField>
+          </div>
 
-      <div className="mt-2 grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="annStarts" className="mb-2 block text-sm font-medium text-nicchyo-ink">
-            公開開始（日本時間）
-          </label>
-          <input id="annStarts" type="datetime-local" value={form.startsAt} onChange={(e) => set("startsAt", e.target.value)} className={fieldClass} />
-          <p className="mt-1 text-[11px] text-nicchyo-ink/55">空なら、保存した時点からすぐ公開します。</p>
+          <div>
+            <AdminCheckbox
+              checked={form.important}
+              onChange={(e) => set("important", e.target.checked)}
+              label="重要なお知らせ"
+              hint="開催中止など。バナーを目立たせ、一覧の先頭に出します"
+            />
+            <AdminCheckbox
+              checked={form.published}
+              onChange={(e) => set("published", e.target.checked)}
+              label="公開する"
+              hint="外すと下書きになり、来訪者には出ません"
+            />
+          </div>
         </div>
-        <div>
-          <label htmlFor="annEnds" className="mb-2 block text-sm font-medium text-nicchyo-ink">
-            公開終了（日本時間）
-          </label>
-          <input id="annEnds" type="datetime-local" value={form.endsAt} onChange={(e) => set("endsAt", e.target.value)} className={fieldClass} />
-          <p className="mt-1 text-[11px] text-nicchyo-ink/55">空なら、自分で非公開にするまで出し続けます。</p>
-        </div>
-      </div>
+      </AdminPanel>
 
-      <label className="mt-4 flex items-center gap-2 text-sm text-nicchyo-ink">
-        <input type="checkbox" checked={form.important} onChange={(e) => set("important", e.target.checked)} />
-        重要なお知らせ（開催中止など。バナーを目立たせ、一覧の先頭に出します）
-      </label>
-      <label className="mt-2 flex items-center gap-2 text-sm text-nicchyo-ink">
-        <input type="checkbox" checked={form.published} onChange={(e) => set("published", e.target.checked)} />
-        公開する（外すと下書きになり、来訪者には出ません）
-      </label>
-
-      <p className="mt-4 text-xs text-nicchyo-ink/55">
-        {english === "none" ? "公開される言語：日本語のみ（英語の来訪者にも日本語で表示されます）" : "公開される言語：日本語 + 英語（来訪者の言語に合わせて切り替わります）"}
-      </p>
-      <div className="mt-2 flex justify-end gap-2">
-        {editingId && (
-          <Button variant="ghost" onClick={reset} disabled={saving}>
-            編集をやめる
-          </Button>
+      <AdminPanel title="投稿したお知らせ" padding="none">
+        {announcements === null ? (
+          <AdminLoadingState />
+        ) : announcements.length === 0 ? (
+          <EmptyState title="まだありません" />
+        ) : (
+          <AdminList label="投稿したお知らせ">
+            {announcements.map((a) => {
+              const status = announcementStatus(a);
+              return (
+                <li key={a.id} className="space-y-2 px-5 py-3">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-nicchyo-ink">
+                    <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
+                    {a.important && <Badge variant="critical">重要</Badge>}
+                    {a.titleEn ? <Badge variant="neutral">JA + EN</Badge> : <Badge variant="neutral">JAのみ</Badge>}
+                    {a.title}
+                  </p>
+                  <p className="text-xs text-nicchyo-ink/70">{periodLabel(a)}</p>
+                  <AdminActions align="start">
+                    <AdminButton size="sm" icon={<Pencil className="h-4 w-4" aria-hidden="true" />} onClick={() => startEdit(a)}>
+                      編集
+                    </AdminButton>
+                    <AdminButton size="sm" onClick={() => void togglePublished(a)}>
+                      {a.published ? "非公開にする" : "公開する"}
+                    </AdminButton>
+                    <AdminButton
+                      variant="dangerSecondary"
+                      size="sm"
+                      icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => void remove(a)}
+                    >
+                      削除
+                    </AdminButton>
+                  </AdminActions>
+                </li>
+              );
+            })}
+          </AdminList>
         )}
-        <Button onClick={() => void submit()} disabled={saving || translating}>
-          {saving ? "保存しています..." : editingId ? "更新する" : form.published ? (english === "none" ? "日本語のみで投稿する" : "日本語と英語で投稿する") : "下書きを保存"}
-        </Button>
-      </div>
-
-      <h3 className="mt-8 text-sm font-bold text-nicchyo-ink">投稿したお知らせ</h3>
-      {announcements === null ? (
-        <p className="mt-2 text-sm text-nicchyo-ink/55">読み込み中...</p>
-      ) : announcements.length === 0 ? (
-        <p className="mt-2 text-sm text-nicchyo-ink/55">まだありません</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-line">
-          {announcements.map((a) => {
-            const status = announcementStatus(a);
-            return (
-              <li key={a.id} className="py-3">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-nicchyo-ink">
-                  <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
-                  {a.important && <Badge variant="caution">重要</Badge>}
-                  {a.titleEn ? <Badge variant="neutral">JA + EN</Badge> : <Badge variant="neutral">JAのみ</Badge>}
-                  {a.title}
-                </p>
-                <p className="mt-0.5 text-xs text-nicchyo-ink/55">{periodLabel(a)}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => startEdit(a)}>
-                    編集
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => void togglePublished(a)}>
-                    {a.published ? "非公開にする" : "公開する"}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => void remove(a)}>
-                    削除
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Surface>
+      </AdminPanel>
+    </AdminSection>
   );
 }

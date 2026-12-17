@@ -8,12 +8,11 @@ let permissions = { isAdmin: true };
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(query),
+  usePathname: () => "/admin/outbox",
 }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ permissions, isLoading: false }) }));
-vi.mock("@/components/admin", () => ({
-  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AdminPageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
-}));
+// 画面は本物の共通部品（AdminPage・AdminTabs）で描く。サイドバーを含む外枠（AdminLayout）だけ外す
+vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("./components/SiteAnnouncementSection", () => ({ SiteAnnouncementSection: () => <p>サイト内のお知らせのフォーム</p> }));
 vi.mock("./components/VendorNoticeSection", () => ({ VendorNoticeSection: () => <p>出店者へのお知らせのフォーム</p> }));
 vi.mock("./components/BroadcastEmailSection", () => ({ BroadcastEmailSection: () => <p>お知らせメールのフォーム</p> }));
