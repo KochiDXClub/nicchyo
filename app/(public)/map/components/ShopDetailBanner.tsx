@@ -25,7 +25,7 @@ import {
   toggleFavoriteProduct,
 } from "../../../../lib/favoriteShops";
 import { useFavoriteEntries } from "../../../../lib/hooks/useFavorites";
-import { FavoriteHeartButton } from "@/components/ui";
+import { buttonClass, FavoriteHeartButton } from "@/components/ui";
 import { useShopFavoriteToggle } from "../../../components/favorites/useShopFavoriteToggle";
 import { incrementBannerOpens } from "../../../../lib/storage/marketStats";
 import { useCenterBounceTrigger } from "../../../../lib/hooks/useCenterBounceTrigger";
@@ -598,8 +598,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             <motion.button
               type="button"
               onClick={onNavigate}
-              whileTap={{ scale: 0.96 }}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-sm font-black text-nicchyo-ink sticker"
+              className={buttonClass({ size: "sm", className: "flex-1" })}
             >
               <Navigation className="h-4 w-4" aria-hidden />
               ここへ案内
@@ -609,9 +608,8 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           <motion.button
             type="button"
             onClick={handleShare}
-            whileTap={{ scale: 0.96 }}
             aria-label="このお店を共有する"
-            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-sm font-bold text-nicchyo-ink  border-3 border-nicchyo-ink active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
+            className={buttonClass({ variant: "quiet", size: "sm", className: onNavigate && shop.hasMapLocation !== false ? undefined : "flex-1" })}
           >
             <Share2 className="h-4 w-4" aria-hidden />
             共有

@@ -96,7 +96,7 @@ export default async function LandingHeroPc({ marketDays, showOutingSupport = fa
               type="search"
               enterKeyHint="search"
               placeholder={s("landing.pc.searchPlaceholder")}
-              className="h-11 min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink outline-none placeholder:text-nicchyo-ink/40"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base text-nicchyo-ink focus-visible:rounded-btn focus-visible:outline focus-visible:outline-2 focus-visible:outline-nicchyo-ink placeholder:text-nicchyo-ink/70"
             />
             <button type="submit" className={buttonClass({ variant: "ink", size: "sm", className: "h-11 px-6" })}>
               {s("landing.hero.searchButton")}
