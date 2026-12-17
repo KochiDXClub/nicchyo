@@ -12,7 +12,18 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LoadingButton } from "@/components/admin";
+import {
+  AdminActions,
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminInput,
+  AdminNotice,
+  AdminPanel,
+  AdminSection,
+  AdminSelect,
+} from "@/components/admin";
+import { cn } from "@/lib/utils/cn";
 import { showToast } from "@/lib/admin/toast";
 import {
   CODE_AI_CATALOG,
@@ -60,16 +71,16 @@ function formatSeconds(ms: number) {
 
 function ResultCell({ cell }: { cell: CellState }) {
   if (cell.status === "idle") {
-    return <p className="text-[12px] text-slate-400">未実行</p>;
+    return <p className="text-xs text-nicchyo-ink/70">未実行</p>;
   }
   if (cell.status === "running") {
-    return <p className="text-[12px] text-slate-500">返事を待っています...</p>;
+    return <p className="text-xs text-nicchyo-ink/70">返事を待っています...</p>;
   }
   if (cell.status === "failed") {
     return (
-      <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] leading-relaxed text-red-800">
+      <AdminNotice tone="critical" className="break-words">
         {cell.message}
-      </p>
+      </AdminNotice>
     );
   }
 
@@ -77,14 +88,14 @@ function ResultCell({ cell }: { cell: CellState }) {
   if (!result.ok) {
     return (
       <div className="space-y-1">
-        <p className="text-[12px] font-semibold text-red-700">
+        <p className="text-xs font-semibold text-status-critical-fg">
           失敗（{formatSeconds(result.elapsedMs)}）
         </p>
-        <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] leading-relaxed text-red-800">
+        <AdminNotice tone="critical" className="break-words">
           {result.debugError ?? result.errorMessage ?? result.reply ?? "原因不明"}
-        </p>
+        </AdminNotice>
         {result.debugError ? (
-          <p className="text-[11px] leading-relaxed text-slate-500">
+          <p className="break-words text-xs leading-relaxed text-nicchyo-ink/70">
             来訪者に見える文面: {result.errorMessage ?? result.reply}
           </p>
         ) : null}
@@ -93,33 +104,60 @@ function ResultCell({ cell }: { cell: CellState }) {
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-[12px] font-semibold text-emerald-700">
+    <div className="space-y-2 break-words">
+      <p className="text-xs font-semibold text-status-good-fg">
         {formatSeconds(result.elapsedMs)}
       </p>
       <div className="space-y-1">
         {result.turns.length > 0 ? (
           result.turns.map((turn, index) => (
-            <p key={index} className="text-[13px] leading-relaxed text-slate-800">
-              <span className="font-semibold text-slate-600">{turn.speakerName}</span>
-              <span className="mx-1 text-slate-400">:</span>
+            <p key={index} className="text-sm leading-relaxed text-nicchyo-ink">
+              <span className="font-semibold text-nicchyo-ink/80">{turn.speakerName}</span>
+              <span className="mx-1 text-nicchyo-ink/70">:</span>
               {turn.text}
             </p>
           ))
         ) : (
-          <p className="text-[13px] leading-relaxed text-slate-800">{result.reply}</p>
+          <p className="text-sm leading-relaxed text-nicchyo-ink">{result.reply}</p>
         )}
       </div>
       {result.shops.length > 0 ? (
-        <p className="text-[12px] text-slate-500">
+        <p className="text-xs text-nicchyo-ink/70">
           紹介した店:{" "}
           {result.shops.map((shop) => `${shop.name}（${shop.id}）`).join("、")}
         </p>
       ) : null}
       {result.followUpQuestion ? (
-        <p className="text-[12px] text-slate-400">続きの提案: {result.followUpQuestion}</p>
+        <p className="text-xs text-nicchyo-ink/70">続きの提案: {result.followUpQuestion}</p>
       ) : null}
     </div>
+  );
+}
+
+/** 結果の列（スマホでは各ブロック）の見出し。モデル名・考えさせる深さ・平均の所要時間 */
+function ModelResultHeading({
+  model,
+  effort,
+  stats,
+}: {
+  model: AiModelDef;
+  effort?: ReasoningEffort;
+  stats?: { avgMs: number; okCount: number; total: number };
+}) {
+  return (
+    <>
+      <div className="text-xs font-semibold text-nicchyo-ink">{model.label}</div>
+      <div className="mt-0.5 text-xs font-normal text-nicchyo-ink/70">
+        {model.reasoningEfforts.length > 0
+          ? `深さ: ${effort ? EFFORT_LABELS[effort] : `おまかせ（${EFFORT_LABELS[model.reasoningEfforts[0]]}）`}`
+          : "推論なし"}
+      </div>
+      {stats && stats.total > 0 ? (
+        <div className="mt-0.5 text-xs font-normal text-nicchyo-ink/70">
+          平均 {stats.okCount > 0 ? formatSeconds(stats.avgMs) : "—"}（成功 {stats.okCount}/{stats.total}）
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -266,171 +304,197 @@ export function ModelPlayground() {
   const hasResults = Object.keys(cells).length > 0;
 
   return (
-    <section className="space-y-3">
-      <div>
-        <h2 className="text-base font-bold text-slate-900">モデルの対話テスト</h2>
-        <p className="text-[13px] text-slate-500">
-          切り替える前に、そのモデルが実際にどう答えるか・何秒かかるかをその場で試せます。
-          相談ページと同じ仕組みで答えるので、本番と同じ返事になります。ここで試した内容は相談の記録には残りません。
-        </p>
-      </div>
-
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
-        <p className="text-[12px] font-semibold text-slate-600">比べるモデル</p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {models.map((model) => {
-            const sel = selection[model.id] ?? { on: false };
-            return (
-              <div
-                key={model.id}
-                className={`rounded-md border p-2 ${sel.on ? "border-slate-400 bg-slate-50" : "border-slate-200"}`}
-              >
-                <label className="flex items-center gap-2 text-[13px] text-slate-800">
-                  <input
-                    type="checkbox"
+    <AdminSection
+      title="モデルの対話テスト"
+      description="切り替える前に、そのモデルが実際にどう答えるか・何秒かかるかをその場で試せます。相談ページと同じ仕組みで答えるので、本番と同じ返事になります。ここで試した内容は相談の記録には残りません。"
+    >
+      <AdminPanel>
+        <fieldset>
+          <legend className="text-xs font-semibold text-nicchyo-ink/80">比べるモデル</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {models.map((model) => {
+              const sel = selection[model.id] ?? { on: false };
+              return (
+                <div
+                  key={model.id}
+                  className={cn(
+                    "rounded-btn px-3 ring-1 ring-inset",
+                    sel.on ? "bg-nicchyo-ink/[0.03] ring-nicchyo-ink/40" : "ring-line",
+                    sel.on && model.reasoningEfforts.length > 0 && "pb-3"
+                  )}
+                >
+                  <AdminCheckbox
+                    label={<span className="font-semibold">{model.label}</span>}
                     checked={sel.on}
                     onChange={() => toggleModel(model.id)}
                     disabled={running}
                   />
-                  <span className="font-semibold">{model.label}</span>
-                </label>
-                {sel.on && model.reasoningEfforts.length > 0 ? (
-                  <select
-                    aria-label={`${model.label} の考えさせる深さ`}
-                    value={sel.reasoningEffort ?? ""}
-                    onChange={(event) => changeEffort(model.id, event.target.value)}
+                  {sel.on && model.reasoningEfforts.length > 0 ? (
+                    <AdminField label="考えさせる深さ">
+                      <AdminSelect
+                        aria-label={`${model.label} の考えさせる深さ`}
+                        value={sel.reasoningEffort ?? ""}
+                        onChange={(event) => changeEffort(model.id, event.target.value)}
+                        disabled={running}
+                      >
+                        <option value="">おまかせ（{EFFORT_LABELS[model.reasoningEfforts[0]]}）</option>
+                        {model.reasoningEfforts.map((effort) => (
+                          <option key={effort} value={effort}>
+                            {EFFORT_LABELS[effort]}
+                          </option>
+                        ))}
+                      </AdminSelect>
+                    </AdminField>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+      </AdminPanel>
+
+      <AdminPanel>
+        <fieldset>
+          <legend className="text-xs font-semibold text-nicchyo-ink/80">
+            質問（4文字以上、{MAX_QUESTIONS}問まで）
+          </legend>
+          <div className="mt-2 space-y-3">
+            {questions.map((question, index) => (
+              <div key={index} className="flex items-end gap-2">
+                <AdminField label={`質問 ${index + 1}`} className="min-w-0 flex-1">
+                  <AdminInput
+                    type="text"
+                    value={question}
+                    maxLength={300}
                     disabled={running}
-                    className="mt-2 w-full rounded-md border border-slate-300 p-1.5 text-[12px] text-slate-800"
-                  >
-                    <option value="">おまかせ（{EFFORT_LABELS[model.reasoningEfforts[0]]}）</option>
-                    {model.reasoningEfforts.map((effort) => (
-                      <option key={effort} value={effort}>
-                        {EFFORT_LABELS[effort]}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
+                    onChange={(event) =>
+                      setQuestions((current) =>
+                        current.map((q, i) => (i === index ? event.target.value : q))
+                      )
+                    }
+                  />
+                </AdminField>
+                <AdminButton
+                  size="sm"
+                  aria-label={`質問 ${index + 1} を削除`}
+                  onClick={() => setQuestions((current) => current.filter((_, i) => i !== index))}
+                  disabled={running || questions.length <= 1}
+                  className="shrink-0"
+                >
+                  削除
+                </AdminButton>
               </div>
-            );
-          })}
-        </div>
-      </div>
+            ))}
+          </div>
+          <AdminActions align="start" className="mt-3">
+            <AdminButton
+              size="sm"
+              onClick={() => setQuestions((current) => [...current, ""])}
+              disabled={running || questions.length >= MAX_QUESTIONS}
+            >
+              質問を追加
+            </AdminButton>
+            <AdminButton
+              size="sm"
+              onClick={() => setQuestions(PRESET_QUESTIONS)}
+              disabled={running}
+            >
+              定番の3問に戻す
+            </AdminButton>
+          </AdminActions>
+        </fieldset>
+      </AdminPanel>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
-        <p className="text-[12px] font-semibold text-slate-600">
-          質問（4文字以上、{MAX_QUESTIONS}問まで）
-        </p>
-        <div className="mt-2 space-y-2">
-          {questions.map((question, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <input
-                type="text"
-                value={question}
-                maxLength={300}
-                disabled={running}
-                onChange={(event) =>
-                  setQuestions((current) =>
-                    current.map((q, i) => (i === index ? event.target.value : q))
-                  )
-                }
-                className="w-full rounded-md border border-slate-300 p-2 text-[13px] text-slate-800 focus:border-slate-400 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setQuestions((current) => current.filter((_, i) => i !== index))}
-                disabled={running || questions.length <= 1}
-                className="shrink-0 rounded-md border border-slate-300 px-2 py-1 text-[12px] text-slate-600 disabled:opacity-40"
-              >
-                削除
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setQuestions((current) => [...current, ""])}
-            disabled={running || questions.length >= MAX_QUESTIONS}
-            className="rounded-md border border-slate-300 px-2 py-1 text-[12px] text-slate-600 disabled:opacity-40"
+      <div className="space-y-2">
+        <AdminActions align="start">
+          <AdminButton
+            variant="primary"
+            onClick={() => {
+              if (totalCalls === 0) {
+                showToast.error("モデルと質問を1つ以上選んでください");
+                return;
+              }
+              void run();
+            }}
+            loading={running}
+            loadingText="テスト中..."
+            disabled={totalCalls === 0}
+            className="whitespace-normal py-2"
           >
-            質問を追加
-          </button>
-          <button
-            type="button"
-            onClick={() => setQuestions(PRESET_QUESTIONS)}
-            disabled={running}
-            className="rounded-md border border-slate-300 px-2 py-1 text-[12px] text-slate-600 disabled:opacity-40"
-          >
-            定番の3問に戻す
-          </button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <LoadingButton
-          onClick={() => {
-            if (totalCalls === 0) {
-              showToast.error("モデルと質問を1つ以上選んでください");
-              return;
-            }
-            void run();
-          }}
-          isLoading={running}
-          loadingText="テスト中..."
-          disabled={totalCalls === 0}
-          className="rounded-md bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white"
-        >
-          {totalCalls > 0
-            ? `${selectedModels.length}モデル × ${validQuestions.length}問を同時に試す`
-            : "モデルと質問を選ぶ"}
-        </LoadingButton>
-        <span className="text-[12px] text-slate-400">
+            {totalCalls > 0
+              ? `${selectedModels.length}モデル × ${validQuestions.length}問を同時に試す`
+              : "モデルと質問を選ぶ"}
+          </AdminButton>
+        </AdminActions>
+        <p className="text-xs text-nicchyo-ink/70">
           1回の実行で {totalCalls} 件の相談を投げます（OpenAI の費用がかかります）
-        </span>
+        </p>
       </div>
 
       {hasResults ? (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full min-w-[640px] border-collapse text-left align-top">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50">
-                <th className="w-44 p-3 text-[12px] font-semibold text-slate-600">質問</th>
-                {selectedModels.map((model) => {
-                  const stats = averageByModel[model.id];
-                  const effort = selection[model.id]?.reasoningEffort;
-                  return (
-                    <th key={model.id} className="min-w-[240px] p-3 text-[12px] font-semibold text-slate-700">
-                      <div>{model.label}</div>
-                      <div className="mt-0.5 text-[11px] font-normal text-slate-500">
-                        {model.reasoningEfforts.length > 0
-                          ? `深さ: ${effort ? EFFORT_LABELS[effort] : `おまかせ（${EFFORT_LABELS[model.reasoningEfforts[0]]}）`}`
-                          : "推論なし"}
-                      </div>
-                      {stats && stats.total > 0 ? (
-                        <div className="mt-0.5 text-[11px] font-normal text-slate-500">
-                          平均 {stats.okCount > 0 ? formatSeconds(stats.avgMs) : "—"}（成功 {stats.okCount}/{stats.total}）
-                        </div>
-                      ) : null}
+        <>
+          {/* PC 幅：質問を行、モデルを列に並べて横に比べる */}
+          <AdminPanel padding="none" className="hidden sm:block">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left align-top">
+                <thead>
+                  <tr className="border-b border-line bg-nicchyo-ink/[0.03]">
+                    <th scope="col" className="w-44 p-3 text-xs font-semibold text-nicchyo-ink/80">
+                      質問
                     </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {validQuestions.map((question, questionIndex) => (
-                <tr key={questionIndex} className="border-b border-slate-100 last:border-b-0">
-                  <td className="p-3 text-[13px] font-semibold text-slate-800">{question}</td>
-                  {selectedModels.map((model) => (
-                    <td key={model.id} className="p-3">
-                      <ResultCell cell={cells[cellKey(model.id, questionIndex)] ?? { status: "idle" }} />
-                    </td>
+                    {selectedModels.map((model) => (
+                      <th key={model.id} scope="col" className="min-w-60 p-3 align-top">
+                        <ModelResultHeading
+                          model={model}
+                          effort={selection[model.id]?.reasoningEffort}
+                          stats={averageByModel[model.id]}
+                        />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {validQuestions.map((question, questionIndex) => (
+                    <tr key={questionIndex}>
+                      <th scope="row" className="break-words p-3 align-top text-sm font-semibold text-nicchyo-ink">
+                        {question}
+                      </th>
+                      {selectedModels.map((model) => (
+                        <td key={model.id} className="p-3 align-top">
+                          <ResultCell cell={cells[cellKey(model.id, questionIndex)] ?? { status: "idle" }} />
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
+                </tbody>
+              </table>
+            </div>
+          </AdminPanel>
+
+          {/* スマホ幅：横に長い表をスクロールさせず、質問ごとに縦に読む */}
+          <AdminPanel padding="none" className="sm:hidden">
+            <ul className="divide-y divide-line" aria-label="テストの結果">
+              {validQuestions.map((question, questionIndex) => (
+                <li key={questionIndex} className="space-y-3 px-4 py-4">
+                  <p className="break-words text-sm font-semibold text-nicchyo-ink">{question}</p>
+                  {selectedModels.map((model) => (
+                    <div key={model.id} className="space-y-2 rounded-btn p-3 ring-1 ring-inset ring-line">
+                      <div>
+                        <ModelResultHeading
+                          model={model}
+                          effort={selection[model.id]?.reasoningEffort}
+                          stats={averageByModel[model.id]}
+                        />
+                      </div>
+                      <ResultCell cell={cells[cellKey(model.id, questionIndex)] ?? { status: "idle" }} />
+                    </div>
+                  ))}
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+          </AdminPanel>
+        </>
       ) : null}
-    </section>
+    </AdminSection>
   );
 }
