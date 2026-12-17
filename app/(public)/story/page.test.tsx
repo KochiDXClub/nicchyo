@@ -100,3 +100,15 @@ it("既存の有効な投稿リンクはビューアを開き、不要な開催�
   expect(screen.getByText(`content=${content}`)).toBeInTheDocument();
   expect(load).not.toHaveBeenCalled();
 });
+
+it("月の取得に失敗しても開催回未指定の投稿と地図までの導線を残す", async () => {
+  load.mockRejectedValueOnce(new Error("fixture: calendar unavailable"));
+
+  render(await StoryPage({ searchParams: Promise.resolve({ month: "2026-08", market: "mokuyo" }) }));
+
+  expect(screen.getByRole("alert")).toHaveTextContent("開催回を取得できませんでした");
+  expect(screen.queryByRole("region", { name: "開催日を選ぶ" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /開催回の指定がない投稿・お知らせ/ }))
+    .toHaveAttribute("href", "/story/other?market=mokuyo&month=2026-08");
+  expect(screen.getByRole("link", { name: "マップにもどる" })).toHaveAttribute("href", "/map");
+});

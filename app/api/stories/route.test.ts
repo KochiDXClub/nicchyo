@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ profiles: vi.fn(), rollout: vi.fn(), limit: vi.fn(), range: vi.fn(), eq: vi.fn(), is: vi.fn(), occurrences: vi.fn() }));
+const mocks = vi.hoisted(() => ({ profiles: vi.fn(), rollout: vi.fn(), limit: vi.fn(), range: vi.fn(), eq: vi.fn(), is: vi.fn(), gte: vi.fn(), occurrences: vi.fn() }));
 vi.mock("@/lib/story/occurrences.server", () => ({ loadStoryOccurrences: mocks.occurrences }));
 import { NextRequest } from "next/server";
 vi.mock("@/lib/market-schedule/rollout.server", () => ({ readPublicScheduleRollout: mocks.rollout }));
@@ -10,7 +10,9 @@ vi.mock("@/lib/supabase/anonClient", () => ({ createAnonClient: () => {
     select: () => query,
     eq: (...args: unknown[]) => { mocks.eq(...args); return query; },
     is: (...args: unknown[]) => { mocks.is(...args); return query; },
-    not: () => query, gte: () => query, order: () => query, limit: mocks.limit, range: mocks.range,
+    not: () => query,
+    gte: (...args: unknown[]) => { mocks.gte(...args); return query; },
+    order: () => query, limit: mocks.limit, range: mocks.range,
   };
   return { from: () => query };
 } }));
@@ -73,4 +75,44 @@ it("投稿の候補には休市・中止を含めず、指定なしは別に読�
   mocks.range.mockResolvedValue({ data: [], count: 0 });
   expect(await (await read("?unassigned=1")).json()).toEqual({ stories: [], nextOffset: null, total: 0 });
   expect(mocks.is).toHaveBeenCalledWith("market_id", null);
+});
+
+it("アーカイブは対象月の開催回から読み、通常一覧の31日絞り込みは適用しない", async () => {
+  const marketId = "1a96583a-795f-4ffa-88c7-de8d18e067a0";
+  const date = "2026-08-13";
+  const post = {
+    id: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    created_at: "2026-08-12T00:00:00Z",
+    expires_at: "2026-08-13T10:00:00Z",
+    vendor: null,
+  };
+  mocks.occurrences.mockResolvedValue({ occurrences: [{ marketId, date }] });
+  mocks.rollout.mockResolvedValue(true);
+  mocks.range.mockResolvedValue({ data: [post], count: 1, error: null });
+  mocks.limit.mockResolvedValue({ data: [], error: null });
+
+  const archive = await read(`?market=${marketId}&date=${date}`);
+  expect(archive.status).toBe(200);
+  expect(await archive.json()).toEqual({ stories: [post], total: 1, nextOffset: null });
+  expect(mocks.occurrences).toHaveBeenCalledWith({ month: "2026-08" });
+  expect(mocks.range).toHaveBeenCalledWith(0, 5);
+  expect(mocks.gte).not.toHaveBeenCalled();
+
+  const recent = await read();
+  expect(await recent.json()).toEqual([]);
+  expect(mocks.gte).toHaveBeenCalledWith("created_at", expect.any(String));
+});
+
+it("開催回の確認に失敗すると公開投稿へフォールバックせず503を返す", async () => {
+  const marketId = "1a96583a-795f-4ffa-88c7-de8d18e067a0";
+  mocks.occurrences.mockRejectedValueOnce(new Error("fixture: calendar unavailable"));
+
+  const response = await read(`?market=${marketId}&date=2026-08-13`);
+
+  expect(response.status).toBe(503);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(await response.json()).toEqual({ error: "開催回を取得できませんでした" });
+  expect(mocks.range).not.toHaveBeenCalled();
+  expect(mocks.limit).not.toHaveBeenCalled();
+  expect(mocks.rollout).not.toHaveBeenCalled();
 });
