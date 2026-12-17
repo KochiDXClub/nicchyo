@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const fetchClosedDates = vi.fn();
 const saveClosedDates = vi.fn();
@@ -37,6 +37,26 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("ClosedDaysCalendar", () => {
+  it("出店を断定せず、日曜日だけを操作でき、月を標準の選択欄から変更できる", async () => {
+    fetchClosedDates.mockResolvedValue([]);
+    saveClosedDates.mockResolvedValue(undefined);
+    render(<ClosedDaysCalendar vendorId="v-1" />);
+
+    const upcoming = within(screen.getByRole("group", { name: "直近の日曜日" }));
+    const date = upcoming.getByRole("button", { name: "2026年12月6日（日）の休み" });
+    await waitFor(() => expect(date).toBeEnabled());
+    expect(date).toHaveTextContent("休み未登録");
+    const month = screen.getByRole("combobox", { name: "表示する年月" });
+    fireEvent.change(month, { target: { value: String(2027 * 12) } });
+    const days = within(screen.getByRole("group", { name: "2027年1月のカレンダー" }));
+    expect(days.getAllByRole("button")).toHaveLength(5); // 日曜以外は操作不可
+    expect(days.getByRole("button", { name: "2027年1月3日（日）の休み" })).toBeEnabled();
+
+    fireEvent.click(date);
+    expect(date).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("保存しました"));
+  });
+
   it("読み込みに失敗したら操作させず、もう一度読み込める", async () => {
     fetchClosedDates.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([SUN2]);
     render(<ClosedDaysCalendar vendorId="v-1" variant="strip" />);

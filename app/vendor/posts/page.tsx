@@ -93,7 +93,7 @@ function PostCard({
         <Button variant="ghost" size="sm" shape="soft" className="flex-1" onClick={() => onEditRepost(post)}>
           <Pencil size={15} aria-hidden="true" />編集して再投稿
         </Button>
-        {onHide && post.status !== "hidden" && (
+        {onHide && post.archive_opted_in && post.status !== "hidden" && (
           <Button variant="secondary" size="sm" disabled={hiding} onClick={() => onHide(post)}>
             {hiding ? "非公開にしています…" : "非公開にする"}
           </Button>
@@ -288,7 +288,7 @@ export default function VendorPostsPage() {
   }
 
   async function handleHide(post: Post) {
-    if (!vendorId || !canHide || hideInFlight.current || post.vendor_id !== vendorId) return;
+    if (!vendorId || !canHide || hideInFlight.current || post.vendor_id !== vendorId || !post.archive_opted_in || post.status === "hidden") return;
     if (!window.confirm("この近況をマップと公開履歴から非公開にしますか？ お店の投稿履歴には残ります。")) return;
     hideInFlight.current = true;
     setHidingPost(post.id);
