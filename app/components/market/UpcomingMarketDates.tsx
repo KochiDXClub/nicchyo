@@ -8,6 +8,7 @@ import {
   type MarketEvent,
   type MarketCalendarDate,
 } from "@/lib/market/calendar";
+import { getCategoryIcon } from "@/lib/market/categoryIcons";
 
 type Props = {
   dates: MarketCalendarDate[];
@@ -172,7 +173,8 @@ function HighlightItem({
   /** 今週 / 来週 / あと2週。連続開催イベントの見どころ週は「今週」とは限らないため、固定文字列にしない */
   relativeLabel: string;
 }) {
-  const { label, emoji } = getCategoryPresentation(event.category);
+  const { label } = getCategoryPresentation(event.category);
+  const CategoryIcon = getCategoryIcon(event.category);
 
   return (
     <div className="overflow-hidden rounded-xl bg-nicchyo-base ring-1 ring-nicchyo-accent/40">
@@ -189,8 +191,9 @@ function HighlightItem({
       )}
       <div className="px-3 py-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-nicchyo-accent px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
-            {emoji} {relativeLabel}の見どころ
+          <span className="inline-flex items-center gap-1 rounded-full bg-nicchyo-accent px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
+            <CategoryIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            {relativeLabel}の見どころ
           </span>
           <span className="text-xs text-nicchyo-ink/55">{label}</span>
         </div>
@@ -210,7 +213,8 @@ function HighlightItem({
 
 /** 見どころ以外の予定。写真があれば小さくサムネイルを添える（出店者インタビューの「写真が一番」に応える） */
 function EventItem({ event }: { event: MarketEvent }) {
-  const { label, emoji } = getCategoryPresentation(event.category);
+  const { label } = getCategoryPresentation(event.category);
+  const CategoryIcon = getCategoryIcon(event.category);
 
   return (
     <li className="flex gap-2.5">
@@ -219,14 +223,13 @@ function EventItem({ event }: { event: MarketEvent }) {
           <Image src={event.image_url} alt="" fill className="object-cover" sizes="48px" />
         </div>
       ) : (
-        <span className="mt-0.5 shrink-0 text-base leading-none" aria-hidden>
-          {emoji}
-        </span>
+        <CategoryIcon className="mt-0.5 h-4 w-4 shrink-0 text-nicchyo-ink/70" aria-hidden />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-xs font-bold text-nicchyo-ink/70">
-            {event.image_url ? `${emoji} ${label}` : label}
+          <span className="inline-flex items-center gap-1 rounded-full bg-black/5 px-1.5 py-0.5 text-xs font-bold text-nicchyo-ink/70">
+            {event.image_url ? <CategoryIcon className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+            {label}
           </span>
         </div>
         <p className="mt-1 text-sm font-bold leading-snug text-nicchyo-ink">{event.title}</p>
