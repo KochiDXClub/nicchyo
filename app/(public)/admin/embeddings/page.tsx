@@ -119,7 +119,7 @@ export default function EmbeddingsPage() {
                   variant={target === "vendors" ? "primary" : "secondary"}
                   loading={isUpdating}
                   loadingText="更新中"
-                  disabled={pending !== null}
+                  disabled={pending !== null && pending !== target}
                   onClick={() => void updateEmbeddings(target)}
                 >
                   {targets[target].label}を更新

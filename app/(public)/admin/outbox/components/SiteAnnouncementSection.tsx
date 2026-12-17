@@ -42,7 +42,7 @@ const STATUS_VARIANT: Record<AnnouncementStatus, NonNullable<BadgeProps["variant
   active: "good",
   scheduled: "info",
   ended: "neutral",
-  hidden: "warning",
+  hidden: "neutral",
 };
 const TRANSLATION_VARIANT: Record<TranslationStatus, NonNullable<BadgeProps["variant"]>> = {
   auto: "info",

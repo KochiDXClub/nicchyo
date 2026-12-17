@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { ScrollText } from "lucide-react";
+import { ChevronRight, ScrollText } from "lucide-react";
 import {
   AdminDataTable,
   AdminLoadingState,
@@ -122,8 +122,11 @@ function LogDetails({ view }: { view: AuditLogView }) {
     <div className="space-y-1.5">
       {view.facts.length > 0 ? <FactList facts={view.facts} /> : <span className="text-xs text-nicchyo-ink/70">—</span>}
       {/* ID や元の値は、調べものをする人のためにしまっておく */}
-      <details className="text-xs">
-        <summary className="inline-flex min-h-tap cursor-pointer items-center text-nicchyo-ink/70 hover:text-nicchyo-ink sm:min-h-0">技術的な情報</summary>
+      <details className="group text-xs">
+        <summary className="inline-flex min-h-tap cursor-pointer list-none items-center gap-1 text-nicchyo-ink/70 hover:text-nicchyo-ink sm:min-h-0 [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
+          技術的な情報
+        </summary>
         <div className="mt-1 rounded-btn bg-nicchyo-ink/[0.04] p-2">
           <FactList facts={view.technical} />
         </div>
