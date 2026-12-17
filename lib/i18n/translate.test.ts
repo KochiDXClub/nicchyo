@@ -70,6 +70,15 @@ describe("相談ページの固定文言", () => {
 });
 
 
+describe("店舗バナーの「AIに相談」の候補の質問", () => {
+  test("候補の質問がすべて英訳されている（t(変数) なので上の検査では拾えない）", () => {
+    const source = readFileSync(join(process.cwd(), "lib/grandma/shopChat/suggestions.ts"), "utf8");
+    const texts = [...source.matchAll(/text: "([^"]+)"/g)].map((match) => match[1]);
+    expect(texts.length).toBeGreaterThanOrEqual(6);
+    expect(texts.filter((text) => !(text in enUi))).toEqual([]);
+  });
+});
+
 describe("トップページ（サイト文言の landing.*）", () => {
   test("landing.* の文言すべてに英訳がある", async () => {
     const texts = (await import("@/content/site-copy/texts.json")).default as Record<string, string>;
