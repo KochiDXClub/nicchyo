@@ -6,9 +6,21 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import { Languages, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import {
+  AdminActions,
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminList,
+  AdminLoadingState,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  EmptyState,
+} from "@/components/admin";
 import { showToast } from "@/lib/admin/toast";
-import { Button, Badge } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import type { Category } from "@/app/api/admin/categories/route";
 
 export default function AdminCategoriesPage() {
@@ -174,15 +186,27 @@ export default function AdminCategoriesPage() {
   };
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="マスタ管理" title="カテゴリ管理" />
-
+    <AdminPage title="カテゴリ管理">
       {/* カテゴリ追加（日本語名と英語名を同時に入れる） */}
-      <div className="mb-6 rounded-card border border-line bg-white p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="catNameJa" className="mb-1 block text-xs font-medium text-nicchyo-ink/70">日本語名</label>
-            <input
+      <AdminPanel
+        as="section"
+        title="カテゴリを追加"
+        footer={
+          <AdminButton
+            variant="primary"
+            icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => void handleAdd()}
+            disabled={!newName.trim()}
+            loading={adding}
+            loadingText="追加中..."
+          >
+            追加
+          </AdminButton>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <AdminField label="日本語名">
+            <AdminInput
               id="catNameJa"
               type="text"
               lang="ja"
@@ -195,13 +219,11 @@ export default function AdminCategoriesPage() {
               onKeyDown={(e) => e.key === "Enter" && void handleAdd()}
               placeholder="新しいカテゴリ名"
               maxLength={50}
-              className="w-full rounded-btn border border-line px-4 py-2 text-sm focus:border-amber-400 focus:outline-none"
             />
-          </div>
-          <div>
-            <label htmlFor="catNameEn" className="mb-1 block text-xs font-medium text-nicchyo-ink/70">English name（英語名）</label>
-            <div className="flex gap-2">
-              <input
+          </AdminField>
+          <div className="flex items-end gap-2">
+            <AdminField label="English name（英語名）" className="min-w-0 flex-1">
+              <AdminInput
                 id="catNameEn"
                 type="text"
                 lang="en"
@@ -210,157 +232,159 @@ export default function AdminCategoriesPage() {
                 onKeyDown={(e) => e.key === "Enter" && void handleAdd()}
                 placeholder="例: Food"
                 maxLength={100}
-                className="min-w-0 flex-1 rounded-btn border border-line px-4 py-2 text-sm focus:border-amber-400 focus:outline-none"
               />
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void translateName("new", newName, setNewNameEn)}
-                disabled={!newName.trim() || translating !== null}
-              >
-                {translating === "new" ? "翻訳中..." : "AIで英訳"}
-              </Button>
-            </div>
+            </AdminField>
+            <AdminButton
+              size="sm"
+              icon={<Languages className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => void translateName("new", newName, setNewNameEn)}
+              disabled={!newName.trim() || translating !== null}
+              loading={translating === "new"}
+              loadingText="翻訳中..."
+            >
+              AIで英訳
+            </AdminButton>
           </div>
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <p className="text-[11px] text-nicchyo-ink/55">英語名は空でも追加できます。空のあいだは、英語の画面でも日本語名のまま出ます。</p>
-          <Button className="shrink-0" onClick={() => void handleAdd()} disabled={!newName.trim() || adding}>
-            {adding ? "追加中..." : "追加"}
-          </Button>
-        </div>
-      </div>
+        <p className="mt-3 text-xs text-nicchyo-ink/70">
+          英語名は空でも追加できます。空のあいだは、英語の画面でも日本語名のまま出ます。
+        </p>
+      </AdminPanel>
 
       {/* カテゴリ一覧 */}
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400">読み込み中...</div>
-      ) : categories.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-500">カテゴリがありません</p>
-      ) : (
-        <div className="space-y-2">
-          {categories.map((cat) => (
-            <div
-              key={cat.id}
-              className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3"
-            >
-              {editingId === cat.id ? (
-                <>
-                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      lang="ja"
-                      aria-label="日本語名"
-                      value={editName}
-                      onChange={(e) => {
-                        editSessionRef.current += 1;
-                        setTranslating((current) => (current === "edit" ? null : current));
-                        setEditName(e.target.value);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void handleSave(cat.id);
-                        if (e.key === "Escape") cancelEdit();
-                      }}
-                      maxLength={50}
-                      autoFocus
-                      className="min-w-0 rounded-btn border border-amber-300 px-3 py-1.5 text-sm focus:outline-none"
-                    />
-                    <div className="flex min-w-0 gap-2">
-                      <input
-                        type="text"
-                        lang="en"
-                        aria-label="English name（英語名）"
-                        placeholder="English name"
-                        value={editNameEn}
-                        onChange={(e) => setEditNameEn(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void handleSave(cat.id);
-                          if (e.key === "Escape") cancelEdit();
-                        }}
-                        maxLength={100}
-                        className="min-w-0 flex-1 rounded-btn border border-amber-300 px-3 py-1.5 text-sm focus:outline-none"
-                      />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => void translateName("edit", editName, setEditNameEn)}
-                        disabled={!editName.trim() || translating !== null}
-                      >
-                        {translating === "edit" ? "翻訳中..." : "AIで英訳"}
-                      </Button>
+      <AdminSection
+        title="カテゴリ一覧"
+        description={`全 ${categories.length} カテゴリ　※削除は関連商品への影響を確認してから行ってください`}
+      >
+        {loading ? (
+          <AdminLoadingState />
+        ) : categories.length === 0 ? (
+          <AdminPanel>
+            <EmptyState icon={Tags} title="カテゴリがありません" />
+          </AdminPanel>
+        ) : (
+          <AdminPanel padding="none">
+            <AdminList label="カテゴリの一覧">
+              {categories.map((cat) => (
+                <li key={cat.id} className="px-5 py-3">
+                  {editingId === cat.id ? (
+                    <div className="space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <AdminField label="日本語名">
+                          <AdminInput
+                            type="text"
+                            lang="ja"
+                            value={editName}
+                            onChange={(e) => {
+                              editSessionRef.current += 1;
+                              setTranslating((current) => (current === "edit" ? null : current));
+                              setEditName(e.target.value);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void handleSave(cat.id);
+                              if (e.key === "Escape") cancelEdit();
+                            }}
+                            maxLength={50}
+                            autoFocus
+                          />
+                        </AdminField>
+                        <div className="flex items-end gap-2">
+                          <AdminField label="English name（英語名）" className="min-w-0 flex-1">
+                            <AdminInput
+                              type="text"
+                              lang="en"
+                              placeholder="English name"
+                              value={editNameEn}
+                              onChange={(e) => setEditNameEn(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") void handleSave(cat.id);
+                                if (e.key === "Escape") cancelEdit();
+                              }}
+                              maxLength={100}
+                            />
+                          </AdminField>
+                          <AdminButton
+                            size="sm"
+                            icon={<Languages className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => void translateName("edit", editName, setEditNameEn)}
+                            disabled={!editName.trim() || translating !== null}
+                            loading={translating === "edit"}
+                            loadingText="翻訳中..."
+                          >
+                            AIで英訳
+                          </AdminButton>
+                        </div>
+                      </div>
+                      <AdminActions>
+                        <AdminButton size="sm" onClick={() => cancelEdit()}>
+                          キャンセル
+                        </AdminButton>
+                        <AdminButton
+                          size="sm"
+                          variant="primary"
+                          onClick={() => void handleSave(cat.id)}
+                          disabled={!editName.trim() || translating !== null}
+                          loading={saving}
+                          loadingText="保存中..."
+                        >
+                          保存
+                        </AdminButton>
+                      </AdminActions>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleSave(cat.id)}
-                    disabled={!editName.trim() || saving || translating !== null}
-                    className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-200 disabled:opacity-40"
-                  >
-                    {saving ? "保存中..." : "保存"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => cancelEdit()}
-                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-200"
-                  >
-                    キャンセル
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-nicchyo-ink">
-                    <span lang="ja">{cat.name}</span>
-                    {cat.name_en ? (
-                      <span lang="en" className="font-normal text-nicchyo-ink/70">{cat.name_en}</span>
-                    ) : (
-                      <Badge variant="neutral">英語名なし</Badge>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(cat)}
-                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-200"
-                  >
-                    編集
-                  </button>
-                  {confirmingId === cat.id ? (
-                    <>
-                      <span className="text-xs text-red-700">本当に削除しますか？</span>
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(cat)}
-                        disabled={deletingId === cat.id}
-                        className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
-                      >
-                        {deletingId === cat.id ? "削除中..." : "削除する"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingId(null)}
-                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-200"
-                      >
-                        キャンセル
-                      </button>
-                    </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmingId(cat.id)}
-                      disabled={deletingId === cat.id}
-                      className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40"
-                    >
-                      削除
-                    </button>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-nicchyo-ink">
+                        <span lang="ja">{cat.name}</span>
+                        {cat.name_en ? (
+                          <span lang="en" className="font-normal text-nicchyo-ink/70">{cat.name_en}</span>
+                        ) : (
+                          <Badge variant="neutral">英語名なし</Badge>
+                        )}
+                      </span>
+                      <AdminActions>
+                        <AdminButton
+                          size="sm"
+                          icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                          onClick={() => handleEdit(cat)}
+                        >
+                          編集
+                        </AdminButton>
+                        {confirmingId === cat.id ? (
+                          <>
+                            <span className="text-xs font-semibold text-status-critical-fg">本当に削除しますか？</span>
+                            <AdminButton size="sm" onClick={() => setConfirmingId(null)}>
+                              キャンセル
+                            </AdminButton>
+                            <AdminButton
+                              size="sm"
+                              variant="danger"
+                              onClick={() => void handleDelete(cat)}
+                              loading={deletingId === cat.id}
+                              loadingText="削除中..."
+                            >
+                              削除する
+                            </AdminButton>
+                          </>
+                        ) : (
+                          <AdminButton
+                            size="sm"
+                            variant="dangerSecondary"
+                            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => setConfirmingId(cat.id)}
+                            loading={deletingId === cat.id}
+                          >
+                            削除
+                          </AdminButton>
+                        )}
+                      </AdminActions>
+                    </div>
                   )}
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <p className="mt-4 text-xs text-slate-400">
-        全 {categories.length} カテゴリ　※削除は関連商品への影響を確認してから行ってください
-      </p>
-    </AdminLayout>
+                </li>
+              ))}
+            </AdminList>
+          </AdminPanel>
+        )}
+      </AdminSection>
+    </AdminPage>
   );
 }

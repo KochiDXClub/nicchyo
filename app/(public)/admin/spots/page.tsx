@@ -13,308 +13,31 @@ export const dynamic = "force-dynamic";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera, MapPin, Plus } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
-import { Button } from "@/components/ui";
+import {
+  AdminButton,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  AdminTabs,
+  EmptyState,
+  FilterChip,
+  type AdminTab,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
 import PeopleIllustrationsPanel from "./PeopleIllustrationsPanel";
+import { CATEGORY_LABEL, EMPTY_FORM, SpotForm, toForm, toPayload, type FormState } from "./SpotForm";
 import { showToast } from "@/lib/admin/toast";
 import { SPOT_CATEGORIES, type AdminSpot, type SpotCategory } from "@/lib/spots/adminSpot";
-import { SPOT_DESCRIPTION_MAX, SPOT_NAME_EN_MAX, SPOT_NAME_MAX, type SpotEnglish } from "@/lib/spots/translate";
+import type { SpotEnglish } from "@/lib/spots/translate";
 
-const CATEGORY_LABEL: Record<SpotCategory, string> = {
-  transit: "のりもの",
-  landmark: "目印（建物など）",
-  restroom: "お手洗い",
-  rest: "休けい",
-};
-
-const CATEGORY_BADGE: Record<SpotCategory, string> = {
-  transit: "bg-orange-100 text-orange-800",
-  landmark: "bg-amber-100 text-amber-800",
-  restroom: "bg-sky-100 text-sky-800",
-  rest: "bg-emerald-100 text-emerald-800",
-};
-
-type FormState = {
-  key: string;
-  name: string;
-  name_en: string;
-  description: string;
-  description_en: string;
-  category: SpotCategory;
-  transit_mode: "" | "tram" | "jr";
-  latitude: string;
-  longitude: string;
-  image_url: string;
-  lines: string;
-  tags: string;
-  notes: string;
-  external_url: string;
-  photo_url: string;
-  photo_credit: string;
-  open_from: string;
-  open_until: string;
-  show_on_map: boolean;
-  verified: boolean;
-};
-
-const EMPTY_FORM: FormState = {
-  key: "",
-  name: "",
-  name_en: "",
-  description: "",
-  description_en: "",
-  category: "landmark",
-  transit_mode: "",
-  latitude: "33.5614",
-  longitude: "133.5380",
-  image_url: "/images/maps/elements/facilities/rest.svg",
-  lines: "",
-  tags: "",
-  notes: "",
-  external_url: "",
-  photo_url: "",
-  photo_credit: "",
-  open_from: "",
-  open_until: "",
-  show_on_map: false,
-  verified: false,
-};
-
-const splitList = (value: string) =>
-  value
-    .split(/[、,]/)
-    .map((v) => v.trim())
-    .filter(Boolean);
-
-function toForm(spot: AdminSpot): FormState {
-  return {
-    key: spot.key,
-    name: spot.name,
-    name_en: spot.name_en ?? "",
-    description: spot.description,
-    description_en: spot.description_en ?? "",
-    category: spot.category,
-    transit_mode: spot.transit_mode ?? "",
-    latitude: String(spot.latitude),
-    longitude: String(spot.longitude),
-    image_url: spot.image_url,
-    lines: spot.lines.join("、"),
-    tags: spot.tags.join("、"),
-    notes: spot.notes ?? "",
-    external_url: spot.external_url ?? "",
-    photo_url: spot.photo_url ?? "",
-    photo_credit: spot.photo_credit ?? "",
-    open_from: spot.open_from ?? "",
-    open_until: spot.open_until ?? "",
-    show_on_map: spot.show_on_map,
-    verified: spot.verified,
-  };
-}
-
-function toPayload(form: FormState) {
-  return {
-    key: form.key.trim(),
-    name: form.name,
-    name_en: form.name_en.trim() || null,
-    description: form.description,
-    description_en: form.description_en.trim() || null,
-    category: form.category,
-    transit_mode: form.category === "transit" && form.transit_mode ? form.transit_mode : null,
-    latitude: Number(form.latitude),
-    longitude: Number(form.longitude),
-    image_url: form.image_url,
-    lines: splitList(form.lines),
-    tags: splitList(form.tags),
-    notes: form.notes.trim() || null,
-    external_url: form.external_url.trim() || null,
-    photo_url: form.photo_url.trim() || null,
-    photo_credit: form.photo_credit.trim() || null,
-    open_from: form.open_from.trim() || null,
-    open_until: form.open_until.trim() || null,
-    show_on_map: form.show_on_map,
-    verified: form.verified,
-  };
-}
-
-const inputClass =
-  "w-full rounded-lg border border-line px-3 py-1.5 text-sm focus:border-amber-400 focus:outline-none";
-
-function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string;
-  children: React.ReactNode;
-  hint?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-semibold text-nicchyo-ink/70">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-[11px] text-nicchyo-ink/55">{hint}</span>}
-    </label>
-  );
-}
-
-function SpotForm({
-  form,
-  setForm,
-  isNew,
-  saving,
-  translating,
-  onTranslate,
-  onSave,
-  onCancel,
-}: {
-  form: FormState;
-  setForm: (next: FormState) => void;
-  isNew: boolean;
-  saving: boolean;
-  /** 翻訳中かどうか（このフォームが翻訳を走らせている間は、他の翻訳・保存を止める） */
-  translating: boolean;
-  /** 日本語の名前・説明から英語の案を作る（サーバーで AI を呼ぶ。保存はしない） */
-  onTranslate: () => void;
-  onSave: () => void;
-  onCancel: () => void;
-}) {
-  const update = <K extends keyof FormState>(field: K, value: FormState[K]) =>
-    setForm({ ...form, [field]: value });
-
-  return (
-    <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="キー" hint="英小文字・数字・ハイフン。作成後は変更できません">
-          <input
-            className={inputClass}
-            value={form.key}
-            disabled={!isNew}
-            onChange={(e) => update("key", e.target.value)}
-            placeholder="restroom-otepia"
-          />
-        </Field>
-        <Field label="名前">
-          <input className={inputClass} value={form.name} onChange={(e) => update("name", e.target.value)} maxLength={SPOT_NAME_MAX} />
-        </Field>
-        <Field label="種別">
-          <select className={inputClass} value={form.category} onChange={(e) => update("category", e.target.value as SpotCategory)}>
-            {SPOT_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABEL[c]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {form.category === "transit" && (
-          <Field label="交通機関">
-            <select className={inputClass} value={form.transit_mode} onChange={(e) => update("transit_mode", e.target.value as FormState["transit_mode"])}>
-              <option value="">未設定</option>
-              <option value="tram">路面電車</option>
-              <option value="jr">JR</option>
-            </select>
-          </Field>
-        )}
-        <Field label="緯度">
-          <input className={inputClass} value={form.latitude} onChange={(e) => update("latitude", e.target.value)} inputMode="decimal" />
-        </Field>
-        <Field label="経度">
-          <input className={inputClass} value={form.longitude} onChange={(e) => update("longitude", e.target.value)} inputMode="decimal" />
-        </Field>
-      </div>
-      <Field label="説明" hint="カードの本文。施設は「会場から見た位置」を書く">
-        <textarea className={inputClass} rows={2} value={form.description} onChange={(e) => update("description", e.target.value)} maxLength={SPOT_DESCRIPTION_MAX} />
-      </Field>
-      <div className="space-y-3 rounded-lg border border-nicchyo-soft-green bg-white p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-nicchyo-ink/70">英語版（英語の画面で使う）</span>
-          <button
-            type="button"
-            onClick={onTranslate}
-            disabled={!form.name.trim() || translating || saving}
-            className="rounded-lg bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-200 disabled:opacity-40"
-          >
-            {translating ? "翻訳中..." : "AIで英訳"}
-          </button>
-        </div>
-        <Field label="English name（英語名）" hint="空のあいだは、英語の画面でも日本語名のまま出ます">
-          <input
-            className={inputClass}
-            value={form.name_en}
-            onChange={(e) => update("name_en", e.target.value)}
-            maxLength={SPOT_NAME_EN_MAX}
-            aria-label="English name（英語名）"
-          />
-        </Field>
-        <Field label="English description（英語の説明）" hint="空のあいだは、英語の画面でも日本語の説明のまま出ます">
-          <textarea
-            className={inputClass}
-            rows={2}
-            value={form.description_en}
-            onChange={(e) => update("description_en", e.target.value)}
-            maxLength={SPOT_DESCRIPTION_MAX}
-            aria-label="English description（英語の説明）"
-          />
-        </Field>
-        <p className="text-[11px] text-nicchyo-ink/55">AIの案は入力欄に入るだけです。確認・手直ししてから「保存」を押してください。</p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="アイコン画像URL" hint="/images/… または https://…">
-          <input className={inputClass} value={form.image_url} onChange={(e) => update("image_url", e.target.value)} />
-        </Field>
-        <Field label="外部リンク" hint="時刻表・公式サイトなど">
-          <input className={inputClass} value={form.external_url} onChange={(e) => update("external_url", e.target.value)} placeholder="https://" />
-        </Field>
-        <Field label="乗り入れ路線" hint="「、」区切り（のりもののみ）">
-          <input className={inputClass} value={form.lines} onChange={(e) => update("lines", e.target.value)} placeholder="伊野線、後免線" />
-        </Field>
-        <Field label="条件タグ" hint="「、」区切り。例: 屋根あり、多目的あり、ベンチあり">
-          <input className={inputClass} value={form.tags} onChange={(e) => update("tags", e.target.value)} />
-        </Field>
-        <Field label="写真URL" hint="https://… （Wikimedia Commons 等の再利用可能な画像）">
-          <input className={inputClass} value={form.photo_url} onChange={(e) => update("photo_url", e.target.value)} />
-        </Field>
-        <Field label="写真の出典" hint="ライセンス上必要な表記。例: 写真: 撮影者 / CC BY 2.0（Wikimedia Commons）">
-          <input className={inputClass} value={form.photo_credit} onChange={(e) => update("photo_credit", e.target.value)} />
-        </Field>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="利用できる時間（から）" hint="HH:MM。未設定なら終日">
-          <input className={inputClass} value={form.open_from} onChange={(e) => update("open_from", e.target.value)} placeholder="10:00" />
-        </Field>
-        <Field label="利用できる時間（まで）">
-          <input className={inputClass} value={form.open_until} onChange={(e) => update("open_until", e.target.value)} placeholder="18:00" />
-        </Field>
-      </div>
-      <Field label="補足" hint="設備・混雑・注意など">
-        <textarea className={inputClass} rows={2} value={form.notes} onChange={(e) => update("notes", e.target.value)} maxLength={600} />
-      </Field>
-      <div className="flex flex-wrap gap-4 text-sm text-nicchyo-ink">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={form.show_on_map} onChange={(e) => update("show_on_map", e.target.checked)} />
-          マップに常時表示する（お手洗い・休けいは通常オフ）
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={form.verified} onChange={(e) => update("verified", e.target.checked)} />
-          座標を実測・確認済み
-        </label>
-      </div>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={saving || !form.name.trim() || !form.key.trim()}
-          className="rounded-lg bg-amber-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
-        >
-          {saving ? "保存中..." : isNew ? "作成" : "保存"}
-        </button>
-        <button type="button" onClick={onCancel} className="rounded-lg bg-nicchyo-ink/5 px-4 py-1.5 text-sm text-nicchyo-ink/70 hover:bg-nicchyo-ink/10">
-          キャンセル
-        </button>
-      </div>
-    </div>
-  );
-}
+const KIND_TABS: readonly AdminTab<"spot" | "person">[] = [
+  { key: "spot", label: "スポット" },
+  { key: "person", label: "人" },
+];
 
 function SpotsPanel() {
   const [spots, setSpots] = useState<AdminSpot[]>([]);
@@ -431,137 +154,113 @@ function SpotsPanel() {
     }
   };
 
-  return (
-    <>
-      <p className="mb-3 text-xs leading-relaxed text-nicchyo-ink/70">
-        電停・駅・建物・お手洗い・休けい場所の情報（写真・タグ・路線・補足）を編集します。
-        マップ上の位置とアイコンの大きさは「マップ編集」で調整してください。
-      </p>
+  const renderForm = (isNew: boolean) => (
+    <SpotForm
+      form={form}
+      setForm={setForm}
+      isNew={isNew}
+      saving={saving}
+      translating={translating}
+      onTranslate={() => void translateSpot()}
+      onSave={() => void save()}
+      onCancel={cancel}
+    />
+  );
 
+  return (
+    <AdminSection
+      title="スポット"
+      description="電停・駅・建物・お手洗い・休けい場所の情報（写真・タグ・路線・補足）を編集します。マップ上の位置とアイコンの大きさは「マップ編集」で調整してください。"
+      actions={
+        <AdminButton icon={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={startCreate}>
+          スポットを追加
+        </AdminButton>
+      }
+    >
       {/*
         restore_map_layout_snapshot は「スナップショットに無い key を削除する」仕様のため、
         ここで追加したスポットは、それより前に保存されたスナップショットへ復元すると消える。
         既存関数の仕様の帰結だが、運用中に気づけないと復旧できないので画面に出しておく。
       */}
-      <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
+      <AdminNotice tone="warning">
         ここで追加したスポットは「マップ編集」のスナップショットに含まれます。
         追加より前に保存されたスナップショットへ復元すると、そのスポットは削除されるためご注意ください。
-      </p>
+      </AdminNotice>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="種別で絞り込む" className="flex flex-wrap items-center gap-2">
         {(["all", ...SPOT_CATEGORIES] as const).map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setFilter(c)}
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              filter === c ? "bg-nicchyo-ink text-white" : "bg-nicchyo-ink/5 text-nicchyo-ink/70 hover:bg-nicchyo-ink/10"
-            }`}
-          >
+          <FilterChip key={c} active={filter === c} onClick={() => setFilter(c)}>
             {c === "all" ? `すべて（${spots.length}）` : `${CATEGORY_LABEL[c]}（${spots.filter((s) => s.category === c).length}）`}
-          </button>
+          </FilterChip>
         ))}
-        <button
-          type="button"
-          onClick={startCreate}
-          className="ml-auto rounded-xl bg-amber-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-amber-600"
-        >
-          スポットを追加
-        </button>
       </div>
 
-      {creating && (
-        <div className="mb-4">
-          <SpotForm
-            form={form}
-            setForm={setForm}
-            isNew
-            saving={saving}
-            translating={translating}
-            onTranslate={() => void translateSpot()}
-            onSave={() => void save()}
-            onCancel={cancel}
-          />
-        </div>
-      )}
+      {creating && <AdminPanel title="スポットを追加">{renderForm(true)}</AdminPanel>}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-nicchyo-ink/55">読み込み中...</div>
+        <AdminPanel>
+          <AdminLoadingState />
+        </AdminPanel>
       ) : visible.length === 0 ? (
-        <p className="py-8 text-center text-sm text-nicchyo-ink/70">スポットがありません</p>
+        <AdminPanel>
+          <EmptyState icon={MapPin} title="スポットがありません" />
+        </AdminPanel>
       ) : (
-        <div className="space-y-2">
-          {visible.map((spot) =>
-            editingKey === spot.key ? (
-              <SpotForm
-                key={spot.key}
-                form={form}
-                setForm={setForm}
-                isNew={false}
-                saving={saving}
-                translating={translating}
-                onTranslate={() => void translateSpot()}
-                onSave={() => void save()}
-                onCancel={cancel}
-              />
-            ) : (
-              <div key={spot.key} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={spot.image_url} alt="" className="h-9 w-9 shrink-0 object-contain" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-nicchyo-ink">{spot.name}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${CATEGORY_BADGE[spot.category]}`}>
-                      {CATEGORY_LABEL[spot.category]}
-                    </span>
-                    {spot.photo_url && <span className="text-[10px] text-nicchyo-ink/55">📷 写真あり</span>}
-                    {!spot.show_on_map && <span className="text-[10px] text-nicchyo-ink/55">案内時のみ表示</span>}
-                    {!spot.verified && <span className="text-[10px] text-rose-500">座標未確認</span>}
+        <AdminPanel padding="none">
+          <ul className="divide-y divide-line" aria-label="スポットの一覧">
+            {visible.map((spot) =>
+              editingKey === spot.key ? (
+                <li key={spot.key} className="bg-nicchyo-ink/[0.02] p-5">
+                  {renderForm(false)}
+                </li>
+              ) : (
+                <li key={spot.key} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={spot.image_url} alt="" className="h-9 w-9 shrink-0 object-contain" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-nicchyo-ink">{spot.name}</span>
+                      <Badge variant="neutral">{CATEGORY_LABEL[spot.category]}</Badge>
+                      {spot.photo_url && (
+                        <Badge variant="info">
+                          <Camera className="h-3 w-3" aria-hidden="true" />
+                          写真あり
+                        </Badge>
+                      )}
+                      {!spot.show_on_map && <Badge variant="neutral">案内時のみ表示</Badge>}
+                      {!spot.verified && <Badge variant="warning">座標未確認</Badge>}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-nicchyo-ink/70">
+                      {spot.key}
+                      {spot.tags.length > 0 && ` ・ ${spot.tags.join(" / ")}`}
+                    </p>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-nicchyo-ink/70">
-                    {spot.key}
-                    {spot.tags.length > 0 && ` ・ ${spot.tags.join(" / ")}`}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => startEdit(spot)}
-                  className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs text-nicchyo-ink/70 hover:bg-nicchyo-ink/10"
-                >
-                  編集
-                </button>
-                {confirmingKey === spot.key ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void remove(spot)}
-                      className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600"
-                    >
-                      削除する
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmingKey(null)}
-                      className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs text-nicchyo-ink/70 hover:bg-nicchyo-ink/10"
-                    >
-                      やめる
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingKey(spot.key)}
-                    className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-100"
-                  >
-                    削除
-                  </button>
-                )}
-              </div>
-            )
-          )}
-        </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <AdminButton size="sm" onClick={() => startEdit(spot)}>
+                      編集
+                    </AdminButton>
+                    {confirmingKey === spot.key ? (
+                      <>
+                        <AdminButton size="sm" variant="danger" onClick={() => void remove(spot)}>
+                          削除する
+                        </AdminButton>
+                        <AdminButton size="sm" onClick={() => setConfirmingKey(null)}>
+                          やめる
+                        </AdminButton>
+                      </>
+                    ) : (
+                      <AdminButton size="sm" variant="dangerSecondary" onClick={() => setConfirmingKey(spot.key)}>
+                        削除
+                      </AdminButton>
+                    )}
+                  </div>
+                </li>
+              )
+            )}
+          </ul>
+        </AdminPanel>
       )}
-    </>
+    </AdminSection>
   );
 }
 
@@ -575,16 +274,12 @@ export default function AdminIllustrationsPage() {
   }, [isLoading, permissions.isAdmin, router]);
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="マスタ管理" title="イラスト管理" />
-
-      <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
-        <div role="group" aria-label="イラストの種類" className="mb-4 flex gap-2">
-          <Button variant={kind === "spot" ? "ink" : "quiet"} aria-pressed={kind === "spot"} onClick={() => setKind("spot")}>スポット</Button>
-          <Button variant={kind === "person" ? "ink" : "quiet"} aria-pressed={kind === "person"} onClick={() => setKind("person")}>人</Button>
-        </div>
-        {permissions.isAdmin && (kind === "person" ? <PeopleIllustrationsPanel /> : <SpotsPanel />)}
-      </div>
-    </AdminLayout>
+    <AdminPage
+      title="イラスト管理"
+      width="list"
+      tabs={<AdminTabs tabs={KIND_TABS} value={kind} onChange={setKind} ariaLabel="イラストの種類" />}
+    >
+      {permissions.isAdmin && (kind === "person" ? <PeopleIllustrationsPanel /> : <SpotsPanel />)}
+    </AdminPage>
   );
 }

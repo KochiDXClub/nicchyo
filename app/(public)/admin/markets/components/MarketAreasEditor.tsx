@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { AdminButton, AdminField, AdminInput, AdminNotice } from "@/components/admin";
 import { moveMarketAreaIds, parseMarketAreaLabel, sortMarketAreas, type MarketArea, MARKET_AREA_LABEL_MAX_LENGTH } from "@/lib/market/marketAreas";
 
 /**
@@ -90,53 +92,74 @@ export default function MarketAreasEditor({ marketId, marketName }: { marketId: 
 
   return (
     <div className="space-y-3">
-      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {notice && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {error && (
+        <AdminNotice tone="critical" announce="assertive">
+          {error}
+        </AdminNotice>
+      )}
+      {notice && (
+        <AdminNotice tone="success" announce="polite">
+          {notice}
+        </AdminNotice>
+      )}
 
       {areas.length === 0 ? (
         <p className="text-sm text-nicchyo-ink/70">{marketName}の丁目はまだありません。下から追加してください。</p>
       ) : (
-        <ol className="divide-y rounded-lg border bg-white">
+        <ol className="divide-y divide-line rounded-btn ring-1 ring-inset ring-line">
           {areas.map((area, index) => {
             const draft = drafts[area.id] ?? area.label;
             return (
               <li key={area.id} className="flex flex-wrap items-center gap-2 p-3">
-                <span className="w-8 text-sm text-nicchyo-ink/70">{index + 1}.</span>
-                <label className="flex-1 text-sm font-bold">
+                <span className="w-8 text-sm tabular-nums text-nicchyo-ink/70">{index + 1}.</span>
+                <label className="min-w-0 flex-1">
                   <span className="sr-only">丁目の名前</span>
-                  <input
-                    className="w-full rounded-lg border px-3 py-1.5"
+                  <AdminInput
                     value={draft}
                     maxLength={MARKET_AREA_LABEL_MAX_LENGTH}
                     onChange={(e) => setDrafts({ ...drafts, [area.id]: e.target.value })}
                   />
                 </label>
-                <button type="button" disabled={busy || draft.trim() === area.label} className="rounded-lg border px-3 py-1 text-sm font-bold disabled:opacity-40" onClick={() => void rename(area)}>
+                <AdminButton size="sm" disabled={busy || draft.trim() === area.label} onClick={() => void rename(area)}>
                   名前を変える
-                </button>
-                <button type="button" disabled={busy || index === 0} className="rounded-lg border px-3 py-1 text-sm font-bold disabled:opacity-40" onClick={() => void move(area, -1)}>
+                </AdminButton>
+                <AdminButton
+                  size="sm"
+                  icon={<ArrowUp className="h-4 w-4" aria-hidden="true" />}
+                  disabled={busy || index === 0}
+                  onClick={() => void move(area, -1)}
+                >
                   上へ
-                </button>
-                <button type="button" disabled={busy || index === areas.length - 1} className="rounded-lg border px-3 py-1 text-sm font-bold disabled:opacity-40" onClick={() => void move(area, 1)}>
+                </AdminButton>
+                <AdminButton
+                  size="sm"
+                  icon={<ArrowDown className="h-4 w-4" aria-hidden="true" />}
+                  disabled={busy || index === areas.length - 1}
+                  onClick={() => void move(area, 1)}
+                >
                   下へ
-                </button>
-                <button type="button" disabled={busy} className="rounded-lg border border-red-300 px-3 py-1 text-sm font-bold text-red-800 disabled:opacity-40" onClick={() => void remove(area)}>
+                </AdminButton>
+                <AdminButton size="sm" variant="dangerSecondary" disabled={busy} onClick={() => void remove(area)}>
                   削除
-                </button>
+                </AdminButton>
               </li>
             );
           })}
         </ol>
       )}
 
-      <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-white p-3">
-        <label className="flex-1 text-sm font-bold">
-          丁目の名前を追加（例: 一丁目、1丁目）
-          <input className="mt-1 w-full rounded-lg border px-3 py-2" value={newLabel} maxLength={MARKET_AREA_LABEL_MAX_LENGTH} onChange={(e) => setNewLabel(e.target.value)} />
-        </label>
-        <button type="button" disabled={busy || newLabel.trim() === ""} className="rounded-lg bg-nicchyo-primary px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={() => void add()}>
+      <div className="flex flex-wrap items-end gap-2">
+        <AdminField label="丁目の名前を追加（例: 一丁目、1丁目）" className="min-w-0 flex-1">
+          <AdminInput value={newLabel} maxLength={MARKET_AREA_LABEL_MAX_LENGTH} onChange={(e) => setNewLabel(e.target.value)} />
+        </AdminField>
+        <AdminButton
+          variant="primary"
+          icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+          disabled={busy || newLabel.trim() === ""}
+          onClick={() => void add()}
+        >
           追加
-        </button>
+        </AdminButton>
       </div>
     </div>
   );

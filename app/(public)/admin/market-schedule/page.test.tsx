@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ permissions: { isAdmin: true }, isLoading: false }) }));
-vi.mock("@/components/admin", () => ({ AdminLayout: ({ children }: { children: ReactNode }) => <div>{children}</div>, AdminPageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
+// 画面は本物の共通部品（AdminPage など）で描く。サイドバーを含む外枠（AdminLayout）だけ外す
+vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/admin/market-schedule", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./components/SchedulePointPicker", () => ({ SchedulePointPicker: ({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) => <button type="button" onClick={() => onSelect("p2")}>地図から場所を選ぶ {selected}</button> }));
 vi.mock("@/components/admin/ShopPreview", () => ({ ShopPreview: () => <div>店舗バナー</div> }));
 import MarketSchedulePage from "./page";
