@@ -74,3 +74,18 @@ it("日曜市以外の市の店は、市名と曜日を出し、日曜に出る�
   expect(nextMarketStatusLabel({ ...thursday, nextMarketLabel: { name: "日曜市", weekday: 0 } })).toBe("次の日曜は出店予定");
   expect(nextMarketStatusLabel({ ...thursday, nextMarketLabel: null })).toBe("次の日曜は出店予定");
 });
+
+it("日曜市以外の市の店の一言も、英語ページでは英語で出す（市名は辞書にあれば訳す）", () => {
+  const thursday = { id: 1001, hasMapLocation: true, nextMarketStatus: "scheduled", nextMarketLabel: { name: "木曜市", weekday: 4 } } as ShopProfile;
+  expect(nextMarketStatusLabel(thursday, "en")).toBe("Scheduled at Thursday Market (every Thursday)");
+  expect(nextMarketStatusLabel({ ...thursday, hasMapLocation: false }, "en")).toBe("Scheduled at Thursday Market (every Thursday; location to be confirmed)");
+  expect(nextMarketStatusLabel({ ...thursday, nextMarketStatus: "not_scheduled" }, "en")).toBe("Not scheduled at Thursday Market (every Thursday)");
+  expect(nextMarketStatusLabel({ ...thursday, nextMarketStatus: "market_closed" }, "en")).toBe("Thursday Market (every Thursday) is closed");
+  expect(nextMarketStatusLabel({ ...thursday, nextMarketStatus: "unknown" }, "en")).toBe("The schedule at Thursday Market (every Thursday) is being confirmed");
+  // 辞書に無い市名は日本語のまま差し込む
+  expect(nextMarketStatusLabel({ ...thursday, nextMarketLabel: { name: "新しい市", weekday: 6 } }, "en")).toBe("Scheduled at 新しい市 (every Saturday)");
+  // 日本語は今までと同じ文
+  expect(nextMarketStatusLabel({ ...thursday, hasMapLocation: false })).toBe("木曜市（毎週木曜）に出店予定（場所を確認中）");
+  expect(nextMarketStatusLabel({ ...thursday, nextMarketStatus: "market_closed" })).toBe("木曜市（毎週木曜）は中止・休み");
+  expect(nextMarketStatusLabel({ ...thursday, nextMarketStatus: "unknown" })).toBe("木曜市（毎週木曜）の出店予定を確認中");
+});
