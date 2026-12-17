@@ -8,14 +8,13 @@ import { Button, buttonClass } from "@/components/ui";
 type Props = {
   postId: string;
   imageUrl: string;
-  expiresLabel: string;
   occurrenceLabel: string;
   onAnother: () => void;
   onBack: () => void;
 };
 
 /** 出し終わったところ。近況でどう見えるかをすぐ見られるようにする */
-export default function PostDone({ postId, imageUrl, expiresLabel, occurrenceLabel, onAnother, onBack }: Props) {
+export default function PostDone({ postId, imageUrl, occurrenceLabel, onAnother, onBack }: Props) {
   return (
     <div className="flex flex-col items-center pt-4 text-center">
       <div className="relative aspect-[3/4] h-40">
@@ -37,7 +36,6 @@ export default function PostDone({ postId, imageUrl, expiresLabel, occurrenceLab
       <h2 role="status" className="mt-6 text-2xl font-bold text-nicchyo-ink">近況に出しました！</h2>
       <dl className="mt-3 space-y-1 text-sm text-nicchyo-ink/70">
         <div><dt className="inline font-semibold">開催回：</dt><dd className="inline">{occurrenceLabel}</dd></div>
-        <div><dt className="inline font-semibold">マップ掲載期限：</dt><dd className="inline">{expiresLabel}（日本時間）</dd></div>
       </dl>
       <p className="mt-2 text-sm text-nicchyo-ink/70">表示はお店と投稿の公開状態に従います。</p>
 

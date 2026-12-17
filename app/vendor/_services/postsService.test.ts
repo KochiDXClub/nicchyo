@@ -40,7 +40,7 @@ describe("createPost", () => {
     } as unknown as ReturnType<typeof createClient>);
 
     const file = new File(["x"], "photo.jpg", { type: "image/jpeg" });
-    await expect(createPost("v1", "文旦が入りました", new Date("2026-12-13T14:59:00Z"), file)).rejects.toBeTruthy();
+    await expect(createPost("v1", "文旦が入りました", { marketId: "thu", date: "2026-12-17" }, file)).rejects.toBeTruthy();
 
     expect(remove).toHaveBeenCalledTimes(1);
     expect(remove.mock.calls[0][0]).toEqual([expect.stringMatching(/^v1\/\d+\.webp$/)]);

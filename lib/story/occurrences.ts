@@ -19,7 +19,7 @@ export type StoryNotice = {
   highlight_dates: string[];
 };
 
-export const STORY_OCCURRENCE_CHANGED_MESSAGE = "開催回が変更されました。開催回を選び直すか、指定なしで投稿してください。";
+export const STORY_OCCURRENCE_CHANGED_MESSAGE = "開催回が変更されました。開催回を選び直してください。";
 
 export const STORY_PAGE_SIZE = 6;
 export const STORY_HISTORY_DAYS = 31;
