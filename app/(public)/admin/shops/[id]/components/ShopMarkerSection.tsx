@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Surface } from "@/components/ui";
+import { AdminLoadingState, AdminNotice, AdminPanel } from "@/components/admin";
 
 type MarkerView = { markerId: string | null; markerNumber: number | null; markerCode: string | null; district: string | null; recorded: boolean };
 
@@ -33,16 +33,14 @@ export function ShopMarkerSection({ vendorId }: { vendorId: string }) {
   }, [vendorId]);
 
   return (
-    <Surface as="section" padding="sm">
-      <h2 className="mb-1 text-sm font-semibold text-nicchyo-ink/70">出店位置（マーカー）</h2>
-      {error && <p className="text-sm text-nicchyo-ink/70">{error}</p>}
-      {!error && view === null && <p className="text-sm text-nicchyo-ink/50">読み込み中…</p>}
+    <AdminPanel as="section" title="出店位置（マーカー）" description="紐づけの変更は、現場登録の画面で行います。">
+      {error && <AdminNotice tone="critical">{error}</AdminNotice>}
+      {!error && view === null && <AdminLoadingState />}
       {!error && view !== null && (view.markerId ? (
         <p className="text-sm text-nicchyo-ink">出店位置 {view.markerCode ?? view.markerNumber ?? "（番号なし）"}{view.district ? `（${view.district}）` : ""} に紐づいています。</p>
       ) : (
-        <p className="text-sm text-nicchyo-ink/50">{view.recorded ? "出店位置に紐づいていません。" : "出店位置は未登録です。"}</p>
+        <p className="text-sm text-nicchyo-ink/70">{view.recorded ? "出店位置に紐づいていません。" : "出店位置は未登録です。"}</p>
       ))}
-      <p className="mt-1 text-xs text-nicchyo-ink/50">紐づけの変更は、現場登録の画面で行います。</p>
-    </Surface>
+    </AdminPanel>
   );
 }

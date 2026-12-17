@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Printer } from "lucide-react";
-import { Button, EmptyMessage } from "@/components/ui";
+import { Copy, Link2, Printer } from "lucide-react";
+import { AdminActions, AdminButton, AdminList, AdminNotice, AdminPanel, EmptyState } from "@/components/admin";
 import InviteSummary from "@/app/vendor/members/components/InviteSummary";
 import QrSheet from "../../components/QrSheet";
 import { formatJaDateTime } from "@/lib/utils/date";
@@ -76,72 +76,73 @@ export function ShopInviteSection({ claim }: { claim: ShopClaimRow }) {
   };
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-nicchyo-ink">メンバーの招待リンク</h3>
-      <p className="text-[13px] text-nicchyo-ink/55">
-        家族やスタッフがGoogleアカウントでお店に参加するためのリンクです。{SHOP_INVITE_RULES.expiresInDays}日間使えます。
-      </p>
+    <AdminPanel
+      as="section"
+      title="メンバーの招待リンク"
+      description={`家族やスタッフがGoogleアカウントでお店に参加するためのリンクです。${SHOP_INVITE_RULES.expiresInDays}日間使えます。`}
+    >
+      <div className="space-y-4">
+        {!hasOwner ? (
+          <AdminNotice>代表者がいる店舗でだけ作れます。先に、上のQRコードで代表者を決めてください。</AdminNotice>
+        ) : (
+          <div className="space-y-3">
+            <MaxUsesPicker value={maxUses} onChange={setMaxUses} />
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-nicchyo-ink/80">入った人ができること</p>
+              <PermissionPicker value={permissions} onChange={setPermissions} canToggle={() => true} idPrefix="admin-invite" disabled={busy} />
+            </div>
+            <AdminActions align="start">
+              <AdminButton variant="primary" size="sm" onClick={handleCreate} loading={busy} loadingText="作っています…">
+                招待リンクを作る
+              </AdminButton>
+            </AdminActions>
 
-      {!hasOwner ? (
-        <p className="rounded-btn bg-nicchyo-base p-3 text-sm text-nicchyo-ink/70">
-          代表者がいる店舗でだけ作れます。先に、上のQRコードで代表者を決めてください。
-        </p>
-      ) : (
-        <div className="space-y-3 rounded-card border border-line p-4">
-          <MaxUsesPicker value={maxUses} onChange={setMaxUses} />
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-nicchyo-ink/55">入った人ができること</p>
-            <PermissionPicker value={permissions} onChange={setPermissions} canToggle={() => true} idPrefix="admin-invite" disabled={busy} />
+            {created && (
+              <CreatedInviteLink url={created.url} expiresAt={created.expiresAt}>
+                <AdminActions align="start">
+                  <AdminButton size="sm" icon={<Copy className="h-4 w-4" aria-hidden="true" />} onClick={handleCopy}>
+                    リンクをコピー
+                  </AdminButton>
+                  <AdminButton size="sm" icon={<Printer className="h-4 w-4" aria-hidden="true" />} onClick={() => window.print()}>
+                    印刷する
+                  </AdminButton>
+                  <AdminButton variant="ghost" size="sm" onClick={() => setCreated(null)}>閉じる</AdminButton>
+                </AdminActions>
+                <QrSheet
+                  results={[{ vendorId, shopName: claim.shopName, status: "ok", url: created.url }]}
+                  description="スマホのカメラでこのQRコードを読み取り、Googleアカウントでログインすると、このお店のメンバーとして参加できます。"
+                  caption={`${formatJaDateTime(created.expiresAt)}まで・${created.maxUses}人まで`}
+                />
+                <p className="text-xs text-nicchyo-ink/70">リンクもQRコードも、いま見えている間しか表示できません。</p>
+              </CreatedInviteLink>
+            )}
           </div>
-          <Button size="sm" onClick={handleCreate} disabled={busy}>
-            {busy ? "作っています…" : "招待リンクを作る"}
-          </Button>
+        )}
 
-          {created && (
-            <CreatedInviteLink url={created.url} expiresAt={created.expiresAt}>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button size="sm" onClick={handleCopy}>
-                  <Copy size={14} aria-hidden /> リンクをコピー
-                </Button>
-                <Button size="sm" onClick={() => window.print()}>
-                  <Printer size={14} aria-hidden /> 印刷する
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setCreated(null)}>閉じる</Button>
-              </div>
-              <QrSheet
-                results={[{ vendorId, shopName: claim.shopName, status: "ok", url: created.url }]}
-                description="スマホのカメラでこのQRコードを読み取り、Googleアカウントでログインすると、このお店のメンバーとして参加できます。"
-                caption={`${formatJaDateTime(created.expiresAt)}まで・${created.maxUses}人まで`}
-              />
-              <p className="text-xs text-nicchyo-ink/70">リンクもQRコードも、いま見えている間しか表示できません。</p>
-            </CreatedInviteLink>
-          )}
-        </div>
-      )}
+        {error && (
+          <AdminNotice tone="critical" announce="assertive">
+            {error}
+          </AdminNotice>
+        )}
 
-      {error && (
-        <p role="alert" className="rounded-btn bg-status-critical-bg p-3 text-sm text-status-critical-fg ring-1 ring-status-critical-line">
-          {error}
-        </p>
-      )}
-
-      {invites === null ? null : invites.length === 0 ? (
-        <EmptyMessage message="まだ招待リンクはありません" />
-      ) : (
-        <ul className="space-y-2">
-          {invites.map((invite) => (
-            <li key={invite.id} className="space-y-1.5 rounded-card border border-line p-3">
-              <InviteSummary invite={invite}>
-                {invite.state === "active" && (
-                  <Button size="sm" variant="quiet" className="ml-auto" onClick={() => handleRevoke(invite.id)}>
-                    取り消す
-                  </Button>
-                )}
-              </InviteSummary>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        {invites === null ? null : invites.length === 0 ? (
+          <EmptyState icon={Link2} title="まだ招待リンクはありません" />
+        ) : (
+          <AdminList label="作った招待リンク" className="border-t border-line">
+            {invites.map((invite) => (
+              <li key={invite.id} className="space-y-1.5 py-3 last:pb-0">
+                <InviteSummary invite={invite}>
+                  {invite.state === "active" && (
+                    <AdminButton size="sm" variant="dangerSecondary" className="ml-auto" onClick={() => handleRevoke(invite.id)}>
+                      取り消す
+                    </AdminButton>
+                  )}
+                </InviteSummary>
+              </li>
+            ))}
+          </AdminList>
+        )}
+      </div>
+    </AdminPanel>
   );
 }
