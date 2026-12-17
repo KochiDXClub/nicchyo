@@ -19,8 +19,9 @@ export default async function StoryOccurrencePage({ params, searchParams }: {
   const occurrence = calendar.occurrences.find((row) => row.marketSlug === market && row.date === date);
   if (!occurrence) notFound();
   const notices = await loadStoryNotices(occurrence).catch(() => null);
-  const filter = filters.market === market ? `?market=${encodeURIComponent(market)}` : "";
-  const back = `${path}${filter}#run-${encodeURIComponent(market)}-${date}`;
+  const query = new URLSearchParams({ month: date.slice(0, 7) });
+  if (filters.market === market) query.set("market", market);
+  const back = `${path}?${query}#day-${date}`;
   return (
     <OccurrenceLayout title={`${formatEventDate(date)} ${occurrence.marketName}`} back={back} backLabel="近況に戻る">
       <div className="mb-5 rounded-card border border-line-warm bg-sun-soft px-3 py-2 text-sm">
