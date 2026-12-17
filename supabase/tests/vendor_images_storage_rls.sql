@@ -9,28 +9,33 @@ declare
   other_shop uuid;
   owner_id uuid := gen_random_uuid();
   poster_id uuid := gen_random_uuid();
+  editor_id uuid := gen_random_uuid();
   other_id uuid := gen_random_uuid();
   scenario record;
   visible text[];
 begin
-  insert into auth.users (id) values (owner_id), (poster_id), (other_id);
+  insert into auth.users (id) values (owner_id), (poster_id), (editor_id), (other_id);
   insert into public.vendors (shop_name) values ('写真一覧テスト店') returning id into shop;
   insert into public.vendors (shop_name) values ('写真一覧テスト別店') returning id into other_shop;
   insert into public.shop_members (vendor_id, user_id, role, permissions) values
     (shop, owner_id, 'owner', '{}'),
     (shop, poster_id, 'member', array['post']),
+    (shop, editor_id, 'member', array['store_edit']),
     (other_shop, other_id, 'owner', '{}');
 
   insert into storage.objects (bucket_id, name) values
     ('vendor-images', shop || '/store-main.webp'),
     ('vendor-images', shop || '/product-1.webp'),
-    ('vendor-images', shop || '/1700000000000.webp');
+    ('vendor-images', shop || '/1700000000000.webp'),
+    -- 旧フォルダの問い合わせ添付は、代表者にも見せない（restrictive の no public inquiry image listing）
+    ('vendor-images', shop || '/inquiries/old.webp');
 
   for scenario in
     select * from (values
       ('ログインしていない人', 'anon', null::uuid, array[]::text[]),
       ('別の店の代表者', 'authenticated', other_id, array[]::text[]),
       ('投稿だけのメンバー', 'authenticated', poster_id, array['1700000000000.webp']),
+      ('店舗情報の編集だけのメンバー', 'authenticated', editor_id, array['product-1.webp', 'store-main.webp']),
       ('代表者', 'authenticated', owner_id, array['1700000000000.webp', 'product-1.webp', 'store-main.webp'])
     ) as s(label, db_role, user_id, expected)
   loop
