@@ -82,10 +82,10 @@ export default function IntroSearchDemo({
               type="button"
               onClick={() => pickCategory(category)}
               aria-pressed={active}
-              className={`min-h-[40px] rounded-full border px-4 text-[13px] font-bold shadow-sm transition active:scale-95 ${
+              className={`min-h-[40px] rounded-full border px-4 text-[13px] font-bold transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep focus-visible:ring-offset-2 ${
                 active
-                  ? 'border-amber-400 bg-amber-400 text-white'
-                  : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50'
+                  ? 'border-leaf-deep/40 bg-leaf/25 text-nicchyo-ink'
+                  : 'border-nicchyo-ink/15 bg-white text-nicchyo-ink hover:bg-nicchyo-base'
               }`}
             >
               {category}
