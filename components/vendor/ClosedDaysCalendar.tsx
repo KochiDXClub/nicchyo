@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui";
+import { toIsoDate } from "@/lib/market/calendar";
 import { fetchClosedDates, saveClosedDates } from "@/app/vendor/_services/closedDatesService";
 
-// ─── 日付ユーティリティ（ローカル基準・UTCずれを避ける） ───────────────
+// JST の暦日を端末のタイムゾーンに左右されず選ぶ。Date は表示用の年月日の入れ物。
 function toISO(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -16,9 +17,8 @@ function toISO(d: Date): string {
 }
 
 function startOfToday(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
+  const [year, month, day] = toIsoDate(new Date()).split("-").map(Number);
+  return new Date(year, month - 1, day);
 }
 
 // 今日以降の日曜を count 個返す
@@ -67,7 +67,7 @@ export default function ClosedDaysCalendar({
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [view, setView] = useState(() => {
-    const d = new Date();
+    const d = startOfToday();
     return { year: d.getFullYear(), month: d.getMonth() };
   });
 
@@ -155,7 +155,7 @@ export default function ClosedDaysCalendar({
 
   // 設定できる範囲：今月〜12か月後まで
   const range = useMemo(() => {
-    const now = new Date();
+    const now = startOfToday();
     const min = { year: now.getFullYear(), month: now.getMonth() };
     const maxDate = new Date(now.getFullYear(), now.getMonth() + 12, 1);
     const max = { year: maxDate.getFullYear(), month: maxDate.getMonth() };
