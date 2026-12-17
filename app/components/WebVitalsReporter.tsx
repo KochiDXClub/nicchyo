@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { isAnalyticsOptedOut } from "@/lib/analytics/consentClient";
 import { isSecretTokenPath } from "@/lib/analytics/secretPaths";
 import type { WebVitalMetric, WebVitalValues } from "@/lib/observability/webVitals";
@@ -44,28 +45,30 @@ async function loadSampleRate(): Promise<number> {
  *
  * - 対象は来訪者単位の抽出（割合は管理画面の設定。0 なら何もしない）。対象外の人は計測もしない
  * - 計測の拒否（opt-out）をした端末では送らず、来訪者 ID も作らない
- * - LCP: 最後の描画。最初の操作（クリック・キー入力）以降は更新しない
+ * - LCP: ブラウザが最初の操作までに記録した候補。早い操作でも既存の候補は捨てない
  * - CLS: 最大のまとまり（5 秒以内・1 秒以内の間隔で続くずれ）の合計
  * - INP: 操作の遅さの最大値で近似する（正式な p98 の計算はしない）
- * - 送信は、ページが隠れた（タブ切替・離脱）ときに 1 回だけ
+ * - 最初のページが別パスへ遷移、非表示、または離脱したときに 1 回だけ送る
  */
 export default function WebVitalsReporter({ initialRate }: { initialRate?: number }) {
   // router.refresh 後も同じページ表示を二度計測しない。
   const [landingRate] = useState(initialRate);
+  const pathname = usePathname();
+  const [entryPathname] = useState(pathname);
+  const active = pathname === entryPathname;
+  const leftEntry = useRef(false);
   useEffect(() => {
+    if (!active) {
+      leftEntry.current = true;
+      return;
+    }
+    if (leftEntry.current) return;
     // トークン入りのページ（/claim・/join）は計測しない
     if (typeof PerformanceObserver === "undefined" || isSecretTokenPath(window.location.pathname)) return;
     if (isAnalyticsOptedOut()) return;
 
-    // 計測するのは最初に開いたページ（layout に置くので、アプリ内の移動では作り直されない）
+    // 別パスに移った後の操作を、最初に開いたページの集計に混ぜない。
     const landingPath = window.location.pathname;
-    // 最初の操作は、割合の取得を待つ間も見逃さないよう先に覚えておく
-    const input = { seen: false };
-    const markInput = () => {
-      input.seen = true;
-    };
-    window.addEventListener("pointerdown", markInput, { once: true, capture: true });
-    window.addEventListener("keydown", markInput, { once: true, capture: true });
 
     let stopped = false;
     let stopMeasuring: () => void = () => {};
@@ -73,22 +76,20 @@ export default function WebVitalsReporter({ initialRate }: { initialRate?: numbe
     void (landingRate === undefined ? loadSampleRate() : Promise.resolve(landingRate)).then((rate) => {
       if (stopped || rate <= 0 || isAnalyticsOptedOut()) return;
       if (!isVisitorSampled(readOrCreateVisitorKey(), rate)) return;
-      stopMeasuring = startMeasuring(landingPath, input);
+      if (window.location.pathname === landingPath) stopMeasuring = startMeasuring(landingPath);
     });
 
     return () => {
       stopped = true;
       stopMeasuring();
-      window.removeEventListener("pointerdown", markInput, { capture: true });
-      window.removeEventListener("keydown", markInput, { capture: true });
     };
-  }, [landingRate]);
+  }, [active, landingRate]);
 
   return null;
 }
 
 /** 対象の来訪者だけが呼ぶ。計測を始め、止める関数を返す */
-function startMeasuring(landingPath: string, input: { seen: boolean }): () => void {
+function startMeasuring(landingPath: string): () => void {
   const values: WebVitalValues = {};
   const observers: PerformanceObserver[] = [];
   let sent = false;
@@ -98,7 +99,9 @@ function startMeasuring(landingPath: string, input: { seen: boolean }): () => vo
 
   const observe = (type: string, options: Record<string, unknown>, onEntries: (entries: PerformanceEntry[]) => void) => {
     try {
-      const observer = new PerformanceObserver((list) => onEntries(list.getEntries()));
+      const observer = new PerformanceObserver((list) => {
+        if (window.location.pathname === landingPath) onEntries(list.getEntries());
+      });
       observer.observe({ type, buffered: true, ...options } as PerformanceObserverInit);
       observers.push(observer);
     } catch {
@@ -107,7 +110,6 @@ function startMeasuring(landingPath: string, input: { seen: boolean }): () => vo
   };
 
   observe("largest-contentful-paint", {}, (entries) => {
-    if (input.seen) return;
     const last = entries[entries.length - 1];
     if (last) values.LCP = last.startTime;
   });
@@ -127,7 +129,7 @@ function startMeasuring(landingPath: string, input: { seen: boolean }): () => vo
     }
   });
 
-  observe("event", { durationThreshold: 40 }, (entries) => {
+  observe("event", { durationThreshold: 16 }, (entries) => {
     for (const entry of entries as EventTimingEntry[]) {
       if (!entry.interactionId) continue;
       values.INP = Math.max(values.INP ?? 0, entry.duration);

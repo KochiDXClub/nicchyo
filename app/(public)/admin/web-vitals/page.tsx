@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { authorizeAdmin, createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
 import { AdminLayout, AdminPageHeader } from "@/components/admin";
 import { Badge, Surface } from "@/components/ui";
@@ -36,12 +37,13 @@ function thresholdText(metric: WebVitalMetric): string {
  * 認可: layout に加え、ページ自身でも確認する。データは service role の集計関数から取る。
  * 集計は web_vitals_summary / web_vitals_by_path（supabase/migrations/20261208160000_create_web_vitals_samples.sql）。
  */
-export default async function AdminWebVitalsPage() {
+export default async function AdminWebVitalsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const { user } = await authorizeAdmin();
   if (!user) redirect("/login");
 
   const admin = createAdminServiceClientOrNull();
-  const { from, to } = recentDateRange(todayJstString(), RANGE_DAYS);
+  const todayOnly = (await searchParams).period === "today";
+  const { from, to } = recentDateRange(todayJstString(), todayOnly ? 1 : RANGE_DAYS);
 
   let metricRows: MetricSummaryRow[] = [];
   let pathRows: PathMetricRow[] = [];
@@ -71,7 +73,7 @@ export default async function AdminWebVitalsPage() {
       <AdminPageHeader
         eyebrow="Web Vitals"
         title="表示速度"
-        description="来訪者の端末で測った表示の速さ（直近 7 日・JST）"
+        description="来訪者の端末で自動計測した表示の速さ（日本時間）"
       />
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 pb-20">
         {loadError ? (
@@ -81,14 +83,22 @@ export default async function AdminWebVitalsPage() {
         ) : null}
 
         <Surface className="space-y-2">
+          <nav aria-label="集計期間" className="flex flex-wrap gap-2">
+            {([["/admin/web-vitals", "直近7日", !todayOnly], ["/admin/web-vitals?period=today", "今日", todayOnly]] as const).map(([href, label, selected]) => (
+              <Link key={href} href={href} prefetch={false} aria-current={selected ? "page" : undefined}
+                className="inline-flex min-h-tap items-center rounded-chip border border-line px-3 text-sm aria-[current=page]:bg-sun-soft aria-[current=page]:font-bold">
+                {label}
+              </Link>
+            ))}
+          </nav>
           <p className="text-sm text-nicchyo-ink/80">
             期間: {from} 〜 {to} ／ 記録数（最も多い指標）: {topSamples.toLocaleString("ja-JP")} 件（全来訪者の推定 約{" "}
             {Math.round(topEstimated).toLocaleString("ja-JP")} 件）
           </p>
           <p className="text-xs text-nicchyo-ink/60">
-            各指標は 75% 点（p75）で評価します。Google の閾値を使っています。INP は操作の遅さの最大値で近似しています。
+            これは来訪者の自動計測の集計です。画面を開き直しても再テストは行いません。期間内の複数のリリースが混ざる場合があります。
             計測は一部の来訪者（抽出の割合）だけが対象で、推定件数は記録数を抽出の割合で割った値です。
-            p75 は抽出でも大きくは変わりませんが、少ない件数のページでは誤差が大きくなります。
+            各指標は 75% 点（p75）です。INP は最も遅い操作の近似値です。実測が少ない場合、目安として見てください。
             端末の計測を拒否した来訪者の表示は含みません。
           </p>
         </Surface>
@@ -135,7 +145,7 @@ export default async function AdminWebVitalsPage() {
                 <thead className="border-b border-nicchyo-ink/10 text-xs text-nicchyo-ink/65">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">パス</th>
-                    <th scope="col" className="px-4 py-3 font-medium">推定件数</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">推定件数</th>
                     {WEB_VITAL_METRICS.map((metric) => (
                       <th key={metric} scope="col" className="px-4 py-3 font-medium">{metric}</th>
                     ))}
@@ -154,9 +164,12 @@ export default async function AdminWebVitalsPage() {
                         return (
                           <td key={metric} className="px-4 py-3 text-nicchyo-ink/80">
                             {value ? (
-                              <span className="inline-flex items-center gap-2">
-                                {formatWebVitalValue(metric, value.p75)}
-                                <Badge variant={RATING_VARIANT[value.rating]}>{RATING_LABEL[value.rating]}</Badge>
+                              <span className="inline-flex flex-col items-start gap-1 whitespace-nowrap">
+                                <span className="inline-flex items-center gap-2">
+                                  {formatWebVitalValue(metric, value.p75)}
+                                  <Badge variant={RATING_VARIANT[value.rating]}>{RATING_LABEL[value.rating]}</Badge>
+                                </span>
+                                <span className="text-xs text-nicchyo-ink/70">実測 {value.samples.toLocaleString("ja-JP")} 件</span>
                               </span>
                             ) : (
                               "—"
