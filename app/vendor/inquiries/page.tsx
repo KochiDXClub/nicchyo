@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, ChevronRight, Inbox } from "lucide-react";
-import { buttonClass, CenteredLoading, PageContainer, PageShell, PageTitle } from "@/components/ui";
+import { Badge, buttonClass, CenteredLoading, PageContainer, PageShell, PageTitle, type BadgeProps } from "@/components/ui";
 import { fetchMyInquiries, needsLogin as isLoginExpired, type VendorInquiry } from "../_services/inquiriesService";
 import { fetchNotices, type VendorNotice } from "../_services/noticesService";
 import NoticeList from "./components/NoticeList";
@@ -13,10 +13,10 @@ import InquiryErrorNotice from "./components/InquiryErrorNotice";
 import { CATEGORY_LABELS, TOPIC_LABELS, statusLabel } from "@/lib/vendorInquiries/labels";
 
 const TONE_CLASSES = {
-  waiting: "bg-nicchyo-ink/5 text-nicchyo-ink/70",
-  progress: "bg-amber-100 text-amber-700",
-  done: "bg-emerald-100 text-emerald-700",
-} as const;
+  waiting: "neutral",
+  progress: "amber",
+  done: "good",
+} satisfies Record<string, BadgeProps["variant"]>;
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("ja-JP", {
@@ -118,9 +118,7 @@ export default function VendorInquiriesPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-nicchyo-ink">{topic.label}</span>
-                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${TONE_CLASSES[status.tone]}`}>
-                        {status.label}
-                      </span>
+                      <Badge variant={TONE_CLASSES[status.tone]}>{status.label}</Badge>
                       <span className="text-[11px] text-nicchyo-ink/55">{CATEGORY_LABELS[inquiry.category]}へ</span>
                     </div>
                     <p className="mt-1.5 truncate text-sm text-nicchyo-ink/70">{summarize(inquiry.body)}</p>

@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
-import { CenteredLoading, EmptyMessage, PageContainer, PageShell, PageTitle, Surface } from "@/components/ui";
+import { Badge, Button, CenteredLoading, EmptyMessage, PageContainer, PageShell, PageTitle, Surface } from "@/components/ui";
 import { formatEventDate } from "@/lib/market/calendar";
 import { formatJaDateTime } from "@/lib/utils/date";
 import { STORY_OCCURRENCE_CHANGED_MESSAGE, type StoryOccurrence } from "@/lib/story/occurrences";
@@ -36,17 +36,12 @@ function timeAgo(isoString: string): string {
 }
 
 function StatusBadge({ status }: { status: PostStatus }) {
-  if (status === "active") {
-    return (
-      <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-        <CheckCircle2 size={10} />マップ掲載期限内
-      </span>
-    );
-  }
+  const active = status === "active";
+  const Icon = active ? CheckCircle2 : XCircle;
   return (
-    <span className="flex items-center gap-1 rounded-full bg-nicchyo-ink/5 px-2 py-0.5 text-[10px] font-medium text-nicchyo-ink/70">
-      <XCircle size={10} />マップ掲載期限切れ
-    </span>
+    <Badge variant={active ? "good" : "neutral"}>
+      <Icon size={12} aria-hidden="true" />{active ? "マップ掲載期限内" : "マップ掲載期限切れ"}
+    </Badge>
   );
 }
 
@@ -66,12 +61,12 @@ function PostCard({
   repostDisabled: boolean;
 }) {
   return (
-    <div className={`rounded-3xl border bg-white p-4 shadow-sm transition ${post.status === "active" ? "border-amber-100" : "border-line"}`}>
+    <Surface padding="sm">
       <div className="flex items-start gap-3">
         {post.image_url ? (
-          <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-nicchyo-ink/5" style={{ backgroundImage: `url(${post.image_url})`, backgroundSize: "cover", backgroundPosition: "center" }} />
+          <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-card bg-nicchyo-ink/5" style={{ backgroundImage: `url(${post.image_url})`, backgroundSize: "cover", backgroundPosition: "center" }} />
         ) : (
-          <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-xl bg-nicchyo-ink/5 text-nicchyo-ink/40">
+          <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-card bg-nicchyo-ink/5 text-nicchyo-ink/40">
             <ImageIcon size={20} />
           </div>
         )}
@@ -96,18 +91,14 @@ function PostCard({
         </div>
       </div>
       <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3 sm:flex-row">
-        <button type="button" onClick={() => onRepost(post)} disabled={repostDisabled}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-3 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RotateCcw size={13} />{reposting ? "再投稿しています…" : post.market_date ? "開催回なしで再投稿" : "そのまま再投稿"}
-        </button>
-        <button type="button" onClick={() => onEditRepost(post)}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-line bg-nicchyo-ink/5 py-3 text-sm font-semibold text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/5"
-        >
-          <Pencil size={13} />編集して再投稿
-        </button>
+        <Button variant="quiet" size="sm" shape="soft" className="flex-1" onClick={() => onRepost(post)} disabled={repostDisabled}>
+          <RotateCcw size={15} aria-hidden="true" />{reposting ? "再投稿しています…" : post.market_date ? "開催回なしで再投稿" : "そのまま再投稿"}
+        </Button>
+        <Button variant="ghost" size="sm" shape="soft" className="flex-1" onClick={() => onEditRepost(post)}>
+          <Pencil size={15} aria-hidden="true" />編集して再投稿
+        </Button>
       </div>
-    </div>
+    </Surface>
   );
 }
 
@@ -138,7 +129,7 @@ function PostStatsRow({ post }: { post: Post }) {
   );
 }
 
-/** 公開中の近況が、いまどれくらい見られているか */
+/** マップ掲載期限内の近況の反応（実際の公開可否とは別）。 */
 function ActiveSummary({ posts }: { posts: Post[] }) {
   const active = posts.filter((post) => post.status === "active");
   if (posts.every((post) => typeof post.viewCount !== "number")) return null;
