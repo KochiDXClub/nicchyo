@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mouse } from "lucide-react";
 import { useT } from "@/lib/i18n/LocaleContext";
 import type { MapCamera } from "../types/mapCamera";
 import styles from "./MapGestureHint.module.css";
@@ -77,19 +76,32 @@ export default function MapGestureHint({ enabled, map }: Props) {
     <div
       role="status"
       aria-atomic="true"
-      className="pointer-events-none absolute inset-x-3 top-40 z-[999] flex justify-center lg:top-4"
+      className="pointer-events-none absolute inset-0 z-[999] grid place-items-center"
     >
       {enabled && map && visible && (
-        <div className="flex max-w-full items-center gap-2 rounded-chip border border-line bg-white px-3 py-2 text-sm font-medium text-nicchyo-ink shadow-card">
-          <svg className="size-5 shrink-0 [@media(pointer:fine)]:hidden" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <g className={styles.pinch}>
-              <path d="M9 6H4v5m0-5 6 6m5 6h5v-5m0 5-6-6" />
+        <>
+          <span className="sr-only [@media(pointer:fine)]:hidden">{t("2本指で地図を拡大・縮小")}</span>
+          <span className="sr-only hidden [@media(pointer:fine)]:block">{t("ホイールで地図を拡大・縮小")}</span>
+          <svg data-map-gesture="pinch" className="size-28 text-info-fg [@media(pointer:fine)]:hidden" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+            {/* 白い縁は地図の色に左右されず、青い指の位置と方向を読み取るため。 */}
+            <path d="M24 88l19-19m-19 7v12h12m52-64L69 43m7-19h12v12" stroke="white" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M24 88l19-19m-19 7v12h12m52-64L69 43m7-19h12v12" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <g className={styles.fingerStart} data-gesture-motion>
+              <circle cx="44" cy="68" r="12" fill="currentColor" fillOpacity=".18" />
+              <circle cx="44" cy="68" r="6.5" fill="currentColor" stroke="white" strokeWidth="2.5" />
+            </g>
+            <g className={styles.fingerEnd} data-gesture-motion>
+              <circle cx="68" cy="44" r="12" fill="currentColor" fillOpacity=".18" />
+              <circle cx="68" cy="44" r="6.5" fill="currentColor" stroke="white" strokeWidth="2.5" />
             </g>
           </svg>
-          <Mouse aria-hidden="true" className="hidden size-5 shrink-0 [@media(pointer:fine)]:block" />
-          <span className="[@media(pointer:fine)]:hidden">{t("2本指で地図を拡大・縮小")}</span>
-          <span className="hidden [@media(pointer:fine)]:inline">{t("ホイールで地図を拡大・縮小")}</span>
-        </div>
+          <svg data-map-gesture="wheel" className="hidden size-20 text-info-fg [@media(pointer:fine)]:block" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <rect x="28" y="20" width="25" height="40" rx="12.5" fill="white" fillOpacity=".94" stroke="currentColor" strokeWidth="2.5" />
+            <path d="M9 33v14m-4-10 4-4 4 4m-8 6 4 4 4-4m58-10v14m-4-10 4-4 4 4m-8 6 4 4 4-4" stroke="white" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M9 33v14m-4-10 4-4 4 4m-8 6 4 4 4-4m58-10v14m-4-10 4-4 4 4m-8 6 4 4 4-4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path className={styles.wheel} d="M40.5 29v7" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+          </svg>
+        </>
       )}
     </div>
   );

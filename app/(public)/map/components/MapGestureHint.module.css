@@ -1,11 +1,21 @@
 @media (prefers-reduced-motion: no-preference) {
-  .pinch {
-    transform-origin: center;
-    animation: show-pinch 1.25s ease-in-out 2;
+  .fingerStart,
+  .fingerEnd {
+    animation: pinch 1.6s ease-in-out 2;
   }
+
+  .fingerStart { --pinch-travel: -16px, 16px; }
+  .fingerEnd { --pinch-travel: 16px, -16px; }
+
+  .wheel { animation: scroll-wheel 1.3s ease-in-out 2; }
 }
 
-@keyframes show-pinch {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(0.65); }
+@keyframes pinch {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(var(--pinch-travel)); }
+}
+
+@keyframes scroll-wheel {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
 }
