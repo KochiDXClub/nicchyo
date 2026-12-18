@@ -58,6 +58,31 @@ test("地図の検索結果をキーボードで順にたどり店舗詳細を�
     .getByText("¥350", { exact: true })).toBeVisible();
 });
 
+test.describe("タッチ端末での検索欄", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("入力欄の内側ではなく丸い検索バーにフォーカス枠が出る", async ({ page }) => {
+    const search = page.getByRole("textbox", { name: "お店をさがす" });
+    const searchBar = page.locator(".map-search-entrance");
+    await expect(searchBar).toHaveCSS("outline-style", "none");
+
+    await search.tap();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveCSS("outline-style", "none");
+    await expect(search).toHaveCSS("box-shadow", "none");
+    await expect(searchBar).toHaveCSS("outline-style", "solid");
+    await expect(searchBar).toHaveCSS("outline-width", "2px");
+    expect(await searchBar.evaluate((element) => Number.parseFloat(getComputedStyle(element).borderTopLeftRadius))).toBeGreaterThan(0);
+
+    await search.fill("小なす");
+    await expect(page.getByRole("link", { name: /空色農園/ })).toBeVisible();
+    const clear = page.getByRole("button", { name: "検索をクリア" });
+    await clear.focus();
+    await expect(clear).toBeFocused();
+    await expect(searchBar).toHaveCSS("outline-style", "none");
+  });
+});
+
 test("320px・390pxで検索とカテゴリ操作のタップ領域を確保する", async ({ page }) => {
   const search = page.getByPlaceholder("お店をさがす");
   const category = page.getByRole("button", { name: "カテゴリーで絞る" });

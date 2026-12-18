@@ -985,7 +985,7 @@ export default function MapPageClient({
                 {marketCalendarError ? <p role="status" className="sticker rounded-chip bg-sun-soft px-4 py-2 text-sm font-bold">開催状況を取得できません</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
 
                 {/* 検索バー */}
-                <div className={`map-search-entrance flex min-h-[2.75rem] items-center gap-2 rounded-chip border border-line py-0.5 pl-2 pr-2.5 shadow-chip lg:rounded-btn ${
+                <div className={`map-search-entrance flex min-h-[2.75rem] items-center gap-2 rounded-chip border border-line py-0.5 pl-2 pr-2.5 shadow-chip has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-amber-700 lg:rounded-btn ${
                   hasMapFilter ? 'bg-sun' : 'bg-white'
                 }`}>
                   <SymbolSearch className="h-7 w-7 shrink-0" />
@@ -997,7 +997,7 @@ export default function MapPageClient({
                     onFocus={() => setStartedSearch(true)}
                     value={mapSearchQuery}
                     onChange={(e) => setMapSearchQuery(e.target.value)}
-                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink outline-none focus-visible:ring-2 focus-visible:ring-amber-400 placeholder:font-medium placeholder:text-nicchyo-ink/60"
+                    className="min-h-tap min-w-0 flex-1 bg-transparent text-base font-bold text-nicchyo-ink focus:[outline-style:none] placeholder:font-medium placeholder:text-nicchyo-ink/60"
                   />
                   <span role="status" aria-atomic="true" className={hasMapFilter
                     ? "shrink-0 rounded-full bg-nicchyo-ink px-2 py-0.5 text-xs font-bold text-white"
