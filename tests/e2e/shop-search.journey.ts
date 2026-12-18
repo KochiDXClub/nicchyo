@@ -72,6 +72,7 @@ test.describe("タッチ端末での検索欄", () => {
     await expect(search).toHaveCSS("box-shadow", "none");
     await expect(searchBar).toHaveCSS("outline-style", "solid");
     await expect(searchBar).toHaveCSS("outline-width", "2px");
+    expect(await searchBar.evaluate((element) => Number.parseFloat(getComputedStyle(element).borderTopLeftRadius))).toBeGreaterThan(0);
 
     await search.fill("小なす");
     await expect(page.getByRole("link", { name: /空色農園/ })).toBeVisible();
