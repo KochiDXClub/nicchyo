@@ -28,7 +28,9 @@ import {
   prepareMapLayoutWrite,
   loadMapSettingsLimits,
   loadRouteConfig,
+  loadMapLayoutVersion,
   loadVendorCategories,
+  MAP_LAYOUT_STALE_RESPONSE,
   selectRepositionedShops,
   type EditableRoad,
   type EditableShop,
@@ -146,6 +148,8 @@ export async function GET() {
     const adminClient = createAdminClient();
     if (!adminClient) return NextResponse.json({ error: "管理者のデータベース接続が設定されていません" }, { status: 503 });
 
+    // 版は道・区画より先に読む。間に保存が入っても、古い版を持つだけなので保存時に断られる（新しい版で古い内容を持つことはない）
+    const layoutVersion = await loadMapLayoutVersion(adminClient);
     const [editableShops, landmarks, mapRoute, roads, vendors, categories, mapSettingsLimits, schemaReady, marketAreas, markets] = await Promise.all([
       loadEditableShops(supabase),
       fetchLandmarksFromDb(supabase),
@@ -167,6 +171,8 @@ export async function GET() {
       return vendors;
     });
     return NextResponse.json({
+      // 保存のときに送り返してもらう地図の版（楽観ロック）
+      layoutVersion,
       fieldObservationsUnavailable,
       // false のあいだ（マイグレーション前）は、画面は開けるが保存と移行処理はできない
       schemaReady,
@@ -213,6 +219,8 @@ export async function PUT(request: NextRequest) {
       // 空き区画から新しく登録した出店者（仮 id）と、情報を直した既存の出店者
       // deletedIds: CSV 取り込みで「削除する区画の出店者も削除」を選んだときの、削除する出店者
       vendors?: { upsert?: EditableVendor[]; deletedIds?: string[] };
+      // 画面が読み込んだときの地図の版（GET の layoutVersion）
+      layoutVersion?: number;
     };
 
     if (
@@ -230,6 +238,17 @@ export async function PUT(request: NextRequest) {
       (body.vendors?.deletedIds !== undefined && !Array.isArray(body.vendors.deletedIds))
     ) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    }
+
+    // 読み込んだあとに、ほかの人が保存・復元していたら、何も書かずに断る。
+    // ここでの照合は早めに断るため（スナップショットや道と市の対応を書く前）。
+    // 確実な照合は save_map_layout の中で、版の行をロックして行う
+    const expectedVersion = body.layoutVersion;
+    if (typeof expectedVersion !== "number" || !Number.isSafeInteger(expectedVersion)) {
+      return NextResponse.json({ error: "画面が古いため保存できません。ページを再読み込みしてください。" }, { status: 400 });
+    }
+    if ((await loadMapLayoutVersion(adminWriteClient)) !== expectedVersion) {
+      return NextResponse.json(MAP_LAYOUT_STALE_RESPONSE, { status: 409 });
     }
 
     // 丁目の名前は市の丁目（market_areas）にあるものだけ受ける。固定の一覧は持たない
@@ -471,7 +490,8 @@ export async function PUT(request: NextRequest) {
     }
 
     shopWritesStarted = true;
-    const { error: saveError } = await adminWriteClient.rpc("save_map_layout", {
+    const { data: saveResult, error: saveError } = await adminWriteClient.rpc("save_map_layout", {
+      p_expected_version: expectedVersion,
       p_save_roads: saveRoads,
       p_roads: (body.roads ?? []).map((road) => ({
         id: road.id,
@@ -524,6 +544,7 @@ export async function PUT(request: NextRequest) {
           .eq("market_id", pair.market_id);
         if (rollbackError) console.error("[admin/map-layout] roll back road market failed:", rollbackError.message);
       }
+      if (saveError.message.includes("map_layout_stale")) return NextResponse.json(MAP_LAYOUT_STALE_RESPONSE, { status: 409 });
       if (saveError.code === "23505" && /market_locations_(market_)?official_number_uidx/.test(saveError.message)) return NextResponse.json({ error: "同じ住所の場所が別の画面で登録されました。再読み込みして確認してください。" }, { status: 409 });
       if (isRoadMarketConflict(saveError.message)) return NextResponse.json({ error: "区画や出店履歴がある道の所属市は変更できません。区画を作る前に市を選んでください。" }, { status: 409 });
       if (saveError.message.includes("market_place_has_assignment_history")) return NextResponse.json({ error: "出店履歴のある場所は削除できません。履歴を保護するため保存を中止しました。" }, { status: 409 });
@@ -538,6 +559,10 @@ export async function PUT(request: NextRequest) {
 
     // RPC の後に、外す対応を消し、新しい道（RPC で作られた道）の対応を入れる。
     // RPC とは別の書き込みなので、失敗しても地図は保存済み。成功とだけ返さず、画面に知らせる
+    // 保存後の版。画面はこのあと読み直して新しい版を受け取るので、ここでは参考として返す
+    const savedVersion = Number((saveResult as { layoutVersion?: unknown } | null)?.layoutVersion);
+    const layoutVersion = Number.isSafeInteger(savedVersion) ? savedVersion : undefined;
+
     let roadMarketFailed = false;
     const postDiff = diffRoadMarkets(
       [...currentRoadMarketPairs, ...preDiff.toAdd],
@@ -567,10 +592,11 @@ export async function PUT(request: NextRequest) {
     if (roadMarketFailed) {
       return NextResponse.json({
         ok: true,
+        layoutVersion,
         warning: "地図は保存しましたが、道の所属する市の一部を保存できませんでした。ページを再読み込みして、道の市を確認してください。",
       });
     }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, layoutVersion });
   } catch (error) {
     // 想定外の失敗の原因を残す（画面には理由を出さないが、ログで追えるようにする）
     console.error("[admin/map-layout] PUT failed:", error instanceof Error ? error.message : error);
