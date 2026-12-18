@@ -190,6 +190,7 @@ where schemaname = 'public' and (qual ilike '%user_metadata%' or with_check ilik
 | `OPENAI_API_KEY` | 必須 | AI相談・埋め込み同期が動かない |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | 必須 | `/api/health` が 503。レート制限が in-memory になり実効性を失う |
 | `CRON_SECRET` | 必須 | `sync-embeddings` などの cron が常に拒否される |
+| `INVITE_SIGNING_SECRET` | 必須（32文字以上） | 出店者のメンバー管理で、招待リンクを「もう一度共有する」URL が出ない（招待の作成・受け入れはできる） |
 | `NEXT_PUBLIC_SITE_URL` | 設定するなら正しい値 | **値が入っていて不正（http/https 以外・解釈不能）だと本番ビルドが失敗する**。未設定なら `https://nicchyo.jp` |
 | `ANTHROPIC_API_KEY` | 任意 | 管理画面で Claude のモデルを選んでも、既定のモデルに切り替わる |
 | `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` / `ADMIN_NOTIFICATION_EMAIL` | 任意 | メール送信をスキップ（ログのみ） |
