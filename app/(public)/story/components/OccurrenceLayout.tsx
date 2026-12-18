@@ -27,10 +27,10 @@ export function OccurrenceLayout({ title, back, backLabel, bottomMapBack = false
   );
 }
 
-export function OccurrenceNotices({ notices, failed }: { notices: StoryNotice[]; failed: boolean }) {
+export function OccurrenceNotices({ notices, failed, title = "運営からのお知らせ" }: { notices: StoryNotice[]; failed: boolean; title?: string }) {
   return (
     <section aria-labelledby="story-notices" className="mb-6">
-      <h2 id="story-notices" className="mb-2 font-bold">運営からのお知らせ</h2>
+      <h2 id="story-notices" className="mb-2 font-bold">{title}</h2>
       {failed ? <p role="alert" className="text-sm">お知らせを取得できませんでした。</p>
         : notices.length ? (
           <ul className="grid gap-2">

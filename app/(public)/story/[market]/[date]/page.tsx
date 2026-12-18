@@ -30,7 +30,7 @@ export default async function StoryOccurrencePage({ params, searchParams }: {
         <p className="font-bold">{storyOccurrenceStatus(occurrence.status, date > calendar.today)}</p>
         {occurrence.note && <p className="mt-1 whitespace-pre-wrap break-words">{occurrence.note}</p>}
       </div>
-      <OccurrenceNotices notices={notices?.filter((notice) => noticeMatchesOccurrence(notice, occurrence)) ?? []} failed={!notices} />
+      <OccurrenceNotices title="開催回のお知らせ" notices={notices?.filter((notice) => noticeMatchesOccurrence(notice, occurrence)) ?? []} failed={!notices} />
       {date < calendar.today && <p className="mb-3 rounded-card border border-line-warm px-3 py-2 text-sm text-nicchyo-ink/75">
         過去の開催回です。投稿は当時の記録で、現在の出店・販売状況とは異なる場合があります。
       </p>}
