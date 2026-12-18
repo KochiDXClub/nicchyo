@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LoadingButton, Modal } from "@/components/admin";
+import { AdminButton, Modal } from "@/components/admin";
 import { showToast } from "@/lib/admin/toast";
 import { unlinkShop, type ShopClaimRow } from "@/lib/admin/shopClaimsClient";
 
@@ -42,12 +42,12 @@ export function UnlinkShopModal({
           </p>
           <p className="text-xs text-nicchyo-ink/55">解除したあと、QRコードを出し直すと、新しい代表者が紐づけられます。</p>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} disabled={unlinking} className="rounded-lg px-4 py-2 text-sm text-nicchyo-ink/70 hover:bg-nicchyo-ink/[0.06]">
+            <AdminButton variant="secondary" onClick={onClose} disabled={unlinking}>
               やめる
-            </button>
-            <LoadingButton isLoading={unlinking} loadingText="解除しています…" onClick={handleUnlink} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500">
+            </AdminButton>
+            <AdminButton variant="danger" loading={unlinking} loadingText="解除しています…" onClick={handleUnlink}>
               解除する
-            </LoadingButton>
+            </AdminButton>
           </div>
         </div>
       )}

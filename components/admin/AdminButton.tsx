@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { ButtonFeedback } from "@/components/ui/button-feedback";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -97,13 +97,7 @@ export const AdminButton = React.forwardRef<HTMLButtonElement, AdminButtonProps>
       className={adminButtonClass({ variant, size, block, className })}
       {...props}
     >
-      {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-      ) : (
-        icon
-      )}
-      {loading && loadingText ? loadingText : children}
-      {loading && !loadingText ? <span className="sr-only">（処理中）</span> : null}
+      <ButtonFeedback loading={loading} loadingText={loadingText} icon={icon}>{children}</ButtonFeedback>
     </button>
   );
 });

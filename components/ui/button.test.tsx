@@ -71,6 +71,29 @@ describe("buttonClass", () => {
 });
 
 describe("Button", () => {
+  it("送信中は二重操作を防ぎ、ラベルと読み上げ状態を切り替える", () => {
+    const onClick = vi.fn();
+    const { rerender } = render(
+      <Button type="submit" loading loadingText="送信しています…" onClick={onClick}>送信する</Button>
+    );
+    const busy = screen.getByRole("button", { name: "送信しています…", busy: true });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute("type", "submit");
+    expect(busy.querySelector("svg")).toHaveClass("motion-reduce:animate-none");
+    fireEvent.click(busy);
+    expect(onClick).not.toHaveBeenCalled();
+    rerender(<Button type="submit" onClick={onClick}>送信する</Button>);
+    const ready = screen.getByRole("button", { name: "送信する", busy: false });
+    expect(ready).toBeEnabled();
+    fireEvent.click(ready);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("専用の送信中ラベルがないときは操作名と処理中の説明を保つ", () => {
+    render(<Button loading>保存</Button>);
+    expect(screen.getByRole("button", { name: /保存.*処理中/, busy: true })).toBeDisabled();
+  });
+
   it("type を指定しなければ button になる（form の中で submit しない）", () => {
     render(<Button>送信しない</Button>);
     expect(screen.getByRole("button")).toHaveAttribute("type", "button");
