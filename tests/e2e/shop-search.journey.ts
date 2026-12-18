@@ -125,3 +125,15 @@ test("検索欄の演出は動きを減らす設定で無効になり、どち�
   await search.fill("春キャベツ");
   await expect(page.getByRole("link", { name: /若葉青果/ })).toBeVisible();
 });
+
+test("初回の拡大・縮小ヒントは地図のホイール操作を遮らない", async ({ page }) => {
+  // 共通の beforeEach で地図を開く。案内ツアーのみ既読にし、ズームヒントは初回の状態。
+  const hint = page.getByText("ホイールで地図を拡大・縮小", { exact: true });
+  await expect(hint).toBeVisible();
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("地図の表示サイズを取得できません");
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  await page.mouse.wheel(0, 300);
+  await expect(hint).toBeHidden({ timeout: 3000 });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("nicchyo-map-gesture-hint-seen"))).toBe("1");
+});

@@ -38,6 +38,7 @@ import { getMarketCalendarDates } from "@/lib/market/calendar";
 import { useMarketCalendar } from "../../../lib/market/useMarketCalendar";
 import type { MarketCalendar } from "@/lib/market/calendar";
 import ShopScanCards from "./components/ShopScanCards";
+import MapGestureHint from "./components/MapGestureHint";
 import NearbyExploreButton from "./components/NearbyExploreButton";
 import BackToMarketButton, { useBackToMarket } from "./components/BackToMarketButton";
 import NearbyExplorePanel, {
@@ -1109,6 +1110,11 @@ export default function MapPageClient({
                   />
                 ) : undefined
               }
+            />
+
+            <MapGestureHint
+              map={mapInstance}
+              enabled={mapArrived && !introHasDeepLink && !mapModeActive && !selectedSpot && !showVendorPrompt}
             />
 
             {sheetIds && sheetIds.length > 0 && (

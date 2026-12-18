@@ -1,0 +1,11 @@
+@media (prefers-reduced-motion: no-preference) {
+  .pinch {
+    transform-origin: center;
+    animation: show-pinch 1.25s ease-in-out 2;
+  }
+}
+
+@keyframes show-pinch {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.65); }
+}
