@@ -2,12 +2,10 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils/cn";
 import { findAdminNavContext } from "@/lib/admin/adminNav";
 import { AdminLayout } from "./AdminLayout";
-import { AdminPageHeader } from "./AdminPageHeader";
-import { ADMIN_PAGE_WIDTH_CLASS, type AdminPageWidth } from "./adminPageWidth";
-import { AdminPageWidthProvider } from "./AdminPageContext";
+import { ConsolePageFrame } from "./ConsolePageFrame";
+import type { AdminPageWidth } from "./adminPageWidth";
 
 type AdminPageProps = {
   title: string;
@@ -56,19 +54,16 @@ export function AdminPage({
 
   return (
     <AdminLayout withBottomPadding={withBottomPadding}>
-      <AdminPageWidthProvider value={width}>
-      <AdminPageHeader
+      <ConsolePageFrame
         eyebrow={eyebrow ?? nav?.group.label ?? "管理画面"}
         title={title}
         description={description ?? nav?.item.description}
         actions={actions}
+        tabs={tabs}
         width={width}
-      />
-      {tabs}
-      <div className={cn("mx-auto w-full space-y-8 px-4 py-6 sm:px-6 lg:py-8", ADMIN_PAGE_WIDTH_CLASS[width])}>
+      >
         {children}
-      </div>
-      </AdminPageWidthProvider>
+      </ConsolePageFrame>
     </AdminLayout>
   );
 }
