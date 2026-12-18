@@ -125,3 +125,30 @@ test("検索欄の演出は動きを減らす設定で無効になり、どち�
   await search.fill("春キャベツ");
   await expect(page.getByRole("link", { name: /若葉青果/ })).toBeVisible();
 });
+
+test("初回の拡大・縮小ヒントは地図のホイール操作を遮らない", async ({ page }) => {
+  const hint = page.locator('[data-map-gesture="wheel"]');
+  const zoom = page.getByRole("slider", { name: "ズーム" });
+  await expect(hint).toBeVisible();
+  const before = Number(await zoom.getAttribute("aria-valuenow"));
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("地図の表示サイズを取得できません");
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  // 初期値が最小ズームのときも確実にズームを始められる方向。
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => Number(await zoom.getAttribute("aria-valuenow"))).toBeGreaterThan(before);
+  await expect(hint).toBeHidden({ timeout: 3000 });
+});
+
+test.describe("スマホの初回ピンチヒント", () => {
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
+
+  test("青いピンチ図だけを重ね、地図の操作と動きの設定を尊重する", async ({ page }) => {
+    const hint = page.locator('[data-map-gesture="pinch"]');
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveCSS("pointer-events", "none");
+    await expect(hint.locator("[data-gesture-motion]").first()).toHaveCSS("animation-name", "none");
+    await expect(page.getByText("2本指で地図を拡大・縮小", { exact: true })).toHaveClass(/sr-only/);
+    await expect(page.locator('[data-map-gesture="wheel"]')).toBeHidden();
+  });
+});

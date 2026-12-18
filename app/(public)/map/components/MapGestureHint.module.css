@@ -1,0 +1,21 @@
+@media (prefers-reduced-motion: no-preference) {
+  .fingerStart,
+  .fingerEnd {
+    animation: pinch 1.6s ease-in-out 2;
+  }
+
+  .fingerStart { --pinch-travel: -16px, 16px; }
+  .fingerEnd { --pinch-travel: 16px, -16px; }
+
+  .wheel { animation: scroll-wheel 1.3s ease-in-out 2; }
+}
+
+@keyframes pinch {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(var(--pinch-travel)); }
+}
+
+@keyframes scroll-wheel {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
