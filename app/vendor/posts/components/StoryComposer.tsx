@@ -2,7 +2,7 @@
 
 import { type FormEvent } from "react";
 import Image from "next/image";
-import { AlertCircle, Loader2, Send, X } from "lucide-react";
+import { AlertCircle, Send, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { StoryOccurrence } from "@/lib/story/occurrences";
 
@@ -142,18 +142,16 @@ export default function StoryComposer({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="w-full" disabled={submitting || !occurrence || !archiveOptedIn}>
-        {submitting ? (
-          <>
-            <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-            出しています…
-          </>
-        ) : (
-          <>
-            <Send size={18} aria-hidden="true" />
-            近況に出す
-          </>
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        disabled={!occurrence || !archiveOptedIn}
+        loading={submitting}
+        loadingText="出しています…"
+        icon={<Send size={18} aria-hidden="true" />}
+      >
+        近況に出す
       </Button>
     </form>
   );

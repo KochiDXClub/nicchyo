@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ButtonFeedback } from "./button-feedback";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -21,6 +22,10 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: "sm" | "md" | "lg" | "icon";
   /** pill=丸。soft=角丸12px（フォームの中など、丸くしすぎたくないとき） */
   shape?: "pill" | "soft";
+  /** 処理中は再送信を防ぎ、控えめなインジケーターを表示する。 */
+  loading?: boolean;
+  loadingText?: React.ReactNode;
+  icon?: React.ReactNode;
 };
 
 const variantClass: Record<NonNullable<ButtonProps["variant"]>, string> = {
@@ -64,14 +69,18 @@ export function buttonClass({
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, shape, type = "button", ...props }, ref) => (
+  ({ className, variant, size, shape, type = "button", loading = false, loadingText, icon, disabled, children, "aria-busy": ariaBusy, ...props }, ref) => (
     <button
       ref={ref}
       // eslint-disable-next-line react/button-has-type
       type={type}
+      disabled={disabled || loading}
+      aria-busy={loading || ariaBusy}
       className={buttonClass({ variant, size, shape, className })}
       {...props}
-    />
+    >
+      <ButtonFeedback loading={loading} loadingText={loadingText} icon={icon}>{children}</ButtonFeedback>
+    </button>
   )
 );
 
