@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConsolePageFrame } from "@/components/admin/ConsolePageFrame";
 import { AdminTabs, type AdminTab } from "@/components/admin/AdminTabs";
 import { SiteAnnouncementSection } from "@/app/(public)/admin/outbox/components/SiteAnnouncementSection";
 import { VendorNoticeSection } from "@/app/(public)/admin/outbox/components/VendorNoticeSection";
@@ -20,12 +21,15 @@ export function CityOutbox() {
   const [tab, setTab] = useState<TabKey>("site");
 
   return (
-    <>
-      <AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="お知らせの送り先" />
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        {tab === "site" && <SiteAnnouncementSection apiBase="/api/city" />}
-        {tab === "vendor" && <VendorNoticeSection apiBase="/api/city" fixedSender="city" />}
-      </div>
-    </>
+    <ConsolePageFrame
+      eyebrow="高知市"
+      title="お知らせを出す"
+      description="来訪者向けと出店者向けを切り替えて、投稿・確認・取り下げができます。"
+      width="form"
+      tabs={<AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="お知らせの送り先" />}
+    >
+      {tab === "site" && <SiteAnnouncementSection apiBase="/api/city" />}
+      {tab === "vendor" && <VendorNoticeSection apiBase="/api/city" fixedSender="city" />}
+    </ConsolePageFrame>
   );
 }
