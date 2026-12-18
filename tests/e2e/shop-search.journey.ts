@@ -141,7 +141,7 @@ test("初回の拡大・縮小ヒントは地図のホイール操作を遮ら�
 });
 
 test.describe("スマホの初回ピンチヒント", () => {
-  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, contextOptions: { reducedMotion: "reduce" } });
 
   test("青いピンチ図だけを重ね、地図の操作と動きの設定を尊重する", async ({ page }) => {
     const hint = page.locator('[data-map-gesture="pinch"]');

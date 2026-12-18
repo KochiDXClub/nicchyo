@@ -44,13 +44,22 @@ export default function MapGestureHint({ enabled, map }: Props) {
       window.clearTimeout(hideTimer);
       setVisible(false);
     };
-    const onUserZoom = (event?: { originalEvent?: unknown }) => {
-      // 店舗表示など、アプリ側の画角変更では消さない。
-      if (!event?.originalEvent) return;
+    const dismissForInput = () => {
       offered.current = true;
       rememberHint();
       hide();
     };
+    const onUserZoom = (event?: { originalEvent?: unknown }) => {
+      // 自動の画角変更では消さない。キーボードなどの入力はここで拾う。
+      if (event?.originalEvent) dismissForInput();
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY !== 0) dismissForInput();
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length >= 2) dismissForInput();
+    };
+    const container = map.getContainer();
 
     const showTimer = window.setTimeout(() => {
       offered.current = true;
@@ -59,8 +68,14 @@ export default function MapGestureHint({ enabled, map }: Props) {
       hideTimer = window.setTimeout(hide, HINT_DURATION_MS);
     }, SHOW_DELAY_MS);
 
+    // 既存のズームとイベントを共有する。zoomstart に入力情報が無い場合も拾い、
+    // 倍率が上限・下限でも、地図を試した人には案内を残さない。
+    container.addEventListener("wheel", onWheel, { capture: true, passive: true });
+    container.addEventListener("touchmove", onTouchMove, { capture: true, passive: true });
     map.on("zoomstart", onUserZoom);
     return () => {
+      container.removeEventListener("wheel", onWheel, true);
+      container.removeEventListener("touchmove", onTouchMove, true);
       window.clearTimeout(showTimer);
       window.clearTimeout(hideTimer);
       map.off("zoomstart", onUserZoom);

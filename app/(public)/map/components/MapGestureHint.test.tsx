@@ -6,7 +6,8 @@ import MapGestureHint, { MAP_GESTURE_HINT_SEEN } from "./MapGestureHint";
 function fakeMap() {
   const on = vi.fn<(name: string, handler: (event?: { originalEvent?: unknown }) => void) => void>();
   const off = vi.fn();
-  return { on, off, map: { on, off } as unknown as MapCamera };
+  const container = document.createElement("div");
+  return { on, off, container, map: { on, off, getContainer: () => container } as unknown as MapCamera };
 }
 
 function advance(ms: number) {
@@ -52,6 +53,32 @@ describe("地図の拡大・縮小ヒント", () => {
     act(() => handler({}));
     expect(screen.getByRole("status").textContent).not.toBe("");
     act(() => handler({ originalEvent: new WheelEvent("wheel") }));
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("地図へのホイール入力はズーム通知がなくても閉じ、既定動作は止めない", () => {
+    const { map, container } = fakeMap();
+    render(<MapGestureHint enabled map={map} />);
+    advance(350);
+    const wheel = new WheelEvent("wheel", { deltaY: -300, cancelable: true });
+    act(() => { container.dispatchEvent(wheel); });
+    expect(wheel.defaultPrevented).toBe(false);
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("1本指の移動では残し、2本指で地図を触ると閉じる", () => {
+    const { map, container } = fakeMap();
+    render(<MapGestureHint enabled map={map} />);
+    advance(350);
+    const move = (count: number) => {
+      const event = new Event("touchmove", { cancelable: true });
+      Object.defineProperty(event, "touches", { value: { length: count } });
+      act(() => { container.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(false);
+    };
+    move(1);
+    expect(screen.getByRole("status").textContent).not.toBe("");
+    move(2);
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
