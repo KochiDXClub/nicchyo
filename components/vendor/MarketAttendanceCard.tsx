@@ -138,23 +138,25 @@ export default function MarketAttendanceCard() {
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-3 text-center">
+              <div className="space-y-3">
                 <h2 className="font-display text-lg font-bold">{label}に出店しますか？</h2>
                 {option.marketClosed ? (
                   <p className="text-sm text-nicchyo-muted">開催中止のため登録できません。</p>
                 ) : (
                   <>
-                    <Button variant="primary" size="lg" className="size-32 shrink-0 px-0"
-                      ref={option.canAttend ? (button) => trackFocus(key, button) : undefined}
-                      disabled={!option.canAttend}
-                      onClick={(event) => beginChoice(option, true, event.currentTarget)}>
-                      出店する
-                    </Button>
-                    <Button variant="quiet" size="sm"
-                      ref={!option.canAttend ? (button) => trackFocus(key, button) : undefined}
-                      onClick={(event) => beginChoice(option, false, event.currentTarget)}>
-                      出店しない
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="primary"
+                        ref={option.canAttend ? (button) => trackFocus(key, button) : undefined}
+                        disabled={!option.canAttend}
+                        onClick={(event) => beginChoice(option, true, event.currentTarget)}>
+                        出店する
+                      </Button>
+                      <Button variant="quiet" size="sm"
+                        ref={!option.canAttend ? (button) => trackFocus(key, button) : undefined}
+                        onClick={(event) => beginChoice(option, false, event.currentTarget)}>
+                        出店しない
+                      </Button>
+                    </div>
                     {!option.canAttend && <p className="text-sm text-nicchyo-muted">休み登録があるため「出店する」は選べません。</p>}
                     {isEditing && (
                       <Button variant="ghost" size="sm" onClick={() => { focusNext.current = key; setEditing(null); }}>
