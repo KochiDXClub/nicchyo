@@ -134,7 +134,7 @@ export default function MyShopPage() {
           </div>
         )}
 
-        {canEdit && vendorId && <MarketAttendanceCard key={vendorId} />}
+        {canEdit && vendorId && <MarketAttendanceCard key={`attendance:${vendorId}`} />}
 
         {quickLinks.length > 0 && (
           <section aria-labelledby="weekly-actions" className="mb-6">
