@@ -19,18 +19,23 @@ vi.mock("@/app/(public)/map/services/shopCache", () => ({ revalidatePublicShops:
 vi.mock("server-only", () => ({}));
 
 /** R2 の代わり。null のあいだは Supabase Storage の処理を通る */
-type FakeObject = { bytes: Uint8Array; contentType: string };
+type FakeObject = { bytes: Uint8Array; contentType: string; lastModified?: Date };
 const r2Objects = new Map<string, FakeObject>();
 const R2_BASE = "https://media.nicchyo.jp";
 const fakeR2 = {
   put: vi.fn(async (_bucket: string, key: string, bytes: Uint8Array, options: { contentType: string }) => {
-    r2Objects.set(key, { bytes, contentType: options.contentType });
+    r2Objects.set(key, { bytes, contentType: options.contentType, lastModified: new Date() });
   }),
   get: vi.fn(async (_bucket: string, key: string) => {
     const object = r2Objects.get(key);
     return object ? { body: new Blob([new Uint8Array(object.bytes)]), contentType: object.contentType } : null;
   }),
-  list: vi.fn(async (_bucket: string, prefix: string) => [...r2Objects.keys()].filter((key) => key.startsWith(prefix))),
+  // 前もって入れたもの（lastModified なし）は、ずっと前に置いた写真として扱う
+  listObjects: vi.fn(async (_bucket: string, prefix: string) =>
+    [...r2Objects.entries()]
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, object]) => ({ key, lastModified: object.lastModified ?? new Date(0) })),
+  ),
   deleteMany: vi.fn(async (_bucket: string, keys: string[]) => keys.forEach((key) => r2Objects.delete(key))),
   publicUrl: (key: string) => `${R2_BASE}/${key}`,
   publicKeyFromUrl: (url: string) => (url.startsWith(`${R2_BASE}/`) ? url.slice(R2_BASE.length + 1) : null),
@@ -235,6 +240,18 @@ describe("POST /api/admin/shops/[id]/image", () => {
       const body = await res.json();
       expect(body.url).toBe(`${R2_BASE}/${keys[0]}`);
       expect(vendorUpdates[0]).toEqual({ shop_image_url: `${R2_BASE}/${keys[0]}`, shop_image_kind: "normal" });
+    });
+
+    it("同じ店舗へ同時に上げている別の人の新しい写真は消さない", async () => {
+      const otherMain = `shops/${ID}/store/main-bbbbbbbbbbbbbbbb.webp`;
+      const otherThumb = `shops/${ID}/store/thumb-bbbbbbbbbbbbbbbb.webp`;
+      r2Objects.set(otherMain, { bytes: new Uint8Array([2]), contentType: "image/webp", lastModified: new Date() });
+      r2Objects.set(otherThumb, { bytes: new Uint8Array([2]), contentType: "image/webp", lastModified: new Date() });
+      const res = await post(await photo("png", 900, 1200), await photo("png", 120, 160));
+      expect(res.status).toBe(200);
+      expect(r2Objects.size).toBe(4);
+      expect(r2Objects.has(otherMain)).toBe(true);
+      expect(r2Objects.has(otherThumb)).toBe(true);
     });
 
     it("同じ写真なら同じキー（中身の版）になる", async () => {

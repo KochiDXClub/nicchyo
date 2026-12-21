@@ -96,6 +96,14 @@ describe("R2Storage", () => {
     await expect(storage().deleteMany("public", ["a/b", "a/c"])).resolves.toBeUndefined();
   });
 
+  it("一覧: 最終更新時刻も読む", async () => {
+    const xml = `<ListBucketResult><Contents><Key>shops/a/x.webp</Key><LastModified>2026-12-21T08:00:00.000Z</LastModified></Contents><IsTruncated>false</IsTruncated></ListBucketResult>`;
+    mockFetch(new Response(xml));
+    expect(await storage().listObjects("public", "shops/a/")).toEqual([
+      { key: "shops/a/x.webp", lastModified: new Date("2026-12-21T08:00:00.000Z") },
+    ]);
+  });
+
   it("一覧: 続きがある間たどり、XML の文字参照を戻す", async () => {
     const page1 = `<ListBucketResult><Contents><Key>shops/a/x&amp;y.webp</Key></Contents><IsTruncated>true</IsTruncated><NextContinuationToken>t&amp;1</NextContinuationToken></ListBucketResult>`;
     const page2 = `<ListBucketResult><Contents><Key>shops/a/z.webp</Key></Contents><IsTruncated>false</IsTruncated></ListBucketResult>`;

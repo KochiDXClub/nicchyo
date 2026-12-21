@@ -148,7 +148,12 @@ export class R2Storage {
 
   /** 先頭が prefix のキーをすべて返す（1000件ずつたどる） */
   async list(bucket: R2Bucket, prefix: string): Promise<string[]> {
-    const keys: string[] = [];
+    return (await this.listObjects(bucket, prefix)).map((object) => object.key);
+  }
+
+  /** 先頭が prefix のオブジェクトを、キーと最終更新時刻つきですべて返す */
+  async listObjects(bucket: R2Bucket, prefix: string): Promise<R2ObjectSummary[]> {
+    const objects: R2ObjectSummary[] = [];
     let token: string | undefined;
     do {
       const query: Record<string, string> = { "list-type": "2", prefix };
@@ -156,14 +161,21 @@ export class R2Storage {
       const response = await this.client.fetch(this.url(bucket, undefined, query), { method: "GET" });
       if (!response.ok) throw new Error(`R2 list failed: ${response.status}`);
       const xml = await response.text();
-      for (const match of xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g)) keys.push(decodeXml(match[1]));
+      for (const match of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+        const key = /<Key>([\s\S]*?)<\/Key>/.exec(match[1])?.[1];
+        if (key === undefined) continue;
+        const modified = /<LastModified>([\s\S]*?)<\/LastModified>/.exec(match[1])?.[1];
+        objects.push({ key: decodeXml(key), lastModified: modified ? new Date(modified) : null });
+      }
       const truncated = /<IsTruncated>true<\/IsTruncated>/.test(xml);
       token = truncated ? decodeXml(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1] ?? "") : undefined;
       if (truncated && !token) throw new Error("R2 list returned no continuation token");
     } while (token);
-    return keys;
+    return objects;
   }
 }
+
+export type R2ObjectSummary = { key: string; lastModified: Date | null };
 
 /** 環境変数から R2 の読み書きを作る。未設定なら null */
 export function getR2(env: Record<string, string | undefined> = process.env): R2Storage | null {

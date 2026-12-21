@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getShopBannerImage, getShopMapPhotoImage, getShopPreviewImage, getShopThumbnailImage, isStoreMainImage, normalizeShopImageKind, toStoreThumbUrl } from './shopImages';
+import { getShopBannerImage, getShopMapPhotoImage, getShopPreviewImage, getShopThumbnailImage, isStoreMainImage, isSupabaseStoreMainImage, normalizeShopImageKind, toStoreThumbUrl } from './shopImages';
 
 describe('normalizeShopImageKind', () => {
   it('panorama だけが全周写真。未設定・未知の値は普通の写真', () => {
@@ -260,5 +260,12 @@ describe('getShopMapPhotoImage', () => {
   it('store-main でない画像は highRes でも通常の解決結果を返す', () => {
     const url = 'https://example.com/a.jpg';
     expect(getShopMapPhotoImage({ images: { main: url } }, true)).toBe(url);
+  });
+});
+
+describe('isSupabaseStoreMainImage', () => {
+  it('Supabase の store-main.* だけを真にする（R2 の写真は出店者が書き換えられない）', () => {
+    expect(isSupabaseStoreMainImage('https://x.supabase.co/storage/v1/object/public/vendor-images/v1/store-main.webp?v=1')).toBe(true);
+    expect(isSupabaseStoreMainImage('https://media.nicchyo.jp/shops/v1/store/main-0123abcd.webp')).toBe(false);
   });
 });

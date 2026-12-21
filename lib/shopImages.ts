@@ -103,11 +103,19 @@ const SUPABASE_STORE_MAIN = /(^|\/)store-main\.[a-zA-Z0-9]+/;
 const R2_STORE_MAIN = /(\/store\/)main-([0-9a-f]{8,64})\.[a-zA-Z0-9]+/;
 
 /**
+ * URL が Supabase Storage の店舗メイン画像（store-main.*）かどうか。
+ * 出店者がブラウザから直接書き換えられるのはこちらだけ（R2 の写真は運営の API を通す）
+ */
+export function isSupabaseStoreMainImage(url: string): boolean {
+  return /(^|\/)store-main\.[a-zA-Z0-9]+(\?.*)?$/.test(url);
+}
+
+/**
  * URL が店舗メイン画像（Supabase の store-main.* か、R2 の store/main-{版}.*）かどうかを判定する
  */
 export function isStoreMainImage(url: string): boolean {
   return (
-    /(^|\/)store-main\.[a-zA-Z0-9]+(\?.*)?$/.test(url) ||
+    isSupabaseStoreMainImage(url) ||
     /\/store\/main-[0-9a-f]{8,64}\.[a-zA-Z0-9]+(\?.*)?$/.test(url)
   );
 }
