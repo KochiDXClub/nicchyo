@@ -24,7 +24,7 @@ beforeEach(() => {
   m.visible.mockResolvedValue(true);
   m.vendor.mockResolvedValue({ data: { closed_dates: [] } });
   m.occurrences.mockResolvedValue(new Map([[marketId, row]]));
-  m.confirmation.mockResolvedValue({ data: { market_date: row.date } });
+  m.confirmation.mockResolvedValue({ data: { will_attend: true } });
   const query = { eq: vi.fn(), maybeSingle: m.confirmation };
   query.eq.mockReturnValue(query);
   m.from.mockReturnValue({ select: () => query });
@@ -43,6 +43,13 @@ it("通常の営業予定だけの店は未確認", async () => {
   m.confirmation.mockResolvedValue({ data: null });
   const res = await GET(request);
   expect(await res.json()).toMatchObject({ attendance: { status: "unconfirmed" } });
+});
+
+it("明示的に出店しない回答をお休みとして表示し、未回答と混同しない", async () => {
+  m.confirmation.mockResolvedValue({ data: { will_attend: false } });
+  expect(await (await GET(request)).json()).toMatchObject({
+    attendance: { status: "closed", marketClosed: false },
+  });
 });
 
 it("中止や休みの後は確認が残っていても赤表示にし、確認の行を読まない", async () => {

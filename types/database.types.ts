@@ -1029,9 +1029,9 @@ export type Database = {
         ]
       }
       vendor_market_attendance: {
-        Row: { vendor_id: string; market_id: string; market_date: string; confirmed_at: string }
-        Insert: { vendor_id: string; market_id: string; market_date: string; confirmed_at?: string }
-        Update: { vendor_id?: string; market_id?: string; market_date?: string; confirmed_at?: string }
+        Row: { vendor_id: string; market_id: string; market_date: string; confirmed_at: string; will_attend: boolean }
+        Insert: { vendor_id: string; market_id: string; market_date: string; confirmed_at?: string; will_attend?: boolean }
+        Update: { vendor_id?: string; market_id?: string; market_date?: string; confirmed_at?: string; will_attend?: boolean }
         Relationships: [
           {
             foreignKeyName: "vendor_market_attendance_vendor_id_fkey"

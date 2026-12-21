@@ -33,15 +33,15 @@ export async function GET(request: Request) {
     const occurrence = markets.get(marketId);
     if (!vendor.data || !occurrence) return notFound();
     const closedDates = vendor.data.closed_dates ?? [];
-    const initial = resolveAttendance(occurrence, closedDates, false);
+    const initial = resolveAttendance(occurrence, closedDates, null);
     // 確認期間前・中止・休みは、確認テーブルを読まない。
     if (initial.status === "closed" || !isAttendanceWindow(occurrence.date, now)) {
       return NextResponse.json({ attendance: initial }, { headers });
     }
-    const confirmation = await db.from("vendor_market_attendance").select("market_date")
+    const confirmation = await db.from("vendor_market_attendance").select("will_attend")
       .eq("vendor_id", vendorId).eq("market_id", marketId).eq("market_date", occurrence.date).maybeSingle();
     if (confirmation.error) return unavailable();
-    return NextResponse.json({ attendance: resolveAttendance(occurrence, closedDates, !!confirmation.data) }, { headers });
+    return NextResponse.json({ attendance: resolveAttendance(occurrence, closedDates, confirmation.data?.will_attend ?? null) }, { headers });
   } catch {
     return unavailable();
   }

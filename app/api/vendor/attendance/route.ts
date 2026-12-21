@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
-import { isAttendanceWindow, resolveAttendance } from "@/lib/market/attendance";
+import { isAttendanceWindow, isOpenAttendanceMarket, resolveAttendance } from "@/lib/market/attendance";
 import { nextAttendanceOccurrences } from "@/lib/market/attendance.server";
 import { isMarketDate } from "@/lib/market-schedule/calendar";
 import { readPublicMarkets } from "@/lib/market/publicMarkets.server";
@@ -14,7 +14,7 @@ import { todayJstString } from "@/lib/time/jstDate";
 
 const headers = privateNoStoreHeaders();
 const permission = { permission: "store_edit" } as const;
-const payload = z.object({ marketId: z.string().uuid(), date: z.string().refine(isMarketDate), confirm: z.boolean() });
+const payload = z.object({ marketId: z.string().uuid(), date: z.string().refine(isMarketDate), willAttend: z.boolean() });
 type Db = NonNullable<ReturnType<typeof createTypedAdminClient>>;
 
 function unavailable() {
@@ -28,7 +28,7 @@ async function readOptions(db: Db, vendorId: string, now: Date) {
   const [markets, vendor, confirmations] = await Promise.all([
     readPublicMarkets(db),
     db.from("vendors").select("closed_dates").eq("id", vendorId).single(),
-    db.from("vendor_market_attendance").select("market_id,market_date").eq("vendor_id", vendorId)
+    db.from("vendor_market_attendance").select("market_id,market_date,will_attend").eq("vendor_id", vendorId)
       .in("market_id", [...ids]).gte("market_date", todayJstString(now)).lte("market_date", occurrences.map((row) => row.date).sort().at(-1)!),
   ]);
   if (vendor.error || confirmations.error) throw new Error("Could not read vendor attendance");
@@ -46,9 +46,10 @@ async function readOptions(db: Db, vendorId: string, now: Date) {
     const placedOnDate = placementDates.get(occurrence.marketId) === occurrence.date;
     const weeklySunday = market?.slug === "nichiyo" && new Date(occurrence.date + "T00:00:00Z").getUTCDay() === market.weekday;
     if (!placedOnDate && !weeklySunday) return [];
-    const row = confirmations.data.some((item) => item.market_id === occurrence.marketId && item.market_date === occurrence.date);
-    const { status, marketClosed } = resolveAttendance(occurrence, vendor.data.closed_dates ?? [], row);
-    return [{ ...occurrence, status, marketClosed }];
+    const row = confirmations.data.find((item) => item.market_id === occurrence.marketId && item.market_date === occurrence.date);
+    const response = row?.will_attend ?? null;
+    const { status: independentStatus, marketClosed } = resolveAttendance(occurrence, vendor.data.closed_dates ?? [], null);
+    return [{ ...occurrence, response, canAttend: independentStatus !== "closed", marketClosed }];
   });
 }
 
@@ -75,7 +76,7 @@ export async function PUT(request: Request) {
   if (limited) return limited;
   const parsed = payload.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "開催回を確認してください。" }, { status: 400, headers });
-  const { marketId, date, confirm } = parsed.data;
+  const { marketId, date, willAttend } = parsed.data;
   const now = new Date();
   const invalid = () => NextResponse.json({ error: "この開催回は確認できません。休み登録と開催状況を確認してください。" }, { status: 409, headers });
   if (!isAttendanceWindow(date, now)) return invalid();
@@ -83,20 +84,17 @@ export async function PUT(request: Request) {
   if (!db) return unavailable();
 
   try {
-    if (confirm) {
-      const option = (await readOptions(db, auth.vendorId, now)).find((item) => item.marketId === marketId && item.date === date);
-      if (!option || option.status === "closed" || !["open", "special"].includes(option.marketStatus)) return invalid();
-      const { error } = await db.from("vendor_market_attendance").upsert(
-        { vendor_id: auth.vendorId, market_id: marketId, market_date: date },
-        { onConflict: "vendor_id,market_id,market_date", ignoreDuplicates: true },
-      );
-      if (error) return unavailable();
-    } else {
-      // 開催中止などで確認後に対象外になっても、自分の確認だけは取り消せる。
-      const { error } = await db.from("vendor_market_attendance").delete()
-        .eq("vendor_id", auth.vendorId).eq("market_id", marketId).eq("market_date", date);
-      if (error) return unavailable();
-    }
+    const option = (await readOptions(db, auth.vendorId, now)).find((item) => item.marketId === marketId && item.date === date);
+    if (!option || !isOpenAttendanceMarket(option.marketStatus) || (willAttend && !option.canAttend)) return invalid();
+
+    // 代表者の回答は同じ開催回の一行に保持し、既存の休みや配置を書き換えない。
+    const confirmedAt = new Date();
+    if (!isAttendanceWindow(date, confirmedAt)) return invalid();
+    const { error } = await db.from("vendor_market_attendance").upsert(
+      { vendor_id: auth.vendorId, market_id: marketId, market_date: date, will_attend: willAttend, confirmed_at: confirmedAt.toISOString() },
+      { onConflict: "vendor_id,market_id,market_date" },
+    );
+    if (error) return unavailable();
     return NextResponse.json({ ok: true }, { headers });
   } catch {
     return unavailable();

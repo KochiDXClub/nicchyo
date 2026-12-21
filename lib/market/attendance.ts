@@ -27,11 +27,11 @@ export function isOpenAttendanceMarket(status: string): boolean {
 export function resolveAttendance(
   occurrence: AttendanceOccurrence,
   closedDates: readonly string[],
-  confirmed: boolean,
+  response: boolean | null,
 ): PublicAttendance {
   const marketClosed = occurrence.marketStatus === "cancelled" || occurrence.marketStatus === "closed";
   const shopClosed = occurrence.marketSlug === "nichiyo" && closedDates.includes(occurrence.date);
-  const status = marketClosed || shopClosed ? "closed"
-    : confirmed && isOpenAttendanceMarket(occurrence.marketStatus) ? "confirmed" : "unconfirmed";
+  const status = marketClosed || shopClosed || response === false ? "closed"
+    : response === true && isOpenAttendanceMarket(occurrence.marketStatus) ? "confirmed" : "unconfirmed";
   return { marketName: occurrence.marketName, date: occurrence.date, status, marketClosed };
 }

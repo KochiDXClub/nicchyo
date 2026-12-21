@@ -17,7 +17,8 @@ describe("開催回の出店確認", () => {
   });
 
   it("未回答は出店扱いにしない", () => {
-    expect(resolveAttendance(occurrence, [], false).status).toBe("unconfirmed");
+    expect(resolveAttendance(occurrence, [], null).status).toBe("unconfirmed");
+    expect(resolveAttendance(occurrence, [], false).status).toBe("closed");
     expect(resolveAttendance(occurrence, [], true).status).toBe("confirmed");
   });
 
@@ -32,7 +33,7 @@ describe("開催回の出店確認", () => {
       .toMatchObject({ status: "closed", marketClosed: false });
     expect(resolveAttendance({ ...occurrence, marketSlug: "mokuyo" }, closedDates, true).status)
       .toBe("confirmed");
-    expect(resolveAttendance({ ...occurrence, date: "2027-01-03" }, closedDates, false).status)
+    expect(resolveAttendance({ ...occurrence, date: "2027-01-03" }, closedDates, null).status)
       .toBe("unconfirmed");
   });
 });

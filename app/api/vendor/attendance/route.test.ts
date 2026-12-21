@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   auth: vi.fn(), options: vi.fn(), db: vi.fn(), from: vi.fn(), upsert: vi.fn(),
-  remove: vi.fn(), maps: vi.fn(), markets: vi.fn(),
+  maps: vi.fn(), markets: vi.fn(),
 }));
 vi.mock("@/lib/vendor/shopContext.server", () => ({ requireVendorContext: m.auth }));
 vi.mock("@/lib/market/attendance.server", () => ({ nextAttendanceOccurrences: m.options }));
@@ -39,11 +39,7 @@ beforeEach(() => {
     : {
       select: () => ({ eq: () => ({ in: () => ({ gte: () => ({ lte: async () => ({ data: [] }) }) }) }) }),
       upsert: m.upsert,
-      delete: () => ({ eq: (key: string, id: string) => {
-        m.remove(key, id);
-        return { eq: () => ({ eq: async () => ({ error: null }) }) };
-      } }),
-    });
+      });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -52,19 +48,19 @@ describe("出店確認API", () => {
     const res = await GET();
     expect(m.auth).toHaveBeenCalledWith({ permission: "store_edit" });
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(await res.json()).toMatchObject({ options: [{ marketId, date, status: "unconfirmed" }] });
+    expect(await res.json()).toMatchObject({ options: [{ marketId, date, response: null, canAttend: true }] });
   });
 
   it("前日に確認し、本文に他の店舗を指定されても所属店舗だけを書く", async () => {
-    expect((await put({ marketId, date, confirm: true, vendorId: "other" })).status).toBe(200);
+    expect((await put({ marketId, date, willAttend: true, vendorId: "other" })).status).toBe(200);
     expect(m.upsert).toHaveBeenCalledWith(
-      { vendor_id: "own", market_id: marketId, market_date: date },
-      { onConflict: "vendor_id,market_id,market_date", ignoreDuplicates: true },
+      { vendor_id: "own", market_id: marketId, market_date: date, will_attend: true, confirmed_at: "2026-12-25T15:00:00.000Z" },
+      { onConflict: "vendor_id,market_id,market_date" },
     );
   });
 
   it("休み・開催中止・配置なし・期間外では確認できない", async () => {
-    const data = { marketId, date, confirm: true };
+    const data = { marketId, date, willAttend: true };
     dates = [date];
     expect((await put(data)).status).toBe(409);
     dates = [];
@@ -77,14 +73,23 @@ describe("出店確認API", () => {
   });
 
   it("他オリジン・権限不足は保存しない", async () => {
-    expect((await put({ marketId, date, confirm: true }, "https://outside.invalid")).status).toBe(403);
+    expect((await put({ marketId, date, willAttend: true }, "https://outside.invalid")).status).toBe(403);
     m.auth.mockResolvedValueOnce({ ok: false, response: new Response(null, { status: 403 }) });
-    expect((await put({ marketId, date, confirm: true })).status).toBe(403);
+    expect((await put({ marketId, date, willAttend: true })).status).toBe(403);
     expect(m.upsert).not.toHaveBeenCalled();
   });
 
-  it("確認の取消は本人の行だけを対象にする", async () => {
-    expect((await put({ marketId, date, confirm: false })).status).toBe(200);
-    expect(m.remove).toHaveBeenCalledWith("vendor_id", "own");
+  it("欠席の申告は本人の開催回に保存し、後から同じ行を出店へ変更できる", async () => {
+    expect((await put({ marketId, date, willAttend: false })).status).toBe(200);
+    expect((await put({ marketId, date, willAttend: true })).status).toBe(200);
+    expect(m.upsert.mock.calls.map(([data]) => [data.vendor_id, data.market_date, data.will_attend]))
+      .toEqual([["own", date, false], ["own", date, true]]);
+  });
+
+  it("休み登録済みの店は欠席の回答だけ登録できる", async () => {
+    dates = [date];
+    expect((await put({ marketId, date, willAttend: false })).status).toBe(200);
+    expect((await put({ marketId, date, willAttend: true })).status).toBe(409);
+    expect(m.upsert).toHaveBeenCalledTimes(1);
   });
 });

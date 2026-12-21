@@ -13,28 +13,30 @@ begin
     or has_table_privilege('authenticated', 'public.vendor_market_attendance', 'select,insert,update,delete')
     or not has_table_privilege('service_role', 'public.vendor_market_attendance', 'select')
     or not has_table_privilege('service_role', 'public.vendor_market_attendance', 'insert')
-    or not has_table_privilege('service_role', 'public.vendor_market_attendance', 'delete')
-    or has_table_privilege('service_role', 'public.vendor_market_attendance', 'update')
+    or not has_table_privilege('service_role', 'public.vendor_market_attendance', 'update')
+    or has_table_privilege('service_role', 'public.vendor_market_attendance', 'delete')
   then raise exception 'attendance privileges differ from intended scope'; end if;
 
-  -- JST 土曜 0時（前日）を許可。再送しても一件のみ。
-  insert into public.vendor_market_attendance values (v,m,'2026-12-27','2026-12-25 15:00+00');
-  insert into public.vendor_market_attendance values (v,m,'2026-12-27','2026-12-27 14:59+00')
-  on conflict (vendor_id, market_id, market_date) do nothing;
+  -- JST 土曜0時（前日）の回答は許可。翌日に逆の回答で更新しても一行だけ。
+  insert into public.vendor_market_attendance (vendor_id,market_id,market_date,confirmed_at,will_attend)
+    values (v,m,'2026-12-27','2026-12-25 15:00+00',true);
+  insert into public.vendor_market_attendance (vendor_id,market_id,market_date,confirmed_at,will_attend)
+    values (v,m,'2026-12-27','2026-12-27 14:59+00',false)
+    on conflict (vendor_id, market_id, market_date) do update
+      set will_attend = excluded.will_attend, confirmed_at = excluded.confirmed_at;
   if (select count(*) from public.vendor_market_attendance where vendor_id = v) <> 1
-    then raise exception 'duplicate confirmation'; end if;
-
-  delete from public.vendor_market_attendance where vendor_id = v and market_id = m and market_date = '2026-12-27';
-  if exists (select 1 from public.vendor_market_attendance where vendor_id = v)
-    then raise exception 'withdrawal did not remove confirmation'; end if;
+    or (select will_attend from public.vendor_market_attendance where vendor_id = v) is distinct from false
+    then raise exception 'attendance response did not change in place'; end if;
 
   begin
-    insert into public.vendor_market_attendance values (v,m,'2026-12-27','2026-12-25 14:59:59+00');
+    update public.vendor_market_attendance set confirmed_at = '2026-12-25 14:59:59+00'
+      where vendor_id = v and market_id = m and market_date = '2026-12-27';
     raise exception 'confirmation accepted two days early';
   exception when check_violation then null;
   end;
   begin
-    insert into public.vendor_market_attendance values (v,m,'2026-12-27','2026-12-27 15:00+00');
+    update public.vendor_market_attendance set confirmed_at = '2026-12-27 15:00+00'
+      where vendor_id = v and market_id = m and market_date = '2026-12-27';
     raise exception 'confirmation accepted on the next day';
   exception when check_violation then null;
   end;
