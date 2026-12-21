@@ -165,14 +165,17 @@ test.describe("スマホの地図バナーの出店確認", () => {
     });
     await page.goto("/map?shop=1001");
     const icon = page.getByRole("button", { name: /出店予定です（お店が確認）/ });
-    const popup = page.getByText("出店予定です（お店が確認）", { exact: true });
     await expect(icon).toBeVisible({ timeout: 25000 });
+    const popupId = await icon.getAttribute("aria-controls");
+    expect(popupId).toBeTruthy();
+    const popup = page.locator(`[id="${popupId}"]`);
     expect(requested).toBe(true);
     expect(await icon.textContent()).toBe("");
     expect((await icon.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expect(popup).toBeHidden();
     await icon.tap();
     await expect(popup).toBeVisible();
+    await expect(popup).toContainText("出店予定です（お店が確認）");
     await expect(popup).toBeInViewport();
     await expect(page).toHaveURL(/\/map\?shop=1001$/);
     await icon.tap();
