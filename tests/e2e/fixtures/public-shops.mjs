@@ -5,9 +5,19 @@ const vendors = [
   { id: "vendor-a", public_shop_id: 1001, shop_name: "空色農園" },
   { id: "vendor-b", public_shop_id: 1002, shop_name: "若葉青果" },
 ];
+const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+const sunday = new Date(`${today}T00:00:00Z`);
+sunday.setUTCDate(sunday.getUTCDate() + (7 - sunday.getUTCDay()) % 7);
+const marketDate = sunday.toISOString().slice(0, 10);
+
 const tables = {
   markets: [{ id: "market-a", slug: "nichiyo", name: "日曜市", weekday: 0 }],
   vendors,
+  market_locations: [{
+    id: "location-a", market_id: "market-a", store_number: 1, marker_no: 1,
+    latitude: 33.56155, longitude: 133.53480, district: null,
+  }],
+  location_assignments: [{ vendor_id: "vendor-a", location_id: "location-a", market_date: marketDate }],
   categories: [{ id: "category-a", name: "生活雑貨と手づくりの道具・アクセサリー", created_at: "2026-01-01" }],
   products: [
     { id: "product-a", vendor_id: "vendor-a", name: "青空小なす", sort_order: 1, price: 350 },

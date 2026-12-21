@@ -46,7 +46,7 @@ import { brandColors } from "@/lib/design/brandColors";
  * 「出ていない」と断定はせず、単に何も言わない扱いにする。
  */
 function isOpenToday(shop: Shop): boolean {
-  if (!shop.assignmentMarketDate) return false;
+  if (shop.marketId || !shop.assignmentMarketDate) return false;
   return shop.assignmentMarketDate === toIsoDate(new Date());
 }
 
@@ -360,7 +360,7 @@ export function ShopBannerHero({
             </span>
             {isOpenToday(shop) && (
               <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
-                今日出店中
+                今日の出店予定
               </span>
             )}
           </div>
@@ -447,7 +447,7 @@ export function ShopBannerHero({
             </span>
             {isOpenToday(shop) && (
               <span className="rounded-full bg-leaf-soft px-2.5 py-1 text-xs font-bold text-nicchyo-ink">
-                今日出店中
+                今日の出店予定
               </span>
             )}
           </div>
@@ -561,7 +561,7 @@ export function ShopSubviewHeader({
               </span>
               {isOpenToday(shop) && (
                 <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
-                  今日出店中
+                  今日の出店予定
                 </span>
               )}
             </div>

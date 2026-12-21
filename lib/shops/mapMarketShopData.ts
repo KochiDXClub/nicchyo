@@ -96,7 +96,7 @@ export async function buildMarketShopData(
       if (!shop.vendorId) continue;
       const primary = placements.get(shop.vendorId);
       if (!primary) {
-        placements.set(shop.vendorId, shop);
+        placements.set(shop.vendorId, { ...shop, marketId: market.id });
         placementMarkets.set(shop.vendorId, market);
         continue;
       }

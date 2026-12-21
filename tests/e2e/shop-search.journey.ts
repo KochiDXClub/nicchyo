@@ -150,3 +150,32 @@ test("検索欄の演出は動きを減らす設定で無効になり、どち�
   await search.fill("春キャベツ");
   await expect(page.getByRole("link", { name: /若葉青果/ })).toBeVisible();
 });
+
+test.describe("スマホの地図バナーの出店確認", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("アイコンをタップしたときだけ出店確認の説明を開く", async ({ page }) => {
+    let requested = false;
+    await page.route("**/api/shops/attendance?*", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      requested = params.get("vendorId") === "vendor-a" && params.get("marketId") === "market-a";
+      await route.fulfill({ json: {
+        attendance: { date: "2026-12-27", marketName: "日曜市", status: "confirmed", marketClosed: false },
+      } });
+    });
+    await page.goto("/map?shop=1001");
+    const icon = page.getByRole("button", { name: /出店予定です（お店が確認）/ });
+    const popup = page.getByText("出店予定です（お店が確認）", { exact: true });
+    await expect(icon).toBeVisible({ timeout: 25000 });
+    expect(requested).toBe(true);
+    expect(await icon.textContent()).toBe("");
+    expect((await icon.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect(popup).toBeHidden();
+    await icon.tap();
+    await expect(popup).toBeVisible();
+    await expect(popup).toBeInViewport();
+    await expect(page).toHaveURL(/\/map\?shop=1001$/);
+    await icon.tap();
+    await expect(popup).toBeHidden();
+  });
+});
