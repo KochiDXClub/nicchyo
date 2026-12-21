@@ -436,8 +436,8 @@ function MapViewMapLibre({
   const minZoom = viewSettings.minZoom + ZOOM_OFFSET;
 
   const handleUserLocationUpdate = useCallback(
-    (inMarket: boolean, position: [number, number]) => {
-      onUserLocationUpdate?.({ lat: position[0], lng: position[1], inMarket });
+    (inMarket: boolean, position: [number, number], accuracyMeters?: number) => {
+      onUserLocationUpdate?.({ lat: position[0], lng: position[1], inMarket, accuracyMeters });
     },
     [onUserLocationUpdate]
   );

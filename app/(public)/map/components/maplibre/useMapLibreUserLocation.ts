@@ -63,7 +63,8 @@ interface UseMapLibreUserLocationOptions {
   map: maplibregl.Map | null;
   /** MapLibre のズームは Leaflet より 1 小さいので、Leaflet 換算の値に足す量 */
   zoomOffset: number;
-  onLocationUpdate?: (isInMarket: boolean, position: [number, number]) => void;
+  /** accuracyMeters は実際に測位できたときだけ渡す。拒否・失敗のときの仮の位置（MARKET_CENTER）には付けない */
+  onLocationUpdate?: (isInMarket: boolean, position: [number, number], accuracyMeters?: number) => void;
   /** true なら最初の位置取得で現在地に寄らない（施設に合わせた画角を崩さないため）。点は出す */
   suppressInitialFocus?: boolean;
   suppressAutomaticLocation?: boolean;
@@ -138,7 +139,7 @@ export function useMapLibreUserLocation({
       const inMarket =
         distance <= route.snapDistanceMeters || (inMarketRef.current && distance <= route.visibleDistanceMeters);
       inMarketRef.current = inMarket;
-      onLocationUpdateRef.current?.(inMarket, [coords.latitude, coords.longitude]);
+      onLocationUpdateRef.current?.(inMarket, [coords.latitude, coords.longitude], coords.accuracy);
     };
     // 追従（ACTIVE_LOCK）から背景（BACKGROUND）へ。control はユーザー起点の movestart でだけ背景に移るので、
     // 進行中のアニメーションを止めてから、その場で長さゼロの移動を起こす（見た目は動かない）
@@ -160,7 +161,7 @@ export function useMapLibreUserLocation({
       // 可動範囲の外でも位置は取れている（許可済み）。geolocate の代わりにこちらへ来るので数える
       choiceReporter.onAllowed();
       inMarketRef.current = false;
-      onLocationUpdateRef.current?.(false, [event.coords.latitude, event.coords.longitude]);
+      onLocationUpdateRef.current?.(false, [event.coords.latitude, event.coords.longitude], event.coords.accuracy);
     };
     const handleError = (event: { code: number; message: string }) => {
       console.warn("Failed to get geolocation", event.code, event.message);
