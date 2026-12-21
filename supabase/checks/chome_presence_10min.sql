@@ -2,7 +2,8 @@
 --   - anon / authenticated は、表も view も読めず・表に直接書けず、関数も実行できない
 --   - 同じ 10 分・同じ丁目は 1 行に数え、10 分の境目と丁目が違えば別の行になる
 --   - 丁目の値は 1〜7 / outside / unknown に限られる
---   - view は件数が基準（analytics_publish_min_count）に届かない行を出さない
+--   - RLS が有効
+--   - view は、共通の基準（analytics_publish_min_count）を下げても 10 件に届かない行を出さない
 --   - 削除は「90 日より前」かつ「基準に届かない」行だけを消す
 -- 作った行はすべて rollback で消える。
 --
@@ -11,10 +12,17 @@
 
 begin;
 
--- 開発 DB に基準の設定が残っていても結果が変わらないよう、このトランザクションの中だけ 2 にする
+-- 共通の基準を 2 に下げても、この表の下限 10 が効くことを確かめる（このトランザクションの中だけ）
 delete from public.system_settings where key = 'analytics_publish_min_count';
 insert into public.system_settings (key, value) values ('analytics_publish_min_count', '2'::jsonb);
 delete from public.chome_presence_10min;
+
+do $$
+begin
+  if not (select relrowsecurity from pg_class where oid = 'public.chome_presence_10min'::regclass) then
+    raise exception 'RLS is disabled on chome_presence_10min';
+  end if;
+end $$;
 
 -- ── anon / authenticated: 読めない・書けない・呼べない ──────────────────
 do $$
@@ -89,28 +97,26 @@ begin
     perform public.increment_chome_presence_10min('8');
     raise exception 'unknown area was accepted';
   exception when check_violation then null; end;
-
-  -- view は基準（2）に届いた行だけ
-  if (select count(*) from public.chome_presence_10min_public) <> 1
-     or not exists (
-       select 1 from public.chome_presence_10min_public
-       where slot = '2026-12-20 10:00:00+09' and area = '3' and count = 2
-     ) then
-    raise exception 'public view should show only the row that reached the threshold';
-  end if;
 end $$;
+reset role;
 
--- ── 削除: 90 日より前で、基準に届かない行だけ ──────────────────────────
+-- ── view と削除: 10 件に届いた行だけを出し、届かない古い行だけを消す ──────
 delete from public.chome_presence_10min;
 insert into public.chome_presence_10min (slot, area, count) values
-  (now() - interval '91 days', '1', 1),  -- 消える
-  (now() - interval '91 days', '2', 2),  -- 基準に届いているので残る
-  (now() - interval '89 days', '1', 1);  -- まだ 90 日たっていないので残る
+  (now() - interval '91 days', '1', 9),   -- 消える
+  (now() - interval '91 days', '2', 10),  -- 10 件に届いているので残る
+  (now() - interval '89 days', '1', 9);   -- まだ 90 日たっていないので残る
 
+set local role service_role;
 do $$
 declare
   deleted bigint;
 begin
+  if (select count(*) from public.chome_presence_10min_public) <> 1
+     or not exists (select 1 from public.chome_presence_10min_public where area = '2' and count = 10) then
+    raise exception 'public view should show only the row with 10 or more';
+  end if;
+
   select public.purge_chome_presence_10min() into deleted;
   if deleted <> 1 then
     raise exception 'purge should delete only the old row under the threshold, deleted %', deleted;

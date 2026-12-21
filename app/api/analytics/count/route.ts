@@ -61,7 +61,8 @@ export async function POST(request: Request) {
 
   try {
     const { error } = await admin.rpc(target.fn, target.args);
-    if (error) console.error(`[analytics-count] ${target.fn} error:`, error);
+    // details には行の中身（丁目など）が入りうるので、コードと文言だけを出す
+    if (error) console.error(`[analytics-count] ${target.fn} error:`, error.code, error.message);
   } catch (e) {
     console.error(`[analytics-count] ${target.fn} error:`, e);
   }

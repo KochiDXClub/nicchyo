@@ -87,6 +87,12 @@ describe("POST /api/analytics/count", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("RPC のエラーに行の中身が付いていても、ログに出さない", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "23514", message: "check violation", details: "Failing row contains (3)" } });
+    await post({ kind: "usage", feature: "map" });
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("Failing row");
+  });
+
   it("別オリジンなら、レート制限にも数える処理にも進まない", async () => {
     sameOrigin.mockReturnValue({ ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) });
     expect((await post({ kind: "usage", feature: "map" })).status).toBe(403);

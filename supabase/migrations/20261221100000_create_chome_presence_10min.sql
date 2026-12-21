@@ -13,9 +13,11 @@ create table if not exists public.chome_presence_10min (
   constraint chome_presence_10min_pkey primary key (slot, area)
 );
 
--- 直接は誰も読み書きしない（service_role は RLS を通らず、下の関数と view 経由で使う）
+-- 来訪者・一般ユーザーは読み書きできない。service_role も書き込みは下の関数だけを使う。
+-- SELECT は、呼んだ人の権限で動く view（security_invoker）を service_role が読むために要る。
 alter table public.chome_presence_10min enable row level security;
 revoke all on table public.chome_presence_10min from public, anon, authenticated;
+grant select on table public.chome_presence_10min to service_role;
 
 -- 1 件数える。時刻は 10 分の始まりに切り捨てる。
 -- p_at は枠の境目を確かめるため（supabase/checks/chome_presence_10min.sql）。API は渡さず now() を使う。
@@ -39,11 +41,12 @@ revoke execute on function public.increment_chome_presence_10min(text, timestamp
 grant execute on function public.increment_chome_presence_10min(text, timestamptz) to service_role;
 
 -- 公開してよい行だけの view（件数が基準に届かない行は出さない）。今は読み手がいない。
+-- 位置の件数なので、共通の基準を下げても 10 より下の行は出さない（自己評価の 7 章）。
 create or replace view public.chome_presence_10min_public
 with (security_invoker = true) as
 select slot, area, count
 from public.chome_presence_10min
-where count >= public.analytics_publish_min_count();
+where count >= greatest(public.analytics_publish_min_count(), 10);
 
 revoke all on table public.chome_presence_10min_public from public, anon, authenticated;
 grant select on table public.chome_presence_10min_public to service_role;
@@ -61,7 +64,7 @@ declare
 begin
   delete from public.chome_presence_10min
   where slot < now() - make_interval(days => greatest(p_keep_days, 1))
-    and count < public.analytics_publish_min_count();
+    and count < greatest(public.analytics_publish_min_count(), 10);
   get diagnostics deleted_count = row_count;
   return deleted_count;
 end;
