@@ -10,7 +10,7 @@ export function ChomePresenceNotice({ onClose }: { onClose: () => void }) {
   return (
     <div role="status" className="rounded-card bg-white p-3 text-nicchyo-ink shadow-card ring-1 ring-line">
       <p className="text-sm leading-relaxed">
-        {t("混み具合を知るため、開催中は「何丁目のあたりか」だけを自動で送り、件数として数えます。現在地そのものは送りません。")}
+        {t("混み具合を知るため、開催中は「何丁目のあたりか」だけを自動で送り、件数として数えます。この集計のために緯度・経度を送ることはありません。")}
       </p>
       <div className="mt-2 flex items-center justify-between gap-3">
         <Link
