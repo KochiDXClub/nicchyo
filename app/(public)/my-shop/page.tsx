@@ -11,6 +11,7 @@ import { fetchVendorStore } from "@/app/vendor/_services/storeService";
 import { fetchVendorPosts } from "@/app/vendor/_services/postsService";
 import type { Post } from "@/app/vendor/_types";
 import { NicchyoLogo } from "@/components/navigation/NicchyoLogoLink";
+import MarketAttendanceCard from "@/components/vendor/MarketAttendanceCard";
 import NextSundayMarket from "@/components/vendor/NextSundayMarket";
 import VendorSeasonInvitation from "@/components/vendor/VendorSeasonInvitation";
 import VendorBackdrop from "@/components/vendor/VendorBackdrop";
@@ -132,6 +133,8 @@ export default function MyShopPage() {
             <NoticeBanner />
           </div>
         )}
+
+        {canEdit && vendorId && <MarketAttendanceCard key={`attendance:${vendorId}`} />}
 
         {quickLinks.length > 0 && (
           <section aria-labelledby="weekly-actions" className="mb-6">

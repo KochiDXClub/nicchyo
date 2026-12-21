@@ -17,6 +17,8 @@ import {
 import type { ShopProfile as Shop } from "../types/shopData";
 import { formatShopIdToCode } from "@/lib/shops/route";
 import { nextMarketStatusLabel, upcomingClosedDayLabel } from "@/lib/shops/marketStatus";
+import type { PublicAttendance } from "@/lib/market/attendance";
+import { ShopAttendanceBadge } from "./ShopAttendanceBadge";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { getShopPreviewImage, getShopThumbnailImage } from "../../../../lib/shopImages";
 import {
@@ -202,7 +204,26 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const handleFavoritesClick = useCallback(() => { router.push("/favorites"); }, [router]);
 
   const isShopFavorite = isShopFavorited(favoriteEntries, shop.id);
-  const marketStatusLabel = nextMarketStatusLabel(shop, locale);
+  const attendanceVendor = layout === "overlay" ? shop.vendorId : undefined;
+  const attendanceMarket = shop.marketId;
+  const attendanceKey = attendanceVendor && attendanceMarket ? `${attendanceVendor}:${attendanceMarket}:${openNonce}` : null;
+  const [loadedAttendance, setLoadedAttendance] = useState<{ key: string; value: PublicAttendance } | null>(null);
+  useEffect(() => {
+    if (!attendanceKey || !attendanceVendor || !attendanceMarket) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ vendorId: attendanceVendor, marketId: attendanceMarket });
+    fetch(`/api/shops/attendance?${query}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { attendance } = await res.json() as { attendance: PublicAttendance | null };
+        if (attendance && !controller.signal.aborted) setLoadedAttendance({ key: attendanceKey, value: attendance });
+      })
+      .catch(() => { /* 補足の取得失敗でバナー本体は止めない */ });
+    return () => controller.abort();
+  }, [attendanceKey, attendanceVendor, attendanceMarket]);
+  const attendance = loadedAttendance?.key === attendanceKey ? loadedAttendance.value : null;
+  const attendanceBadge = attendance && <ShopAttendanceBadge {...attendance} locale={locale} />;
+  const marketStatusLabel = attendance ? null : nextMarketStatusLabel(shop, locale);
   const closedDayLabel = upcomingClosedDayLabel(shop, locale);
   // 全周写真の店は、バナーにはサムネイルを出し、重い本体はタップして拡大表示を開いたときに読む。
   // 全周かどうかは、登録のときに付けたラベル（images.mainKind）で決める
@@ -478,7 +499,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
 
           {showMobileSummaryHeader && (
             <div
-              className="relative shrink-0 overflow-hidden border-b border-nicchyo-ink bg-white px-4 pb-3 pt-2 touch-none"
+              className="relative z-40 shrink-0 overflow-visible border-b border-nicchyo-ink bg-white px-4 pb-3 pt-2 touch-none"
               style={{ height: `${drawerHeights.peek}px` }}
               onTouchStart={handleDrawerTouchStart}
               onTouchMove={handleDrawerTouchMove}
@@ -503,6 +524,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               >
                 <XIcon className="h-4 w-4" />
               </button>
+              {attendanceBadge && <div className="absolute right-14 top-2 z-40">{attendanceBadge}</div>}
               <ShopBannerHero
                 shop={shop}
                 bannerImage={bannerImage}
@@ -529,6 +551,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               >
                 <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
               </button>
+              {attendanceBadge && <div className="absolute right-14 top-0">{attendanceBadge}</div>}
               <button
                 type="button"
                 onClick={onClose}
@@ -571,6 +594,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
         {/* ── 写真 ─────────────────────────────────────────────────────────── */}
         {(!isMobileOverlay || isExpandedMobileMain) && (
           <div className={isDesktopDialog ? "px-5 pb-1 pt-5 pr-16" : "px-5 pt-4"}>
+            {!isMobileOverlay && attendanceBadge && <div className="mb-1 flex justify-end">{attendanceBadge}</div>}
             <ShopBannerHero
               shop={shop}
               bannerImage={bannerImage}

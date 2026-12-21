@@ -280,6 +280,8 @@ export interface Shop
   categoryEn?: string;
   // 後方互換性のため、新しいフィールドはすべてオプション（?付き）
   roadSide?: "north" | "south";
+  /** このピンが属する公開中の市。開催回の確認を別の市へ引き継がない。 */
+  marketId?: string;
   /** 出店者が登録した「出店しない日」のうち今日以降（"YYYY-MM-DD"、昇順）。無ければ undefined */
   closedDates?: string[];
   otherMarketLocations?: (Pick<Shop, "lat" | "lng" | "position" | "chome" | "roadSide" | "assignmentMarketDate"> & { marketId: string })[];
