@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getShopBannerImage, getShopMapPhotoImage, getShopPreviewImage, getShopThumbnailImage, normalizeShopImageKind } from './shopImages';
+import { getShopBannerImage, getShopMapPhotoImage, getShopPreviewImage, getShopThumbnailImage, isStoreMainImage, normalizeShopImageKind, toStoreThumbUrl } from './shopImages';
 
 describe('normalizeShopImageKind', () => {
   it('panorama だけが全周写真。未設定・未知の値は普通の写真', () => {
@@ -204,6 +204,20 @@ describe('getShopThumbnailImage', () => {
       },
     });
     expect(result).toBe('https://example.supabase.co/storage/v1/object/public/vendor-images/v1/store-thumb.webp');
+  });
+
+  it('R2 の store/main-{版}.* は、同じ版の store/thumb-{版}.webp にする', () => {
+    const main = 'https://media.nicchyo.jp/shops/v1/store/main-0123abcd4567ef89.jpg';
+    expect(getShopThumbnailImage({ id: 1, images: { main } })).toBe(
+      'https://media.nicchyo.jp/shops/v1/store/thumb-0123abcd4567ef89.webp',
+    );
+    expect(toStoreThumbUrl('shops/v1/store/main-0123abcd.webp')).toBe('shops/v1/store/thumb-0123abcd.webp');
+  });
+
+  it('R2 のメイン画像は店舗メイン画像として扱い、版の無いものや別の場所のものは扱わない', () => {
+    expect(isStoreMainImage('https://media.nicchyo.jp/shops/v1/store/main-0123abcd.webp')).toBe(true);
+    expect(isStoreMainImage('https://media.nicchyo.jp/shops/v1/store/main.webp')).toBe(false);
+    expect(isStoreMainImage('https://media.nicchyo.jp/shops/v1/products/main-0123abcd.webp')).toBe(false);
   });
 
   it('store-main 以外の一般的な画像URLの場合は getShopPreviewImage にフォールバックする', () => {

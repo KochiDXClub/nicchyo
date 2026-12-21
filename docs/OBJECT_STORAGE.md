@@ -38,6 +38,19 @@ private-media
 - サーバーからだけ書く（`lib/objectStorage/r2.server.ts` の `getR2()`）。R2 には RLS がないので、API ルートで権限を確かめてから保存する。
 - 環境変数（`.env.example` の `R2_*`）がそろっていないと `getR2()` は `null` を返す。そのときは Supabase Storage のまま動かす。
 
+## 移行の状況
+
+`getR2()` が使えるとき（`R2_*` がすべてそろったとき）、次の保存先が R2 になる。まだのものは Supabase Storage のまま。
+
+| 画像 | 保存の入口 | R2 |
+|---|---|---|
+| 店舗写真（運営の代理アップロード・全周写真のサムネイル差し替え） | `app/api/admin/shops/[id]/image` | 対応済み |
+| 商品写真・イベント画像（運営） | `app/api/admin/...` | 未 |
+| 店舗・商品写真（出店者）・アイコン | ブラウザから Supabase へ直接 | 未（API 経由に変える） |
+| 問い合わせ画像・近況写真 | ブラウザから Supabase へ直接 | 未 |
+
+読み出し側は、店舗写真の URL として Supabase と R2 の両方を受け付ける（`lib/admin/shopEdit.ts` の `isVendorImageUrl`、`lib/shopImages.ts` のサムネイルの導出、`next.config.js` の `remotePatterns`）。
+
 ## バケットの設定（2026-12-21 時点）
 
 | バケット | r2.dev | カスタムドメイン | CORS | ライフサイクル |

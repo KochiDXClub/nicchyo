@@ -117,6 +117,20 @@ describe("写真の URL（isVendorImageUrl）", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     expect(isVendorImageUrl(`https://abc.supabase.co${path}`)).toBe(false);
   });
+
+  it("R2 の公開バケットは、R2_PUBLIC_BASE_URL の下の shops/ だけを許す", () => {
+    vi.stubEnv("R2_PUBLIC_BASE_URL", "https://media.nicchyo.jp/");
+    const r2 = "https://media.nicchyo.jp/shops/a/store/main-0123abcd.webp";
+    expect(isVendorImageUrl(r2)).toBe(true);
+    expect(ok({ shop_image_url: r2 }).vendor.shop_image_url).toBe(r2);
+    expect(isVendorImageUrl("https://media.nicchyo.jp/avatars/a/0123abcd.webp")).toBe(false);
+    expect(isVendorImageUrl("https://media.nicchyo.jp.attacker.example/shops/a/b.webp")).toBe(false);
+    expect(isVendorImageUrl("http://media.nicchyo.jp/shops/a/b.webp")).toBe(false);
+    // Supabase の URL も引き続き通す（移行中は両方ある）
+    expect(isVendorImageUrl(`https://abc.supabase.co${path}`)).toBe(true);
+    vi.stubEnv("R2_PUBLIC_BASE_URL", "");
+    expect(isVendorImageUrl(r2)).toBe(false);
+  });
 });
 
 describe("許可日（consentDateOnAllow）", () => {

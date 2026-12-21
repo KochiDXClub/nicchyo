@@ -7,6 +7,8 @@ import { STORE_IMAGE_CONFIG, type ResizeOptions } from "@/lib/image/clientCompre
 import { isEquirectangularPhoto } from "@/lib/image/panorama";
 import { normalizeShopImageKind, type ShopImageKind } from "@/lib/shopImages";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
+import { getR2 } from "@/lib/objectStorage/r2.server";
+import { pruneStoreImages, putStoreImages, replaceStoreThumb } from "@/lib/objectStorage/storeImages.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,6 +116,29 @@ async function replacePanoramaThumb({
     return NextResponse.json({ error: "写真を読み込めませんでした" }, { status: 400 });
   }
 
+  // R2 が使えて、今のメイン写真も R2 にあれば、R2 でサムネイルを差し替える（メインも新しい版のキーに写る）
+  const r2 = getR2();
+  if (r2) {
+    const stored = await replaceStoreThumb(r2, id, vendor.shop_image_url, thumbWebp).catch(() => undefined);
+    if (stored === undefined) return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
+    if (stored) {
+      const result = await saveShopImage({
+        adminClient,
+        user,
+        role,
+        ip,
+        id,
+        shopName: vendor.shop_name,
+        values: { shop_image_url: stored.url },
+        details: "全周写真のサムネイルを切り直し",
+      });
+      if ("error" in result) return result.error;
+      await pruneStoreImages(r2, id, stored.mainKey);
+      return NextResponse.json({ ok: true, url: stored.url, kind: "panorama", updated_at: result.updatedAt });
+    }
+    // まだ Supabase Storage にある写真は、そのまま Supabase で差し替える
+  }
+
   const storage = adminClient.storage.from(BUCKET);
   const uploadResult = await storage.upload(`${id}/store-thumb.webp`, thumbWebp, { contentType: "image/webp", upsert: true });
   if (uploadResult.error) return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
@@ -202,6 +227,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ? await ensureWebp(thumbBytes, thumbType, kind === "panorama" ? STORE_IMAGE_CONFIG.panoramaThumbnail : STORE_IMAGE_CONFIG.thumbnail).catch(() => null)
       : null;
 
+    const details = kind === "panorama" ? "店舗写真（全周）を代理でアップロード" : "店舗写真を代理でアップロード";
+
+    // R2 が使えるときは R2 に置く。版付きのキーなので ?v= は付けず、店舗の URL を更新してから古い写真を消す
+    const r2 = getR2();
+    if (r2) {
+      if (!thumbWebp) console.warn("[admin/shops/image] サムネイルを読み込めなかったので保存しませんでした");
+      const stored = await putStoreImages(r2, id, { bytes: mainWebp, contentType: "image/webp" }, thumbWebp).catch(() => null);
+      if (!stored) return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
+      const result = await saveShopImage({
+        adminClient,
+        user,
+        role,
+        ip,
+        id,
+        shopName: vendor.shop_name,
+        values: { shop_image_url: stored.url, shop_image_kind: kind },
+        details,
+      });
+      if ("error" in result) return result.error;
+      await pruneStoreImages(r2, id, stored.mainKey);
+      return NextResponse.json({ ok: true, url: stored.url, kind, updated_at: result.updatedAt });
+    }
+
     const mainPath = `${id}/store-main.webp`;
     const thumbPath = `${id}/store-thumb.webp`;
     const storage = adminClient.storage.from(BUCKET);
@@ -236,7 +284,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       id,
       shopName: vendor.shop_name,
       values: { shop_image_url: url, shop_image_kind: kind },
-      details: kind === "panorama" ? "店舗写真（全周）を代理でアップロード" : "店舗写真を代理でアップロード",
+      details,
     });
     if ("error" in result) return result.error;
 

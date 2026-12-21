@@ -16,6 +16,27 @@ vi.mock("@/lib/admin/shopApiGuard", async (importOriginal) => ({
 }));
 vi.mock("@/lib/audit/logAdminAudit", () => ({ logAdminAudit: (...args: unknown[]) => logAdminAudit(...args) }));
 vi.mock("@/app/(public)/map/services/shopCache", () => ({ revalidatePublicShops: vi.fn() }));
+vi.mock("server-only", () => ({}));
+
+/** R2 の代わり。null のあいだは Supabase Storage の処理を通る */
+type FakeObject = { bytes: Uint8Array; contentType: string };
+const r2Objects = new Map<string, FakeObject>();
+const R2_BASE = "https://media.nicchyo.jp";
+const fakeR2 = {
+  put: vi.fn(async (_bucket: string, key: string, bytes: Uint8Array, options: { contentType: string }) => {
+    r2Objects.set(key, { bytes, contentType: options.contentType });
+  }),
+  get: vi.fn(async (_bucket: string, key: string) => {
+    const object = r2Objects.get(key);
+    return object ? { body: new Blob([new Uint8Array(object.bytes)]), contentType: object.contentType } : null;
+  }),
+  list: vi.fn(async (_bucket: string, prefix: string) => [...r2Objects.keys()].filter((key) => key.startsWith(prefix))),
+  deleteMany: vi.fn(async (_bucket: string, keys: string[]) => keys.forEach((key) => r2Objects.delete(key))),
+  publicUrl: (key: string) => `${R2_BASE}/${key}`,
+  publicKeyFromUrl: (url: string) => (url.startsWith(`${R2_BASE}/`) ? url.slice(R2_BASE.length + 1) : null),
+};
+let r2: typeof fakeR2 | null = null;
+vi.mock("@/lib/objectStorage/r2.server", () => ({ getR2: () => r2 }));
 
 import { POST } from "./route";
 import { STORE_IMAGE_CONFIG } from "@/lib/image/clientCompression";
@@ -47,6 +68,8 @@ const uploaded = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  r2 = null;
+  r2Objects.clear();
   vendorUpdates.length = 0;
   vendor = { shop_name: "山田農園", photo_use_allowed: true };
   upload.mockResolvedValue({ error: null });
@@ -184,6 +207,85 @@ describe("POST /api/admin/shops/[id]/image", () => {
 
       expect(res.status).toBe(400);
       expect(upload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("R2 が使えるとき", () => {
+    const MAIN_KEY = new RegExp(`^shops/${ID}/store/main-([0-9a-f]{16})\\.webp$`);
+
+    beforeEach(() => {
+      r2 = fakeR2;
+    });
+
+    it("メインとサムネイルを同じ版のキーで R2 に置き、?v= の無い URL を保存して、前の写真を消す", async () => {
+      r2Objects.set(`shops/${ID}/store/main-aaaaaaaaaaaaaaaa.webp`, { bytes: new Uint8Array([1]), contentType: "image/webp" });
+      r2Objects.set(`shops/${ID}/store/thumb-aaaaaaaaaaaaaaaa.webp`, { bytes: new Uint8Array([1]), contentType: "image/webp" });
+
+      const res = await post(await photo("png", 900, 1200), await photo("png", 120, 160));
+
+      expect(res.status).toBe(200);
+      expect(upload).not.toHaveBeenCalled();
+      const keys = [...r2Objects.keys()].sort();
+      expect(keys).toHaveLength(2);
+      const version = MAIN_KEY.exec(keys[0])?.[1];
+      expect(version).toBeDefined();
+      expect(keys[1]).toBe(`shops/${ID}/store/thumb-${version}.webp`);
+      expect(r2Objects.get(keys[0])!.contentType).toBe("image/webp");
+      expect((await sharp(r2Objects.get(keys[0])!.bytes).metadata()).format).toBe("webp");
+      const body = await res.json();
+      expect(body.url).toBe(`${R2_BASE}/${keys[0]}`);
+      expect(vendorUpdates[0]).toEqual({ shop_image_url: `${R2_BASE}/${keys[0]}`, shop_image_kind: "normal" });
+    });
+
+    it("同じ写真なら同じキー（中身の版）になる", async () => {
+      const main = await photo("webp", 1200, 900);
+      await post(main, await photo("webp", 160, 120));
+      const first = vendorUpdates[0].shop_image_url;
+      await post(main, await photo("webp", 160, 120));
+      expect(vendorUpdates[1].shop_image_url).toBe(first);
+    });
+
+    it("R2 への保存に失敗したら 500 で、店舗の URL は変えない", async () => {
+      fakeR2.put.mockRejectedValueOnce(new Error("R2 put failed: 403"));
+
+      const res = await post(await photo("png", 900, 1200), await photo("png", 120, 160));
+
+      expect(res.status).toBe(500);
+      expect(vendorUpdates).toHaveLength(0);
+    });
+
+    it("全周写真のサムネイル差し替え: メインを新しい版に写し、古い版は消す", async () => {
+      const oldMain = `shops/${ID}/store/main-aaaaaaaaaaaaaaaa.webp`;
+      const mainBytes = new Uint8Array(await photo("webp", 2400, 1200));
+      r2Objects.set(oldMain, { bytes: mainBytes, contentType: "image/webp" });
+      r2Objects.set(`shops/${ID}/store/thumb-aaaaaaaaaaaaaaaa.webp`, { bytes: new Uint8Array([1]), contentType: "image/webp" });
+      vendor = { shop_name: "山田農園", photo_use_allowed: true, shop_image_kind: "panorama", shop_image_url: `${R2_BASE}/${oldMain}` };
+
+      const res = await post(null, await photo("webp", 600, 450));
+
+      expect(res.status).toBe(200);
+      const keys = [...r2Objects.keys()].sort();
+      expect(keys).toHaveLength(2);
+      expect(keys).not.toContain(oldMain);
+      const version = MAIN_KEY.exec(keys[0])?.[1];
+      expect(keys[1]).toBe(`shops/${ID}/store/thumb-${version}.webp`);
+      expect(r2Objects.get(keys[0])!.bytes).toEqual(mainBytes);
+      expect(vendorUpdates[0]).toEqual({ shop_image_url: `${R2_BASE}/${keys[0]}` });
+    });
+
+    it("全周写真のメインがまだ Supabase にあれば、サムネイルは Supabase で差し替える", async () => {
+      vendor = {
+        shop_name: "山田農園",
+        photo_use_allowed: true,
+        shop_image_kind: "panorama",
+        shop_image_url: `https://x.supabase.co/storage/${ID}/store-main.webp?v=1`,
+      };
+
+      const res = await post(null, await photo("webp", 600, 450));
+
+      expect(res.status).toBe(200);
+      expect([...uploaded().keys()]).toEqual([`${ID}/store-thumb.webp`]);
+      expect(r2Objects.size).toBe(0);
     });
   });
 });
