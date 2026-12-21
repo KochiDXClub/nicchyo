@@ -1,3 +1,20 @@
+/**
+ * R2 の公開バケットの配信 URL（R2_PUBLIC_BASE_URL）を next/image に許可する。未設定なら何も足さない。
+ * 店舗写真などが置かれる場所（docs/OBJECT_STORAGE.md）
+ */
+function r2RemotePatterns() {
+  const raw = process.env.R2_PUBLIC_BASE_URL?.trim();
+  if (!raw) return [];
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return [];
+    const base = url.pathname.replace(/\/+$/, '');
+    return [{ protocol: 'https', hostname: url.hostname, pathname: `${base}/**` }];
+  } catch {
+    return [];
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false, // Leaflet が開発モードで二重初期化されるのを防ぐ
@@ -32,6 +49,7 @@ const nextConfig = {
         hostname: 'lh3.googleusercontent.com',
         pathname: '/**',
       },
+      ...r2RemotePatterns(),
     ],
   },
 

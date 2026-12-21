@@ -4,7 +4,7 @@ import {
   createStoreImages,
   imageUploadInfo,
 } from "@/lib/image/clientCompression";
-import type { ShopImageKind } from "@/lib/shopImages";
+import { isSupabaseStoreMainImage, type ShopImageKind } from "@/lib/shopImages";
 import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import type { Store, PaymentMethod, RainPolicy } from "../_types";
 
@@ -132,6 +132,9 @@ export async function uploadStoreImage(
  * 返す URL は、メインの URL の版（?v=）だけを新しくしたもの。呼び出し側が shop_image_url に保存する
  */
 export async function recropStoreThumbnail(vendorId: string, sourceUrl: string, center: number): Promise<string> {
+  if (!isSupabaseStoreMainImage(sourceUrl)) {
+    throw new Error("この写真のサムネイルはここでは切り直せません");
+  }
   const supabase = createClient();
   const thumbBlob = await createPanoramaThumbnailFromUrl(sourceUrl, center);
   const { error } = await supabase.storage

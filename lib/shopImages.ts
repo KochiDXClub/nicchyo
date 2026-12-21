@@ -97,18 +97,36 @@ export function getShopPreviewImage(shop: ShopPreviewSource): string {
 /** その店を表す写真（後方互換エイリアス）。 */
 export const resolveShopImage = getShopPreviewImage;
 
+/** Supabase Storage の店舗メイン画像（{店舗}/store-main.{ext}） */
+const SUPABASE_STORE_MAIN = /(^|\/)store-main\.[a-zA-Z0-9]+/;
+/** R2 の店舗メイン画像（shops/{店舗}/store/main-{版}.{ext}。キーは lib/objectStorage/keys.ts） */
+const R2_STORE_MAIN = /(\/store\/)main-([0-9a-f]{8,64})\.[a-zA-Z0-9]+/;
+
 /**
- * URL が店舗メイン画像（store-main.*）かどうかを判定する
+ * URL が Supabase Storage の店舗メイン画像（store-main.*）かどうか。
+ * 出店者がブラウザから直接書き換えられるのはこちらだけ（R2 の写真は運営の API を通す）
  */
-export function isStoreMainImage(url: string): boolean {
+export function isSupabaseStoreMainImage(url: string): boolean {
   return /(^|\/)store-main\.[a-zA-Z0-9]+(\?.*)?$/.test(url);
 }
 
 /**
- * store-main.* の画像 URL から対応するサムネイル URL（store-thumb.webp）を導出する
+ * URL が店舗メイン画像（Supabase の store-main.* か、R2 の store/main-{版}.*）かどうかを判定する
+ */
+export function isStoreMainImage(url: string): boolean {
+  return (
+    isSupabaseStoreMainImage(url) ||
+    /\/store\/main-[0-9a-f]{8,64}\.[a-zA-Z0-9]+(\?.*)?$/.test(url)
+  );
+}
+
+/**
+ * 店舗メイン画像の URL（またはキー）から、対応するサムネイル（常に WebP）を導出する。
+ * Supabase は store-main.* → store-thumb.webp、R2 は store/main-{版}.* → store/thumb-{版}.webp（同じ版）
  */
 export function toStoreThumbUrl(url: string): string {
-  return url.replace(/(^|\/)store-main\.[a-zA-Z0-9]+/, "$1store-thumb.webp");
+  if (R2_STORE_MAIN.test(url)) return url.replace(R2_STORE_MAIN, "$1thumb-$2.webp");
+  return url.replace(SUPABASE_STORE_MAIN, "$1store-thumb.webp");
 }
 
 /**
