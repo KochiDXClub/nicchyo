@@ -19,6 +19,8 @@ describe("publicMediaKeys", () => {
     expect(publicMediaKeys.avatar(VENDOR, "0123456789ab", "png")).toBe(`avatars/${VENDOR}/0123456789ab.png`);
     expect(publicMediaKeys.eventImage(2026, PRODUCT, "webp")).toBe(`events/2026/${PRODUCT}.webp`);
     expect(publicMediaKeys.shopPrefix(VENDOR)).toBe(`shops/${VENDOR}/`);
+    expect(publicMediaKeys.productPrefix(VENDOR, VENDOR)).toBe(`shops/${VENDOR}/products/${VENDOR}-`);
+    expect(() => publicMediaKeys.productPrefix(VENDOR, "p1")).toThrow();
   });
 
   it("ID・版・拡張子が想定外ならキーを作らない（別の店舗のフォルダへ書かせない）", () => {

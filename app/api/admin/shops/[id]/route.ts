@@ -5,6 +5,8 @@ import { guardAdminShopWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { consentDateOnAllow, parseShopEdit } from "@/lib/admin/shopEdit";
 import { isSupabaseStorageUrl, purgeRemovedProducts } from "@/lib/admin/productImages";
+import { isPublicMediaUrl } from "@/lib/objectStorage/publicUrl";
+import { getR2 } from "@/lib/objectStorage/r2.server";
 import { isMissingTableError } from "@/lib/admin/fieldShopLocation";
 import { isEndAfterStart } from "@/lib/vendor/businessHours";
 import { listedProducts } from "@/lib/shops/productList";
@@ -47,7 +49,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const listed = listedProducts(productRows.data ?? []);
   const productImages: Record<string, string> = {};
   // image_url は店舗側の権限でも書き換えられる列。管理画面の <img> に外部の URL を出さない（開いた管理者の IP などが漏れる）
-  for (const row of productRows.data ?? []) if (row.image_url && isSupabaseStorageUrl(row.image_url)) productImages[row.name] = row.image_url;
+  // R2 の写真は、この店舗の products/ の下のものだけ
+  const ownR2Products = `shops/${id}/products/`;
+  for (const row of productRows.data ?? []) {
+    if (row.image_url && (isSupabaseStorageUrl(row.image_url) || isPublicMediaUrl(row.image_url, ownR2Products))) {
+      productImages[row.name] = row.image_url;
+    }
+  }
 
   // 現場登録の記録（地図には反映していない）。複数の出店先から一つを推測しない。
   // 記録のテーブルが無い DB（マイグレーション前）でも、店舗の取得は止めない
@@ -171,7 +179,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     // 主な商品の一覧から外した商品は、写真ごと消す。
     if (update.main_products !== undefined) {
-      await purgeRemovedProducts(adminClient, id, current.main_products ?? [], update.main_products);
+      await purgeRemovedProducts(adminClient, id, current.main_products ?? [], update.main_products, getR2());
     }
 
     const changed = [

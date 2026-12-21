@@ -19,6 +19,29 @@ vi.mock("@/lib/admin/shopApiGuard", async (importOriginal) => ({
   guardAdminShopWrite: (...args: unknown[]) => guard(...args),
 }));
 vi.mock("@/lib/audit/logAdminAudit", () => ({ logAdminAudit: (...args: unknown[]) => logAdminAudit(...args) }));
+vi.mock("server-only", () => ({}));
+
+/** R2 の代わり。null のあいだは Supabase Storage の処理を通る */
+const r2Objects = new Map<string, { bytes: Uint8Array; lastModified: Date }>();
+const R2_BASE = "https://media.nicchyo.jp";
+const fakeR2 = {
+  put: vi.fn(async (_bucket: string, key: string, bytes: Uint8Array) => {
+    r2Objects.set(key, { bytes, lastModified: new Date() });
+  }),
+  delete: vi.fn(async (_bucket: string, key: string) => {
+    r2Objects.delete(key);
+  }),
+  deleteMany: vi.fn(async (_bucket: string, keys: string[]) => keys.forEach((key) => r2Objects.delete(key))),
+  listObjects: vi.fn(async (_bucket: string, prefix: string) =>
+    [...r2Objects.entries()]
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, object]) => ({ key, lastModified: object.lastModified })),
+  ),
+  publicUrl: (key: string) => `${R2_BASE}/${key}`,
+  publicKeyFromUrl: (url: string) => (url.startsWith(`${R2_BASE}/`) ? url.slice(R2_BASE.length + 1) : null),
+};
+let r2: typeof fakeR2 | null = null;
+vi.mock("@/lib/objectStorage/r2.server", () => ({ getR2: () => r2 }));
 
 import { DELETE, POST } from "./route";
 
@@ -43,6 +66,8 @@ const del = (body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  r2 = null;
+  r2Objects.clear();
   productUpdates.length = 0;
   productInserts.length = 0;
   vendor = { shop_name: "山田農園", photo_use_allowed: true, main_products: ["トマト"] };
@@ -259,5 +284,102 @@ describe("DELETE /api/admin/shops/[id]/product-image", () => {
   it("商品名が空なら 400", async () => {
     expect((await del({ name: "  " })).status).toBe(400);
     expect((await del({})).status).toBe(400);
+  });
+});
+
+describe("R2 が使えるとき", () => {
+  const P1 = "11111111-1111-4111-8111-111111111111";
+  const P0 = "22222222-2222-4222-8222-222222222222";
+  const OTHER_SHOP = "33333333-3333-4333-8333-333333333333";
+  const old = new Date(Date.now() - 60 * 60 * 1000);
+  const key = (productId: string, version: string, shop = ID) => `shops/${shop}/products/${productId}-${version}.webp`;
+
+  beforeEach(() => {
+    r2 = fakeR2;
+  });
+
+  it("中身の版入りのキーに WebP を置き、?v= の無い URL を保存して、前の版と Supabase の前の写真を消す", async () => {
+    productRow = { id: P1, image_url: `https://x.supabase.co/storage/v1/object/public/vendor-images/${ID}/product-${P1}.webp?v=1` };
+    storageList.mockResolvedValue({ data: [{ name: `product-${P1}.webp` }] });
+    r2Objects.set(key(P1, "aaaaaaaaaaaaaaaa"), { bytes: new Uint8Array([1]), lastModified: old });
+
+    const res = await post({ name: "トマト", photo: new Blob([await png()]) });
+
+    expect(res.status).toBe(200);
+    expect(upload).not.toHaveBeenCalled();
+    const keys = [...r2Objects.keys()];
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(new RegExp(`^shops/${ID}/products/${P1}-[0-9a-f]{16}\\.webp$`));
+    expect((await sharp(r2Objects.get(keys[0])!.bytes).metadata()).format).toBe("webp");
+    const body = (await res.json()) as { url: string };
+    expect(body.url).toBe(`${R2_BASE}/${keys[0]}`);
+    expect(productUpdates[0].values).toEqual(expect.objectContaining({ image_url: body.url }));
+    expect(storageRemove).toHaveBeenCalledWith([`${ID}/product-${P1}.webp`]);
+    expect(logAdminAudit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ action: "product_image_upload" }),
+    );
+  });
+
+  it("同じ商品へ同時に上げている別の人の新しい写真は消さない", async () => {
+    productRow = { id: P1, image_url: null };
+    const fresh = key(P1, "bbbbbbbbbbbbbbbb");
+    r2Objects.set(fresh, { bytes: new Uint8Array([2]), lastModified: new Date() });
+
+    const res = await post({ name: "トマト", photo: new Blob([await png()]) });
+
+    expect(res.status).toBe(200);
+    expect(r2Objects.has(fresh)).toBe(true);
+    expect(r2Objects.size).toBe(2);
+  });
+
+  it("前の写真が前の商品 id の R2 の写真なら消す。他店舗のものは消さない", async () => {
+    const previous = key(P0, "cccccccccccccccc");
+    const otherShop = key(P0, "dddddddddddddddd", OTHER_SHOP);
+    r2Objects.set(previous, { bytes: new Uint8Array([3]), lastModified: old });
+    r2Objects.set(otherShop, { bytes: new Uint8Array([3]), lastModified: old });
+
+    productRow = { id: P1, image_url: `${R2_BASE}/${previous}` };
+    expect((await post({ name: "トマト", photo: new Blob([await png()]) })).status).toBe(200);
+    expect(r2Objects.has(previous)).toBe(false);
+
+    productRow = { id: P1, image_url: `${R2_BASE}/${otherShop}` };
+    expect((await post({ name: "トマト", photo: new Blob([await png()]) })).status).toBe(200);
+    expect(r2Objects.has(otherShop)).toBe(true);
+  });
+
+  it("R2 に置けなかったら 500 で、商品の URL は変えない", async () => {
+    productRow = { id: P1, image_url: null };
+    fakeR2.put.mockRejectedValueOnce(new Error("down"));
+
+    const res = await post({ name: "トマト", photo: new Blob([await png()]) });
+
+    expect(res.status).toBe(500);
+    expect(productUpdates).toHaveLength(0);
+  });
+
+  it("URL を書けなかったら、今回置いた写真だけ消して 500", async () => {
+    const previous = key(P1, "aaaaaaaaaaaaaaaa");
+    r2Objects.set(previous, { bytes: new Uint8Array([1]), lastModified: old });
+    productRow = { id: P1, image_url: `${R2_BASE}/${previous}` };
+    updateError = { message: "down" };
+
+    const res = await post({ name: "トマト", photo: new Blob([await png()]) });
+
+    expect(res.status).toBe(500);
+    expect([...r2Objects.keys()]).toEqual([previous]);
+  });
+
+  it("写真を外すと、R2 の写真も（新しいものも含めて）消す", async () => {
+    const current = key(P1, "aaaaaaaaaaaaaaaa");
+    r2Objects.set(current, { bytes: new Uint8Array([1]), lastModified: new Date() });
+    productRow = { id: P1, image_url: `${R2_BASE}/${current}` };
+
+    const res = await del({ name: "トマト" });
+
+    expect(res.status).toBe(200);
+    expect(r2Objects.size).toBe(0);
+    expect(await res.json()).toEqual({ ok: true, name: "トマト" });
   });
 });
