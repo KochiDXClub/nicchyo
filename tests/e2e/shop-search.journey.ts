@@ -158,12 +158,12 @@ test.describe("スマホの地図バナーの出店確認", () => {
     let requested = false;
     await page.route("**/api/shops/attendance?*", async (route) => {
       const params = new URL(route.request().url()).searchParams;
-      requested = params.get("vendorId") === "vendor-a" && params.get("marketId") === "market-a";
+      requested = params.get("vendorId") === "vendor-attendance" && params.get("marketId") === "market-a";
       await route.fulfill({ json: {
         attendance: { date: "2026-12-27", marketName: "日曜市", status: "confirmed", marketClosed: false },
       } });
     });
-    await page.goto("/map?shop=1001");
+    await page.goto("/map?shop=1003");
     const icon = page.getByRole("button", { name: /出店予定です（お店が確認）/ });
     await expect(icon).toBeVisible({ timeout: 25000 });
     const popupId = await icon.getAttribute("aria-controls");
@@ -177,7 +177,7 @@ test.describe("スマホの地図バナーの出店確認", () => {
     await expect(popup).toBeVisible();
     await expect(popup).toContainText("出店予定です（お店が確認）");
     await expect(popup).toBeInViewport();
-    await expect(page).toHaveURL(/\/map\?shop=1001$/);
+    await expect(page).toHaveURL(/\/map\?shop=1003$/);
     await icon.tap();
     await expect(popup).toBeHidden();
   });
