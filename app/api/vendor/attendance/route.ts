@@ -24,17 +24,17 @@ function unavailable() {
 async function readOptions(db: Db, vendorId: string, now: Date) {
   const occurrences = [...(await nextAttendanceOccurrences(db, now, 1)).values()];
   if (occurrences.length === 0) return [];
-  const ids = new Set(occurrences.map(({ marketId }) => marketId));
+  const occurrenceDates = new Map(occurrences.map(({ marketId, date }) => [marketId, date]));
   const [markets, vendor, confirmations] = await Promise.all([
     readPublicMarkets(db),
     db.from("vendors").select("closed_dates").eq("id", vendorId).single(),
     db.from("vendor_market_attendance").select("market_id,market_date,will_attend").eq("vendor_id", vendorId)
-      .in("market_id", [...ids]).gte("market_date", todayJstString(now)).lte("market_date", occurrences.map((row) => row.date).sort().at(-1)!),
+      .in("market_id", [...occurrenceDates.keys()]).gte("market_date", todayJstString(now)).lte("market_date", occurrences.map((row) => row.date).sort().at(-1)!),
   ]);
   if (vendor.error || confirmations.error) throw new Error("Could not read vendor attendance");
-  const selection = markets.filter(({ id }) => ids.has(id));
+  const selection = markets.filter(({ id }) => occurrenceDates.has(id));
   // 現在の公開配置で市と店舗が結びついている場合だけ案内する。旧配置は日曜市のみ。
-  const { shops } = await fetchPublicShopData("ja", Promise.resolve({ markets: selection }));
+  const { shops } = await fetchPublicShopData("ja", Promise.resolve({ markets: selection, occurrenceDates }));
   const own = shops.find((shop) => shop.vendorId === vendorId);
   const placementDates = new Map(own?.otherMarketLocations?.map((place) => [place.marketId, place.assignmentMarketDate]));
   if (own?.marketId) placementDates.set(own.marketId, own.assignmentMarketDate);

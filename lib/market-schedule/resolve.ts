@@ -18,6 +18,8 @@ export function resolveSchedule(data: ScheduleAdminData, date: string, weekday =
   if (marketDay?.status === "cancelled" || marketDay?.status === "closed") {
     return data.places.map((place) => ({ date, locationId: place.id, state: "market_closed" as const, vendorIds: [], source: null }));
   }
+  const actualWeekday = new Date(date + "T00:00:00Z").getUTCDay();
+  const offWeekdaySpecial = marketDay?.status === "special" && actualWeekday !== weekday;
   const index = new Map(data.memberships.map((item) => [item.id, item]));
   const periods: MembershipPeriod[] = data.periods.flatMap((item) => {
     const member = index.get(item.membership_id);
@@ -30,11 +32,12 @@ export function resolveSchedule(data: ScheduleAdminData, date: string, weekday =
     return [{ id: item.id, periodId: item.period_id, locationId: member.location_id, vendorId: member.vendor_id, start: item.starts_on, end: item.ends_on, recurrence }];
   });
   const overrides: ScheduleOverride[] = data.overrides.filter((item) => !item.is_cleared).map((item) => ({ locationId: item.location_id, date: item.market_date, vendorId: item.membership_id === null ? null : index.get(item.membership_id)?.vendor_id ?? "missing" }));
-  const rulesByPlace = byLocation(rules);
+  // 曜日外の特別開催には定期出店を繰り越さず、その日の明示的な配置だけを解決する。
+  const rulesByPlace = byLocation(offWeekdaySpecial ? [] : rules);
   const overridesByPlace = byLocation(overrides);
   const periodsByPlace = byLocation(periods);
   const result = data.places.map(({ id }) => resolveDay(
-    id, date, rulesByPlace.get(id) ?? [], overridesByPlace.get(id) ?? [], periodsByPlace.get(id) ?? [], weekday
+    id, date, rulesByPlace.get(id) ?? [], overridesByPlace.get(id) ?? [], periodsByPlace.get(id) ?? [], offWeekdaySpecial ? actualWeekday : weekday
   ));
   const appearances = new Map<string, number>();
   for (const item of result) for (const vendorId of item.vendorIds) appearances.set(vendorId, (appearances.get(vendorId) ?? 0) + 1);

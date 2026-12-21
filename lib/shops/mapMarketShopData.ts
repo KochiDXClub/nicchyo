@@ -13,6 +13,8 @@ import { nextWeekdayJstString } from "@/lib/time/jstDate";
 export type MapMarketSelection = {
   markets: PublicMarket[];
   initial?: PublicMarket;
+  /** 開催回を指定する出店確認用。通常の地図は従来どおり次の曜日を使う。 */
+  occurrenceDates?: ReadonlyMap<string, string>;
 };
 
 export function scopeShopLocations(base: VendorShopBaseRows, market: PublicMarket): VendorShopBaseRows {
@@ -69,6 +71,12 @@ export async function buildMarketShopData(
     const plan = schedules.get(market.id);
     const legacy = market.slug === "nichiyo" && !scheduleEnabled;
     if (!legacy && !plan) continue;
+
+    const occurrenceDate = selection.occurrenceDates?.get(market.id);
+    if (legacy && occurrenceDate && new Date(occurrenceDate + "T00:00:00Z").getUTCDay() !== market.weekday) {
+      // 曜日外の特別開催には常設ピンを流用せず、当日の旧配置だけを対象にする。
+      scoped.assignments = scoped.assignments.filter((row) => row.market_date === occurrenceDate);
+    }
 
     if (plan) {
       const { data, date } = plan;

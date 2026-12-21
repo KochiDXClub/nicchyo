@@ -59,6 +59,20 @@ describe("出店確認API", () => {
     );
   });
 
+  it("曜日外の特別開催は、その日付の公開配置がある店舗だけが登録できる", async () => {
+    const date = "2026-12-26";
+    m.options.mockResolvedValue(new Map([[marketId, { ...row, date, marketStatus: "special" }]]));
+    m.maps.mockImplementation(async (_locale, input) => {
+      const selection = await input;
+      return { shops: [{ vendorId: "own", marketId, assignmentMarketDate: selection.occurrenceDates?.get(marketId) ?? row.date }] };
+    });
+    expect(await (await GET()).json()).toMatchObject({ options: [{ date, canAttend: true }] });
+    expect((await put({ marketId, date, willAttend: true })).status).toBe(200);
+    m.maps.mockResolvedValueOnce({ shops: [{ vendorId: "own", marketId, assignmentMarketDate: row.date }] });
+    expect((await put({ marketId, date, willAttend: true })).status).toBe(409);
+    expect(m.upsert).toHaveBeenCalledTimes(1);
+  });
+
   it("休み・開催中止・配置なし・期間外では確認できない", async () => {
     const data = { marketId, date, willAttend: true };
     dates = [date];
