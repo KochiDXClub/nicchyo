@@ -14,6 +14,7 @@ type Option = AttendanceOccurrence & {
 type Choice = { option: Option; willAttend: boolean };
 
 const dateFormat = new Intl.DateTimeFormat("ja-JP", { month: "long", day: "numeric", timeZone: "UTC" });
+const compactDateFormat = new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", timeZone: "UTC" });
 
 function optionKey(option: Option) {
   return `${option.marketId}:${option.date}`;
@@ -139,7 +140,9 @@ export default function MarketAttendanceCard() {
               </div>
             ) : (
               <div className="space-y-3">
-                <h2 className="font-display text-lg font-bold">{label}に出店しますか？</h2>
+                <h2 className="text-base font-medium">
+                  {compactDateFormat.format(new Date(option.date + "T00:00:00Z"))} {option.marketName}に出店しますか？
+                </h2>
                 {option.marketClosed ? (
                   <p className="text-sm text-nicchyo-muted">開催中止のため登録できません。</p>
                 ) : (

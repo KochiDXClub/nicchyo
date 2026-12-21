@@ -21,7 +21,7 @@ it("日付を示し、確認後だけ登録する。編集で両方の選択肢�
   const fetch = setup()
     .mockResolvedValueOnce(Response.json({ ok: true }))
     .mockResolvedValueOnce(Response.json({ ok: true }));
-  expect(await screen.findByRole("heading", { name: "12月27日、日曜市に出店しますか？" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "12/27 日曜市に出店しますか？" })).toBeTruthy();
 
   const attend = screen.getByRole("button", { name: "出店する" });
   fireEvent.click(attend);
