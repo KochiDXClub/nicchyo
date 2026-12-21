@@ -107,7 +107,12 @@ export async function requestChatCompletion(
     console.warn(
       `[${model.def.provider}] falling back to default model: ${model.def.id} -> ${model.fallbackDef.id}`
     );
-    const retry = await sendChatCompletion(apiKey, { def: model.fallbackDef }, params, signal);
+    const retry = await sendChatCompletion(
+      apiKey,
+      { def: model.fallbackDef, reasoningEffort: model.fallbackDef.reasoningEfforts[0] },
+      params,
+      signal
+    );
     if (!retry.ok) {
       // 逃げ先まで落ちたときに原因が追えないと「切り替えたら全滅した」しか分からない
       const retryDetail = await readOpenAiError(retry);

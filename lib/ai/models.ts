@@ -84,18 +84,6 @@ export type AiModelDef = {
  */
 export const AI_MODEL_DEFS: readonly AiModelDef[] = [
   {
-    id: "gpt-4o-mini",
-    provider: "openai",
-    label: "GPT-4o mini（現行）",
-    description:
-      "長く使ってきた既定のモデル。速度・安定性ともに実績がある。ChatGPT と Azure では提供が終了しており、APIもいずれ終わる見込み。",
-    tokenParam: "max_tokens",
-    supportsTemperature: true,
-    reasoningEfforts: [],
-    reasoningHeadroomTokens: 0,
-    pricing: { input: 0.15, output: 0.6 },
-  },
-  {
     id: "gpt-5.4-nano",
     provider: "openai",
     label: "GPT-5.4 nano（推奨）",
@@ -199,40 +187,45 @@ export type AiUseCaseDef = {
   defaultModelId: string;
 };
 
+const DEFAULT_MODEL_ID = "gpt-6-luna";
+
+// 2027-01-14 に API 提供終了。DB に旧行や割り当てが残っていても呼び出さない。
+const RETIRED_MODEL_IDS = new Set(["gpt-4o-mini", "gpt-4o-mini-2024-07-18"]);
+
 export const AI_USE_CASE_DEFS: readonly AiUseCaseDef[] = [
   {
     useCase: "consult",
     label: "AI相談（にちよさん）",
     description:
       "相談ページとマップのミニチャット。土佐弁の会話を1文字ずつ流しながら返すので、待ち時間がそのまま体験に出る。",
-    defaultModelId: "gpt-4o-mini",
+    defaultModelId: DEFAULT_MODEL_ID,
   },
   {
     useCase: "shopChat",
     label: "店舗ページのチャット",
     description: "店舗詳細ページの短い質問応答。280文字程度の短い返事を速く返す。",
-    defaultModelId: "gpt-4o-mini",
+    defaultModelId: DEFAULT_MODEL_ID,
   },
   {
     useCase: "itinerary",
     label: "回り方プラン",
     description:
       "時間と興味から順路を組み立てる。実際に順序を考える処理なので、ここだけは賢いモデルが効く可能性がある。",
-    defaultModelId: "gpt-4o-mini",
+    defaultModelId: DEFAULT_MODEL_ID,
   },
   {
     useCase: "vendorHelp",
     label: "出店者の相談（にちよさん）",
     description:
       "出店者トップで、出店者がアプリの使い方を聞くヘルプデスク。よくある質問とその店の登録内容を元に、200文字程度で答える。",
-    defaultModelId: "gpt-4o-mini",
+    defaultModelId: DEFAULT_MODEL_ID,
   },
   {
     useCase: "translation",
     label: "店舗情報の翻訳",
     description:
       "出店者が入れた店名・ひとこと・商品名などを、外国人来訪者向けに訳す（保存した訳を画面に出す）。短い文を正確に訳す処理なので、軽いモデルで足りる。",
-    defaultModelId: "gpt-4o-mini",
+    defaultModelId: DEFAULT_MODEL_ID,
   },
 ];
 
@@ -302,7 +295,7 @@ export function isReasoningEffort(value: unknown): value is ReasoningEffort {
 }
 
 export function findAiModel(catalog: AiCatalog, modelId: unknown): AiModelDef | undefined {
-  if (typeof modelId !== "string") return undefined;
+  if (typeof modelId !== "string" || RETIRED_MODEL_IDS.has(modelId)) return undefined;
   return catalog.models.find((model) => model.id === modelId);
 }
 
@@ -334,7 +327,7 @@ export function parseAiModelRow(row: unknown): AiModelDef | null {
 
   const id = typeof r.id === "string" ? r.id.trim() : "";
   const label = typeof r.label === "string" ? r.label.trim() : "";
-  if (!id || !label) return null;
+  if (!id || !label || RETIRED_MODEL_IDS.has(id)) return null;
 
   // 提供終了は読み取り側の .eq("is_selectable", true) でも絞っているが、
   // ここでも落とす。台帳を読む経路がフィルタを1つ書き忘れるだけで復活するため
