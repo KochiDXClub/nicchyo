@@ -49,6 +49,8 @@ private-media
 | 店舗・商品写真（出店者）・アイコン | ブラウザから Supabase へ直接 | 未（API 経由に変える） |
 | 問い合わせ画像・近況写真 | ブラウザから Supabase へ直接 | 未 |
 
+**`R2_PUBLIC_BASE_URL` は、出店者の店舗写真の操作（差し替え・削除・サムネイルの切り直し）が R2 に対応するまで設定しない。** それまでは、運営が R2 に置いた写真を出店者が削除しても R2 のファイルが残り、切り直しもできない（切り直しのボタンは Supabase の写真のときだけ出す）。
+
 読み出し側は、店舗写真の URL として Supabase と R2 の両方を受け付ける（`lib/admin/shopEdit.ts` の `isVendorImageUrl`、`lib/shopImages.ts` のサムネイルの導出、`next.config.js` の `remotePatterns`）。
 
 ## バケットの設定（2026-12-21 時点）
