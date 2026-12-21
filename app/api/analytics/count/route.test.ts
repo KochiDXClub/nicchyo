@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextResponse } from "next/server";
 
 // 守りが呼ばれた順番を記録する
@@ -55,6 +55,7 @@ describe("POST /api/analytics/count", () => {
     rpc.mockResolvedValue({ error: null });
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
+  afterEach(() => vi.useRealTimers());
 
   it("同一オリジン → レート制限 → 検証 → 取得設定 → 数える の順に通り、機能の利用を 1 件数える", async () => {
     const res = await post({ kind: "usage", feature: "consult" });
@@ -70,6 +71,20 @@ describe("POST /api/analytics/count", () => {
     expect(res.status).toBe(200);
     expect(calls).toEqual(["origin", "rateLimit", "toggle:localeUsage", "admin"]);
     expect(rpc).toHaveBeenCalledWith("increment_locale_daily", { p_locale: "en", p_switched: true });
+  });
+
+  it("丁目は、日曜市の時間帯だけ、丁目用の取得設定を確かめてから 1 件数える", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T10:00:00+09:00")); // 日曜 10 時
+    expect((await post({ kind: "chome", area: "3" })).status).toBe(200);
+    expect(calls).toEqual(["origin", "rateLimit", "toggle:chomePresence", "admin"]);
+    expect(rateLimit.mock.calls).toEqual([[expect.objectContaining({ bucket: "analytics-count" })]]);
+    expect(rpc).toHaveBeenCalledWith("increment_chome_presence_10min", { p_area: "3" });
+
+    rpc.mockClear();
+    vi.setSystemTime(new Date("2026-12-21T10:00:00+09:00")); // 月曜
+    expect(await (await post({ kind: "chome", area: "3" })).json()).toEqual({ ok: true, skipped: true });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("別オリジンなら、レート制限にも数える処理にも進まない", async () => {

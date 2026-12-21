@@ -187,6 +187,11 @@ jobs:
       - name: Check shop pair weekly counts
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_pair_weekly.sql
 
+      # 丁目ごとの混み具合の 10 分件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計・90 日での削除の動き。
+      # 詳しくは supabase/checks/chome_presence_10min.sql
+      - name: Check chome presence 10min counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/chome_presence_10min.sql
+
       - name: Check private inquiry attachments
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql
 
