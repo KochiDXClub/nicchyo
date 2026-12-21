@@ -359,7 +359,7 @@ describe("R2 が使えるとき", () => {
     expect(productUpdates).toHaveLength(0);
   });
 
-  it("URL を書けなかったら、今回置いた写真だけ消して 500", async () => {
+  it("URL を書けなかったら 500。置いた写真は消さない（同じ写真を同時に保存した別のリクエストが使っていることがある）", async () => {
     const previous = key(P1, "aaaaaaaaaaaaaaaa");
     r2Objects.set(previous, { bytes: new Uint8Array([1]), lastModified: old });
     productRow = { id: P1, image_url: `${R2_BASE}/${previous}` };
@@ -368,7 +368,10 @@ describe("R2 が使えるとき", () => {
     const res = await post({ name: "トマト", photo: new Blob([await png()]) });
 
     expect(res.status).toBe(500);
-    expect([...r2Objects.keys()]).toEqual([previous]);
+    expect(r2Objects.has(previous)).toBe(true);
+    expect(r2Objects.size).toBe(2);
+    expect(fakeR2.delete).not.toHaveBeenCalled();
+    expect(fakeR2.deleteMany).not.toHaveBeenCalled();
   });
 
   it("写真を外すと、R2 の写真も（新しいものも含めて）消す", async () => {

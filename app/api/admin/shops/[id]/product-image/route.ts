@@ -10,7 +10,6 @@ import {
   removeProductImageFiles,
 } from "@/lib/admin/productImages";
 import { publicMediaKeys } from "@/lib/objectStorage/keys";
-import { ownR2ProductImageKey } from "@/lib/objectStorage/productImages";
 import { PRUNE_GRACE_MS } from "@/lib/objectStorage/prune";
 import { getR2 } from "@/lib/objectStorage/r2.server";
 import { contentVersion } from "@/lib/objectStorage/storeImages.server";
@@ -126,10 +125,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         .eq("id", productId)
         .eq("vendor_id", id);
       if (updateError) {
-        // 前の写真が同じキー（同じ写真）でなければ、参照されない写真を残さない
-        if (ownR2ProductImageKey(r2, existing?.image_url, id) !== key) {
-          await r2.delete("public", key).catch(() => undefined);
-        }
+        // 置いた写真はここでは消さない。中身の版のキーは、同じ写真を同時に上げた別のリクエストが
+        // 保存した URL と同じことがある。参照されずに残ったものは、次の差し替えの掃除か週1の掃除で消える
         return NextResponse.json({ error: "写真の URL を保存できませんでした" }, { status: 500 });
       }
       // Supabase に残っている前の写真と、R2 の前の版を片付ける
