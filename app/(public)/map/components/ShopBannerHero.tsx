@@ -33,7 +33,8 @@ import {
 } from "lucide-react";
 import type { ShopProfile as Shop } from "../types/shopData";
 import { FavoriteHeartButton } from "@/components/ui";
-import { useT } from "@/lib/i18n/LocaleContext";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
 import { RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import { toIsoDate } from "@/lib/market/calendar";
@@ -325,7 +326,9 @@ export function ShopBannerHero({
   isPanorama?: boolean;
 }) {
   const t = useT();
-  const categoryLabel = shopCategoryLabel(shop) || t("ショップ");
+  const locale = useLocale();
+  // 英語名は英語のときだけ使う。日本語の画面は、これまでどおり日本語のカテゴリー名
+  const categoryLabel = (locale === DEFAULT_LOCALE ? shop.category : shopCategoryLabel(shop)) || t("ショップ");
   if (mode === "compact") {
     return (
       <div className="flex items-center gap-3">
@@ -500,7 +503,9 @@ export function ShopSubviewHeader({
   rightSlot?: ReactNode;
 }) {
   const t = useT();
-  const categoryLabel = shopCategoryLabel(shop) || t("ショップ");
+  const locale = useLocale();
+  // 英語名は英語のときだけ使う。日本語の画面は、これまでどおり日本語のカテゴリー名
+  const categoryLabel = (locale === DEFAULT_LOCALE ? shop.category : shopCategoryLabel(shop)) || t("ショップ");
   return (
     <div
       className="sticky top-0 z-10 shrink-0 border-b bg-white/95 px-3 py-3 backdrop-blur-sm"

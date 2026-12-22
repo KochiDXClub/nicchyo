@@ -10,7 +10,8 @@ import { Minus, Navigation, Plus } from "lucide-react";
 import type { MapCamera } from "../types/mapCamera";
 import { hideWhilePanningClass, useMapPanning } from "../hooks/useMapPanning";
 import { cn } from "@/lib/utils/cn";
-import { useT } from "@/lib/i18n/LocaleContext";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { useMediaQuery, LG_MEDIA_QUERY } from "@/lib/hooks/useMediaQuery";
 
 // ===== テーパー型縦ズームスライダー =====
@@ -180,6 +181,7 @@ export function MapControls({
   trackingButtonTop?: number;
 }) {
   const t = useT();
+  const locale = useLocale();
   const zoomFrameRef = useRef<number | null>(null);
   const pendingZoomRef = useRef<number | null>(null);
   // 地図をドラッグしているあいだは、上に浮いている検索バーなどと一緒に現在地ボタンも隠す
@@ -234,7 +236,7 @@ export function MapControls({
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => { e.stopPropagation(); onZoomSliderInteract(); }}
       >
-        <ZoomStepButton label={t("地図を拡大")} hidden={!sliderShown} disabled={currentZoom >= maxZoom - 0.01} onClick={() => handleZoomStep(1)}>
+        <ZoomStepButton label={locale === DEFAULT_LOCALE ? "拡大" : t("地図を拡大")} hidden={!sliderShown} disabled={currentZoom >= maxZoom - 0.01} onClick={() => handleZoomStep(1)}>
           <Plus className="h-4 w-4" strokeWidth={2.6} aria-hidden />
         </ZoomStepButton>
         <VerticalZoomSlider
@@ -243,7 +245,7 @@ export function MapControls({
           max={maxZoom}
           onValueChange={handleZoomValueChange}
         />
-        <ZoomStepButton label={t("地図を縮小")} hidden={!sliderShown} disabled={currentZoom <= minZoom + 0.01} onClick={() => handleZoomStep(-1)}>
+        <ZoomStepButton label={locale === DEFAULT_LOCALE ? "縮小" : t("地図を縮小")} hidden={!sliderShown} disabled={currentZoom <= minZoom + 0.01} onClick={() => handleZoomStep(-1)}>
           <Minus className="h-4 w-4" strokeWidth={2.6} aria-hidden />
         </ZoomStepButton>
       </div>
