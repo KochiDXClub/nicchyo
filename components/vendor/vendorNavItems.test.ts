@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredPermissionForPath, visibleVendorNavItems } from "./vendorNavItems";
+import { hasVendorSubPanel, requiredPermissionForPath, visibleVendorNavItems } from "./vendorNavItems";
 
 describe("requiredPermissionForPath", () => {
   it("導線のある画面は、導線に付けた権限（下の階層も同じ）", () => {
@@ -30,5 +30,25 @@ describe("visibleVendorNavItems", () => {
     // メンバー一覧は誰でも見られるので、メンバーの管理の権限がなくても出す
     expect(labels).toContain("メンバー管理");
     expect(labels).not.toContain("近況を出す");
+  });
+});
+
+describe("hasVendorSubPanel（PC のサブ一覧を出すか）", () => {
+  const all = () => true;
+
+  it("メインに2件以上ある画面ではサブ一覧を出す", () => {
+    expect(hasVendorSubPanel("/vendor/posts", all)).toBe(true);
+    expect(hasVendorSubPanel("/vendor/help", all)).toBe(true);
+  });
+
+  it("ホーム（マイ店舗）や、導線に無い画面ではサブ一覧を出さない", () => {
+    expect(hasVendorSubPanel("/my-shop", all)).toBe(false);
+    expect(hasVendorSubPanel("/my-shop/schedule", all)).toBe(false);
+    expect(hasVendorSubPanel(null, all)).toBe(false);
+  });
+
+  it("権限で見えなくなった項目は数えない", () => {
+    // 権限が posts だけのとき、メイン（お店のこと）は1件しか見えないので出さない
+    expect(hasVendorSubPanel("/vendor/posts", (key) => key === "post")).toBe(false);
   });
 });

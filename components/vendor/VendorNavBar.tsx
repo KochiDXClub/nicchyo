@@ -34,9 +34,7 @@ export default function VendorNavBar() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const isHome = pathname === VENDOR_HOME_HREF;
-  // /vendor/* はPCでサイドバーが出るので下部バーはlg以上で隠す。
-  // /my-shop* はサイドバーが無いので全サイズで表示する。
-  const inVendorConsole = pathname?.startsWith("/vendor") ?? false;
+  // 出店者ページ（/my-shop/*・/vendor/*）はPCでサイドバーを出すので、下部バーはlg以上で隠す
 
   // 背面スクロールの固定・Esc・フォーカスは MenuSheet が受け持つ
   // ルート変更でシートを閉じる
@@ -104,9 +102,7 @@ export default function VendorNavBar() {
       {/* ── 下部バー ─────────────────────────────────────── */}
       <nav
         aria-label="出店者のナビゲーション"
-        className={`fixed bottom-0 left-0 right-0 z-[9997] border-t border-line bg-white/90 text-sm leading-none shadow-sm backdrop-blur-md ${
-          inVendorConsole ? "lg:hidden" : ""
-        }`}
+        className="fixed bottom-0 left-0 right-0 z-[9997] border-t border-line bg-white/90 text-sm leading-none shadow-sm backdrop-blur-md lg:hidden"
         style={{ paddingBottom: "var(--safe-bottom, 0px)" }}
       >
         {isHome ? (

@@ -26,7 +26,7 @@ function renderSidebar() {
   return render(<VendorSidebar isOpen={false} onToggle={vi.fn()} onClose={vi.fn()} />);
 }
 
-describe("VendorSidebar（管理画面と同じ ConsoleSidebar で描く）", () => {
+describe("VendorSidebar（管理画面と同じ ConsoleSidebar で描く：PC はアイコン列とサブ一覧）", () => {
   afterEach(() => {
     currentPathname = "/vendor/posts";
     testPermissions = "all";
@@ -38,9 +38,10 @@ describe("VendorSidebar（管理画面と同じ ConsoleSidebar で描く）", ()
     renderSidebar();
     const nav = screen.getByRole("navigation", { name: "出店者メニュー" });
 
-    expect(within(nav).getByText("ホーム")).toBeInTheDocument();
-    expect(within(nav).getByText("お店のこと")).toBeInTheDocument();
-    expect(within(nav).getByText("使い方・設定")).toBeInTheDocument();
+    // 見出しは PC のアイコン列（title）と一覧の両方に出るので、件数ではなく有無で見る
+    expect(within(nav).getAllByText("ホーム").length).toBeGreaterThan(0);
+    expect(within(nav).getAllByText("お店のこと").length).toBeGreaterThan(0);
+    expect(within(nav).getAllByText("使い方・設定").length).toBeGreaterThan(0);
     expect(within(nav).getAllByRole("link")[0]).toHaveAttribute("href", "/my-shop");
     // 下部バーに常設している導線も、PC のサイドバーには出す
     expect(within(nav).getByRole("link", { name: "近況を出す" })).toHaveAttribute("href", "/vendor/posts");
@@ -51,8 +52,13 @@ describe("VendorSidebar（管理画面と同じ ConsoleSidebar で描く）", ()
     currentPathname = "/vendor/store/photos";
     renderSidebar();
 
-    expect(screen.getByRole("link", { name: "店舗情報を更新" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "近況を出す" })).not.toHaveAttribute("aria-current");
+    // PC のサブ一覧と、一覧の両方に同じ項目が出る
+    for (const link of screen.getAllByRole("link", { name: "店舗情報を更新" })) {
+      expect(link).toHaveAttribute("aria-current", "page");
+    }
+    for (const link of screen.getAllByRole("link", { name: "近況を出す" })) {
+      expect(link).not.toHaveAttribute("aria-current");
+    }
     expect(screen.getByRole("link", { name: "マイ店舗" })).not.toHaveAttribute("aria-current");
   });
 
@@ -72,7 +78,7 @@ describe("VendorSidebar（管理画面と同じ ConsoleSidebar で描く）", ()
     renderSidebar();
 
     expect(screen.queryByText("お店のこと")).not.toBeInTheDocument();
-    expect(screen.getByText("使い方・設定")).toBeInTheDocument();
+    expect(screen.getAllByText("使い方・設定").length).toBeGreaterThan(0);
   });
 
   it("フッターに名前と役割を出し、マップへのリンクとログアウトを置く", async () => {

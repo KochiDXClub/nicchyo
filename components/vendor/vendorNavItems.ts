@@ -70,6 +70,17 @@ export function visibleVendorNavItems(canShop: (permission: ShopPermission) => b
 }
 
 /**
+ * PC のサイドバーで、選んだメインのサブ一覧を出すか（管理画面の getAdminSubPanelGroup と同じ判定）。
+ * レイアウトの本文の余白をサブ一覧ぶん広げるかどうかを、サイドバーの描画と必ず一致させるために使う。
+ */
+export function hasVendorSubPanel(pathname: string | null, canShop: (permission: ShopPermission) => boolean): boolean {
+  const items = visibleVendorNavItems(canShop);
+  const current = items.find((item) => isVendorNavItemCurrent(item.href, pathname));
+  if (!current) return false;
+  return items.filter((item) => item.group === current.group).length > 1;
+}
+
+/**
  * 導線（VENDOR_NAV_ITEMS）に無いが、権限が要る画面。マイ店舗の下の、店舗情報まわりの画面。
  * URL を直接開かれたときの案内（VendorAccessGate）に使う。
  */
