@@ -8,7 +8,6 @@ export const ANALYTICS_COLLECTION_ITEMS = [
   { key: "shopPairs", label: "一緒に見られたお店" },
   { key: "searchLogs", label: "検索キーワード" },
   { key: "guideEvents", label: "おでかけサポート" },
-  { key: "locationPermission", label: "位置情報の許可・拒否の件数" },
   { key: "consultLogs", label: "AI相談の集計" },
   { key: "consultFeedback", label: "AI相談への評価" },
   { key: "featureUsage", label: "機能の利用回数" },
