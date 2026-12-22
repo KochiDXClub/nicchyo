@@ -73,7 +73,7 @@ export default function VendorTourHost() {
         type="button"
         onClick={() => setShown(page.features)}
         aria-label={`「${page.screenName}」の説明を見る`}
-        className="fixed right-3 top-[calc(var(--safe-top,0px)+0.75rem)] z-[9990] flex h-10 w-10 items-center justify-center rounded-full bg-white text-amber-600 shadow-chip ring-1 ring-line transition hover:bg-amber-50 active:scale-95 motion-reduce:active:scale-100"
+        className="fixed right-3 top-[calc(var(--safe-top,0px)+3.5rem+0.75rem)] z-[9990] flex h-10 w-10 items-center justify-center rounded-full bg-white text-amber-600 shadow-chip ring-1 ring-line transition hover:bg-amber-50 active:scale-95 motion-reduce:active:scale-100"
       >
         <CircleHelp size={22} aria-hidden="true" />
       </button>

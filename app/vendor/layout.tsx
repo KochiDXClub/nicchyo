@@ -35,7 +35,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
   return (
     <VendorAccessGate kicker="Vendor Dashboard">
       <div
-        className={`min-h-screen bg-nicchyo-base ${
+        className={`min-h-screen bg-nicchyo-base pt-14 ${
           hasSubPanel ? CONSOLE_SIDEBAR_RAIL_WITH_PANEL_OFFSET_CLASS : CONSOLE_SIDEBAR_RAIL_OFFSET_CLASS
         }`}
         style={findVendorTourPage(pathname) ? TOUR_BUTTON_GAP : undefined}
