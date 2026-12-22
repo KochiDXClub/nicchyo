@@ -1,3 +1,5 @@
+import type { Locale } from '@/lib/i18n/config';
+
 /** map_landmarks.category。店舗以外のスポットの種別 */
 export type LandmarkCategory = 'transit' | 'landmark' | 'restroom' | 'rest';
 
@@ -12,6 +14,9 @@ export type Landmark = {
   key: string;
   name: string;
   description: string;
+  /** 英語名・英語の説明（管理画面で編集。未登録なら付かない）。表示する言語への切り替えは localizeLandmark で行う */
+  nameEn?: string;
+  descriptionEn?: string;
   url: string;
   lat: number;
   lng: number;
@@ -40,6 +45,16 @@ export type Landmark = {
   /** 座標を実測・確認済みか */
   verified?: boolean;
 };
+
+/**
+ * 表示する言語の名前・説明にそろえる。英語が未登録の項目は日本語のまま出す。
+ * 画面側は name / description だけを読めばよいように、英語の列はここで取り除く。
+ */
+export function localizeLandmark(landmark: Landmark, locale: Locale): Landmark {
+  const { nameEn, descriptionEn, ...rest } = landmark;
+  if (locale !== 'en') return rest;
+  return { ...rest, name: nameEn || rest.name, description: descriptionEn || rest.description };
+}
 
 /** マップに常時描画するランドマークだけを返す */
 export function filterMapVisibleLandmarks(landmarks: Landmark[]): Landmark[] {
