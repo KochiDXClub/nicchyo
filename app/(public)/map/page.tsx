@@ -6,6 +6,7 @@ import { fetchMarketPeople } from "@/lib/map/illustrations/people.server";
 import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
 import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
 import { logEvent } from "@/lib/observability/log";
+import { isAnalyticsCollectionEnabled } from "@/lib/analytics/collectionSettings.server";
 import MapPageClient from './MapPageClient';
 import MapLoadingOverlay from '../../components/MapLoadingOverlay';
 import type { Shop } from './data/shops';
@@ -50,6 +51,7 @@ export default async function MapPage({ searchParams }: {
   const featureFlagsPromise = fetchMapFeatureFlags();
   const mapViewSettingsPromise = fetchMapViewSettings();
   const chomeBadgePromise = fetchChomeBadgeSettings();
+  const chomePresencePromise = isAnalyticsCollectionEnabled("chomePresence");
   const marketsPromise = fetchPublicMarkets();
   // 開催ステータスの帯は初回の HTML に含めたいので、取得をサーバーで済ませて渡す（失敗時は null でクライアント取得に戻す）
   const calendarPromise = loadPublicMarketCalendar().catch(() => null);
@@ -120,13 +122,14 @@ export default async function MapPage({ searchParams }: {
     }
   }
 
-  const [featureFlags, mapViewSettings, chomeBadgeSettings, selection, people, marketCalendar] = await Promise.all([
+  const [featureFlags, mapViewSettings, chomeBadgeSettings, selection, people, marketCalendar, chomePresenceEnabled] = await Promise.all([
     featureFlagsPromise,
     mapViewSettingsPromise,
     chomeBadgePromise,
     selectionPromise,
     peoplePromise,
     calendarPromise,
+    chomePresencePromise,
   ]);
 
   return (
@@ -152,6 +155,7 @@ export default async function MapPage({ searchParams }: {
         featureFlags={featureFlags}
         mapViewSettings={mapViewSettings}
         chomeBadgeSettings={chomeBadgeSettings}
+        chomePresenceEnabled={chomePresenceEnabled}
         />
       </Suspense>
     </>

@@ -45,6 +45,8 @@ import NearbyExplorePanel, {
 } from "./components/NearbyExplorePanel";
 import { useNearbyPromptVisibility } from "./hooks/useNearbyPromptVisibility";
 import { hideWhilePanningClass, useMapPanning } from "./hooks/useMapPanning";
+import { useChomePresenceCount, type PresenceFix } from "./hooks/useChomePresenceCount";
+import { ChomePresenceNotice } from "./components/ChomePresenceNotice";
 import { cn } from "@/lib/utils/cn";
 import { hasMapDeepLink, MAP_INTRO_PANEL_VALUE, useMapIntro } from "./hooks/useMapIntro";
 import GuideLayer from "./components/GuideLayer";
@@ -108,6 +110,8 @@ type MapPageClientProps = {
   /** 管理画面で保存したマップの可動範囲（未指定なら既定値） */
   mapViewSettings?: MapViewSettings;
   chomeBadgeSettings?: ChomeBadgeSetting[];
+  /** 丁目ごとの混み具合の件数の取得設定（管理画面。既定は停止） */
+  chomePresenceEnabled?: boolean;
 };
 
 /** 「このへん」パネル由来の光（ジャンル絞り込み）か。パネルを閉じたら消す */
@@ -128,6 +132,7 @@ export default function MapPageClient({
   featureFlags,
   mapViewSettings,
   chomeBadgeSettings,
+  chomePresenceEnabled = false,
 }: MapPageClientProps) {
   const shops = useCategorizedShops(sourceShops);
   const categories = useCategories();
@@ -332,6 +337,11 @@ export default function MapPageClient({
     () => getMarketCalendarDates(marketCalendar, 1, { includeEventDates: false }).find((date) => date.marketId === initialMarketId),
     [initialMarketId, marketCalendar]
   );
+  const { noticeVisible, closeNotice, onFix: countPresence } = useChomePresenceCount({
+    enabled: chomePresenceEnabled && !!sundayMarketId && initialMarketId === sundayMarketId,
+    openDateIso: marketDate?.status === "open" || marketDate?.status === "special" ? marketDate.dateIso : undefined,
+    stalls: shops,
+  });
   const [trackingButtonTop, setTrackingButtonTop] = useState(112); // 112px = top-28 (7rem) — Tailwind デフォルト基準値
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const searchAreaRef = useCallback((el: HTMLDivElement | null) => {
@@ -576,7 +586,8 @@ export default function MapPageClient({
   );
   // 以下も地図に渡すコールバック。インラインで書くと毎回別の関数になり、地図の memo が効かない
   const handleUserLocationUpdate = useCallback(
-    (coords: { lat: number; lng: number; inMarket: boolean }) => {
+    (coords: PresenceFix) => {
+      countPresence(coords);
       // 位置は毎秒届くが、使い道は徒歩時間の目安だけ。数 m の揺れでページ全体を再描画しない
       setUserLocation((prev) =>
         prev && distanceMeters(prev, coords) < USER_LOCATION_MIN_MOVE_METERS
@@ -585,7 +596,7 @@ export default function MapPageClient({
       );
       setIsInMarket(coords.inMarket);
     },
-    []
+    [countPresence]
   );
   const handleClearSearch = useCallback(() => {
     clearSearchMapPayload();
@@ -983,6 +994,8 @@ export default function MapPageClient({
 
                 {/* 開催ステータス（例外時のみ表示。平常時は null を返すので検索バーは動かない） */}
                 {marketCalendarError ? <p role="status" className="sticker rounded-chip bg-sun-soft px-4 py-2 text-sm font-bold">開催状況を取得できません</p> : !marketCalendarLoading && <MarketStatusBar date={marketDate} />}
+
+                {noticeVisible && <ChomePresenceNotice onClose={closeNotice} />}
 
                 {/* 検索バー */}
                 <div className={`map-search-entrance flex min-h-[2.75rem] items-center gap-2 rounded-chip border border-line py-0.5 pl-2 pr-2.5 shadow-chip has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-amber-700 lg:rounded-btn ${

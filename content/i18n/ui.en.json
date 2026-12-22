@@ -1,4 +1,7 @@
 {
+  "混み具合を知るため、開催中は「何丁目のあたりか」だけを自動で送り、件数として数えます。この集計のために緯度・経度を送ることはありません。": "While the market is open, this map automatically sends only which block you are near, so we can count how busy each block is. Your exact location is not sent for this count.",
+  "くわしく・止める": "Details / turn off (Japanese)",
+  "わかりました": "OK",
   "運営チームを見る": "Meet the team (Japanese)",
   "nicchyoの運営主体、情報の訂正窓口、アクセス解析の設定をご案内します。": "Find out who runs nicchyo, how to report incorrect information, and how to turn off analytics.",
   "トップへ戻る": "Back to home",
