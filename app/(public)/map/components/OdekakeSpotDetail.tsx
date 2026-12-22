@@ -40,6 +40,13 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
 
   const indoorRestroom = spot.kind === 'restroom' && spot.tags?.includes('屋内');
   const photoLabel = spot.photoLandmark?.label ?? `${spot.name}の写真`;
+  const navigationAction = canNavigate && (
+    <button type="button" disabled={!guideDetail.canStart} onClick={onNavigate}
+      className="mt-3 flex min-h-tap w-full items-center justify-center gap-1.5 rounded-chip px-4 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-50"
+      style={{ backgroundColor: spot.accentColor }}>
+      <Navigation size={15} aria-hidden /> ここへ案内
+    </button>
+  );
   return (
     <motion.section
       initial={{ y: 16, opacity: 0 }}
@@ -79,13 +86,7 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
           <p>{venueNote}</p>
           {spot.verified === false && <p>ピンはおおよその位置です。現地の案内表示をご確認ください。</p>}
         </div>
-        {canNavigate && (
-          <button type="button" disabled={!guideDetail.canStart} onClick={onNavigate}
-            className="mt-3 flex min-h-tap w-full items-center justify-center gap-1.5 rounded-chip px-4 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-50"
-            style={{ backgroundColor: spot.accentColor }}>
-            <Navigation size={15} aria-hidden /> ここへ案内
-          </button>
-        )}
+        {spot.kind !== 'restroom' && navigationAction}
         {(!guideDetail.canStart || guideDetail.outsideMarket) && (
           <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺での利用を想定した徒歩案内です。' : guideDetail.hasOrigin ? 'この施設への徒歩ルートを確認できません。' : '案内には現在地が必要です。'}</p>
         )}
@@ -110,8 +111,8 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
             </figure>
           </>
         )}
-        {spot.description && <p className="mt-3 text-sm">{spot.description}</p>}
-        {spot.notes && <p className="mt-2 text-xs">{spot.notes}</p>}
+        {spot.kind !== 'restroom' && spot.description && <p className="mt-3 text-sm">{spot.description}</p>}
+        {spot.kind !== 'restroom' && spot.notes && <p className="mt-2 text-xs">{spot.notes}</p>}
         {(spot.lines?.length || spot.tags?.length) ? (
           <ul className="mt-2 flex flex-wrap gap-1 text-xs">
             {[...new Set([...(spot.lines ?? []), ...(spot.tags ?? [])])].filter((tag) => !indoorRestroom || tag !== '屋内').map((tag) => (
@@ -124,6 +125,7 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
             <ExternalLink size={14} aria-hidden /> {spot.kind === 'transit' ? '時刻表を見る' : '公式サイト'}
           </a>
         )}
+        {spot.kind === 'restroom' && navigationAction}
       </div>
     </motion.section>
   );}
