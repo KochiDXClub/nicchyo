@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatEventDate } from "@/lib/market/calendar";
 import { buildMonthGrid, shiftMonth } from "@/lib/market/monthCalendar";
-import { getStoryOccurrencePeriod, storyArchiveStart, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
+import { storyBrowseEnd, storyArchiveStart, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
+import { buttonClass } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 
 type Row = StoryOccurrence & { count: number };
@@ -14,31 +15,52 @@ const cellClass = "flex min-h-tap min-w-0 flex-col items-center justify-center r
 const actionClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-leaf-deep";
 const isClosed = (row: Row) => row.status === "cancelled" || row.status === "closed";
 
-export default function StoryMonthCalendar({ occurrences, today, path, filter, requestedMonth, marketOptions }: {
+export default function StoryMonthCalendar({ occurrences, today, path, filter, requestedMonth, requestedDate, marketOptions }: {
   occurrences: Row[];
   today: string;
   path: string;
   filter?: string;
   requestedMonth: string;
+  requestedDate?: string;
   marketOptions: Array<[string, string]>;
 }) {
-  const { p_to } = getStoryOccurrencePeriod(new Date(`${today}T00:00:00+09:00`));
   const firstMonth = storyArchiveStart(today).slice(0, 7);
-  const lastMonth = p_to.slice(0, 7);
+  const lastMonth = storyBrowseEnd(today).slice(0, 7);
   const month = requestedMonth;
-  const [choice, setChoice] = useState<string | null>(null);
-  const firstMarketLink = useRef<HTMLAnchorElement>(null);
-  const choiceTrigger = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (choice) firstMarketLink.current?.focus();
-  }, [choice]);
   const [year, monthNumber] = month.split("-").map(Number);
   const byDate = new Map<string, Row[]>();
   const options = marketOptions;
   for (const row of occurrences) {
-    if (filter && filter !== row.marketSlug) continue;
+    if (!row.date.startsWith(`${month}-`) || (filter && filter !== row.marketSlug)) continue;
     byDate.set(row.date, [...(byDate.get(row.date) ?? []), row]);
   }
+  const dates = [...byDate.keys()].sort();
+  const defaultDate = dates.find((date) => date >= today) ?? dates.at(-1);
+  const [selectedDate, setSelectedDate] = useState(() =>
+    requestedDate && byDate.has(requestedDate) ? requestedDate : defaultDate,
+  );
+  const selectedRows = selectedDate ? byDate.get(selectedDate) : undefined;
+  const selectionHeading = useRef<HTMLHeadingElement>(null);
+  const focusSelection = useRef(false);
+
+  useEffect(() => {
+    if (!focusSelection.current) return;
+    focusSelection.current = false;
+    selectionHeading.current?.focus();
+  }, [selectedDate]);
+
+  const selectDate = (date: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", date);
+    window.history.replaceState(null, "", url);
+    if (date === selectedDate) {
+      selectionHeading.current?.focus();
+      return;
+    }
+    focusSelection.current = true;
+    setSelectedDate(date);
+  };
+
   const monthHref = (value: string) => {
     const query = new URLSearchParams({ month: value });
     if (filter) query.set("market", filter);
@@ -62,14 +84,11 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
   const status = (row: Row) => storyOccurrenceStatus(row.status, row.date > today);
   const label = (row: Row) => `${row.marketName}、${status(row)}、投稿${row.count}件`;
   const days = buildMonthGrid(year, monthNumber).flat();
-  const hasDays = days.some((day) => day.inMonth && byDate.has(day.dateIso));
 
   return (
-    <section aria-labelledby="story-calendar-heading" className="mb-5">
-      <h2 id="story-calendar-heading" className="font-bold">開催日を選ぶ</h2>
-      <p className="mt-1 text-sm text-nicchyo-ink/75">市の名前や開催状況が書かれた日を選ぶと、その日の投稿やお知らせが見られます。</p>
+    <section aria-label="開催日を選ぶ" className="mb-5">
       {options.length > 1 && (
-        <nav aria-label="市で絞る" className="mt-3 flex flex-wrap gap-2">
+        <nav aria-label="市で絞る" className="flex flex-wrap gap-2">
           {([["", "すべて"], ...options] as [string, string][]).map(([slug, name]) => {
             const query = new URLSearchParams({ month });
             if (slug) query.set("market", slug);
@@ -83,27 +102,27 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
           })}
         </nav>
       )}
-      <div className="-mx-2 mt-3 rounded-card border border-line-warm bg-white p-2 sm:mx-0 sm:p-3">
-        <div className="mb-1 flex items-center justify-between">
+      <div className="relative mt-3 rounded-card border border-line bg-white p-2 sm:p-3">
+        <div className="mb-1 flex items-center justify-between gap-1">
           {monthNavigation(-1)}
-          <p className="font-bold">{year}年{monthNumber}月</p>
+          <details>
+            <summary aria-label={`${year}年${monthNumber}月、表示する月を選ぶ`}
+              className={cn("flex min-h-tap cursor-pointer list-none items-center gap-1 rounded-btn px-2 font-bold [&::-webkit-details-marker]:hidden", actionClass)}>
+              {year}年{monthNumber}月 <ChevronDown size={14} aria-hidden />
+            </summary>
+            <nav aria-label="表示月" className="absolute inset-x-2 top-14 z-10 grid max-h-64 grid-cols-2 gap-1 overflow-y-auto rounded-card border border-line bg-white p-2 shadow-card sm:grid-cols-3">
+              {months.map(({ year, month: n }) => {
+                const key = monthKey(year, n);
+                return <Link key={key} href={monthHref(key)} prefetch={false}
+                  aria-current={key === month ? "page" : undefined}
+                  className={cn("flex min-h-tap items-center justify-center rounded-btn border border-line text-sm aria-[current=page]:bg-sun-soft aria-[current=page]:font-bold", actionClass)}>
+                  {year}年{n}月
+                </Link>;
+              })}
+            </nav>
+          </details>
           {monthNavigation(1)}
         </div>
-        <details className="mb-2 text-sm">
-          <summary className={cn("mx-auto w-fit cursor-pointer rounded-btn px-2 py-2 font-semibold underline underline-offset-4", actionClass)}>
-            表示する月を選ぶ
-          </summary>
-          <nav aria-label="表示月" className="grid grid-cols-2 gap-1 sm:grid-cols-3">
-            {months.map(({ year, month: n }) => {
-              const key = monthKey(year, n);
-              return <Link key={key} href={monthHref(key)} prefetch={false}
-                aria-current={key === month ? "page" : undefined}
-                className={cn("flex min-h-tap items-center justify-center rounded-btn border border-line aria-[current=page]:bg-sun-soft aria-[current=page]:font-bold", actionClass)}>
-                {year}年{n}月
-              </Link>;
-            })}
-          </nav>
-        </details>
         <div className="grid grid-cols-7 gap-1 text-center">
           {weekdays.map((day) => <span key={day} className="py-1 text-xs text-nicchyo-ink/70">{day}</span>)}
           {days.map(({ dateIso, day, inMonth }) => {
@@ -114,44 +133,43 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
             const subtitle = rows.length === 1
               ? (alert ? status(rows[0]) : rows[0].status === "special" ? "特別" : rows[0].marketName)
               : (alert ? "変更あり" : `${rows.length}つの市`);
-            const name = `${formatEventDate(dateIso)}、${rows.map(label).join("、")}${rows.length > 1 ? "、市を選ぶ" : "の近況を見る"}`;
+            const name = `${formatEventDate(dateIso)}、${rows.map(label).join("、")}`;
+            const selected = dateIso === selectedDate;
             const cls = cn(cellClass, actionClass, "border font-bold",
               alert ? "border-rose-300 bg-rose-50 text-rose-800" : "border-leaf-deep/30 bg-nicchyo-soft-green/35",
-              dateIso === today && "ring-1 ring-inset ring-leaf-deep");
+              selected ? "ring-2 ring-inset ring-nicchyo-ink" : dateIso === today && "underline underline-offset-2");
             const body = <><span>{day}</span><span className="block w-full truncate text-[10px] font-semibold">{subtitle}</span></>;
-            return rows.length === 1 ? (
-              <Link key={dateIso} id={`day-${dateIso}`} href={href(rows[0])} prefetch={false}
-                aria-label={name} aria-current={dateIso === today ? "date" : undefined} className={cls}>{body}</Link>
-            ) : (
-              <button key={dateIso} id={`day-${dateIso}`} type="button" aria-label={name} aria-expanded={choice === dateIso} aria-controls={choice === dateIso ? "story-market-choices" : undefined}
+            return (
+              <button key={dateIso} id={`day-${dateIso}`} type="button" aria-label={name} aria-pressed={selected}
                 aria-current={dateIso === today ? "date" : undefined} className={cls}
-                onClick={(event) => { choiceTrigger.current = event.currentTarget; setChoice(choice === dateIso ? null : dateIso); }}>{body}</button>
+                onClick={() => selectDate(dateIso)}>{body}</button>
             );
           })}
         </div>
-        {choice && (
-          <section id="story-market-choices" aria-label={`${formatEventDate(choice)}の市`}
-            className="mt-3 border-t border-line-warm pt-2"
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              event.preventDefault();
-              choiceTrigger.current?.focus();
-              setChoice(null);
-            }}>
-            <p role="status" className="text-sm font-bold">{formatEventDate(choice)}の市を選ぶ</p>
-            <ul>
-              {byDate.get(choice)?.map((row, index) => (
-                <li key={row.marketId}>
-                  <Link ref={index === 0 ? firstMarketLink : undefined} href={href(row)} prefetch={false} className={cn("flex min-h-tap items-center justify-between gap-1 rounded-btn px-2 text-sm font-semibold", actionClass)}>
-                    {row.marketName}・{status(row)} <ChevronRight size={16} aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
-      {!hasDays && <p className="mt-2 text-sm text-nicchyo-ink/75">この月に見られる開催回はありません。</p>}
+      {selectedRows && selectedDate ? (
+        <section aria-labelledby="story-selected-date" className="mt-3 rounded-card border border-line bg-white p-3">
+          <h2 id="story-selected-date" ref={selectionHeading} tabIndex={-1}
+            className={cn("rounded-btn font-bold", actionClass)}>{formatEventDate(selectedDate)}</h2>
+          <ul className="mt-2 grid gap-3">
+            {selectedRows.map((row) => (
+              <li key={row.marketId}>
+                <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+                  <span className="font-semibold">{row.marketName}</span>
+                  <span className={cn("rounded-chip px-2 py-0.5 text-xs font-semibold",
+                    isClosed(row) ? "bg-rose-50 text-rose-800" : "bg-nicchyo-soft-green/35")}>{status(row)}</span>
+                  <span className="text-xs text-nicchyo-ink/75">投稿{row.count}件</span>
+                </div>
+                <Link href={href(row)} prefetch={false}
+                  aria-label={selectedRows.length > 1 ? `この日の近況を見る（${row.marketName}）` : undefined}
+                  className={buttonClass({ variant: "ink", size: "sm", shape: "soft", className: "w-full justify-between" })}>
+                  この日の近況を見る <ChevronRight size={16} aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : <p className="mt-2 text-sm text-nicchyo-ink/75">この月に見られる開催回はありません。</p>}
     </section>
   );
 }

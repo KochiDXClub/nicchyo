@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import {
   getStatusPresentation,
   shouldSurfaceOnMap,
   type MarketCalendarDate,
 } from "@/lib/market/calendar";
+
+import { usePageVisibility } from "@/lib/pageVisibility/PageVisibilityContext";
 
 type Props = {
   date?: MarketCalendarDate;
@@ -18,12 +22,13 @@ const TONE_CLASS = {
 
 /**
  * 「今週の日曜市：開催 / 荒天中止」を1行で伝えるバー（マップ用）。
- * 日曜市カレンダー（docs/discussion-market-calendar.md）で最も重要な導線。
+ * 例外の詳細は同日を選択した近況で読める。
  * ページ最上部に出す日めくりカレンダー版は MarketStatusCalendar。
  * 例外（中止・臨時休市・特別開催）のときだけ出す。平常時まで常設すると
  * 検索バーを押し下げるだけのノイズになるため。
  */
 export default function MarketStatusBar({ date, className = "" }: Props) {
+  const { isLinkVisible } = usePageVisibility();
   if (!date?.status) return null;
   const { status, day, dateLabel, marketName } = date;
 
@@ -32,12 +37,10 @@ export default function MarketStatusBar({ date, className = "" }: Props) {
 
   const { label, tone } = getStatusPresentation(status);
 
-  return (
-    <Link
-      href="/calendar"
-      prefetch={false}
-      className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm shadow-sm transition active:scale-[0.99] ${TONE_CLASS[tone]} ${className}`}
-    >
+  const canOpen = isLinkVisible("/story");
+  const classNames = `flex items-center gap-2 rounded-full px-4 py-2 text-sm shadow-sm ${TONE_CLASS[tone]} ${className}`;
+  const content = (
+    <>
       <span className="shrink-0 font-bold">{dateLabel}</span>
       {marketName && <span className="min-w-0 truncate font-bold">{marketName}</span>}
       <span
@@ -48,7 +51,7 @@ export default function MarketStatusBar({ date, className = "" }: Props) {
         {label}
       </span>
       {day?.note && <span className="truncate opacity-90">{day.note}</span>}
-      <svg
+      {canOpen && <svg
         className="ml-auto h-4 w-4 shrink-0 opacity-50"
         fill="none"
         stroke="currentColor"
@@ -57,7 +60,10 @@ export default function MarketStatusBar({ date, className = "" }: Props) {
         aria-hidden
       >
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-      </svg>
-    </Link>
+      </svg>}
+    </>
   );
+  return canOpen ? (
+    <Link href={`/story?date=${date.dateIso}`} prefetch={false} className={`${classNames} transition active:scale-[0.99]`}>{content}</Link>
+  ) : <p className={classNames}>{content}</p>;
 }

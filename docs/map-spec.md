@@ -1,4 +1,4 @@
-▼ nicchyo マップ・相談まわり 実装仕様書（app/(public)/map, consult, story, facilities, calendar 一式）
+▼ nicchyo マップ・相談まわり 実装仕様書（app/(public)/map, consult, story, facilities 一式）
 <!-- doc-path-base: app/(public)/map/ -->
 
 あなたは「nicchyo研究プロジェクト」のフロントエンドエンジニア兼UXデザイナーです。
@@ -24,7 +24,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   🛍 **ショップバナー**: 店舗の最小情報（会話のきっかけ）。マップ・検索結果どちらからも同じコンポーネントで開く。
 *   📣 **近況（旧ことづて の実質的な後継）**: 出店者の写真付き投稿・運営告知を市と開催日から見る機能（`/story`）。ショップバナー内の「今日のお知らせ」とデータソースを共有する。
 *   🚻 **トイレを探す**: お手洗いをマップ上で探し、徒歩で案内する機能（`/map?guide=menu` で開く。`/facilities` は同URLへのリダイレクトのみ）。
-*   📅 **日曜市カレンダー**: 開催予定・荒天中止・特別開催のお知らせを確認できる機能（`/calendar`）。マップ・近況と市や開催日・開催状態のデータを共有する。画面構成と取得経路は別。
+*   📅 **開催日程**: `/story` の月表示に統合。開催予定・中止・特別開催と、その日の投稿・お知らせを同じ日付から確認できる。旧 `/calendar` は `/story` へ転送する。
 
 ※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）は削除済みです（[#509](https://github.com/KochiDXClub/nicchyo/issues/509)）。`/posts` は近況（`/story`）へ転送します。<!-- doc-path-ignore -->
 ※ 旧仕様にあった「開いてる/完売」の出店状況投票・ステータス表示（`VendorStatus`型・`StatusBadge`）は **実装されていません**。同種の役割は「近況」の匿名ハートリアクションが担っています。
@@ -59,7 +59,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   マップ側ではショップバナーの店舗単位相談（`AiConsultPanel`）が `/api/grandma/*` を利用する。「このへん」パネルと検索バー横には相談導線は無い。
 
 *   **`app/(public)/story/`（近況）**
-    *   [近況の入口](../app/(public)/story/page.tsx)は月カレンダー。月・市を選び、開催状況と投稿件数から閲覧する開催日を決める。[開催回ページ](../app/(public)/story/[market]/[date]/page.tsx)にその日の運営告知と投稿を出し、開催回未指定の情報は [別ページ](../app/(public)/story/other/page.tsx)に分ける。個別投稿への旧リンク `?content=<UUID>` も維持。
+    *   [近況の入口](../app/(public)/story/page.tsx)は月カレンダー。過去約1年から今後8週間の開催日程を月ごとに読み、選択日の開催状況と投稿件数、「この日の近況を見る」を表示する。出店者・市職員の投稿対象は今後4週間のまま。[開催回ページ](../app/(public)/story/[market]/[date]/page.tsx)にその日の運営告知と投稿を出し、開催回未指定の情報は [別ページ](../app/(public)/story/other/page.tsx)に分ける。個別投稿への旧リンク `?content=<UUID>` も維持。
     *   [開催回・件数の取得](../lib/story/occurrences.server.ts) と [投稿API](../app/api/stories/route.ts) は別。開催回指定なしの汎用一覧の互換経路は31日のまま。開催回に紐づく公開期間や写真配信の詳細は [投稿データと公開](./VENDOR_ACCOUNTS.md#近況の投稿データと公開)。
     *   `StoryViewer.tsx`: 全画面ビューア（自動送り・スワイプ操作）。匿名ハートリアクション（`lib/story/reactions.ts`、来訪者キーで1投稿1ハート）が実装されている。
     *   マップのショップバナー内「今日のお知らせ」と同じデータを参照し、公開条件を満たし店舗を特定できるときに地図へリンクする。旧日曜市配置の移行期間の扱いは [出店予定と公開](./requirements/market-schedule.md)。
@@ -71,8 +71,6 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   利用ログは `guide_events`（[ANALYTICS_EVENTS.md](./ANALYTICS_EVENTS.md)）。
     *   許可済みなら現在地を一度だけ取得し、日曜市の通りから1km以内かつ精度75m以内で、道のネットワークを使った1.5km以内の徒歩経路がある場合だけ経路を表示する。時間外を除き、利用時間内の施設を優先し、その中から徒歩距離で選ぶ。利用時間未登録の場合も利用中とは断定しない。未許可・遠方・精度不足・経路未確認では会場周辺のピンを表示し、直線の推定経路は描画しない。「現在地を追いながら案内」を押したときだけ継続測位する。 案内中に測位精度・現在地・利用時間などの条件を満たさなくなった場合は、古い経路や残り時間を出さずに一時停止の理由を表示する。条件が戻れば同じ目的地への案内を再開する。
 
-*   **`app/(public)/calendar/`（日曜市カレンダー）**
-    *   [開催カレンダー](../app/(public)/calendar/page.tsx)は `loadPublicMarketCalendar()` で公開日程を取得し、月表示と選択日の情報を表示する。マップの開催ステータスバー、近況の開催回表示とは別の画面で、市・開催日・休市等のデータを共有する。
 
 *   **検索（`/map` 内）**
     *   地図の検索と絞り込みに統合。検索語やカテゴリを `?q=`・`?category=` で渡せる。旧 `/search` はクエリを引き継いで地図へ転送する（[Next.js 設定](../next.config.js)）。
@@ -80,7 +78,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 2. ディレクトリ構成を新規に検討する場合
 
 独立ページ（`recipes`・`posts`（旧ことづて投稿ページ））は削除済みであることを前提にしてください。
-`story` / `calendar` / `consult` / `favorites` はいずれも `map` と並ぶ独立ルートとして存在し、マップと相互にリンクしています。新機能を追加する際も、まずこれらのページのどこに属するか（検索・おでかけサポートは `map` 内の機能）を整理してから設計してください。
+`story` / `consult` / `favorites` はいずれも `map` と並ぶ独立ルートとして存在し、マップと相互にリンクしています。新機能を追加する際も、まずこれらのページのどこに属するか（検索・おでかけサポートは `map` 内の機能）を整理してから設計してください。
 
 3. データスキーマ（現行実装の要約）
 
@@ -110,7 +108,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   お気に入り: localStorage（`lib/favoriteShops.ts`）、サーバー同期なし（同期化は [#502](https://github.com/KochiDXClub/nicchyo/issues/502) で検討）
 *   近況・ショップバナーのお知らせ: Supabase `vendor_contents`（サーバー取得）
 *   AI相談の会話ログ: Supabase `ai_consult_logs`（サーバー記録、研究用）
-*   開催カレンダー: 公開されている市と開催例外を参照。マップと開催カレンダーの処理は [calendar.server.ts](../lib/market/calendar.server.ts)、近況の開催回は [occurrences.server.ts](../lib/story/occurrences.server.ts)
+*   開催カレンダー: 公開されている市と開催例外を参照。マップの開催告知・運営向けカレンダーの処理は [calendar.server.ts](../lib/market/calendar.server.ts)、近況の開催回は [occurrences.server.ts](../lib/story/occurrences.server.ts)
 *   AIおすすめ店舗のマップ反映: `lib/searchMapStorage.ts`（localStorage/URLクエリ経由。タブを閉じても消えない永続化）
 
 6. スタイル・アニメーションの方針

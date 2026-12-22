@@ -53,7 +53,7 @@ export default function UpcomingMarketDates({
 
       {showMoreLink && (
         <Link
-          href="/calendar"
+          href="/story"
           prefetch={false}
           className="mt-3 flex items-center justify-center gap-1 text-xs font-semibold text-nicchyo-primary"
         >

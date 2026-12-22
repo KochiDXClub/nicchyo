@@ -24,9 +24,9 @@ describe("getKeywordQuickResponse", () => {
   });
 
   it("カレンダー・雨天中止関連キーワードに即時回答する", () => {
-    expect(getKeywordQuickResponse("カレンダー")).toContain("日曜市カレンダーを見る");
-    expect(getKeywordQuickResponse("開催")).toContain("日曜市カレンダーを見る");
-    expect(getKeywordQuickResponse("中止")).toContain("日曜市カレンダーを見る");
+    expect(getKeywordQuickResponse("カレンダー")).toContain("開催日と近況を見る");
+    expect(getKeywordQuickResponse("開催")).toContain("開催日と近況を見る");
+    expect(getKeywordQuickResponse("中止")).toContain("開催日と近況を見る");
   });
 
   it("協賛・支援関連キーワードに即時回答する", () => {

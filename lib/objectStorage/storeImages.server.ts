@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { toStoreThumbUrl } from "@/lib/shopImages";
 import { publicMediaKeys } from "./keys";
+import { PRUNE_GRACE_MS, prunePublicPrefix } from "./prune";
 import type { R2Storage } from "./r2.server";
 
 /**
@@ -88,13 +89,10 @@ export async function replaceStoreThumb(
   return stored;
 }
 
-/** これより新しい写真は消さない。同じ店舗へ同時に上げている別の人の写真を消さないため */
-export const STORE_IMAGE_PRUNE_GRACE_MS = 15 * 60 * 1000;
-
 /**
  * 店舗の store/ にある、今のメイン（と対応するサムネイル）以外の古い写真を消す。
  * 店舗の URL を新しい写真に更新したあとに呼ぶ。消せなくても例外にしない（週1の掃除で拾う）。
- * 置いてから STORE_IMAGE_PRUNE_GRACE_MS 経っていないものは残す（次の差し替えか週1の掃除で消える）。
+ * 置いてから PRUNE_GRACE_MS 経っていないものは残す（同時に上げている別の人の写真を消さない）。
  */
 export async function pruneStoreImages(
   r2: R2Storage,
@@ -102,17 +100,8 @@ export async function pruneStoreImages(
   keepMainKey: string,
   now: number = Date.now(),
 ): Promise<void> {
-  try {
-    const keep = new Set([keepMainKey, toStoreThumbUrl(keepMainKey)]);
-    const objects = await r2.listObjects("public", `${publicMediaKeys.shopPrefix(vendorId)}store/`);
-    const stale = objects.filter(
-      (object) =>
-        !keep.has(object.key) &&
-        object.lastModified !== null &&
-        now - object.lastModified.getTime() >= STORE_IMAGE_PRUNE_GRACE_MS,
-    );
-    await r2.deleteMany("public", stale.map((object) => object.key));
-  } catch (error) {
-    console.warn("[objectStorage/storeImages] 古い店舗写真の掃除に失敗しました:", error);
-  }
+  await prunePublicPrefix(r2, `${publicMediaKeys.shopPrefix(vendorId)}store/`, [keepMainKey, toStoreThumbUrl(keepMainKey)], {
+    graceMs: PRUNE_GRACE_MS,
+    now,
+  });
 }

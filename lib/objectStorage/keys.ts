@@ -48,6 +48,9 @@ export const publicMediaKeys = {
   },
   /** 店舗ごとのファイルをまとめて消すときの先頭 */
   shopPrefix: (vendorId: string) => `shops/${uuid(vendorId, "vendorId")}/`,
+  /** 1つの商品の写真（版違い）をまとめて扱うときの先頭 */
+  productPrefix: (vendorId: string, productId: string) =>
+    `shops/${uuid(vendorId, "vendorId")}/products/${uuid(productId, "productId")}-`,
   /** 利用者のアイコンをまとめて消すときの先頭 */
   avatarPrefix: (userId: string) => `avatars/${uuid(userId, "userId")}/`,
 } as const;
