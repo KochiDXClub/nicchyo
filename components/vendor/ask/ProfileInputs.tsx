@@ -11,7 +11,6 @@ import PhotoPickerField from "./PhotoPickerField";
 import ProductPhotoButton from "./ProductPhotoButton";
 import { usePhotoPicker } from "./usePhotoPicker";
 import { useShopImageKind } from "@/lib/image/useShopImageKind";
-import { isSupabaseStoreMainImage } from "@/lib/shopImages";
 
 // 店舗情報の基本項目（編集画面の質問）の入力欄。トップの質問の入力欄は AskInputs にある。
 
@@ -44,12 +43,7 @@ export function PhotoInput({ snapshot, saving, onSubmit, onSkip }: InputProps) {
   // 全周写真のサムネイルにする位置。新しい写真の登録と、登録済みの写真の切り直しで使う
   const [thumbCenter, setThumbCenter] = useState(0.5);
   const [recropping, setRecropping] = useState(false);
-  // 切り直しは Supabase Storage の写真だけ（R2 の写真は出店者のブラウザから書き換えられない）
-  const registeredPanorama =
-    !file &&
-    snapshot.shopImageKind === "panorama" &&
-    !!snapshot.shopImageUrl &&
-    isSupabaseStoreMainImage(snapshot.shopImageUrl);
+  const registeredPanorama = !file && snapshot.shopImageKind === "panorama" && !!snapshot.shopImageUrl;
   const recrop = registeredPanorama && recropping ? snapshot.shopImageUrl : undefined;
   return (
     <AskForm

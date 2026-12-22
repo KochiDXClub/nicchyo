@@ -192,7 +192,7 @@ describe("POST /api/admin/shops/[id]/image", () => {
   });
 
   describe("全周写真のサムネイルだけを差し替える（メインなし）", () => {
-    const registered = { shop_name: "山田農園", photo_use_allowed: true, shop_image_kind: "panorama", shop_image_url: `https://x.supabase.co/storage/${ID}/store-main.webp?v=1` };
+    const registered = { shop_name: "山田農園", photo_use_allowed: true, shop_image_kind: "panorama", shop_image_url: `https://x.supabase.co/storage/v1/object/public/vendor-images/${ID}/store-main.webp?v=1` };
 
     it("サムネイルだけ置き直し、メインの URL は版だけ新しくする", async () => {
       vendor = registered;
@@ -203,6 +203,16 @@ describe("POST /api/admin/shops/[id]/image", () => {
       expect([...uploaded().keys()]).toEqual([`${ID}/store-thumb.webp`]);
       expect(vendorUpdates[0]).toEqual({ shop_image_url: expect.stringMatching(new RegExp(`/store-main\\.webp\\?v=(?!1$)\\d+$`)) });
       expect((await res.json()).updated_at).toBe(DB_UPDATED_AT);
+    });
+
+    it("Supabase のこの店舗の写真でない URL（R2 が使えないときの R2 の写真など）は、成功にせず 400", async () => {
+      vendor = { ...registered, shop_image_url: `https://media.example/shops/${ID}/store/main-aaaaaaaaaaaaaaaa.webp` };
+
+      const res = await post(null, await photo("webp", 600, 450));
+
+      expect(res.status).toBe(400);
+      expect(upload).not.toHaveBeenCalled();
+      expect(vendorUpdates).toHaveLength(0);
     });
 
     it("全周写真が登録されていない店舗には、サムネイルだけ置けない", async () => {
@@ -295,7 +305,7 @@ describe("POST /api/admin/shops/[id]/image", () => {
         shop_name: "山田農園",
         photo_use_allowed: true,
         shop_image_kind: "panorama",
-        shop_image_url: `https://x.supabase.co/storage/${ID}/store-main.webp?v=1`,
+        shop_image_url: `https://x.supabase.co/storage/v1/object/public/vendor-images/${ID}/store-main.webp?v=1`,
       };
 
       const res = await post(null, await photo("webp", 600, 450));
