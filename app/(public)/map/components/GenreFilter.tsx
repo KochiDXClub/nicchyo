@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CategoryArt, FavoriteHeartButton } from "@/components/ui";
 import { MAP_QUIET_CONTROL_CLASS } from "./mapControlStyles";
+import { useT } from "@/lib/i18n/LocaleContext";
 
 /**
  * B案：カテゴリーは1つのボタンにまとめる。
@@ -33,6 +34,7 @@ export function GenreFilter({
   /** カテゴリーの右（同じ行）に並べる操作。おでかけボタンなど */
   trailing?: ReactNode;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const choicesId = useId();
@@ -91,7 +93,7 @@ export function GenreFilter({
                 nextFocus.current = "trigger";
                 onSelect(selected);
               }}
-              aria-label={`${labelFor(selected)}の絞り込みを解除`}
+              aria-label={t("{name}の絞り込みを解除").replace("{name}", labelFor(selected))}
               className="flex h-tap w-tap shrink-0 items-center justify-center rounded-full bg-white text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <svg
@@ -123,7 +125,7 @@ export function GenreFilter({
             aria-controls={open ? choicesId : undefined}
             className={MAP_QUIET_CONTROL_CLASS}
           >
-            カテゴリーで絞る
+            {t("カテゴリーで絞る")}
             <span aria-hidden className="text-sm">
               {open ? "▴" : "▾"}
             </span>
@@ -135,7 +137,7 @@ export function GenreFilter({
 
       {favoriteCount > 0 && (
         <FavoriteHeartButton
-          label="お気に入り"
+          label={t("お気に入り")}
           pressed={favoritesActive}
           count={favoriteCount}
           onClick={onToggleFavorites}
@@ -147,10 +149,10 @@ export function GenreFilter({
         <div
           id={choicesId}
           role="dialog"
-          aria-label="カテゴリーで絞る"
+          aria-label={t("カテゴリーで絞る")}
           className="flex w-full flex-col gap-1 rounded-card border border-line bg-white p-2 shadow-card"
         >
-          {categories.length === 0 && <p role="status" className="px-2 py-1 text-sm">表示できるカテゴリーはありません。</p>}
+          {categories.length === 0 && <p role="status" className="px-2 py-1 text-sm">{t("表示できるカテゴリーはありません。")}</p>}
           {categories.map((cat, index) => (
             <button
               key={cat}

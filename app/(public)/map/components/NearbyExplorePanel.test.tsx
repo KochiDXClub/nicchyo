@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import NearbyExplorePanel, { type NearbyAreaShop } from './NearbyExplorePanel';
+import { LocaleProvider } from '@/lib/i18n/LocaleContext';
 
 vi.mock('framer-motion', async (importOriginal) => ({
   ...await importOriginal<typeof import('framer-motion')>(),
@@ -113,4 +114,18 @@ it('閉じたときに元のボタンが消えていたら、代わりの操作�
   expect(screen.getByRole('button', { name: '閉じる' })).toHaveFocus();
   rerender(<Shell show={false} hidden />);
   expect(fallback).toHaveBeenCalledOnce();
+});
+
+it('英語では、見出し・案内文・丁目・ボタンが英語で出る', () => {
+  render(
+    <LocaleProvider locale="en">
+      <NearbyExplorePanel summary={summary} areaShops={areaShops} onSelectShop={vi.fn()} onClose={vi.fn()} />
+    </LocaleProvider>,
+  );
+
+  expect(screen.getByRole('heading', { name: 'Around Block 1' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Find shops by category' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /2 shops/ })).toBeVisible();
+  expect(screen.queryByText('丁目', { exact: false })).toBeNull();
 });
