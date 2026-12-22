@@ -16,6 +16,7 @@ import { MapPin } from 'lucide-react';
 import type { MapCamera } from '../types/mapCamera';
 import type { MapRoute } from '../types/mapRoute';
 import { getDefaultMapRoutePoints, getRouteTopology, normalizeMapRoutePoints } from '../utils/mapRouteGeometry';
+import { useT } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils/cn';
 import MapBottomPrompt, { MAP_BOTTOM_PROMPT_BUTTON_CLASS } from './MapBottomPrompt';
 
@@ -171,6 +172,7 @@ export default function BackToMarketButton({
   visible: boolean;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <MapBottomPrompt visible={visible}>
       <button
@@ -183,7 +185,7 @@ export default function BackToMarketButton({
         className={cn(MAP_BOTTOM_PROMPT_BUTTON_CLASS, 'bg-nicchyo-ink pl-3 pr-4 text-white')}
       >
         <MapPin className="h-4 w-4 text-nicchyo-accent" strokeWidth={2.4} aria-hidden />
-        日曜市にもどる
+        {t('日曜市にもどる')}
       </button>
     </MapBottomPrompt>
   );

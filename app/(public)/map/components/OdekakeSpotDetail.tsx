@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { ExternalLink, Navigation, X } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { useT } from '@/lib/i18n/LocaleContext';
 import { getSpotKindMeta, type MapSpot } from '@/lib/spots';
 
 export type OdekakeDetailOptions = {
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, onClose, onNavigate }: Props) {
+  const t = useT();
   const canNavigate = Boolean(onNavigate);
   const backRef = useRef<HTMLButtonElement>(null);
   const landmarkRef = useRef<HTMLElement>(null);
@@ -39,12 +41,12 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
   }, []);
 
   const indoorRestroom = spot.kind === 'restroom' && spot.tags?.includes('屋内');
-  const photoLabel = spot.photoLandmark?.label ?? `${spot.name}の写真`;
+  const photoLabel = spot.photoLandmark?.label ?? t('{name}の写真').replace('{name}', () => spot.name);
   const navigationAction = canNavigate && (
     <button type="button" disabled={!guideDetail.canStart} onClick={onNavigate}
       className="mt-3 flex min-h-tap w-full items-center justify-center gap-1.5 rounded-chip px-4 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-50"
       style={{ backgroundColor: spot.accentColor }}>
-      <Navigation size={15} aria-hidden /> ここへ案内
+      <Navigation size={15} aria-hidden /> {t('ここへ案内')}
     </button>
   );
   return (
@@ -68,10 +70,10 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
       <div className="flex shrink-0 items-center justify-between px-3">
         <button ref={backRef} type="button" onClick={onClose}
           className="min-h-tap rounded-chip px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
-          ‹ {getSpotKindMeta(spot.kind).label}一覧に戻る
+          ‹ {t('{kind}一覧に戻る').replace('{kind}', t(getSpotKindMeta(spot.kind).label))}
         </button>
         {guideDetail.onExit && (
-          <Button type="button" variant="ghost" size="icon" aria-label="案内パネルを閉じる" onClick={guideDetail.onExit}>
+          <Button type="button" variant="ghost" size="icon" aria-label={t('案内パネルを閉じる')} onClick={guideDetail.onExit}>
             <X size={20} aria-hidden />
           </Button>
         )}
@@ -82,13 +84,13 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
           <h2 className="min-w-0 break-words text-base font-bold">{spot.name}</h2>
         </div>
         <div className="mt-2 grid gap-1 text-xs text-nicchyo-ink/75">
-          {indoorRestroom && <p className="font-semibold">館内のお手洗い</p>}
+          {indoorRestroom && <p className="font-semibold">{t('館内のお手洗い')}</p>}
           <p>{venueNote}</p>
-          {spot.verified === false && <p>ピンはおおよその位置です。現地の案内表示をご確認ください。</p>}
+          {spot.verified === false && <p>{t('ピンはおおよその位置です。現地の案内表示をご確認ください。')}</p>}
         </div>
         {spot.kind !== 'restroom' && navigationAction}
         {(!guideDetail.canStart || guideDetail.outsideMarket) && (
-          <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺での利用を想定した徒歩案内です。' : guideDetail.hasOrigin ? 'この施設への徒歩ルートを確認できません。' : '案内には現在地が必要です。'}</p>
+          <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? t('日曜市周辺での利用を想定した徒歩案内です。') : guideDetail.hasOrigin ? t('この施設への徒歩ルートを確認できません。') : t('案内には現在地が必要です。')}</p>
         )}
         {guideDetail.onRequestLocation && (
           <button type="button" onClick={guideDetail.onRequestLocation} className="min-h-tap text-xs font-bold underline underline-offset-4">
@@ -99,7 +101,7 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
           <>
             <button type="button" onClick={() => { landmarkRef.current?.focus({ preventScroll: true }); landmarkRef.current?.scrollIntoView({ block: 'nearest' }); }}
               className="min-h-tap w-full text-center text-xs font-bold underline underline-offset-4">
-              {spot.photoLandmark ? '建物の目印を見る' : '目印の写真を見る'} ↓
+              {spot.photoLandmark ? t('建物の目印を見る') : t('目印の写真を見る')} ↓
             </button>
             <figure ref={landmarkRef} tabIndex={-1} className="mt-2 overflow-hidden rounded-card border border-line">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -122,7 +124,7 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
         ) : null}
         {spot.externalUrl && (
           <a href={spot.externalUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-tap items-center gap-1 text-xs underline">
-            <ExternalLink size={14} aria-hidden /> {spot.kind === 'transit' ? '時刻表を見る' : '公式サイト'}
+            <ExternalLink size={14} aria-hidden /> {spot.kind === 'transit' ? t('時刻表を見る') : t('公式サイト')}
           </a>
         )}
         {spot.kind === 'restroom' && navigationAction}

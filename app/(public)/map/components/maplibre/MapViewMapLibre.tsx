@@ -1589,9 +1589,9 @@ function MapViewMapLibre({
         el.dataset.minZoom = String(minZoom);
         el.dataset.maxZoom = String(maxZoom);
         el.innerHTML =
-          `<div class="chome-area-kanji">${CHOME_KANJI[chome] ?? chome[0]}</div>` +
-          `<div class="chome-area-sublabel">丁目</div>` +
-          `<div class="chome-area-count">${g.lats.length}店</div>`;
+          `<div class="chome-area-kanji">${t(CHOME_KANJI[chome] ?? chome[0])}</div>` +
+          `<div class="chome-area-sublabel">${t("丁目")}</div>` +
+          `<div class="chome-area-count">${t("{count}店").replace("{count}", String(g.lats.length))}</div>`;
         el.addEventListener("click", () => {
           map.flyTo({ center: [lng, lat], zoom: OVERVIEW_MAX + 0.2, duration: 600 });
         });
