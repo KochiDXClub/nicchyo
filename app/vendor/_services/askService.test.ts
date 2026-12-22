@@ -58,8 +58,10 @@ function fakeClient() {
 
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => fakeClient() }));
 const recropStoreThumbnail = vi.hoisted(() => vi.fn());
-const uploadStoreImage = vi.hoisted(() => vi.fn());
-vi.mock("./storeService", () => ({ uploadStoreImage, recropStoreThumbnail }));
+const saveStoreImage = vi.hoisted(() => vi.fn());
+const removeStoreImage = vi.hoisted(() => vi.fn());
+const StoreImageRequestError = vi.hoisted(() => class StoreImageRequestError extends Error {});
+vi.mock("./storeService", () => ({ saveStoreImage, recropStoreThumbnail, removeStoreImage, StoreImageRequestError }));
 // 写真の WebP 変換はブラウザの Canvas を使うので、変換済みの Blob を返す代わりに差し替える
 vi.mock("@/lib/image/clientCompression", () => ({
   STORE_IMAGE_CONFIG: { main: {} },
@@ -130,20 +132,15 @@ describe("saveAskAnswer（どの列に書くか）", () => {
     ]);
   });
 
-  it("店舗写真を消すと、店舗情報から外し、Storage の写真も消す", async () => {
-    storageList.mockResolvedValue({ data: [{ name: "store-main.webp" }, { name: "store-thumb.webp" }, { name: "p1.webp" }] });
-    storageRemove.mockResolvedValue({ error: null });
-
+  it("店舗写真を消すときは、サーバーに外してもらう（店舗情報もファイルもサーバーが扱う）", async () => {
     await saveAskAnswer("v1", "2026-10-04", { id: "shop-photo", imageFile: null });
 
-    // 写真の種類も普通に戻す（次に入れる写真に全周のラベルを残さない）
-    expect(writes()[0].payload).toEqual(expect.objectContaining({ shop_image_url: null, shop_image_kind: "normal" }));
-    expect(storageRemove).toHaveBeenCalledWith(["v1/store-main.webp", "v1/store-thumb.webp"]);
+    expect(removeStoreImage).toHaveBeenCalledWith("v1");
+    expect(writes()).toHaveLength(0);
+    expect(storageRemove).not.toHaveBeenCalled();
   });
 
-  it("全周写真のサムネイルだけを切り直すと、写真の URL の版だけ更新する（写真は消さず、種類も変えない）", async () => {
-    recropStoreThumbnail.mockResolvedValue("https://example.supabase.co/v1/store-main.webp?v=2");
-
+  it("全周写真のサムネイルだけの切り直しは、サーバーに今の写真と位置を渡す", async () => {
     await saveAskAnswer("v1", "2026-10-04", {
       id: "shop-photo",
       imageFile: null,
@@ -151,21 +148,23 @@ describe("saveAskAnswer（どの列に書くか）", () => {
     });
 
     expect(recropStoreThumbnail).toHaveBeenCalledWith("v1", "https://example.supabase.co/v1/store-main.webp?v=1", 0.3);
-    expect(writes()[0].payload).toEqual(expect.objectContaining({ shop_image_url: "https://example.supabase.co/v1/store-main.webp?v=2" }));
-    expect(writes()[0].payload).not.toHaveProperty("shop_image_kind");
-    expect(storageRemove).not.toHaveBeenCalled();
+    expect(writes()).toHaveLength(0);
   });
 
-  it("全周写真を登録すると、種類と切り取り位置を渡し、返った URL をそのまま保存する", async () => {
-    uploadStoreImage.mockResolvedValue("https://example.supabase.co/v1/store-main.webp?v=9");
+  it("全周写真を登録すると、種類と切り取り位置を渡す", async () => {
     const file = new File(["x"], "p.jpg");
 
     await saveAskAnswer("v1", "2026-10-04", { id: "shop-photo", imageFile: file, imageKind: "panorama", thumbCenter: 0.7 });
 
-    expect(uploadStoreImage).toHaveBeenCalledWith("v1", file, { kind: "panorama", thumbCenter: 0.7 });
-    expect(writes()[0].payload).toEqual(
-      expect.objectContaining({ shop_image_url: "https://example.supabase.co/v1/store-main.webp?v=9", shop_image_kind: "panorama" })
-    );
+    expect(saveStoreImage).toHaveBeenCalledWith("v1", file, { kind: "panorama", thumbCenter: 0.7 });
+    expect(writes()).toHaveLength(0);
+  });
+
+  it("写真の保存に失敗したら、サーバーの文言のまま画面に出せる失敗にする", async () => {
+    saveStoreImage.mockRejectedValueOnce(new StoreImageRequestError("写真の形式が正しくありません"));
+    await expect(
+      saveAskAnswer("v1", "2026-10-04", { id: "shop-photo", imageFile: new File(["x"], "p.jpg"), imageKind: "normal" }),
+    ).rejects.toEqual(new AskUserFacingError("写真の形式が正しくありません"));
   });
 
   it("vendors の更新が0件なら、成功と取り違えない", async () => {

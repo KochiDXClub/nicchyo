@@ -3,7 +3,7 @@ import { createClient } from "@/utils/supabase/client";
 import { imageUploadInfo, resizeImageToBlob, STORE_IMAGE_CONFIG } from "@/lib/image/clientCompression";
 import { normalizeShopImageKind } from "@/lib/shopImages";
 import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
-import { recropStoreThumbnail, uploadStoreImage } from "./storeService";
+import { recropStoreThumbnail, removeStoreImage, saveStoreImage, StoreImageRequestError } from "./storeService";
 import { SEASON_ID_BY_KEY, type AskAnswer, type SeasonKey, type VendorAskSnapshot } from "@/lib/vendor/askQuestions";
 
 const SEASON_KEY_BY_ID: Record<number, SeasonKey> = Object.fromEntries(
@@ -192,20 +192,6 @@ async function updateVendor(
   if (error) throw error;
   // RLS で弾かれた・行が無いときはエラーにならず 0 件になるので、成功と取り違えない
   if (!data || data.length === 0) throw new AskUserFacingError("店舗情報が見つかりませんでした。");
-}
-
-/** 店舗写真（store-main.* と store-thumb.webp）を Storage から消す。失敗しても投げない */
-async function removeStoreImages(supabase: SupabaseClient, vendorId: string): Promise<void> {
-  try {
-    const { data } = await supabase.storage.from("vendor-images").list(vendorId);
-    const paths = (data ?? [])
-      .map((file) => file.name)
-      .filter((name) => name.startsWith("store-main.") || name === "store-thumb.webp")
-      .map((name) => `${vendorId}/${name}`);
-    if (paths.length > 0) await supabase.storage.from("vendor-images").remove(paths);
-  } catch {
-    // 消せなかった写真は残るが、店舗情報からは外れているので表には出ない
-  }
 }
 
 /** 今の看板商品（vendors.signature_product_name と同じ名前の商品） */
@@ -575,22 +561,27 @@ export async function saveAskAnswer(
     case "x":
       return updateVendor(supabase, vendorId, { sns_x: orNull(answer.value) });
     case "shop-photo": {
-      if (!answer.imageFile && answer.recrop) {
-        // 全周写真のサムネイルだけの切り直し。メインの写真と種類はそのまま
-        const url = await recropStoreThumbnail(vendorId, answer.recrop.sourceUrl, answer.recrop.center);
-        return updateVendor(supabase, vendorId, { shop_image_url: url });
-      }
-      if (!answer.imageFile) {
-        // 写真を消すときは、種類も普通の写真に戻す（次に入れる写真に全周のラベルを残さない）
-        await updateVendor(supabase, vendorId, { shop_image_url: null, shop_image_kind: "normal" });
-        // 消した写真を公開の URL のまま残さない。消せなくても、答えを消すことは止めない
-        await removeStoreImages(supabase, vendorId);
+      // 写真の置き場所と店舗の URL の保存は、サーバー（app/api/vendor/store-image）が行う
+      try {
+        if (!answer.imageFile && answer.recrop) {
+          // 全周写真のサムネイルだけの切り直し。メインの写真と種類はそのまま
+          await recropStoreThumbnail(vendorId, answer.recrop.sourceUrl, answer.recrop.center);
+          return;
+        }
+        if (!answer.imageFile) {
+          // 写真を消すときは、種類も普通の写真に戻し、公開の URL のまま残さないようファイルも消す
+          await removeStoreImage(vendorId);
+          return;
+        }
+        await saveStoreImage(vendorId, answer.imageFile, {
+          kind: normalizeShopImageKind(answer.imageKind),
+          thumbCenter: answer.thumbCenter,
+        });
         return;
+      } catch (error) {
+        if (error instanceof StoreImageRequestError) throw new AskUserFacingError(error.message);
+        throw error;
       }
-      const kind = normalizeShopImageKind(answer.imageKind);
-      // 毎回同じパスに上書きされるので、返る URL には版（?v=）がついている
-      const imageUrl = await uploadStoreImage(vendorId, answer.imageFile, { kind, thumbCenter: answer.thumbCenter });
-      return updateVendor(supabase, vendorId, { shop_image_url: imageUrl, shop_image_kind: kind });
     }
     case "shop-name":
       return updateVendor(supabase, vendorId, { shop_name: answer.text.trim() });
