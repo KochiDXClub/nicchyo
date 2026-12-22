@@ -109,6 +109,7 @@ export async function recropStoreThumbnail(vendorId: string, sourceUrl: string, 
   const thumbBlob = await createPanoramaThumbnailFromUrl(sourceUrl, center);
   const form = new FormData();
   form.append("vendorId", vendorId);
+  form.append("sourceUrl", sourceUrl);
   form.append("thumb", thumbBlob, `thumb.${imageUploadInfo(thumbBlob).ext}`);
   const { url } = await storeImageRequest({ method: "POST", body: form }, "サムネイルを保存できませんでした。");
   if (!url) throw new StoreImageRequestError("サムネイルを保存できませんでした。");

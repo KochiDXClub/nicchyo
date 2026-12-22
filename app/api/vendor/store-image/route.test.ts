@@ -51,12 +51,16 @@ vi.mock("@/lib/objectStorage/r2.server", () => ({ getR2: () => r2 }));
 
 import { DELETE, POST } from "./route";
 
+const SUPABASE_MAIN = `https://x.supabase.co/storage/v1/object/public/vendor-images/${VENDOR}/store-main.webp`;
+const OTHER_SUPABASE_MAIN = `https://x.supabase.co/storage/v1/object/public/vendor-images/${VENDOR}/store-main.jpg`;
+
 const photo = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: "#33aa66" } }).png().toBuffer();
 
-async function post(fields: { vendorId?: string; main?: Buffer; thumb?: Buffer; kind?: string }) {
+async function post(fields: { vendorId?: string; main?: Buffer; thumb?: Buffer; kind?: string; sourceUrl?: string }) {
   const form = new FormData();
   if (fields.vendorId !== undefined) form.append("vendorId", fields.vendorId);
+  if (fields.sourceUrl !== undefined) form.append("sourceUrl", fields.sourceUrl);
   if (fields.main) form.append("main", new Blob([new Uint8Array(fields.main)]), "main.png");
   if (fields.thumb) form.append("thumb", new Blob([new Uint8Array(fields.thumb)]), "thumb.png");
   if (fields.kind) form.append("kind", fields.kind);
@@ -162,13 +166,43 @@ describe("POST /api/vendor/store-image", () => {
     r2Objects.set(current, { bytes: new Uint8Array(main), contentType: "image/webp", lastModified: new Date(0) });
     vendorRow = { shop_image_url: `${R2_BASE}/${current}`, shop_image_kind: "panorama" };
 
-    const res = await post({ vendorId: VENDOR, thumb: await photo(200, 100) });
+    const res = await post({ vendorId: VENDOR, thumb: await photo(200, 100), sourceUrl: `${R2_BASE}/${current}` });
 
     expect(res.status).toBe(200);
     expect(r2Objects.has(current)).toBe(false);
     const saved = vendorUpdates[0];
     expect(saved).not.toHaveProperty("shop_image_kind");
     expect(saved.shop_image_url).toMatch(new RegExp(`^${R2_BASE}/shops/${VENDOR}/store/main-[0-9a-f]{16}\\.webp$`));
+  });
+
+  it("切り直しの元の写真が今の写真と違えば 409 で、何も置かない", async () => {
+    vendorRow = { shop_image_url: SUPABASE_MAIN + "?v=2", shop_image_kind: "panorama" };
+
+    const res = await post({ vendorId: VENDOR, thumb: await photo(200, 100), sourceUrl: OTHER_SUPABASE_MAIN });
+
+    expect(res.status).toBe(409);
+    expect(upload).not.toHaveBeenCalled();
+    expect(vendorUpdates).toHaveLength(0);
+  });
+
+  it("Supabase の写真なら Supabase でサムネイルを置き直す（元の写真の ?v= は違ってよい）", async () => {
+    vendorRow = { shop_image_url: SUPABASE_MAIN + "?v=2", shop_image_kind: "panorama" };
+
+    const res = await post({ vendorId: VENDOR, thumb: await photo(200, 100), sourceUrl: SUPABASE_MAIN + "?v=1" });
+
+    expect(res.status).toBe(200);
+    expect(upload.mock.calls.map((c) => c[0])).toEqual([`${VENDOR}/store-thumb.webp`]);
+  });
+
+  it("R2 が使えないときの R2 の写真は、Supabase に置いて成功にせず 400", async () => {
+    const current = `${R2_BASE}/shops/${VENDOR}/store/main-aaaaaaaaaaaaaaaa.webp`;
+    vendorRow = { shop_image_url: current, shop_image_kind: "panorama" };
+
+    const res = await post({ vendorId: VENDOR, thumb: await photo(200, 100), sourceUrl: current });
+
+    expect(res.status).toBe(400);
+    expect(upload).not.toHaveBeenCalled();
+    expect(vendorUpdates).toHaveLength(0);
   });
 
   it("全周写真が登録されていなければ、切り直しは 400", async () => {

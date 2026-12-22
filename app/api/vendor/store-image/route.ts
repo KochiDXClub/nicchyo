@@ -82,7 +82,8 @@ export async function POST(request: Request) {
     const guarded = await authorize(request);
     if (!guarded.ok) return guarded.response;
     const { auth } = guarded;
-    // 本文を読む前に大きさを確かめる。長さの分からない本文は、読み切るまで大きさが分からないので受けない
+    // 本文を読む前に大きさを確かめる。長さの分からない本文は、読み切るまで大きさが分からないので受けない。
+    // 運営のルートは長さなしを通すが、ここは出店者の誰もが呼べるので厳しくしている（ブラウザの fetch は FormData に長さを付ける）
     const declared = Number(request.headers.get("content-length"));
     if (!Number.isFinite(declared) || declared <= 0) {
       return NextResponse.json({ error: "写真の大きさが分かりません" }, { status: 411, headers });
@@ -116,6 +117,15 @@ export async function POST(request: Request) {
       if (error) return failure(error);
       if (normalizeShopImageKind(vendor?.shop_image_kind) !== "panorama" || !vendor?.shop_image_url) {
         return NextResponse.json({ error: "全周写真が登録されていません" }, { status: 400, headers });
+      }
+      // 切り直しの元にした写真が、今登録されている写真と同じか確かめる（運営が同じ時間に差し替えたときに、
+      // 新しい写真へ古い写真のサムネイルを付けない）
+      const sourceUrl = form.get("sourceUrl");
+      if (typeof sourceUrl !== "string" || sourceUrl.split("?")[0] !== vendor.shop_image_url.split("?")[0]) {
+        return NextResponse.json(
+          { error: "写真が変わっています。画面を開き直してから切り直してください" },
+          { status: 409, headers },
+        );
       }
       try {
         written = await writeShopThumb(db, r2, auth.vendorId, vendor.shop_image_url, await prepareShopThumb(thumb));

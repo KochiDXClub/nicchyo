@@ -64,6 +64,7 @@ describe("店舗写真の保存（app/api/vendor/store-image に送る）", () =
     const form = fetchMock.mock.calls[0][1].body as FormData;
     expect(form.get("main")).toBeNull();
     expect(form.get("thumb")).toBeInstanceOf(Blob);
+    expect(form.get("sourceUrl")).toBe("https://media.example/shops/v1/store/main-0123abcd.webp");
   });
 
   it("外すときは DELETE で店舗 ID を送る", async () => {

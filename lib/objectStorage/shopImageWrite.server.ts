@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sniffImageType, type SniffedImageType } from "@/lib/admin/imageSniff";
 import { STORE_IMAGE_CONFIG, type ResizeOptions } from "@/lib/image/clientCompression";
 import { isEquirectangularPhoto } from "@/lib/image/panorama";
-import { normalizeShopImageKind, type ShopImageKind } from "@/lib/shopImages";
+import { isSupabaseStoreMainImage, normalizeShopImageKind, type ShopImageKind } from "@/lib/shopImages";
 import { publicMediaKeys } from "./keys";
 import { prunePublicPrefix } from "./prune";
 import type { R2Storage } from "./r2.server";
@@ -22,6 +22,10 @@ import { pruneStoreImages, putStoreImages, replaceStoreThumb } from "./storeImag
 export const SHOP_IMAGE_BUCKET = "vendor-images";
 /** バケットの上限（5MB）に合わせる。メインとサムネイルの 2 枚ぶん */
 export const SHOP_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * 本文全体の上限。ただし本番（Vercel）では、関数に届く本文はおよそ 4.5MB までで、超えると Vercel が JSON でない 413 を返す。
+ * ブラウザで 2400px に縮めてから送るので、ふだん届くのは 1〜2MB 程度。ここはそれ以外の環境での上限
+ */
 export const SHOP_IMAGE_MAX_REQUEST_BYTES = (SHOP_IMAGE_MAX_BYTES + 1024 * 1024) * 2;
 /** 極端に大きな画像で、メモリを使い切られないようにする（商品写真の保存と同じ） */
 const MAX_INPUT_PIXELS = 24_000_000;
@@ -164,6 +168,12 @@ export async function writeShopImage(
  * 今のメインが R2 にあれば R2 で（メインも新しい版のキーに写す）、そうでなければ Supabase で差し替え、
  * メインの URL の版（?v=）だけ新しくして、古いサムネイルが出続けないようにする
  */
+/** URL が Supabase Storage の vendor-images/{この店舗}/store-main.* を指しているか */
+function isOwnSupabaseStoreMain(url: string, vendorId: string): boolean {
+  const path = url.split("?")[0];
+  return isSupabaseStoreMainImage(path) && path.includes(`/${SHOP_IMAGE_BUCKET}/${vendorId}/store-main.`);
+}
+
 export async function writeShopThumb(
   db: SupabaseClient,
   r2: R2Storage | null,
@@ -176,6 +186,11 @@ export async function writeShopThumb(
     if (stored === undefined) throw new ShopImageStoreError("R2 thumbnail replace failed");
     if (stored) return { url: stored.url, finalize: () => pruneStoreImages(r2, vendorId, stored.mainKey) };
     // まだ Supabase Storage にある写真は、そのまま Supabase で差し替える
+  }
+  // Supabase に置くサムネイル（{店舗}/store-thumb.webp）が使われるのは、メインがこの店舗の store-main.* のときだけ。
+  // それ以外（R2 が使えないときの R2 の写真、外部や古い形式の URL）に置いても丸窓は変わらないので、成功にしない
+  if (!isOwnSupabaseStoreMain(currentUrl, vendorId)) {
+    throw new ShopImageInputError("この写真のサムネイルは切り直せません。写真を選び直してください", 400);
   }
   const result = await db.storage
     .from(SHOP_IMAGE_BUCKET)
