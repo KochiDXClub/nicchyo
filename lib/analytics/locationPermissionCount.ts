@@ -3,13 +3,14 @@
 import { isAnalyticsOptedOut } from "@/lib/analytics/consentClient";
 
 /**
- * 位置情報の許可・拒否の件数を数える（匿名の合計だけ）
+ * 位置情報の許可・拒否の件数を、GA4 の location_permission イベントで数える
  *
- * 送るのは「許可」か「拒否」の 1 語だけ。ID・IP・緯度経度は送らず、サーバーも保存しない。
+ * イベントに載せるのは「許可」か「拒否」の 1 語だけで、緯度経度は送らない。
+ * ただし GA4 なので、Google の識別子（client_id）は他のイベントと同じく付く（匿名の合計ではない）。
+ * 書き換えたらプライバシーポリシー（app/(public)/privacy/page.tsx）の 1 章・2 章も直す。
  * 数えるのは、ブラウザの許可ダイアログに初めて答えたときだけ。
  * 起動時に「まだ聞かれていない（prompt）」だった画面で、最初の答えを 1 回だけ数える。
  * 送れなくても地図は止めない（失敗は握りつぶす）。
- * 「1 回だけ」はこの画面（クライアント）での取り決めで、乱用は API 側の回数制限で抑える。
  */
 
 export type LocationPermissionChoice = "allowed" | "denied";
