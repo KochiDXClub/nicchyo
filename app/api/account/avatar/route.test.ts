@@ -124,13 +124,35 @@ describe("POST /api/account/avatar", () => {
 describe("DELETE /api/account/avatar（使っていない写真の片付け）", () => {
   it("今のプロフィールが指している写真だけ残して、本人のフォルダのほかの写真を消す", async () => {
     user = { id: USER, user_metadata: { avatarUrl: `${SUPABASE_BASE}/${USER}/avatar-2.webp` } };
-    list.mockResolvedValue({ data: [{ name: "avatar-1.webp" }, { name: "avatar-2.webp" }, { name: "avatar-3.webp" }] });
+    const old = OLD.toISOString();
+    list.mockResolvedValue({
+      data: [
+        { name: "avatar-1.webp", created_at: old },
+        { name: "avatar-2.webp", created_at: old },
+        { name: "avatar-3.webp", created_at: old },
+      ],
+    });
 
     const res = await del();
 
     expect(await res.json()).toEqual({ ok: true });
     expect(list).toHaveBeenCalledWith(USER);
     expect(remove).toHaveBeenCalledWith([`${USER}/avatar-1.webp`, `${USER}/avatar-3.webp`]);
+  });
+
+  it("写真があるときは、別の画面で同時に上げている（置いてから15分以内の）写真を Supabase でも残す", async () => {
+    user = { id: USER, user_metadata: { avatarUrl: `${SUPABASE_BASE}/${USER}/avatar-2.webp` } };
+    list.mockResolvedValue({
+      data: [
+        { name: "avatar-1.webp", created_at: OLD.toISOString() },
+        { name: "avatar-2.webp", created_at: OLD.toISOString() },
+        { name: "avatar-9.webp", created_at: new Date().toISOString() },
+      ],
+    });
+
+    await del();
+
+    expect(remove).toHaveBeenCalledWith([`${USER}/avatar-1.webp`]);
   });
 
   it("R2 では今の写真を残し、差し替えのときは置いたばかりの写真も残す", async () => {
@@ -150,7 +172,7 @@ describe("DELETE /api/account/avatar（使っていない写真の片付け）",
     r2 = fakeR2;
     r2Objects.set(`avatars/${USER}/cccccccccccccccc.webp`, { bytes: new Uint8Array([1]), lastModified: new Date() });
     user = { id: USER, user_metadata: { avatarUrl: "" } };
-    list.mockResolvedValue({ data: [{ name: "avatar-1.webp" }] });
+    list.mockResolvedValue({ data: [{ name: "avatar-1.webp", created_at: new Date().toISOString() }] });
 
     await del();
 

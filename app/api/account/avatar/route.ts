@@ -119,6 +119,11 @@ export async function DELETE(request: Request) {
     const { user } = guarded;
     const current = typeof user.user_metadata?.avatarUrl === "string" ? user.user_metadata.avatarUrl.split(/[?#]/)[0] : "";
     let cleaned = true;
+    // 写真があるとき（差し替えたあと・保存に失敗したとき）は、別の画面で同時に上げていて、まだプロフィールに
+    // 保存していない写真を消さないよう、置いてから15分経っていないものは残す（残ったものは次の片付けか週1の掃除で消える）。
+    // 写真を外したとき（プロフィールが空）は、すぐにすべて消す
+    const graceMs = current ? PRUNE_GRACE_MS : 0;
+    const now = Date.now();
 
     // Supabase: 本人のフォルダの写真のうち、今のプロフィールが指していないもの
     try {
@@ -128,6 +133,11 @@ export async function DELETE(request: Request) {
       const { data, error } = await storage.list(user.id);
       if (error) throw error;
       const stale = (data ?? [])
+        .filter((file) => {
+          if (graceMs <= 0) return true;
+          const placedAt = Date.parse(file.created_at ?? "");
+          return Number.isFinite(placedAt) && now - placedAt >= graceMs;
+        })
         .map((file) => `${user.id}/${file.name}`)
         .filter((path) => !current.endsWith(`/${BUCKET}/${path}`));
       if (stale.length > 0) {
@@ -139,12 +149,13 @@ export async function DELETE(request: Request) {
       cleaned = false;
     }
 
-    // R2: 今の写真は残す。差し替えたときは、別の画面で同時に上げている写真を消さないよう、新しいものも残す
+    // R2: 今の写真と、同じく15分経っていないものは残す
     const r2 = getR2();
     if (r2) {
       const keep = current ? r2.publicKeyFromUrl(current) : null;
       const pruned = await prunePublicPrefix(r2, publicMediaKeys.avatarPrefix(user.id), keep ? [keep] : [], {
-        graceMs: keep ? PRUNE_GRACE_MS : 0,
+        graceMs,
+        now,
       });
       if (!pruned) cleaned = false;
     }
