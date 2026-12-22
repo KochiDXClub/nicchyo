@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import { getLocale, getSiteText } from "@/lib/i18n/server";
 import { localizePath } from "@/lib/i18n/config";
 import { loadStoryOccurrences } from "@/lib/story/occurrences.server";
@@ -10,6 +9,7 @@ import { getStoryOccurrencePeriod, storyArchiveMonthRange, storyBrowseEnd, isSto
 import { OccurrenceLayout } from "./components/OccurrenceLayout";
 import OccurrencePosts from "./components/OccurrencePosts";
 import StoryMonthCalendar from "./components/StoryMonthCalendar";
+import UnassignedStoriesLink from "./components/UnassignedStoriesLink";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSiteText();
@@ -44,25 +44,15 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
     ...all.map(({ marketSlug, marketName }) => [marketSlug, marketName] as const),
   ])];
   const filter = marketOptions.some(([slug]) => slug === params.market) ? params.market : undefined;
-  const searchParamsForBack = new URLSearchParams();
-  if (filter) searchParamsForBack.set("market", filter);
-  if (requested === month) searchParamsForBack.set("month", month);
-  if (requestedDate && all.some((row) => row.date === requestedDate && (!filter || row.marketSlug === filter))) searchParamsForBack.set("date", requestedDate);
-  const search = searchParamsForBack.size ? `?${searchParamsForBack}` : "";
 
   return (
     <OccurrenceLayout title="近況" bottomMapBack>
       {calendar ? <StoryMonthCalendar key={`${filter ?? ""}:${month}:${requestedDate ?? ""}`} occurrences={all} today={calendar.today}
         path={path} filter={filter} marketOptions={marketOptions} requestedMonth={month} requestedDate={requestedDate} />
-        : <p className="mb-6 text-sm" role="alert">開催回を取得できませんでした。</p>}
-      <Link href={`${path}/other${search}`} prefetch={false}
-        className="mb-6 flex min-h-tap items-center justify-between gap-2 rounded-card border border-line bg-white px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-leaf-deep">
-        <span>
-          <span className="block text-sm font-semibold">開催回の指定がない投稿・お知らせ</span>
-          <span className="mt-1 block text-xs text-nicchyo-ink/70">開催日を指定していない出店者の近況や、運営のお知らせを見られます。</span>
-        </span>
-        <ChevronRight size={16} className="shrink-0" aria-hidden />
-      </Link>
+        : <>
+          <p className="mb-6 text-sm" role="alert">開催回を取得できませんでした。</p>
+          <UnassignedStoriesLink path={path} filter={filter} month={requested === month ? month : undefined} />
+        </>}
       <Link href={`${localizePath("/contact", locale)}?category=bug#corrections`} prefetch={false}
         className="mb-6 inline-flex min-h-tap items-center rounded-btn px-2 text-sm font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-leaf-deep">
         情報のまちがいを知らせる

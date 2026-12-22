@@ -17,6 +17,9 @@ export type StoryNotice = {
   event_date: string;
   end_date: string | null;
   highlight_dates: string[];
+  start_time: string | null;
+  end_time: string | null;
+  location: string | null;
 };
 
 export const STORY_OCCURRENCE_CHANGED_MESSAGE = "開催回が変更されました。開催回を選び直してください。";
