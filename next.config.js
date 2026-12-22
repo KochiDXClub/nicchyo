@@ -19,6 +19,11 @@ function r2RemotePatterns() {
 const nextConfig = {
   reactStrictMode: false, // Leaflet が開発モードで二重初期化されるのを防ぐ
 
+  // R2 の公開バケットの配信 URL を、ブラウザの判定（lib/objectStorage/publicUrl.ts）にも渡す。秘密ではない
+  env: {
+    NEXT_PUBLIC_MEDIA_BASE_URL: process.env.R2_PUBLIC_BASE_URL?.trim() || '',
+  },
+
   experimental: {
     // 直前に見たページの内容を一定時間クライアントに残す（Next 15 以降の既定は 0 秒＝残さない）。
     // マップ→相談→マップのように戻ってきたときにサーバー往復ぶんを丸ごと省ける。

@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const upload = vi.fn();
-const remove = vi.fn();
-const list = vi.fn();
-const getPublicUrl = vi.fn();
-const from = vi.fn();
-
-vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ storage: { from } }) }));
 vi.mock("@/lib/image/clientCompression", () => ({
   resizeImageToBlob: async () => new Blob(["x"], { type: "image/webp" }),
   imageUploadInfo: (blob: Blob) => ({ contentType: blob.type, ext: "webp" }),
@@ -14,50 +7,45 @@ vi.mock("@/lib/image/clientCompression", () => ({
 
 import { deleteAccountAvatars, discardAvatar, keepOnlyAvatar, uploadAccountAvatar } from "./accountAvatar";
 
+const fetchMock = vi.fn();
+
 beforeEach(() => {
   vi.clearAllMocks();
-  from.mockReturnValue({ upload, remove, list, getPublicUrl });
-  upload.mockResolvedValue({ error: null });
-  remove.mockResolvedValue({ error: null });
-  list.mockResolvedValue({ data: [{ name: "avatar-old.webp" }] });
-  getPublicUrl.mockImplementation((path: string) => ({ data: { publicUrl: `https://x/${path}` } }));
-  vi.spyOn(Date, "now").mockReturnValue(1700000000000);
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, url: "https://media.example/avatars/u-1/abc.webp" })));
 });
 
-describe("accountAvatar", () => {
-  it("本人のフォルダに、毎回ちがう名前で上げ、公開 URL と保存先を返す。前の写真はここでは消さない", async () => {
+describe("accountAvatar（app/api/account/avatar に送る）", () => {
+  it("縮めた写真を送り、公開 URL を返す（Storage には直接書かない）。前の写真はここでは消さない", async () => {
     const result = await uploadAccountAvatar("u-1", new File(["x"], "me.png", { type: "image/png" }));
 
-    expect(from).toHaveBeenCalledWith("user-avatars");
-    expect(upload).toHaveBeenCalledWith("u-1/avatar-1700000000000.webp", expect.any(Blob), { contentType: "image/webp", upsert: true });
-    expect(result).toEqual({ url: "https://x/u-1/avatar-1700000000000.webp", path: "u-1/avatar-1700000000000.webp" });
-    expect(remove).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      url: "https://media.example/avatars/u-1/abc.webp",
+      path: "https://media.example/avatars/u-1/abc.webp",
+    });
+    const [endpoint, init] = fetchMock.mock.calls[0];
+    expect(endpoint).toBe("/api/account/avatar");
+    expect(init.method).toBe("POST");
+    expect((init.body as FormData).get("photo")).toBeInstanceOf(Blob);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("上げるのに失敗したら投げる", async () => {
-    upload.mockResolvedValue({ error: new Error("denied") });
-    await expect(uploadAccountAvatar("u-1", new File(["x"], "me.png"))).rejects.toThrow("denied");
+  it("サーバーが断ったら、その文言で投げる", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "写真の形式が正しくありません" }), { status: 400 }));
+    await expect(uploadAccountAvatar("u-1", new File(["x"], "me.png"))).rejects.toThrow("写真の形式が正しくありません");
   });
 
-  it("keepOnlyAvatar は、残す 1 枚以外を消す。消せなくても投げない", async () => {
-    list.mockResolvedValue({ data: [{ name: "avatar-old.webp" }, { name: "avatar-new.webp" }] });
-    await keepOnlyAvatar("u-1", "u-1/avatar-new.webp");
-    expect(remove).toHaveBeenCalledWith(["u-1/avatar-old.webp"]);
-
-    remove.mockRejectedValue(new Error("boom"));
-    await expect(keepOnlyAvatar("u-1", "u-1/avatar-new.webp")).resolves.toBeUndefined();
-  });
-
-  it("discardAvatar は、上げた 1 枚を消す。消せなくても投げない", async () => {
-    await discardAvatar("u-1/avatar-new.webp");
-    expect(remove).toHaveBeenCalledWith(["u-1/avatar-new.webp"]);
-
-    remove.mockRejectedValue(new Error("boom"));
-    await expect(discardAvatar("u-1/avatar-new.webp")).resolves.toBeUndefined();
-  });
-
-  it("写真を消すときは、本人のフォルダの写真をすべて消す", async () => {
+  it("差し替えたあと・保存に失敗したとき・外したときは、使っていない写真の片付けを DELETE で頼む。失敗しても投げない", async () => {
+    await keepOnlyAvatar("u-1", "https://media.example/avatars/u-1/abc.webp");
+    await discardAvatar("https://media.example/avatars/u-1/abc.webp");
     await deleteAccountAvatars("u-1");
-    expect(remove).toHaveBeenCalledWith(["u-1/avatar-old.webp"]);
+    expect(fetchMock.mock.calls.map(([endpoint, init]) => [endpoint, init.method])).toEqual([
+      ["/api/account/avatar", "DELETE"],
+      ["/api/account/avatar", "DELETE"],
+      ["/api/account/avatar", "DELETE"],
+    ]);
+
+    fetchMock.mockRejectedValue(new Error("offline"));
+    await expect(keepOnlyAvatar("u-1")).resolves.toBeUndefined();
   });
 });
