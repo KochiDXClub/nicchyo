@@ -44,6 +44,8 @@ create policy "vendors can read reactions on own contents"
 
 -- ハートを 1 つ足す（p_delta = 1）か外す（p_delta = -1）。戻り値は、その投稿の新しい合計。
 -- 合計が 0 のときに外しても何もしない（端末の覚えと食い違っても負にしない）。
+-- ID が無いので、誰かが他人の投稿のハートを外し続けて減らすこともできる（引き換えとして決定済み。
+-- API 側で外す操作の回数制限を厳しくする）。
 -- 同じ投稿への同時の付け外しで合計を読み違えないよう、投稿ごとに順番に処理する。
 -- p_at は日付の境目を確かめるため（supabase/checks/content_counts_daily.sql）。API は渡さず now() を使う。
 -- 好きな投稿の数を動かせるので、anon / authenticated には決して実行を許さない。
@@ -60,8 +62,17 @@ as $$
 declare
   v_total integer;
 begin
+  if p_content_id is null then
+    raise exception 'p_content_id is required' using errcode = '22023';
+  end if;
   if p_delta is null or p_delta not in (1, -1) then
     raise exception 'p_delta must be 1 or -1' using errcode = '22023';
+  end if;
+  -- 足すのは公開中（status = 'active'）の投稿だけ。外すのは、端末の覚えと揃えるため非表示の投稿でも許す
+  if p_delta = 1 and not exists (
+    select 1 from public.vendor_contents where id = p_content_id and status = 'active'
+  ) then
+    raise exception 'content not found' using errcode = 'P0002';
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended('content_reaction_daily:' || p_content_id::text, 0));
@@ -113,6 +124,8 @@ language sql
 security definer
 set search_path = ''
 as $$
+  -- 公開中かどうかと、店舗のメンバー自身の閲覧を除くのは API（/api/stories/[id]/views）で判定する。
+  -- p_content_id が null なら主キーの not null で断られる
   insert into public.content_view_daily as t (day, vendor_content_id, count)
   values ((p_at at time zone 'Asia/Tokyo')::date, p_content_id, 1)
   on conflict on constraint content_view_daily_pkey
@@ -121,3 +134,8 @@ $$;
 
 revoke execute on function public.increment_content_view(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function public.increment_content_view(uuid, timestamptz) to service_role;
+
+-- service_role にも直接の書き込みを許さない（Supabase の既定の権限で付いている）。
+-- 書き込みは上の 2 つの関数（所有者の権限で動く）だけにして、ハートの合計を負にしない決まりを外から崩せないようにする。
+revoke insert, update, delete, truncate on table public.content_reaction_daily from service_role;
+revoke insert, update, delete, truncate on table public.content_view_daily from service_role;

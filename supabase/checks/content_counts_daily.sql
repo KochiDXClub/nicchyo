@@ -1,7 +1,9 @@
 -- content_reaction_daily / content_view_daily（近況のハートと閲覧数、#1069 判断 G）の権限と数え方を確かめる。
 --   - anon / authenticated は adjust_content_reaction / increment_content_view を実行できず、表に書けない
 --   - anon は両方の表を読めない。authenticated は閲覧数の表を読めない
---   - ハート: +1・+1・−1 で合計 1。合計 0 で外しても 0 のまま（負にしない）。p_delta は 1 か −1 だけ
+--   - どのクライアントのロール（service_role を含む）も表に直接は書けない。書き込みは関数だけ
+--   - ハート: +1・+1・−1 で合計 1。合計 0 で外しても 0 のまま（負にしない）。p_delta は 1 か −1 だけ。投稿 ID は必須
+--   - ハートを足せるのは公開中の投稿だけ（非表示・存在しない投稿は no_data_found）。外すのは非表示でも許す
 --   - 押した日より後に外すと、その日の行は負になり、全日の合計は合う
 --   - 日は日本時間: 土曜 23:30 UTC は日曜の day に入る
 --   - お店の分析の権限があるメンバー（と代表者）は、自店の投稿のハートの行だけを読める。権限の無いメンバー・別の店舗には 0 行
@@ -25,9 +27,24 @@ insert into public.shop_members (vendor_id, user_id, role, permissions) values
  ('ee200002-0000-4000-8000-00000000000a', 'ee200001-0000-4000-8000-000000000002', 'member', '{analytics}'),
  ('ee200002-0000-4000-8000-00000000000a', 'ee200001-0000-4000-8000-000000000003', 'member', '{post}'),
  ('ee200002-0000-4000-8000-00000000000b', 'ee200001-0000-4000-8000-000000000004', 'owner', '{}');
-insert into public.vendor_contents (id, vendor_id, expires_at) values
- ('ee200003-0000-4000-8000-00000000000a', 'ee200002-0000-4000-8000-00000000000a', now() + interval '1 day'),
- ('ee200003-0000-4000-8000-00000000000b', 'ee200002-0000-4000-8000-00000000000b', now() + interval '1 day');
+insert into public.vendor_contents (id, vendor_id, expires_at, status) values
+ ('ee200003-0000-4000-8000-00000000000a', 'ee200002-0000-4000-8000-00000000000a', now() + interval '1 day', 'active'),
+ ('ee200003-0000-4000-8000-00000000000b', 'ee200002-0000-4000-8000-00000000000b', now() + interval '1 day', 'active'),
+ ('ee200003-0000-4000-8000-00000000000c', 'ee200002-0000-4000-8000-00000000000a', now() + interval '1 day', 'hidden');
+
+-- ── どのクライアントのロールも、表に直接は書けない（TRUNCATE は RLS では止まらないので権限で確かめる）──
+-- service_role も直接は書けず、関数を通すだけ
+do $$
+declare
+  r text;
+begin
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    if has_table_privilege(r, 'public.content_reaction_daily', 'INSERT,UPDATE,DELETE,TRUNCATE')
+       or has_table_privilege(r, 'public.content_view_daily', 'INSERT,UPDATE,DELETE,TRUNCATE') then
+      raise exception '% has write privileges on the content count tables', r;
+    end if;
+  end loop;
+end $$;
 
 -- ── anon / authenticated: 呼べない・書けない ─────────────────────────────
 do $$
@@ -131,6 +148,24 @@ begin
     perform public.adjust_content_reaction(a, null);
     raise exception 'p_delta null was accepted';
   exception when invalid_parameter_value then null; end;
+  begin
+    perform public.adjust_content_reaction(null, -1);
+    raise exception 'p_content_id null was accepted';
+  exception when invalid_parameter_value then null; end;
+
+  -- 非表示の投稿には足せない。外すのは許す（合計 0 なので何も書かない）
+  begin
+    perform public.adjust_content_reaction('ee200003-0000-4000-8000-00000000000c', 1);
+    raise exception '+1 on a hidden post was accepted';
+  exception when no_data_found then null; end;
+  if public.adjust_content_reaction('ee200003-0000-4000-8000-00000000000c', -1) is distinct from 0 then
+    raise exception '-1 on a hidden post should be allowed and return 0';
+  end if;
+  -- 存在しない投稿にも足せない
+  begin
+    perform public.adjust_content_reaction('ee200003-0000-4000-8000-0000000000ff', 1);
+    raise exception '+1 on a missing post was accepted';
+  exception when no_data_found then null; end;
 
   -- 出店者の確認用に、A と B にハートを 1 つずつ残す（p_at を省いた API と同じ形）
   perform public.adjust_content_reaction(a, 1);
