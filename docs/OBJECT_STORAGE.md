@@ -48,10 +48,13 @@ private-media
 | 商品写真（運営の代理登録・削除、主な商品から外したときの掃除） | `app/api/admin/shops/[id]/product-image`・`app/api/admin/shops/[id]` | 対応済み |
 | 開催イベント・日曜市カレンダーの画像（運営） | `app/api/admin/events/image` | 対応済み |
 | 店舗写真（出店者本人の保存・全周写真の切り直し・削除） | `app/api/vendor/store-image`（運営と同じ `lib/objectStorage/shopImageWrite.server.ts`） | 対応済み |
-| 商品写真（出店者）・アイコン | ブラウザから Supabase へ直接 | 未（API 経由に変える） |
+| 商品写真（出店者本人の保存・外した商品の片付け） | `app/api/vendor/product-image`（運営と同じ `lib/objectStorage/productImageWrite.server.ts`） | 対応済み |
+| アイコン | ブラウザから Supabase へ直接 | 未（API 経由に変える） |
 | 問い合わせ画像・近況写真 | ブラウザから Supabase へ直接 | 未 |
 
-**`R2_PUBLIC_BASE_URL` は、出店者の商品写真の操作（差し替え・削除）が R2 に対応するまで設定しない。** それまでは、運営が R2 に置いた商品写真を出店者が差し替え・削除しても、R2 のファイルが残る。
+公開の写真（店舗写真・商品写真・イベント画像）の保存は、運営・出店者のどちらからも R2 に対応した。**`R2_PUBLIC_BASE_URL` は、カスタムドメイン（`media.nicchyo.jp` など）を R2 につないでから設定する**（設定した時点から、新しく保存する写真が R2 に置かれる。アイコンは、API 経由に変えるまで Supabase のまま）。
+
+出店者の商品写真は、看板商品の名前を変えたときに前の写真の URL を新しい商品の行が引き継ぐことがある。ほかの行が使っている写真は、差し替え・片付けで消さない（どの行からも指されなくなってから片付く）。
 
 差し替えたあとの掃除は、置いてから15分経っていない版を残す（同じ店舗・商品へ同時に上げている別の人のファイルを消さないため。`lib/objectStorage/prune.ts`）。削除のときは猶予なしで消す。
 
