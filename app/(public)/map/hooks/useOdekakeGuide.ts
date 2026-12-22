@@ -6,7 +6,7 @@
  * おでかけサポートの状態をまとめて持つフック。
  *
  *   URL（?guide=menu / ?facility=）→ 初期の種類
- *   種類チップ / 選択中スポット / 案内中 … は画面側の状態
+ *   お手洗い検索 / 選択中スポット / 案内中 … は画面側の状態
  *   経路・順位の計算は lib/guide（案内エンジン）に委ねる
  *
  * 起点は端末の現在地。候補画面の徒歩時間は日曜市の周辺で表示する。
@@ -43,17 +43,6 @@ const ORIGIN_MOVE_THRESHOLD_METERS = 8;
 /** 日曜市の通りから約1km以内を、徒歩で候補を探す範囲とする。 */
 const MARKET_WALK_RADIUS_METERS = 1000;
 const DEFAULT_KINDS: SpotKind[] = ['restroom'];
-
-function initialKinds(query: GuideQuery | null): SpotKind[] {
-  return query?.kinds.length ? query.kinds : DEFAULT_KINDS;
-}
-
-export type GuideKindOption = { kind: SpotKind; label: string; emoji: string };
-
-export const GUIDE_KIND_OPTIONS: GuideKindOption[] = [
-  { kind: 'restroom', label: 'お手洗い', emoji: '🚻' },
-  { kind: 'rest', label: '休憩', emoji: '🌿' },
-];
 
 type Geolocation = { point: LatLng; accuracyMeters?: number };
 
@@ -96,8 +85,8 @@ export function useOdekakeGuide({
 }) {
   const active = query !== null;
 
-  // ── 種類（URL から初期化し、画面のチップで変える） ──
-  const [kinds, setKinds] = useState<SpotKind[]>(() => initialKinds(query));
+  // ── 種類（検索はお手洗いのみ。地図からの個別案内はその目的地の種類） ──
+  const [kinds, setKinds] = useState<SpotKind[]>(DEFAULT_KINDS);
   // 閉じているとき（null）と ?guide=menu（種類なし）を区別し、閉じて開き直したときも
   // 選択・案内中の状態をリセットする。
   //
@@ -115,16 +104,11 @@ export function useOdekakeGuide({
       skipNextResetRef.current = false;
       return;
     }
-    setKinds(initialKinds(query));
+    setKinds(DEFAULT_KINDS);
     setSelectedId(null);
     setNavigating(false);
     setPinnedSpot(null);
   }, [query, queryKey]);
-
-  const selectKind = useCallback((kind: SpotKind) => {
-    setKinds([kind]);
-    setSelectedId(null);
-  }, []);
 
   // ── 選択・案内中 ──
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -442,7 +426,7 @@ export function useOdekakeGuide({
     setNavigating(false);
     // 店を目的地にしていたら候補から外し、種類の一覧にも残さない
     setPinnedSpot(null);
-    setKinds((prev) => (prev.some((kind) => !GUIDE_KIND_OPTIONS.some((option) => option.kind === kind)) ? DEFAULT_KINDS : prev));
+    setKinds(DEFAULT_KINDS);
     if (selected && arrivedLoggedRef.current !== selected.spot.id) {
       sendEvent('guide_navigation_stop', eventContextRef.current(selected.spot), { toServer: true });
     }
@@ -457,7 +441,6 @@ export function useOdekakeGuide({
   return {
     active,
     kinds,
-    selectKind,
     origin,
     outsideMarket,
     geoStatus,

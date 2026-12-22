@@ -125,7 +125,7 @@ it('許可を求めるのは現在地ボタン操作後だけで、候補選択�
   expect(result.current.routes).toEqual([]);
 });
 
-it('遠方では候補の徒歩経路を計算せず、選択カテゴリのピンは残す', async () => {
+it('遠方では候補の徒歩経路を計算せず、お手洗いのピンは残す', async () => {
   mockGeolocation();
   vi.mocked(navigator.geolocation.watchPosition).mockImplementation((success) => {
     success({ coords: { latitude: 33.76, longitude: 133.5311, accuracy: 5 } } as GeolocationPosition);
@@ -153,14 +153,12 @@ it.each(['unsupported', 'query-rejected', 'denied'] as const)(
       vi.mocked(navigator.permissions.query).mockResolvedValue({ state: 'denied', onchange: null } as PermissionStatus);
     }
     const { result } = renderHook(() => useOdekakeGuide({
-      query: { kinds: ['restroom', 'rest'] }, landmarks: LANDMARKS, mapRoute: undefined,
+      query: { kinds: ['restroom'] }, landmarks: LANDMARKS, mapRoute: undefined,
     }));
     await act(async () => {});
     expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
     expect(result.current.geoStatus).toBe(permission === 'denied' ? 'denied' : 'prompt');
-    expect(result.current.kinds).toEqual(['restroom', 'rest']);
-    act(() => result.current.selectKind('rest'));
-    expect(result.current.kinds).toEqual(['rest']);
+    expect(result.current.kinds).toEqual(['restroom']);
     if (permission !== 'denied') {
       act(() => result.current.requestLocation());
       expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(1);

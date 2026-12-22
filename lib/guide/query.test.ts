@@ -5,10 +5,10 @@ describe('parseGuideQuery', () => {
     expect(parseGuideQuery(new URLSearchParams('guide=menu'))).toEqual({ kinds: [] });
   });
 
-  it('旧のりものリンクは通常の地図を開き、トイレ・休憩のリンクは維持する', () => {
+  it('旧のりもの・休憩リンクは通常の地図を開き、お手洗いのリンクは維持する', () => {
     expect(parseGuideQuery(new URLSearchParams('facility=transport'))).toBeNull();
     expect(parseGuideQuery(new URLSearchParams('facility=restroom'))?.kinds).toEqual(['restroom']);
-    expect(parseGuideQuery(new URLSearchParams('facility=rest'))?.kinds).toEqual(['rest']);
+    expect(parseGuideQuery(new URLSearchParams('facility=rest'))).toBeNull();
   });
 
   it('知らない値・パラメータなしは null', () => {
@@ -22,6 +22,7 @@ describe('parseGuideQuery', () => {
 describe('guideHrefForKind', () => {
   it('種類ごとのリンクは facility= 形式を保つ', () => {
     expect(guideHrefForKind('transit')).toBe('/map');
+    expect(guideHrefForKind('rest')).toBe('/map');
     expect(guideHrefForKind('restroom')).toBe('/map?facility=restroom');
     expect(guideHrefForKind('landmark')).toBe('/map');
   });

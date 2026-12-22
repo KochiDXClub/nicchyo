@@ -86,7 +86,7 @@ test.describe("タッチ端末での検索欄", () => {
 test("320px・390pxで検索とカテゴリ操作のタップ領域を確保する", async ({ page }) => {
   const search = page.getByPlaceholder("お店をさがす");
   const category = page.getByRole("button", { name: "カテゴリーで絞る" });
-  const outing = page.getByRole("button", { name: "トイレ・休憩を開く" });
+  const outing = page.getByRole("button", { name: "トイレを探す" });
   const favorite = page.getByRole("button", { name: /お気に入り/ }).filter({ hasText: "1" });
   const selectedLabel = "生活雑貨と手づくりの道具・アクセサリー";
   const clear = page.getByRole("button", { name: `${selectedLabel}の絞り込みを解除` });
@@ -122,15 +122,15 @@ test("320px・390pxで検索とカテゴリ操作のタップ領域を確保す�
     await expect(category).toBeVisible();
   }
   await outing.click();
-  await expect(page.getByRole("region", { name: "トイレ・休憩の候補" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "お手洗いの候補" })).toBeVisible();
 });
 
-test("トイレ・休憩に入ると地図の上を空け、閉じると元の検索を復元する", async ({ page }) => {
+test("トイレ検索はお手洗いだけを表示し、パネルを閉じると元の検索を復元する", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const search = page.getByRole("textbox", { name: "お店をさがす" });
-  const launcher = page.getByRole("button", { name: "トイレ・休憩を開く" });
-  const panel = page.getByRole("region", { name: "トイレ・休憩の候補" });
-  const back = page.getByRole("button", { name: "地図に戻る" });
+  const launcher = page.getByRole("button", { name: "トイレを探す" });
+  const panel = page.getByRole("region", { name: "お手洗いの候補" });
+  const close = panel.getByRole("button", { name: "お手洗いパネルを閉じる" });
   await search.fill("小なす");
   await expect(page.getByRole("link", { name: /空色農園/ })).toBeVisible();
 
@@ -138,21 +138,19 @@ test("トイレ・休憩に入ると地図の上を空け、閉じると元の�
   await expect(page.getByRole("region", { name: "Map" })).toBeVisible();
   await expect(page.getByRole("group", { name: "地図の検索と絞り込み" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /空色農園/ })).toHaveCount(0);
-  await expect(back).toBeFocused();
-  const backBox = await back.boundingBox();
-  expect(backBox?.y).toBeGreaterThan(700);
-  expect(backBox?.height).toBeGreaterThanOrEqual(44);
-
-  await expect(panel.getByRole("button", { name: "お手洗い", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByRole("button", { name: /のりもの|観光地/ })).toHaveCount(0);
+  await expect(close).toBeFocused();
+  const closeBox = await close.boundingBox();
+  expect(closeBox?.width).toBeGreaterThanOrEqual(44);
+  expect(closeBox?.height).toBeGreaterThanOrEqual(44);
+  expect(closeBox?.x).toBeGreaterThan(300);
+  expect(closeBox?.y).toBeGreaterThan(400);
+  await expect(panel.getByRole("group", { name: "施設の種類" })).toHaveCount(0);
+  await expect(panel.getByText(/試験用の休憩所|試験用の電停|試験用の観光地/)).toHaveCount(0);
   await panel.getByRole("button", { name: /試験用のお手洗い.*場所を見る/ }).click();
   const detail = page.getByRole("dialog", { name: "試験用のお手洗い" });
   await expect(detail).toBeVisible();
   await detail.getByRole("button", { name: /一覧に戻る/ }).click();
-  await panel.getByRole("button", { name: "休憩", exact: true }).click();
-  await expect(panel.getByRole("button", { name: /試験用の休憩所/ })).toBeVisible();
-
-  await back.click();
+  await close.click();
   await expect(launcher).toBeFocused();
   await expect(search).toHaveValue("小なす");
   await expect(page.getByRole("link", { name: /空色農園/ })).toBeVisible();

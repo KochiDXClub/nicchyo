@@ -4,7 +4,7 @@
  * OdekakeLaunchButton
  *
  * マップ上から「おでかけサポート」を開くボタン。/facilities へ移動しなくても、
- * その場でお手洗い・休憩場所を探せる。
+ * その場でお手洗いを探せる。
  * 検索バーの下で「カテゴリーで絞る」と同じ行に並べる（GenreFilter の trailing）。
  * 見た目は MAP_QUIET_CONTROL_CLASS で揃え、周りを抑える。
  */
@@ -31,11 +31,11 @@ export default function OdekakeLaunchButton({
         e.stopPropagation();
         onClick();
       }}
-      aria-label="トイレ・休憩を開く"
+      aria-label="トイレを探す"
       className={cn(MAP_QUIET_CONTROL_CLASS, 'pl-1.5', className)}
     >
       <SpotKindIcon kind="restroom" size={24} />
-      <span className="leading-none">トイレ・休憩</span>
+      <span className="leading-none">トイレを探す</span>
     </button>
   );
 }

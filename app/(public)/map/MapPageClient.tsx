@@ -528,7 +528,13 @@ export default function MapPageClient({
       if (outingLauncherRef.current) outingLauncherRef.current.focus({ preventScroll: true });
       else focusMapControls();
     }
-  }, [guideActive, focusMapControls]);
+  }, [guideActive, guide.navigating, focusMapControls]);
+  const exitGuide = useCallback(() => {
+    outingFocusTarget.current = "map";
+    if (guide.navigating) guide.stopNavigation();
+    closeSpotCard();
+    closeGuide();
+  }, [closeGuide, closeSpotCard, guide.navigating, guide.stopNavigation]);
   const selectGuideSpot = guide.select;
   const selectGuidePin = useCallback((spot: MapSpot) => {
     selectGuideSpot(spot.id);
@@ -1145,6 +1151,8 @@ export default function MapPageClient({
                     hidden={Boolean(selectedSpot)}
                     onOpenSpot={setSelectedSpot}
                     onNavigateSpot={navigateToSpot}
+                    onClose={exitGuide}
+                    closeButtonRef={outingReturnRef}
                   />
                 )}
               </>
@@ -1160,6 +1168,7 @@ export default function MapPageClient({
                   origin={isInMarket && userLocation ? userLocation : null}
                   onClose={closeSpotCard}
                   guideDetail={guideActive ? {
+                    onExit: exitGuide,
                     canStart: Boolean(guide.origin),
                     outsideMarket: guide.outsideMarket,
                     onRequestLocation: ['prompt', 'error'].includes(guide.geoStatus) ? guide.requestLocation : undefined,
@@ -1172,28 +1181,23 @@ export default function MapPageClient({
           </div>
       </main>
 
-      {guideActive && (
+      {guideActive && guide.navigating && (
         <div className="relative z-20 shrink-0 border-t border-line bg-nicchyo-base px-3 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
-          {guide.navigating && guide.selected && (
+          {guide.selected && (
             <GuideNavigationBar
               target={guide.selected}
               originLabel={guide.origin?.label ?? "現在地"}
               arrived={guide.arrived}
               progress={guide.progress}
               onStop={() => {
+                outingFocusTarget.current = "guide";
                 guide.stopNavigation();
-                outingReturnRef.current?.focus({ preventScroll: true });
               }}
               placement="stacked"
               className="mb-2 max-h-[40dvh] overflow-y-auto lg:max-w-96"
             />
           )}
-          <button ref={outingReturnRef} type="button" onClick={() => {
-            outingFocusTarget.current = "map";
-            if (guide.navigating) guide.stopNavigation();
-            closeSpotCard();
-            closeGuide();
-          }}
+          <button type="button" onClick={exitGuide}
             className="min-h-tap rounded-chip px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-nicchyo-ink">
             地図に戻る
           </button>

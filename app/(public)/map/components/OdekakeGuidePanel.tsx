@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronRight, LocateFixed } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
+import { ChevronRight, LocateFixed, X } from 'lucide-react';
+import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils/cn';
 import type { MapSpot } from '@/lib/spots';
-import { GUIDE_KIND_OPTIONS, type OdekakeGuide } from '../hooks/useOdekakeGuide';
+import type { OdekakeGuide } from '../hooks/useOdekakeGuide';
 import SpotKindIcon from './SpotKindIcon';
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
 
 const locationMessages: Record<OdekakeGuide['geoStatus'], string> = {
   checking: '位置情報を確認中',
-  prompt: '近くの施設を探すには、現在地を使ってください。',
+  prompt: '近くのお手洗いを探すには、現在地を使ってください。',
   requesting: '現在地を取得中',
   denied: '位置情報が許可されていません。ブラウザや端末の設定で許可してください。',
   error: '位置情報を取得できませんでした。',
@@ -19,34 +20,33 @@ const locationMessages: Record<OdekakeGuide['geoStatus'], string> = {
   granted: '',
 };
 
-export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigateSpot }: {
+export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigateSpot, onClose, closeButtonRef }: {
   guide: OdekakeGuide;
   hidden?: boolean;
   onOpenSpot: (spot: MapSpot) => void;
   onNavigateSpot?: (spot: MapSpot) => void;
+  onClose: () => void;
+  closeButtonRef?: Ref<HTMLButtonElement>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const firstCandidate = useRef<HTMLButtonElement>(null);
   const wasHidden = useRef(false);
-  const kind = guide.kinds[0];
-  const label = GUIDE_KIND_OPTIONS.find((option) => option.kind === kind)?.label ?? '施設';
-  const selected = guide.selected ?? guide.nearest;
-  const others = guide.ranked.filter((entry) => entry.spot.id !== selected?.spot.id);
+  const restrooms = guide.ranked.filter((entry) => entry.spot.kind === 'restroom');
+  const selected = guide.selected?.spot.kind === 'restroom' ? guide.selected : restrooms[0];
+  const others = restrooms.filter((entry) => entry.spot.id !== selected?.spot.id);
   const canRequest = ['prompt', 'error'].includes(guide.geoStatus);
   const locationStatus = useRef<HTMLParagraphElement>(null);
   const locationActionInitiated = useRef(false);
-  const selectedKind = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const extraCandidatesId = useId();
 
   useEffect(() => {
     if (!locationActionInitiated.current || !guide.origin) return;
     locationActionInitiated.current = false;
     if (document.activeElement === document.body) {
-      (firstCandidate.current ?? selectedKind.current)?.focus({ preventScroll: true });
+      (firstCandidate.current ?? heading.current)?.focus({ preventScroll: true });
     }
   }, [guide.origin]);
-
-  useEffect(() => setExpanded(false), [kind]);
 
   useEffect(() => {
     if (wasHidden.current && !hidden && !guide.navigating) firstCandidate.current?.focus({ preventScroll: true });
@@ -83,27 +83,26 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
 
   return (
     <section
-      aria-label="トイレ・休憩の候補"
+      aria-label="お手洗いの候補"
       className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[53dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-3 lg:left-4 lg:right-auto lg:max-h-[53dvh] lg:w-96 lg:rounded-card"
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
     >
       <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-nicchyo-ink/20 lg:hidden" />
-      <div role="group" aria-label="施設の種類" className="flex shrink-0 flex-wrap gap-1 px-3 py-2">
-        {GUIDE_KIND_OPTIONS.map((option) => (
-          <button
-            key={option.kind}
-            ref={kind === option.kind ? selectedKind : undefined}
-            type="button"
-            aria-pressed={kind === option.kind}
-            className={cn(FOCUS_RING, 'flex min-h-tap items-center gap-1 rounded-chip border border-line px-2 text-xs font-bold sm:text-sm',
-              kind === option.kind ? 'bg-nicchyo-ink text-white' : 'bg-white text-nicchyo-ink')}
-            onClick={() => guide.selectKind(option.kind)}
-          >
-            <SpotKindIcon kind={option.kind} size={17} />{option.label}
-          </button>
-        ))}
+      <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+        <h2 ref={heading} tabIndex={-1} className="text-base font-bold">
+          {guide.origin && !guide.outsideMarket ? '近くのお手洗い' : '日曜市周辺のお手洗い'}
+        </h2>
+        <Button ref={closeButtonRef} variant="ghost" size="icon" aria-label="お手洗いパネルを閉じる" onClick={onClose}>
+          <X size={20} aria-hidden />
+        </Button>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
         {guide.outsideMarket && (
@@ -128,10 +127,9 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
             )}
           </div>
         )}
-        <h2 className="mb-2 text-sm font-bold">{guide.origin && !guide.outsideMarket ? '近くの' : '日曜市周辺の'}{label}</h2>
         {selected ? (
           <ul className="grid gap-2">{candidate(selected, true)}</ul>
-        ) : <p className="py-2 text-sm">該当する施設はありません。</p>}
+        ) : <p className="py-2 text-sm">表示できるお手洗いはありません。</p>}
         {selected && onNavigateSpot && !guide.outsideMarket && (guide.origin || canRequest) && (
           <button type="button" onClick={() => onNavigateSpot(selected.spot)}
             className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-btn bg-nicchyo-ink px-3 text-sm font-semibold text-white')}>
@@ -142,10 +140,10 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
           <>
             <button type="button" aria-expanded={expanded} aria-controls={extraCandidatesId} onClick={() => setExpanded(!expanded)}
               className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-chip border border-line px-2 text-sm font-bold')}>
-              {expanded ? '候補をたたむ' : `ほかの${label}を見る`}
+              {expanded ? '候補をたたむ' : 'ほかのお手洗いを見る'}
             </button>
             <ul id={extraCandidatesId} hidden={!expanded} className={cn(expanded && "mt-2 grid gap-2")}
-              aria-label={`ほかの${label}`}>
+              aria-label="ほかのお手洗い">
               {expanded && others.map((entry) => candidate(entry, false))}
             </ul>
           </>

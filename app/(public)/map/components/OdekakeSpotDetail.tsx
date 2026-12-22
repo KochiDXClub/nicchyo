@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { ExternalLink, Navigation } from 'lucide-react';
+import { ExternalLink, Navigation, X } from 'lucide-react';
+import { Button } from '@/components/ui';
 import { getSpotKindMeta, type MapSpot } from '@/lib/spots';
 
 export type OdekakeDetailOptions = {
   canStart: boolean;
+  onExit?: () => void;
   outsideMarket: boolean;
   onRequestLocation?: () => void;
   locationRequestLabel: string;
@@ -55,10 +57,17 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
         }
       }}
     >
-      <button ref={backRef} type="button" onClick={onClose}
-        className="mx-3 min-h-tap self-start rounded-chip px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
-        ‹ {getSpotKindMeta(spot.kind).label}一覧に戻る
-      </button>
+      <div className="flex shrink-0 items-center justify-between px-3">
+        <button ref={backRef} type="button" onClick={onClose}
+          className="min-h-tap rounded-chip px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+          ‹ {getSpotKindMeta(spot.kind).label}一覧に戻る
+        </button>
+        {guideDetail.onExit && (
+          <Button type="button" variant="ghost" size="icon" aria-label="案内パネルを閉じる" onClick={guideDetail.onExit}>
+            <X size={20} aria-hidden />
+          </Button>
+        )}
+      </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
         <div className="flex items-center gap-2">
           {icon}
