@@ -8,6 +8,7 @@ import { buildMonthGrid, shiftMonth } from "@/lib/market/monthCalendar";
 import { storyBrowseEnd, storyArchiveStart, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
 import { buttonClass } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
+import UnassignedStoriesLink from "./UnassignedStoriesLink";
 
 type Row = StoryOccurrence & { count: number };
 const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
@@ -85,7 +86,7 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
   const label = (row: Row) => `${row.marketName}、${status(row)}、投稿${row.count}件`;
   const days = buildMonthGrid(year, monthNumber).flat();
 
-  return (
+  const calendar = (
     <section aria-label="開催日を選ぶ" className="mb-5">
       {options.length > 1 && (
         <nav aria-label="市で絞る" className="flex flex-wrap gap-2">
@@ -171,5 +172,12 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
         </section>
       ) : <p className="mt-2 text-sm text-nicchyo-ink/75">この月に見られる開催回はありません。</p>}
     </section>
+  );
+
+  return (
+    <>
+      {calendar}
+      <UnassignedStoriesLink path={path} filter={filter} month={month} date={selectedDate} />
+    </>
   );
 }
