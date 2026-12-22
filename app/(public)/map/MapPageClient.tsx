@@ -529,12 +529,13 @@ export default function MapPageClient({
       else focusMapControls();
     }
   }, [guideActive, guide.navigating, focusMapControls]);
+  const { navigating: guideNavigating, stopNavigation: stopGuideNavigation } = guide;
   const exitGuide = useCallback(() => {
     outingFocusTarget.current = "map";
-    if (guide.navigating) guide.stopNavigation();
+    if (guideNavigating) stopGuideNavigation();
     closeSpotCard();
     closeGuide();
-  }, [closeGuide, closeSpotCard, guide.navigating, guide.stopNavigation]);
+  }, [closeGuide, closeSpotCard, guideNavigating, stopGuideNavigation]);
   const selectGuideSpot = guide.select;
   const selectGuidePin = useCallback((spot: MapSpot) => {
     selectGuideSpot(spot.id);
