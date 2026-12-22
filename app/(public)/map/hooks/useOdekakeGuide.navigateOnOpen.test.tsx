@@ -196,7 +196,7 @@ it('地図の個別ピンから開いたときも測位許可を自動では求�
   mockGeolocation();
   vi.mocked(navigator.permissions.query).mockResolvedValue({ state: 'prompt', onchange: null } as PermissionStatus);
   const { result, rerender } = renderHook(({ query }: { query: GuideQuery | null }) =>
-    useOdekakeGuide({ query, landmarks: LANDMARKS, mapRoute: undefined }), { initialProps: { query: null } });
+    useOdekakeGuide({ query, landmarks: LANDMARKS, mapRoute: undefined }), { initialProps: { query: null as GuideQuery | null } });
   await act(async () => {
     result.current.selectForPreview({ id: 'landmark:restroom-a' } as Parameters<typeof result.current.selectForPreview>[0]);
     rerender({ query: { kinds: [] } });

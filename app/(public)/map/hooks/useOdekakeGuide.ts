@@ -333,7 +333,7 @@ export function useOdekakeGuide({
   }, [active, kinds, navigating, network, origin, outsideMarket, inaccurateLocation, restroomSearch, spots, walkData]);
 
   const selected = useMemo(() => ranked.find((entry) => entry.spot.id === selectedId) ?? null, [ranked, selectedId]);
-  const recommendation = useMemo(() => ranked.flatMap((entry) =>
+  const recommendation = useMemo<RankedSpot | null>(() => ranked.flatMap((entry) =>
     entry.spot.kind === 'restroom' && entry.route ? [{ ...entry, route: entry.route }] : []
   ).sort((a, b) =>
     Number(b.isOpen === true) - Number(a.isOpen === true) || a.route.distanceMeters - b.route.distanceMeters
