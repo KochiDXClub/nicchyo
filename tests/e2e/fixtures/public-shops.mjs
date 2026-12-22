@@ -35,6 +35,27 @@ const tables = {
 
 createServer((req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
+  // 隔離されたブラウザテスト専用の管理者。実際のSupabaseには接続しない。
+  if (url.pathname === "/auth/v1/user") {
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "*");
+    const token = req.headers.authorization;
+    if (req.method === "OPTIONS") return res.end();
+    if (token?.endsWith(".fixture-admin")) {
+      return res.end(JSON.stringify({
+        id: "00000000-0000-4000-8000-000000000001",
+        aud: "authenticated",
+        role: "authenticated",
+        app_metadata: { role: "admin", provider: "email" },
+        user_metadata: { name: "テスト管理者" },
+        email: "admin@example.test",
+        created_at: "2026-01-01T00:00:00Z",
+      }));
+    }
+    res.statusCode = 401;
+    return res.end(JSON.stringify({ message: "Auth session missing" }));
+  }
   const table = url.pathname.split("/").pop();
   const rows = tables[table] ?? [];
   res.setHeader("Content-Type", "application/json");
