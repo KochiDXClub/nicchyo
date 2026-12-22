@@ -25,6 +25,7 @@ type GuideNavigationBarProps = {
   arrived: boolean;
   /** 0〜1。出発時の距離に対してどれだけ歩いたか */
   progress: number;
+  pauseReason?: string | null;
   onStop: () => void;
   /** 外枠に足すクラス（地図をパンしているあいだ隠す、など） */
   className?: string;
@@ -33,7 +34,7 @@ type GuideNavigationBarProps = {
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2';
 
-export default function GuideNavigationBar({ target, originLabel, arrived, progress, onStop, className, placement = 'overlay' }: GuideNavigationBarProps) {
+export default function GuideNavigationBar({ target, originLabel, arrived, progress, pauseReason, onStop, className, placement = 'overlay' }: GuideNavigationBarProps) {
   const [expanded, setExpanded] = useState(false);
   const spot = target.spot;
   const route = target.route;
@@ -71,7 +72,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs leading-none text-slate-500">{arrived ? '到着' : `${originLabel}から`}</p>
+          <p className="text-xs leading-none text-slate-500">{pauseReason ? '案内を一時停止中' : arrived ? '到着' : `${originLabel}から`}</p>
           <p className="mt-1 truncate text-sm font-black leading-tight tracking-tight text-nicchyo-ink">{spot.name}</p>
         </div>
         {route && !arrived && (
@@ -94,7 +95,9 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
       </div>
 
       <div className="px-4 pb-3 pt-2.5">
-        {arrived ? (
+        {pauseReason ? (
+          <p className="text-sm leading-relaxed text-nicchyo-ink">{pauseReason}</p>
+        ) : arrived ? (
           <p className="text-sm font-bold text-nicchyo-ink">{target.spot.name}に着きました</p>
         ) : current ? (
           <>
@@ -116,7 +119,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
               aria-hidden
             />
           </button>
-          {!arrived && <span className="text-xs tabular-nums text-slate-400">{percent}%</span>}
+          {!pauseReason && !arrived && <span className="text-xs tabular-nums text-slate-400">{percent}%</span>}
         </div>
 
         {/* くわしく：下に別のカードを重ねず、このカードが伸びて中を見せる */}
@@ -194,9 +197,9 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
       </div>
 
       {/* 進み具合 */}
-      <div className="h-1 w-full bg-slate-100" aria-hidden>
+      {!pauseReason && <div className="h-1 w-full bg-slate-100" aria-hidden>
         <div className="h-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${percent}%`, backgroundColor: accent }} />
-      </div>
+      </div>}
     </div>
   );
 }

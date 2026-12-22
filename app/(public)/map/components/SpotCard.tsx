@@ -257,7 +257,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
               style={{ backgroundColor: spot.accentColor }}
             >
               <Navigation size={15} />
-              ここへ案内
+              {spot.kind === 'restroom' ? '徒歩ルートを見る' : 'ここへ案内'}
             </button>
           )}
           {spot.externalUrl && (

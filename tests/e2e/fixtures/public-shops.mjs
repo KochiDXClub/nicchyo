@@ -14,6 +14,12 @@ const marketDate = sunday.toISOString().slice(0, 10);
 
 const tables = {
   markets: [{ id: "market-a", slug: "nichiyo", name: "日曜市", weekday: 0 }],
+  map_landmarks: [
+    { key: "restroom-a", name: "試験用のお手洗い", category: "restroom", latitude: 33.56145, longitude: 133.53485 },
+    { key: "rest-a", name: "試験用の休憩所", category: "rest", latitude: 33.56139, longitude: 133.53498 },
+    { key: "tram-a", name: "試験用の電停", category: "transit", latitude: 33.56136, longitude: 133.53499 },
+    { key: "landmark-a", name: "試験用の観光地", category: "landmark", latitude: 33.56130, longitude: 133.53483 },
+  ].map((row) => ({ ...row, image_url: "/favicon.ico", width_px: 24, height_px: 24, show_at_min_zoom: true })),
   vendors,
   market_locations: [{
     id: "location-a", market_id: "market-a", store_number: 1, marker_no: 1,
