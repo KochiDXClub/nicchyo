@@ -1,4 +1,4 @@
-import { addDaysToIso, toIsoDate, type MarketDayStatus } from "@/lib/market/calendar";
+import { addDaysToIso, PUBLIC_CALENDAR_WEEKS, toIsoDate, type MarketDayStatus } from "@/lib/market/calendar";
 
 export type StoryOccurrence = {
   marketId: string;
@@ -37,6 +37,11 @@ export function getStoryOccurrencePeriod(now: Date) {
   return { today, p_from: addDaysToIso(today, -STORY_HISTORY_DAYS), p_to: addDaysToIso(today, STORY_FUTURE_DAYS - 1) };
 }
 
+/** 来訪者が見る開催日程は8週。投稿対象の4週上限とは別。 */
+export function storyBrowseEnd(today: string) {
+  return addDaysToIso(today, PUBLIC_CALENDAR_WEEKS.landing * 7 - 1);
+}
+
 export function isStoryId(value: string) {
   return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -69,7 +74,7 @@ export function storyArchiveStart(today: string) {
   return `${year - 1}-${String(month).padStart(2, "0")}-${String(Math.min(day, maxDay)).padStart(2, "0")}`;
 }
 
-/** 月ごとに取得し、公開範囲より前と4週間より先は問い合わせない。 */
+/** 月ごとに取得し、公開範囲の前後は問い合わせない。 */
 export function storyArchiveMonthRange(month: string, today: string, futureEnd: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
   const start = storyArchiveStart(today);

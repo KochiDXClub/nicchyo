@@ -9,7 +9,7 @@ import OccurrencePosts from "../../components/OccurrencePosts";
 
 export default async function StoryOccurrencePage({ params, searchParams }: {
   params: Promise<{ market: string; date: string }>;
-  searchParams: Promise<{ market?: string; from?: string }>;
+  searchParams: Promise<{ market?: string }>;
 }) {
   const [{ market, date }, filters, locale] = await Promise.all([
     params, searchParams, getLocale(),
@@ -17,11 +17,10 @@ export default async function StoryOccurrencePage({ params, searchParams }: {
   if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) notFound();
   const calendar = await loadStoryOccurrences({ month: date.slice(0, 7) }).catch(() => null);
   const path = localizePath("/story", locale);
-  const fromCalendar = filters.from === "calendar";
-  const backLabel = fromCalendar ? "カレンダーに戻る" : "近況に戻る";
-  const query = new URLSearchParams(fromCalendar ? { date } : { month: date.slice(0, 7), date });
+  const backLabel = "近況に戻る";
+  const query = new URLSearchParams({ month: date.slice(0, 7), date });
   if (filters.market === market) query.set("market", market);
-  const back = fromCalendar ? `${localizePath("/calendar", locale)}?${query}` : `${path}?${query}#day-${date}`;
+  const back = `${path}?${query}#day-${date}`;
   if (!calendar) return <OccurrenceLayout title="開催回" back={back} backLabel={backLabel}><p role="alert">開催回を取得できませんでした。</p></OccurrenceLayout>;
   const occurrence = calendar.occurrences.find((row) => row.marketSlug === market && row.date === date);
   if (!occurrence) notFound();

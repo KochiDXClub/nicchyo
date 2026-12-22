@@ -62,8 +62,6 @@ type Props<T extends MarketEvent> = {
   onOpenDay?: (dateIso: string) => void;
   /** 予定ごとに出す追加の印（運営側の公開・非公開など） */
   renderEventStatus?: (event: T) => ReactNode;
-  /** 選択した日の情報に添える、画面固有のリンクなど。 */
-  renderDayActions?: (dateIso: string) => ReactNode;
   /** 置く画面に合わせた外枠の上書き（余白・角丸など） */
   className?: string;
 };
@@ -82,7 +80,6 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
   emphasizedIso = null,
   onOpenDay,
   renderEventStatus,
-  renderDayActions,
   className,
 }: Props<T>) {
   const todayIso = toIsoDate(new Date());
@@ -250,8 +247,6 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
               </button>
             )}
           </div>
-
-          {renderDayActions?.(selected.dateIso)}
 
           {selected.events.length === 0 ? (
             <p className="mt-2 text-sm text-nicchyo-ink/55">予定はありません</p>

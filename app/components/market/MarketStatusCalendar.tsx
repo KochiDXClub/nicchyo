@@ -37,7 +37,7 @@ export default function MarketStatusCalendar({ date, className = "" }: Props) {
   return (
     <div className={`flex items-center gap-4 ${className}`}>
       <Link
-        href="/calendar"
+        href="/story"
         prefetch={false}
         aria-label={text.ariaText}
         className="shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"

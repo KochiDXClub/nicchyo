@@ -5,9 +5,8 @@ import { ChevronRight } from "lucide-react";
 import { getLocale, getSiteText } from "@/lib/i18n/server";
 import { localizePath } from "@/lib/i18n/config";
 import { loadStoryOccurrences } from "@/lib/story/occurrences.server";
-import { toIsoDate } from "@/lib/market/calendar";
 import { fetchPublicMarkets } from "@/lib/market/publicMarkets.server";
-import { getStoryOccurrencePeriod, storyArchiveMonthRange, isStoryId } from "@/lib/story/occurrences";
+import { getStoryOccurrencePeriod, storyArchiveMonthRange, storyBrowseEnd, isStoryId } from "@/lib/story/occurrences";
 import { OccurrenceLayout } from "./components/OccurrenceLayout";
 import OccurrencePosts from "./components/OccurrencePosts";
 import StoryMonthCalendar from "./components/StoryMonthCalendar";
@@ -31,9 +30,10 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
   }
 
   const now = new Date();
-  const { today, p_to } = getStoryOccurrencePeriod(now);
-  const requested = typeof params.month === "string" ? params.month : "";
-  const month = storyArchiveMonthRange(requested, today, p_to) ? requested : toIsoDate(now).slice(0, 7);
+  const { today } = getStoryOccurrencePeriod(now);
+  const requestedDate = typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined;
+  const requested = typeof params.month === "string" ? params.month : requestedDate?.slice(0, 7) ?? "";
+  const month = storyArchiveMonthRange(requested, today, storyBrowseEnd(today)) ? requested : today.slice(0, 7);
   const [calendar, publicMarkets] = await Promise.all([
     loadStoryOccurrences({ withCounts: true, month, now }).catch(() => null),
     fetchPublicMarkets().catch(() => []),
@@ -44,10 +44,10 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
     ...all.map(({ marketSlug, marketName }) => [marketSlug, marketName] as const),
   ])];
   const filter = marketOptions.some(([slug]) => slug === params.market) ? params.market : undefined;
-  const requestedDate = typeof params.date === "string" ? params.date : undefined;
   const searchParamsForBack = new URLSearchParams();
   if (filter) searchParamsForBack.set("market", filter);
   if (requested === month) searchParamsForBack.set("month", month);
+  if (requestedDate && all.some((row) => row.date === requestedDate && (!filter || row.marketSlug === filter))) searchParamsForBack.set("date", requestedDate);
   const search = searchParamsForBack.size ? `?${searchParamsForBack}` : "";
 
   return (
@@ -62,6 +62,10 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
           <span className="mt-1 block text-xs text-nicchyo-ink/70">開催日を指定していない出店者の近況や、運営のお知らせを見られます。</span>
         </span>
         <ChevronRight size={16} className="shrink-0" aria-hidden />
+      </Link>
+      <Link href={`${localizePath("/contact", locale)}?category=bug#corrections`} prefetch={false}
+        className="mb-6 inline-flex min-h-tap items-center rounded-btn px-2 text-sm font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-leaf-deep">
+        情報のまちがいを知らせる
       </Link>
     </OccurrenceLayout>
   );

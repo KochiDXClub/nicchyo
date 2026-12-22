@@ -127,16 +127,6 @@ export const buildAboutSlides = (siteText: (key: SiteTextKey) => string): AboutS
     },
   },
   {
-    id: "calendar",
-    title: siteText("about.calendar.title"),
-    description: siteText("about.calendar.description"),
-    iconName: "event",
-    action: {
-      label: siteText("about.calendar.action"),
-      href: "/calendar",
-    },
-  },
-  {
     id: "facilities",
     title: siteText("about.facilities.title"),
     description: siteText("about.facilities.description"),

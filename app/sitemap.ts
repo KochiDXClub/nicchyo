@@ -20,7 +20,6 @@ import { fetchEffectivePageVisibility } from "@/lib/pageVisibility/server";
 const STATIC_PAGES: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/`, changeFrequency: "monthly", priority: 1.0 },
   { url: `${SITE_URL}/map`, changeFrequency: "daily", priority: 1.0 },
-  { url: `${SITE_URL}/calendar`, changeFrequency: "weekly", priority: 0.7 },
   { url: `${SITE_URL}/consult`, changeFrequency: "weekly", priority: 0.7 },
   { url: `${SITE_URL}/news`, changeFrequency: "weekly", priority: 0.4 },
   { url: `${SITE_URL}/story`, changeFrequency: "weekly", priority: 0.6 },

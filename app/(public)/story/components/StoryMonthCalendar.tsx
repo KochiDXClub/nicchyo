@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatEventDate } from "@/lib/market/calendar";
 import { buildMonthGrid, shiftMonth } from "@/lib/market/monthCalendar";
-import { getStoryOccurrencePeriod, storyArchiveStart, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
+import { storyBrowseEnd, storyArchiveStart, storyOccurrenceStatus, type StoryOccurrence } from "@/lib/story/occurrences";
 import { buttonClass } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 
@@ -24,9 +24,8 @@ export default function StoryMonthCalendar({ occurrences, today, path, filter, r
   requestedDate?: string;
   marketOptions: Array<[string, string]>;
 }) {
-  const { p_to } = getStoryOccurrencePeriod(new Date(`${today}T00:00:00+09:00`));
   const firstMonth = storyArchiveStart(today).slice(0, 7);
-  const lastMonth = p_to.slice(0, 7);
+  const lastMonth = storyBrowseEnd(today).slice(0, 7);
   const month = requestedMonth;
   const [year, monthNumber] = month.split("-").map(Number);
   const byDate = new Map<string, Row[]>();

@@ -63,6 +63,9 @@ const nextConfig = {
   // /news は「お知らせ」一覧ページ。以前の /news → /calendar の恒久転送は外した（#1014）
   async redirects() {
     return [
+      // 独立した開催カレンダーは近況へ統合。既存URLの言語とクエリは維持する。
+      { source: '/calendar', destination: '/story', permanent: true },
+      { source: '/en/calendar', destination: '/en/story', permanent: true },
       // 店舗のQRコードは店舗管理（一覧と詳細）に統合した
       {
         source: '/admin/shop-claims',
