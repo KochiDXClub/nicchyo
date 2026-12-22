@@ -42,7 +42,7 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
       initial={{ y: 16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: 16, opacity: 0 }}
-      className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[58dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-auto lg:left-4 lg:right-auto lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:w-96 lg:rounded-card"
+      className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[58dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-3 lg:left-4 lg:right-auto lg:max-h-[58dvh] lg:w-96 lg:rounded-card"
       role="dialog"
       aria-label={spot.name}
       onMouseDown={(e) => e.stopPropagation()}

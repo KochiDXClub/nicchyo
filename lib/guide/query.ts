@@ -18,13 +18,11 @@ export const GUIDE_MENU_VALUE = 'menu';
 const FACILITY_TO_KIND: Record<string, SpotKind> = {
   restroom: 'restroom',
   rest: 'rest',
-  transport: 'transit',
 };
 
 const KIND_TO_FACILITY: Partial<Record<SpotKind, string>> = {
   restroom: 'restroom',
   rest: 'rest',
-  transit: 'transport',
 };
 
 type ParamsLike = { get(name: string): string | null } | null | undefined;
@@ -40,7 +38,7 @@ export function parseGuideQuery(params: ParamsLike): GuideQuery | null {
 /** /facilities などから使う、種類1つで開くリンク */
 export function guideHrefForKind(kind: SpotKind): string {
   const facility = KIND_TO_FACILITY[kind];
-  return facility ? `/map?facility=${facility}` : `/map?guide=${GUIDE_MENU_VALUE}`;
+  return facility ? `/map?facility=${facility}` : '/map';
 }
 
 /**

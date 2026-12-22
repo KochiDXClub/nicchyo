@@ -19,10 +19,11 @@ const locationMessages: Record<OdekakeGuide['geoStatus'], string> = {
   granted: '',
 };
 
-export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
+export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigateSpot }: {
   guide: OdekakeGuide;
   hidden?: boolean;
   onOpenSpot: (spot: MapSpot) => void;
+  onNavigateSpot?: (spot: MapSpot) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const firstCandidate = useRef<HTMLButtonElement>(null);
@@ -74,7 +75,7 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
           {entry.isOpen === false && <span className="block text-xs text-nicchyo-ink/70">時間外</span>}
         </span>
         <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold">
-          詳しく <ChevronRight size={14} aria-hidden />
+          場所を見る <ChevronRight size={14} aria-hidden />
         </span>
       </button>
     </li>
@@ -82,8 +83,8 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
 
   return (
     <section
-      aria-label="おでかけサポートの候補"
-      className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[53dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-auto lg:left-4 lg:right-auto lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:w-96 lg:rounded-card"
+      aria-label="トイレ・休憩の候補"
+      className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[53dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-3 lg:left-4 lg:right-auto lg:max-h-[53dvh] lg:w-96 lg:rounded-card"
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -131,6 +132,12 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot }: {
         {selected ? (
           <ul className="grid gap-2">{candidate(selected, true)}</ul>
         ) : <p className="py-2 text-sm">該当する施設はありません。</p>}
+        {selected && onNavigateSpot && !guide.outsideMarket && (guide.origin || canRequest) && (
+          <button type="button" onClick={() => onNavigateSpot(selected.spot)}
+            className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-btn bg-nicchyo-ink px-3 text-sm font-semibold text-white')}>
+            ここへ案内
+          </button>
+        )}
         {others.length > 0 && (
           <>
             <button type="button" aria-expanded={expanded} aria-controls={extraCandidatesId} onClick={() => setExpanded(!expanded)}

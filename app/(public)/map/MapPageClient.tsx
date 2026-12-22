@@ -7,7 +7,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useRef, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import { Navigation } from "lucide-react";
 import type { MapCamera } from "./types/mapCamera";
 import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { clearSearchMapPayload, loadAiMapPayload, loadSearchMapPayload } from "../../../lib/searchMapStorage";
@@ -912,7 +911,7 @@ export default function MapPageClient({
             {(!mapLoadingHandedOff || mapLoadingStatus !== "idle") && (
               <MapLoadingOverlay mapOnly minStage="page" leaving={mapLoadingStatus === "leaving"} />
             )}
-            {showVendorPrompt && vendorShopName && (
+            {!guideActive && showVendorPrompt && vendorShopName && (
               <VendorShopPrompt
                 shopName={vendorShopName}
                 shopImage={vendorShopImage}
@@ -922,7 +921,7 @@ export default function MapPageClient({
             )}
 
             {/* 検索バー・ジャンルフィルター周辺の地図をぼかし、UIの視認性を高める（白要素は使わない） */}
-            {!nearbyState && (
+            {!nearbyState && !guideActive && (
               <div
                 aria-hidden
                 className={cn(
@@ -931,36 +930,6 @@ export default function MapPageClient({
                   hideWhilePanningClass(isPanning)
                 )}
               />
-            )}
-
-            {guideActive && !nearbyState && (
-              <div className="absolute left-3 right-3 top-3 z-[1001] flex flex-col gap-2 lg:left-4 lg:right-auto lg:w-[22rem]">
-                <div className="flex items-center gap-2 rounded-chip bg-white p-2 shadow-float ring-1 ring-line">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-nicchyo-accent" aria-hidden="true">
-                    <Navigation size={15} />
-                  </span>
-                  <p className="flex-1 text-sm font-bold">おでかけサポート</p>
-                  <button ref={outingReturnRef} type="button" onClick={() => {
-                    outingFocusTarget.current = "map";
-                    closeSpotCard();
-                    closeGuide();
-                  }}
-                    className="min-h-tap shrink-0 rounded-chip bg-nicchyo-ink/[0.06] px-3 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
-                    地図に戻る
-                  </button>
-                </div>
-                {guide.navigating && guide.selected && (
-                  <GuideNavigationBar
-                    target={guide.selected}
-                    originLabel={guide.origin?.label ?? "現在地"}
-                    arrived={guide.arrived}
-                    progress={guide.progress}
-                    onStop={guide.stopNavigation}
-                    placement="stacked"
-                    className={hideWhilePanningClass(isPanning)}
-                  />
-                )}
-              </div>
             )}
 
             {/* 全幅検索バー + ジャンルフィルター（AI相談・このへん・おでかけサポートモード時は非表示） */}
@@ -1064,8 +1033,8 @@ export default function MapPageClient({
               chomeBadgeSettings={chomeBadgeSettings}
               initialShopId={initialShopId}
               openInitialShopBanner={!isAiFocusMode && !navigateParam}
-              searchShopIds={resultIds}
-              aiShopIds={aiMarkerPayload?.ids}
+              searchShopIds={guideActive ? undefined : resultIds}
+              aiShopIds={guideActive ? undefined : aiMarkerPayload?.ids}
               onMapReady={markMapReady}
               onMapStage={reportMapStage}
               onMapInstance={handleMapInstance}
@@ -1081,7 +1050,7 @@ export default function MapPageClient({
               suppressInitialLocationFocus={marketRequested || isAiFocusMode || guideActive || initialShopId !== undefined}
               // ガイドの測位と別に、地図が先回りして許可を聞かない。
               suppressAutomaticLocation={guideActive && !guideOrigin}
-              hideMapUI={!!nearbyState}
+              hideMapUI={!!nearbyState || guideActive}
               releaseTracking={!!nearbyState}
               // おでかけサポート案内中は GuideLayer 側のマーカーだけを見せる
               suppressLandmarks={guideActive}
@@ -1111,7 +1080,7 @@ export default function MapPageClient({
               }
             />
 
-            {sheetIds && sheetIds.length > 0 && (
+            {!guideActive && sheetIds && sheetIds.length > 0 && (
               <SearchResultsSheet
                 shops={shops}
                 searchShopIds={sheetIds}
@@ -1175,6 +1144,7 @@ export default function MapPageClient({
                     guide={guide}
                     hidden={Boolean(selectedSpot)}
                     onOpenSpot={setSelectedSpot}
+                    onNavigateSpot={navigateToSpot}
                   />
                 )}
               </>
@@ -1202,9 +1172,37 @@ export default function MapPageClient({
           </div>
       </main>
 
+      {guideActive && (
+        <div className="relative z-20 shrink-0 border-t border-line bg-nicchyo-base px-3 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
+          {guide.navigating && guide.selected && (
+            <GuideNavigationBar
+              target={guide.selected}
+              originLabel={guide.origin?.label ?? "現在地"}
+              arrived={guide.arrived}
+              progress={guide.progress}
+              onStop={() => {
+                guide.stopNavigation();
+                outingReturnRef.current?.focus({ preventScroll: true });
+              }}
+              placement="stacked"
+              className="mb-2 max-h-[40dvh] overflow-y-auto lg:max-w-96"
+            />
+          )}
+          <button ref={outingReturnRef} type="button" onClick={() => {
+            outingFocusTarget.current = "map";
+            if (guide.navigating) guide.stopNavigation();
+            closeSpotCard();
+            closeGuide();
+          }}
+            className="min-h-tap rounded-chip px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-nicchyo-ink">
+            地図に戻る
+          </button>
+        </div>
+      )}
+
       {/* ── パネルオーバーレイ（検索のみ） ── */}
       <AnimatePresence>
-        {activePanel === 'search' && (
+        {!guideActive && activePanel === 'search' && (
           <>
             {/* マップ暗幕 */}
             <FadeOverlay

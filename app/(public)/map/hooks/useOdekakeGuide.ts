@@ -52,9 +52,7 @@ export type GuideKindOption = { kind: SpotKind; label: string; emoji: string };
 
 export const GUIDE_KIND_OPTIONS: GuideKindOption[] = [
   { kind: 'restroom', label: 'お手洗い', emoji: '🚻' },
-  { kind: 'rest', label: '休けい', emoji: '🌿' },
-  { kind: 'transit', label: 'のりもの', emoji: '🚋' },
-  { kind: 'landmark', label: '観光地', emoji: '🏯' },
+  { kind: 'rest', label: '休憩', emoji: '🌿' },
 ];
 
 type Geolocation = { point: LatLng; accuracyMeters?: number };
@@ -444,7 +442,7 @@ export function useOdekakeGuide({
     setNavigating(false);
     // 店を目的地にしていたら候補から外し、種類の一覧にも残さない
     setPinnedSpot(null);
-    setKinds((prev) => (prev.includes('shop') ? DEFAULT_KINDS : prev));
+    setKinds((prev) => (prev.some((kind) => !GUIDE_KIND_OPTIONS.some((option) => option.kind === kind)) ? DEFAULT_KINDS : prev));
     if (selected && arrivedLoggedRef.current !== selected.spot.id) {
       sendEvent('guide_navigation_stop', eventContextRef.current(selected.spot), { toServer: true });
     }

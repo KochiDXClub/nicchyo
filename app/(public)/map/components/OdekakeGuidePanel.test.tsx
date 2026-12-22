@@ -33,3 +33,22 @@ it('現在地の取得中もフォーカスを残し、失敗後はキーボー�
   rerender(<OdekakeGuidePanel guide={{ ...baseGuide, origin, geoStatus: 'granted', requestLocation }} onOpenSpot={action} />);
   expect(screen.getByRole('button', { name: /テスト施設/ })).toHaveFocus();
 });
+
+it('トイレ・休憩だけを選べ、場所確認と案内開始を分ける', () => {
+  const selectKind = vi.fn();
+  const onOpenSpot = vi.fn();
+  const onNavigateSpot = vi.fn();
+  const requestLocation = vi.fn();
+  render(<OdekakeGuidePanel guide={{ ...baseGuide, selectKind, requestLocation }} onOpenSpot={onOpenSpot} onNavigateSpot={onNavigateSpot} />);
+
+  expect(screen.queryByRole('button', { name: /のりもの|観光地/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'お手洗い' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: '休憩' }));
+  expect(selectKind).toHaveBeenCalledWith('rest');
+  fireEvent.click(screen.getByRole('button', { name: /テスト施設.*場所を見る/ }));
+  expect(onOpenSpot).toHaveBeenCalledWith(nearest.spot);
+  expect(requestLocation).not.toHaveBeenCalled();
+  expect(onNavigateSpot).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'ここへ案内' }));
+  expect(onNavigateSpot).toHaveBeenCalledWith(nearest.spot);
+});

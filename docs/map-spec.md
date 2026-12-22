@@ -23,7 +23,7 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
 *   🎯 **AI案内役「にちよさん」（Core）**: 独立ページ（`/consult`）から利用する相談機能。マップ側はショップバナー単位の相談（`AiConsultPanel`）が同じバックエンドを利用するが、マップ内蔵のチャットUI自体は導線未実装（1章参照）。RAGでナレッジベースを検索し、選んだ話し手1人が回答する。
 *   🛍 **ショップバナー**: 店舗の最小情報（会話のきっかけ）。マップ・検索結果どちらからも同じコンポーネントで開く。
 *   📣 **近況（旧ことづて の実質的な後継）**: 出店者の写真付き投稿・運営告知を市と開催日から見る機能（`/story`）。ショップバナー内の「今日のお知らせ」とデータソースを共有する。
-*   🚻 **おでかけサポート**: お手洗い・休憩ベンチ・公共交通のりばなどをマップ上で探して徒歩で案内する機能（`/map?guide=menu` で開く。`/facilities` は同URLへのリダイレクトのみ）。
+*   🚻 **トイレ・休憩**: お手洗いと休憩場所をマップ上で探し、徒歩で案内する機能（`/map?guide=menu` で開く。`/facilities` は同URLへのリダイレクトのみ）。
 *   📅 **日曜市カレンダー**: 開催予定・荒天中止・特別開催のお知らせを確認できる機能（`/calendar`）。マップ・近況と市や開催日・開催状態のデータを共有する。画面構成と取得経路は別。
 
 ※ 従来の独立した「ことづて投稿ページ」（`app/(public)/posts/`）は削除済みです（[#509](https://github.com/KochiDXClub/nicchyo/issues/509)）。`/posts` は近況（`/story`）へ転送します。<!-- doc-path-ignore -->
@@ -64,8 +64,9 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   `StoryViewer.tsx`: 全画面ビューア（自動送り・スワイプ操作）。匿名ハートリアクション（`lib/story/reactions.ts`、来訪者キーで1投稿1ハート）が実装されている。
     *   マップのショップバナー内「今日のお知らせ」と同じデータを参照し、公開条件を満たし店舗を特定できるときに地図へリンクする。旧日曜市配置の移行期間の扱いは [出店予定と公開](./requirements/market-schedule.md)。
 
-*   **おでかけサポート（`/facilities` は `/map?guide=menu` へのリダイレクトのみ）**
+*   **トイレ・休憩（`/facilities` は `/map?guide=menu` へのリダイレクトのみ）**
     *   起動は `OdekakeLaunchButton`、カテゴリと候補は `OdekakeGuidePanel`、詳細は `OdekakeSpotDetail`（`SpotCard` から表示）、案内中は `GuideNavigationBar`。状態は `hooks/useOdekakeGuide.ts` が持つ。旧 URL `?facility=<カテゴリ>` も受け付ける。
+    *   探している間は地図のヘッダー、ぼかし、検索結果を隠し、画面下に候補・経路案内・地図へ戻る操作を置く。戻る操作で元の検索条件を保った地図に復帰する。電停・観光地は通常の地図表示を維持する（旧 `?facility=transport` も通常地図）。
     *   現在地取得・最寄りスポットのランキング・道なり経路は `lib/guide/`（`ranking.ts` / `routing.ts` など）と `lib/facilities/`、地図への描画は `GuideLayer`。
     *   「のりもの」は静的データを持たず、マップ上のランドマーク（路面電車停留場・JR駅。`lib/facilities/transitLandmarks.ts`）から動的に生成する。
     *   利用ログは `guide_events`（[ANALYTICS_EVENTS.md](./ANALYTICS_EVENTS.md)）。
