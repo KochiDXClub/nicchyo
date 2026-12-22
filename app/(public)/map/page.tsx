@@ -13,7 +13,7 @@ import type { Shop } from './data/shops';
 import { fetchPublicShopData } from './services/shopCache';
 import type { ShopProfile } from './types/shopData';
 import { fetchPublicLandmarksCached } from './services/landmarksDb';
-import type { Landmark } from './types/landmark';
+import { localizeLandmark, type Landmark } from './types/landmark';
 import { withOptimizedLandmarkImage } from './utils/landmarkImages';
 import type { MapRoute } from './types/mapRoute';
 import { fetchPublicMapRouteCached, getFallbackMapRoute } from './services/mapRouteDb';
@@ -106,7 +106,7 @@ export default async function MapPage({ searchParams }: {
       }
 
       if (landmarksResult.status === "fulfilled") {
-        landmarks = landmarksResult.value.map(withOptimizedLandmarkImage);
+        landmarks = landmarksResult.value.map((landmark) => withOptimizedLandmarkImage(localizeLandmark(landmark, locale)));
       } else {
         logEvent("warn", "map.landmarks_fetch_failed", { error: landmarksResult.reason });
       }
