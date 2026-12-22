@@ -36,15 +36,22 @@ export async function GET(req: NextRequest) {
   const since = addDaysToDateString(today, 1 - days);
   const until = addDaysToDateString(today, 1);
   const lower = spec.dateOnly ? since : new Date(`${since}T00:00:00+09:00`).toISOString();
-  const upper = spec.dateOnly ? until : new Date(`${until}T00:00:00+09:00`).toISOString();
+  // 出力の途中で追加された行がページの境界をずらさないよう、開始時点で打ち切る。
+  // 日時の列は開始時刻で打ち切る（id が uuid の表は、id の大小が追加の順にならない）。
+  // 日付だけの列（web_page_analytics.visit_date、id は bigserial）は時刻で切れないので、開始時点の最大 id で打ち切る。
+  const upper = spec.dateOnly ? until : new Date().toISOString();
   try {
-    // 出力の途中で追加された行がページの境界をずらさないよう、開始時点の最大 id で打ち切る。
-    const latest = await auth.adminClient.from(spec.table).select("id").order("id", { ascending: false }).limit(1).maybeSingle();
-    if (latest.error) throw new Error("データ取得に失敗しました");
-    const snapshotMaxId = Number((latest.data as { id?: number } | null)?.id ?? 0);
+    let snapshotMaxId: number | null = null;
+    if (spec.dateOnly) {
+      const latest = await auth.adminClient.from(spec.table).select("id").order("id", { ascending: false }).limit(1).maybeSingle();
+      if (latest.error) throw new Error("データ取得に失敗しました");
+      snapshotMaxId = Number((latest.data as { id?: number } | null)?.id ?? 0);
+    }
     const rows = await readAllExportRows<Record<string, unknown>>(async (from, to) => {
-      const result = await auth.adminClient.from(spec.table).select([...spec.columns, "id"].join(","))
-        .gte(spec.date, lower).lt(spec.date, upper).lte("id", snapshotMaxId).order(spec.date, { ascending: false }).order("id", { ascending: false }).range(from, to);
+      let query = auth.adminClient.from(spec.table).select([...spec.columns, "id"].join(","))
+        .gte(spec.date, lower).lt(spec.date, upper);
+      if (snapshotMaxId !== null) query = query.lte("id", snapshotMaxId);
+      const result = await query.order(spec.date, { ascending: false }).order("id", { ascending: false }).range(from, to);
       return { data: result.data as unknown as Record<string, unknown>[] | null, error: result.error };
     });
     // 生データからは閲覧者識別子を外す（CSV は共有されやすく、日別の分析には不要）
