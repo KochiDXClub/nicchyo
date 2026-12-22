@@ -146,7 +146,7 @@ test("トイレ検索はお手洗いだけを表示し、パネルを閉じる�
   expect(closeBox?.y).toBeGreaterThan(400);
   await expect(panel.getByRole("group", { name: "施設の種類" })).toHaveCount(0);
   await expect(panel.getByText(/試験用の休憩所|試験用の電停|試験用の観光地/)).toHaveCount(0);
-  await panel.getByRole("button", { name: /試験用のお手洗い.*場所を見る/ }).click();
+  await panel.getByRole("button", { name: /試験用のお手洗い.*詳しい場所/ }).click();
   const detail = page.getByRole("dialog", { name: "試験用のお手洗い" });
   await expect(detail).toBeVisible();
   await detail.getByRole("button", { name: /一覧に戻る/ }).click();
@@ -213,3 +213,26 @@ test.describe("スマホの地図バナーの出店確認", () => {
     await expect(popup).toBeHidden();
   });
 });
+
+for (const overVenue of [true, false]) {
+  test(`初めてのトイレ検索: ${overVenue ? "会場近くは経路をすぐ表示" : "遠方は案内せず会場周辺の施設のみ"}`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({latitude: overVenue ? 33.5605 : 33.76, longitude: 133.5347, accuracy: 5});
+    await page.getByRole("button", { name: "トイレを探す" }).click();
+    const finder = page.getByRole("region", { name: "お手洗いの候補" });
+    await expect(finder.getByText("試験用のお手洗い")).toBeVisible();
+    const tracking = finder.getByRole("button", { name: "現在地を追いながら案内" });
+    if (overVenue) {
+      await expect(finder.getByText(/現在地から徒歩 約\d+分/)).toBeVisible({ timeout: 20000 });
+      await expect(finder.getByText(/まず .*へ/)).toBeVisible();
+      await expect(tracking).toBeVisible();
+      await expect(page.getByRole("button", { name: "案内をやめる" })).toHaveCount(0);
+    } else {
+      await expect(finder.getByText(/現在地は会場から離れている/)).toBeVisible();
+      await expect(tracking).toHaveCount(0);
+      await finder.getByRole("button", { name: /試験用のお手洗い.*詳しい場所/ }).click();
+      await expect(page.getByRole("dialog", { name: "試験用のお手洗い" }).getByRole("button", { name: "ここへ案内" })).toBeDisabled();
+    }
+  });
+}

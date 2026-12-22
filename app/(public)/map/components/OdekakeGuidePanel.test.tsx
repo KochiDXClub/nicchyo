@@ -10,16 +10,16 @@ const nearest: OdekakeGuide['nearest'] = {
 };
 const baseGuide: OdekakeGuide = {
   active: true, kinds: ['restroom'],
-  origin: null, outsideMarket: false, geoStatus: 'prompt', requestLocation: action,
+  origin: null, inaccurateLocation: false, loadingWalkNetwork: false, recommendation: null, preview: null, canNavigateTo: () => false, outsideMarket: false, geoStatus: 'prompt', requestLocation: action,
   spots: [nearest.spot], visibleSpots: [nearest.spot], ranked: [nearest], nearest, selected: null,
-  selectedId: null, select: action, routes: [], navigating: false,
+  selectedId: null, select: action, selectForPreview: action, routes: [], navigating: false,
   startNavigation: action, stopNavigation: action, arrived: false, progress: 0,
 };
 
 it('現在地の取得中もフォーカスを残し、失敗後はキーボードで再試行できる', () => {
   const requestLocation = vi.fn();
   const { rerender } = render(<OdekakeGuidePanel guide={{ ...baseGuide, requestLocation }} onOpenSpot={action} onClose={action} />);
-  fireEvent.click(screen.getByRole('button', { name: '現在地を使う' }));
+  fireEvent.click(screen.getByRole('button', { name: '現在地から探す' }));
   expect(requestLocation).toHaveBeenCalledOnce();
   const message = screen.getByRole('status');
   expect(message).toHaveFocus();
@@ -46,12 +46,11 @@ it('お手洗いだけを表示し、場所確認・案内開始・閉じるを�
 
   expect(screen.queryByText('試験用のベンチ')).not.toBeInTheDocument();
   expect(screen.queryByRole('group', { name: '施設の種類' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /テスト施設.*場所を見る/ }));
+  fireEvent.click(screen.getByRole('button', { name: /テスト施設.*詳しい場所/ }));
   expect(onOpenSpot).toHaveBeenCalledWith(nearest.spot);
   expect(requestLocation).not.toHaveBeenCalled();
   expect(onNavigateSpot).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'ここへ案内' }));
-  expect(onNavigateSpot).toHaveBeenCalledWith(nearest.spot);
+  expect(screen.queryByRole('button', { name: '現在地を追いながら案内' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'お手洗いパネルを閉じる' }));
   expect(onClose).toHaveBeenCalledTimes(1);
 });

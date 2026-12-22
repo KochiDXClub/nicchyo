@@ -8,6 +8,7 @@ import { getSpotKindMeta, type MapSpot } from '@/lib/spots';
 
 export type OdekakeDetailOptions = {
   canStart: boolean;
+  hasOrigin?: boolean;
   onExit?: () => void;
   outsideMarket: boolean;
   onRequestLocation?: () => void;
@@ -86,7 +87,7 @@ export default function OdekakeSpotDetail({ spot, venueNote, icon, guideDetail, 
           </button>
         )}
         {(!guideDetail.canStart || guideDetail.outsideMarket) && (
-          <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺での利用を想定した徒歩案内です。' : '案内には現在地が必要です。'}</p>
+          <p className="mt-1 text-xs text-nicchyo-ink/70">{guideDetail.outsideMarket ? '日曜市周辺での利用を想定した徒歩案内です。' : guideDetail.hasOrigin ? 'この施設への徒歩ルートを確認できません。' : '案内には現在地が必要です。'}</p>
         )}
         {guideDetail.onRequestLocation && (
           <button type="button" onClick={guideDetail.onRequestLocation} className="min-h-tap text-xs font-bold underline underline-offset-4">

@@ -32,21 +32,24 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
   const firstCandidate = useRef<HTMLButtonElement>(null);
   const wasHidden = useRef(false);
   const restrooms = guide.ranked.filter((entry) => entry.spot.kind === 'restroom');
-  const selected = guide.selected?.spot.kind === 'restroom' ? guide.selected : restrooms[0];
+  const selected = guide.selected?.spot.kind === 'restroom' ? guide.selected : guide.recommendation ?? restrooms[0];
   const others = restrooms.filter((entry) => entry.spot.id !== selected?.spot.id);
-  const canRequest = ['prompt', 'error'].includes(guide.geoStatus);
+  const canRequest = ['prompt', 'error'].includes(guide.geoStatus) || guide.inaccurateLocation;
   const locationStatus = useRef<HTMLParagraphElement>(null);
   const locationActionInitiated = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const extraCandidatesId = useId();
+  const route = guide.preview?.route;
+  const direction = route?.steps.find((step) => step.kind === 'straight' || step.kind === 'turn-left' || step.kind === 'turn-right');
 
+  const locationAvailable = Boolean(guide.origin && !guide.inaccurateLocation && !guide.outsideMarket);
   useEffect(() => {
-    if (!locationActionInitiated.current || !guide.origin) return;
+    if (!locationActionInitiated.current || !locationAvailable) return;
     locationActionInitiated.current = false;
     if (document.activeElement === document.body) {
       (firstCandidate.current ?? heading.current)?.focus({ preventScroll: true });
     }
-  }, [guide.origin]);
+  }, [locationAvailable]);
 
   useEffect(() => {
     if (wasHidden.current && !hidden && !guide.navigating) firstCandidate.current?.focus({ preventScroll: true });
@@ -69,13 +72,11 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
         <span className="shrink-0"><SpotKindIcon kind={entry.spot.kind} transitMode={entry.spot.transitMode} size={26} /></span>
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-bold">{entry.spot.name}</span>
-          {entry.route && !guide.outsideMarket && (
-            <span className="block text-xs text-nicchyo-ink/70">現在地から徒歩 約{entry.route.walkMinutes}分</span>
-          )}
+          {entry.isOpen === null && <span className="block text-xs text-nicchyo-ink/70">利用時間の情報なし</span>}
           {entry.isOpen === false && <span className="block text-xs text-nicchyo-ink/70">時間外</span>}
         </span>
         <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold">
-          場所を見る <ChevronRight size={14} aria-hidden />
+          詳しい場所 <ChevronRight size={14} aria-hidden />
         </span>
       </button>
     </li>
@@ -98,7 +99,7 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
       <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-nicchyo-ink/20 lg:hidden" />
       <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <h2 ref={heading} tabIndex={-1} className="text-base font-bold">
-          {guide.origin && !guide.outsideMarket ? '近くのお手洗い' : '日曜市周辺のお手洗い'}
+          {route ? '近くのお手洗い' : '日曜市周辺のお手洗い'}
         </h2>
         <Button ref={closeButtonRef} variant="ghost" size="icon" aria-label="お手洗いパネルを閉じる" onClick={onClose}>
           <X size={20} aria-hidden />
@@ -110,30 +111,42 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
             日曜市周辺で使う徒歩案内です。現在地は会場から離れているため、周辺の施設を地図でご確認ください。
           </p>
         )}
-        {!guide.origin && (
+        {(!guide.origin || guide.inaccurateLocation) && !guide.outsideMarket && (
           <div className="mb-2 rounded-card bg-nicchyo-base px-3 py-2">
             <p ref={locationStatus} role="status" tabIndex={-1} className="rounded-btn text-xs leading-relaxed">
-              {locationMessages[guide.geoStatus]}
+              {guide.inaccurateLocation && guide.geoStatus !== 'requesting' ? '現在地の精度が足りないため、周辺施設を表示しています。' : locationMessages[guide.geoStatus]}
             </p>
-            {canRequest && (
+            {canRequest && guide.geoStatus !== 'requesting' && (
               <button type="button" onClick={() => {
                 locationActionInitiated.current = true;
                 locationStatus.current?.focus({ preventScroll: true });
                 guide.requestLocation();
               }}
                 className={cn(FOCUS_RING, 'mt-1 inline-flex min-h-tap items-center gap-1 rounded-chip px-1 text-xs font-bold underline underline-offset-4')}>
-                <LocateFixed size={14} aria-hidden /> {guide.geoStatus === 'error' ? '現在地を取得し直す' : '現在地を使う'}
+                <LocateFixed size={14} aria-hidden /> {guide.geoStatus === 'error' || guide.inaccurateLocation ? '現在地を取得し直す' : '現在地から探す'}
               </button>
             )}
+          </div>
+        )}
+        {guide.origin && !guide.outsideMarket && !guide.inaccurateLocation && !route && (
+          <p role="status" className="mb-2 bg-nicchyo-base px-3 py-2 text-xs leading-relaxed">
+            {guide.loadingWalkNetwork ? '徒歩ルートを確認中' : '徒歩ルートを確認できません。お手洗いの位置を地図でご確認ください。'}
+          </p>
+        )}
+        {route && (
+          <div aria-live="polite" className="mb-2 rounded-card bg-nicchyo-base px-3 py-2">
+            <p className="text-sm font-semibold">現在地から徒歩 約{route.walkMinutes}分（約{Math.round(route.distanceMeters / 10) * 10}m）</p>
+            {direction && <p className="text-xs leading-relaxed">まず {direction.instruction}</p>}
+            {route.approximate && <p className="text-xs text-nicchyo-ink/70">経路は目安です。現地の案内をご確認ください。</p>}
           </div>
         )}
         {selected ? (
           <ul className="grid gap-2">{candidate(selected, true)}</ul>
         ) : <p className="py-2 text-sm">表示できるお手洗いはありません。</p>}
-        {selected && onNavigateSpot && !guide.outsideMarket && (guide.origin || canRequest) && (
+        {selected && onNavigateSpot && route && (
           <button type="button" onClick={() => onNavigateSpot(selected.spot)}
             className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-btn bg-nicchyo-ink px-3 text-sm font-semibold text-white')}>
-            ここへ案内
+            現在地を追いながら案内
           </button>
         )}
         {others.length > 0 && (

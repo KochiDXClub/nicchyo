@@ -12,7 +12,7 @@
  * 起点は端末の現在地。候補画面の徒歩時間は日曜市の周辺で表示する。
  * 位置情報が許可されていない・取れていないときは、適当な場所から経路を出さず、
  * 状態（geoStatus）を画面に出して許可・再試行を促す。
- * 案内が開いている間は watchPosition で現在地を追い、残り距離を更新する。
+ * プレビューは一度だけ測位し、案内を始めたときだけ watchPosition で現在地を追う。
  * 小さな測位のゆらぎで起点が動かないよう、一定以上動いたときだけ更新する。
  */
 
@@ -42,6 +42,8 @@ const ARRIVAL_METERS = 25;
 const ORIGIN_MOVE_THRESHOLD_METERS = 8;
 /** 日曜市の通りから約1km以内を、徒歩で候補を探す範囲とする。 */
 const MARKET_WALK_RADIUS_METERS = 1000;
+const MAX_RESTROOM_ACCURACY_METERS = 75;
+const MAX_RESTROOM_ROUTE_METERS = 1500;
 const DEFAULT_KINDS: SpotKind[] = ['restroom'];
 
 type Geolocation = { point: LatLng; accuracyMeters?: number };
@@ -129,41 +131,60 @@ export function useOdekakeGuide({
   /** 位置情報の取得を始める。未許可ならブラウザの許可ダイアログが出る（ユーザー操作から呼ぶ） */
   const [choiceReporter] = useState(createLocationChoiceReporter);
 
-  const requestLocation = useCallback(() => {
+  const requestIdRef = useRef(0);
+  const locatingRef = useRef(false);
+  const cancelPosition = useCallback(() => {
+    ++requestIdRef.current;
+    locatingRef.current = false;
+    stopWatching();
+  }, [stopWatching]);
+  const requestPosition = useCallback((track: boolean) => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setGeoStatus('unsupported');
       return;
     }
     stopWatching();
     setGeoStatus((prev) => (prev === 'granted' ? prev : 'requesting'));
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
-        choiceReporter.onAllowed();
-        setGeoStatus('granted');
-        setGeolocation((prev) => {
-          if (prev && distanceInMeters(prev.point, point) < ORIGIN_MOVE_THRESHOLD_METERS) return prev;
-          return { point, accuracyMeters: position.coords.accuracy };
-        });
-      },
-      (error) => {
-        if (error.code === error.PERMISSION_DENIED) {
-          choiceReporter.onDenied();
-          setGeolocation(null);
-          setGeoStatus('denied');
-          return;
-        }
-        // 一度取れた現在地は、後のタイムアウト等のエラーでは捨てない（起点がブレるため）。
-        // まだ取れていなければ「取得に失敗」として再試行を促す
-        setGeolocation((prev) => {
-          if (!prev) setGeoStatus('error');
-          return prev;
-        });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
-    );
+    const requestId = ++requestIdRef.current;
+    locatingRef.current = true;
+    const onPosition: PositionCallback = (position) => {
+      if (requestId !== requestIdRef.current) return;
+      locatingRef.current = false;
+      const point = { lat: position.coords.latitude, lng: position.coords.longitude };
+      if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
+      choiceReporter.onAllowed();
+      setGeoStatus('granted');
+      setGeolocation((prev) => {
+        if (track && prev && prev.accuracyMeters === position.coords.accuracy && distanceInMeters(prev.point, point) < ORIGIN_MOVE_THRESHOLD_METERS) return prev;
+        return { point, accuracyMeters: position.coords.accuracy };
+      });
+    };
+    const onError: PositionErrorCallback = (error) => {
+      if (requestId !== requestIdRef.current) return;
+      locatingRef.current = false;
+      if (error.code === error.PERMISSION_DENIED) {
+        choiceReporter.onDenied();
+        setGeolocation(null);
+        setGeoStatus('denied');
+        return;
+      }
+      // 一度取れた現在地は、後のタイムアウト等のエラーでは捨てない（起点がブレるため）。
+      // まだ取れていなければ「取得に失敗」として再試行を促す
+      setGeolocation((prev) => {
+        if (!prev) setGeoStatus('error');
+        return prev;
+      });
+    };
+    const options = { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 };
+    if (track) watchIdRef.current = navigator.geolocation.watchPosition(onPosition, onError, options);
+    else navigator.geolocation.getCurrentPosition(onPosition, onError, options);
   }, [stopWatching, choiceReporter]);
+  const requestLocation = useCallback(() => requestPosition(false), [requestPosition]);
+  useEffect(() => {
+    if (!active || !navigating) return;
+    requestPosition(true);
+    return cancelPosition;
+  }, [active, navigating, requestPosition, cancelPosition]);
 
   useEffect(() => {
     if (!active) {
@@ -182,12 +203,12 @@ export function useOdekakeGuide({
     const applyState = (state: PermissionState) => {
       if (cancelled) return;
       if (state === 'denied') {
-        stopWatching();
+        cancelPosition();
         setGeolocation(null);
         setGeoStatus('denied');
       } else if (state === 'granted') {
-        if (watchIdRef.current === null) requestLocation();
-      } else if (watchIdRef.current === null) {
+        if (watchIdRef.current === null && !locatingRef.current) requestLocation();
+      } else if (watchIdRef.current === null && !locatingRef.current) {
         setGeoStatus('prompt');
       }
     };
@@ -208,9 +229,9 @@ export function useOdekakeGuide({
     return () => {
       cancelled = true;
       if (permission) permission.onchange = null;
-      stopWatching();
+      cancelPosition();
     };
-  }, [active, requestLocation, stopWatching, choiceReporter]);
+  }, [active, requestLocation, stopWatching, cancelPosition, choiceReporter]);
 
   // 許可ダイアログが放置された等で「取得中」のまま止まらないよう、一定時間で失敗扱いにする
   useEffect(() => {
@@ -231,6 +252,9 @@ export function useOdekakeGuide({
     return distanceInMeters(origin.point, getNearestPointOnRoad(lat, lng)) > MARKET_WALK_RADIUS_METERS;
   }, [origin]);
 
+  const inaccurateLocation = Boolean(origin && (origin.accuracyMeters == null || !Number.isFinite(origin.accuracyMeters) || origin.accuracyMeters > MAX_RESTROOM_ACCURACY_METERS));
+  const restroomSearch = kinds.every((kind) => kind === 'restroom');
+
   // ── スポットと道のネットワーク ──
   // 候補はランドマーク。店を目的地にしたときだけ、その1店を候補に加える（pinnedSpot）。
   // 300店を常に候補にすると一覧と経路計算が重くなるので、案内中の1店に限る
@@ -244,6 +268,7 @@ export function useOdekakeGuide({
   // 以前は「案内を開いたとき」に読み込んでいたが、それだと押してから取得が始まり、
   // 届くまで経路を引けないぶん待たされた。地図が落ち着いたころに裏で取っておく。
   // 取得はブラウザが暇なときに回すので、初回表示の邪魔はしない。
+  const [walkLoadFailed, setWalkLoadFailed] = useState(false);
   const [walkData, setWalkData] = useState<WalkNetworkData | null>(null);
   useEffect(() => {
     if (walkData) return;
@@ -251,6 +276,8 @@ export function useOdekakeGuide({
     const load = () => {
       void import('@/lib/guide/data/kochi-walk-network.json').then((mod) => {
         if (!cancelled) setWalkData(mod.default as WalkNetworkData);
+      }).catch(() => {
+        if (!cancelled) setWalkLoadFailed(true);
       });
     };
     // 開いているなら待たずに読む。まだなら暇なときに先読みする
@@ -293,25 +320,40 @@ export function useOdekakeGuide({
 
   const ranked: RankedSpot[] = useMemo(() => {
     if (!active) return [];
-    return rankSpots(spots, {
-      origin: outsideMarket && !navigating ? null : origin,
+    const entries = rankSpots(spots, {
+      origin: restroomSearch ? (outsideMarket || inaccurateLocation || !walkData ? null : origin) : outsideMarket && !navigating ? null : origin,
       network,
       kinds,
     });
-  }, [active, kinds, navigating, network, origin, outsideMarket, spots]);
+    if (!restroomSearch) return entries;
+    return entries.map((entry) => ({
+      ...entry,
+      route: entry.isOpen !== false && entry.route?.viaNetwork && entry.route.distanceMeters <= MAX_RESTROOM_ROUTE_METERS ? entry.route : null,
+    }));
+  }, [active, kinds, navigating, network, origin, outsideMarket, inaccurateLocation, restroomSearch, spots, walkData]);
 
   const selected = useMemo(() => ranked.find((entry) => entry.spot.id === selectedId) ?? null, [ranked, selectedId]);
-  const nearest = ranked[0] ?? null;
+  const recommendation = useMemo(() => ranked.flatMap((entry) =>
+    entry.spot.kind === 'restroom' && entry.route ? [{ ...entry, route: entry.route }] : []
+  ).sort((a, b) =>
+    Number(b.isOpen === true) - Number(a.isOpen === true) || a.route.distanceMeters - b.route.distanceMeters
+  )[0] ?? null, [ranked]);
+  const nearest = recommendation ?? ranked[0] ?? null;
+  const preview = restroomSearch && !navigating ? (selectedId ? (selected?.route ? selected : null) : recommendation) : null;
+  const canNavigateTo = useCallback((spot: MapSpot) => spot.kind === 'restroom'
+    ? Boolean(ranked.find((entry) => entry.spot.id === spot.id)?.route)
+    : Boolean(origin), [origin, ranked]);
 
   /** マップに描くスポット（表示中の種類のもの）。中身が同じなら同じ配列を返す */
   const visibleSpotsRaw = useMemo(() => ranked.map((entry) => entry.spot), [ranked]);
   const visibleSpots = useStableByKey(visibleSpotsRaw, visibleSpotsRaw.map((spot) => spot.id).join('|'));
 
-  /** 「ここへ案内」の後だけ、目的地への経路を描く。 */
+  /** お手洗いはプレビューでも経路を表示し、追跡は明示的な操作後に限る。 */
   const routesRaw = useMemo(() => {
-    if (!navigating || !selected?.route) return [];
-    return [{ id: selected.spot.id, points: selected.route.points, color: selected.spot.accentColor, emphasis: 'strong' as const }];
-  }, [navigating, selected]);
+    const target = navigating ? selected : preview;
+    if (!target?.route) return [];
+    return [{ id: target.spot.id, points: target.route.points, color: target.spot.accentColor, emphasis: 'strong' as const }];
+  }, [navigating, preview, selected]);
   const routes = useStableByKey(
     routesRaw,
     routesRaw.map((r) => `${r.id}:${r.emphasis}:${r.points.length}:${pointKey(r.points[0])}:${pointKey(r.points[r.points.length - 1])}`).join('|')
@@ -377,6 +419,13 @@ export function useOdekakeGuide({
     if (id === null) setNavigating(false);
   }, []);
 
+  const selectForPreview = useCallback((spot: MapSpot) => {
+    if (!active) skipNextResetRef.current = true;
+    setKinds(DEFAULT_KINDS);
+    setSelectedId(spot.id);
+    setNavigating(false);
+  }, [active]);
+
   // 現在地が無い状態で「案内をはじめる」を押したときは、許可・取得を求めて待ち、
   // 現在地が取れたら自動で案内を始める
   const pendingNavigationRef = useRef<string | null>(null);
@@ -393,6 +442,7 @@ export function useOdekakeGuide({
       setPinnedSpot(spot.kind === 'shop' ? spot : null);
       if (!kinds.includes(spot.kind)) setKinds([spot.kind]);
       setSelectedId(spot.id);
+      if (spot.kind === 'restroom' && !canNavigateTo(spot)) return;
       if (!geolocation) {
         pendingNavigationRef.current = spot.id;
         requestLocation();
@@ -403,7 +453,7 @@ export function useOdekakeGuide({
       arrivedLoggedRef.current = null;
       sendEvent('guide_navigation_start', eventContextRef.current(spot), { toServer: true });
     },
-    [active, geolocation, kinds, requestLocation]
+    [active, canNavigateTo, geolocation, kinds, requestLocation]
   );
   // 許可待ちだったスポットは、現在地が取れたら自動で案内を始める（ログもここで送る）
   useEffect(() => {
@@ -418,6 +468,9 @@ export function useOdekakeGuide({
     const spot = ranked.find((e) => e.spot.id === selectedId)?.spot ?? spots.find((s) => s.id === selectedId);
     if (spot) sendEvent('guide_navigation_start', eventContextRef.current(spot), { toServer: true });
   }, [geolocation, ranked, selectedId, spots]);
+  useEffect(() => {
+    if (navigating && restroomSearch && !selected?.route) setNavigating(false);
+  }, [navigating, restroomSearch, selected]);
   useEffect(() => {
     if (!active) pendingNavigationRef.current = null;
   }, [active]);
@@ -443,6 +496,11 @@ export function useOdekakeGuide({
     kinds,
     origin,
     outsideMarket,
+    inaccurateLocation,
+    loadingWalkNetwork: !walkData && !walkLoadFailed,
+    recommendation,
+    preview,
+    canNavigateTo,
     geoStatus,
     requestLocation,
     spots,
@@ -452,6 +510,7 @@ export function useOdekakeGuide({
     selected,
     selectedId,
     select,
+    selectForPreview,
     routes,
     navigating,
     startNavigation,

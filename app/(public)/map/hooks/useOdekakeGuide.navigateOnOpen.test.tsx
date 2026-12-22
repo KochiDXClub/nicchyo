@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useOdekakeGuide } from './useOdekakeGuide';
 import type { Landmark } from '../types/landmark';
 import type { GuideQuery } from '@/lib/guide/query';
@@ -35,15 +35,16 @@ const LANDMARKS: Landmark[] = [
 
 /** 現在地を許可済みで即座に返す geolocation を用意する */
 function mockGeolocation() {
-  const watchPosition = vi.fn((success: PositionCallback) => {
+  const position = (success: PositionCallback) => {
     success({
       coords: { latitude: 33.56, longitude: 133.5311, accuracy: 5 },
     } as GeolocationPosition);
-    return 1;
-  });
+  };
+  const watchPosition = vi.fn((success: PositionCallback) => { position(success); return 1; });
+  const getCurrentPosition = vi.fn(position);
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
-    value: { watchPosition, clearWatch: vi.fn(), getCurrentPosition: vi.fn() },
+    value: { watchPosition, clearWatch: vi.fn(), getCurrentPosition },
   });
   Object.defineProperty(navigator, 'permissions', {
     configurable: true,
@@ -99,7 +100,7 @@ describe('useOdekakeGuide の「ここへ案内」', () => {
   });
 });
 
-it('許可を求めるのは現在地ボタン操作後だけで、候補選択だけでは経路を出さない', async () => {
+it('許可は明示操作後だけ。候補と徒歩経路は最初に表示し、追跡は案内開始後だけ', async () => {
   mockGeolocation();
   vi.mocked(navigator.permissions.query).mockResolvedValue({
     state: 'prompt',
@@ -112,22 +113,27 @@ it('許可を求めるのは現在地ボタン操作後だけで、候補選択�
   expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
   expect(result.current.geoStatus).toBe('prompt');
   expect(result.current.kinds).toEqual(['restroom']);
+  expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled();
   act(() => result.current.requestLocation());
-  expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(1);
-  expect(result.current.geoStatus).toBe('granted');
-  const entry = result.current.nearest!;
-  act(() => result.current.select(entry.spot.id));
-  expect(result.current.routes).toEqual([]);
-  act(() => result.current.startNavigation(entry.spot));
+  expect(navigator.geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+  expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
+  await act(async () => {});
+  await waitFor(() => expect(result.current.loadingWalkNetwork).toBe(false));
+  const entry = result.current.recommendation!;
+  expect(entry?.spot.landmarkKey).toBe('restroom-a');
   expect(result.current.routes).toHaveLength(1);
-  expect(result.current.routes[0]).toMatchObject({ id: entry.spot.id, emphasis: 'strong' });
+  expect(result.current.navigating).toBe(false);
+  act(() => result.current.startNavigation(entry.spot));
+  expect(result.current.navigating).toBe(true);
+  expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(1);
   act(() => result.current.stopNavigation());
-  expect(result.current.routes).toEqual([]);
+  expect(navigator.geolocation.clearWatch).toHaveBeenCalled();
+  expect(result.current.navigating).toBe(false);
 });
 
 it('遠方では候補の徒歩経路を計算せず、お手洗いのピンは残す', async () => {
   mockGeolocation();
-  vi.mocked(navigator.geolocation.watchPosition).mockImplementation((success) => {
+  vi.mocked(navigator.geolocation.getCurrentPosition).mockImplementation((success) => {
     success({ coords: { latitude: 33.76, longitude: 133.5311, accuracy: 5 } } as GeolocationPosition);
     return 1;
   });
@@ -139,6 +145,9 @@ it('遠方では候補の徒歩経路を計算せず、お手洗いのピンは�
   expect(result.current.nearest?.route).toBeNull();
   expect(result.current.visibleSpots).toHaveLength(1);
   expect(result.current.routes).toEqual([]);
+  act(() => result.current.startNavigation(result.current.nearest!.spot));
+  expect(result.current.navigating).toBe(false);
+  expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
 });
 
 it.each(['unsupported', 'query-rejected', 'denied'] as const)(
@@ -161,7 +170,39 @@ it.each(['unsupported', 'query-rejected', 'denied'] as const)(
     expect(result.current.kinds).toEqual(['restroom']);
     if (permission !== 'denied') {
       act(() => result.current.requestLocation());
-      expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(1);
+      expect(navigator.geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+      expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
     }
   }
 );
+
+it('精度の低い位置からは徒歩経路を出さず、案内も開始しない', async () => {
+  mockGeolocation();
+  vi.mocked(navigator.geolocation.getCurrentPosition).mockImplementation((success) => {
+    success({ coords: { latitude: 33.56, longitude: 133.5311, accuracy: 500 } } as GeolocationPosition);
+  });
+  const { result } = renderHook(() => useOdekakeGuide({
+    query: { kinds: ['restroom'] }, landmarks: LANDMARKS, mapRoute: undefined,
+  }));
+  await waitFor(() => expect(result.current.inaccurateLocation).toBe(true));
+  expect(result.current.recommendation).toBeNull();
+  expect(result.current.visibleSpots).toHaveLength(1);
+  act(() => result.current.startNavigation(result.current.nearest!.spot));
+  expect(result.current.navigating).toBe(false);
+  expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
+});
+
+it('地図の個別ピンから開いたときも測位許可を自動では求めない', async () => {
+  mockGeolocation();
+  vi.mocked(navigator.permissions.query).mockResolvedValue({ state: 'prompt', onchange: null } as PermissionStatus);
+  const { result, rerender } = renderHook(({ query }: { query: GuideQuery | null }) =>
+    useOdekakeGuide({ query, landmarks: LANDMARKS, mapRoute: undefined }), { initialProps: { query: null } });
+  await act(async () => {
+    result.current.selectForPreview({ id: 'landmark:restroom-a' } as Parameters<typeof result.current.selectForPreview>[0]);
+    rerender({ query: { kinds: [] } });
+  });
+  expect(result.current.selectedId).toBe('landmark:restroom-a');
+  expect(result.current.geoStatus).toBe('prompt');
+  expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled();
+  expect(result.current.routes).toEqual([]);
+});

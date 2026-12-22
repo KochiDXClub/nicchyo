@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useRef, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import type { MapCamera } from "./types/mapCamera";
+import { getMapLibreMap, type MapCamera } from "./types/mapCamera";
 import { normalizeShopCodeToId } from "@/lib/shops/route";
 import { clearSearchMapPayload, loadAiMapPayload, loadSearchMapPayload } from "../../../lib/searchMapStorage";
 import { getShopPreviewImage } from "../../../lib/shopImages";
@@ -540,10 +540,11 @@ export default function MapPageClient({
     selectGuideSpot(spot.id);
     setSelectedSpot(null);
   }, [selectGuideSpot]);
-  const navigationTarget = guide.navigating ? guide.selected?.spot : null;
+  const navigationTarget = guide.navigating ? guide.selected?.spot : guide.preview?.spot;
   const guideOrigin = guide.origin?.point;
   const outsideGuideArea = guide.outsideMarket;
   // 出発時だけ地図を寄せる。測位の更新で利用者が動かした地図を戻さない。
+  const routeToFrame = guide.preview?.route;
   const startedTargetRef = useRef<string | null>(null);
   useEffect(() => {
     if (!navigationTarget) {
@@ -552,16 +553,32 @@ export default function MapPageClient({
     }
     if (!mapInstance || !guideOrigin || startedTargetRef.current === navigationTarget.id) return;
     startedTargetRef.current = navigationTarget.id;
+    const raw = getMapLibreMap(mapInstance);
+    if (raw && routeToFrame?.points.length && !outsideGuideArea) {
+      const lat = routeToFrame.points.map((point) => point.lat);
+      const lng = routeToFrame.points.map((point) => point.lng);
+      const mobile = raw.getContainer().clientWidth < 1024;
+      const bottom = mobile ? Math.min(raw.getContainer().clientHeight * 0.62, 300) : 40;
+      raw.fitBounds([[Math.min(...lng), Math.min(...lat)], [Math.max(...lng), Math.max(...lat)]], {
+        padding: { top: 42, bottom, left: mobile ? 24 : 410, right: 26 },
+        maxZoom: 17, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350,
+      });
+      return;
+    }
     const center: [number, number] = outsideGuideArea
       ? [navigationTarget.lat, navigationTarget.lng]
       : [(guideOrigin.lat + navigationTarget.lat) / 2, (guideOrigin.lng + navigationTarget.lng) / 2];
     mapInstance.setView(center, 17, { animate: true, duration: 0.6 });
-  }, [mapInstance, guideOrigin, navigationTarget, outsideGuideArea]);
+  }, [mapInstance, guideOrigin, navigationTarget, outsideGuideArea, routeToFrame]);
   // スポットカードの「ここへ案内」: 案内を開いて（URL に guide=menu）、そのスポットへ案内を始める
   const navigateToSpot = useCallback(
     (spot: MapSpot) => {
       setSelectedSpot(null);
       if (!guideActive) openGuideMenu();
+      if (spot.kind === "restroom" && !guideActive) {
+        guide.selectForPreview(spot);
+        return;
+      }
       guide.startNavigation(spot);
     },
     [guide, guideActive, openGuideMenu]
@@ -1169,10 +1186,11 @@ export default function MapPageClient({
                   onClose={closeSpotCard}
                   guideDetail={guideActive ? {
                     onExit: exitGuide,
-                    canStart: Boolean(guide.origin),
+                    canStart: guide.canNavigateTo(selectedSpot),
                     outsideMarket: guide.outsideMarket,
+                    hasOrigin: Boolean(guide.origin),
                     onRequestLocation: ['prompt', 'error'].includes(guide.geoStatus) ? guide.requestLocation : undefined,
-                    locationRequestLabel: guide.geoStatus === 'error' ? '現在地を取得し直す' : '現在地を使う',
+                    locationRequestLabel: guide.geoStatus === 'error' ? '現在地を取得し直す' : '現在地から探す',
                   } : undefined}
                   onNavigate={odekakeEntryVisible ? navigateToSpot : undefined}
                 />
