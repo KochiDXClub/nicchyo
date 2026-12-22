@@ -8,6 +8,7 @@ import { buildGrandmaAiSystemPrompt } from "@/lib/grandma/prompts/consultSystemP
 import { untrustedDataBlock } from "@/lib/grandma/prompts/dataBlock";
 import { buildLanguageInstruction } from "@/lib/grandma/prompts/languageRules";
 import { translateQuestionForSearch } from "@/lib/grandma/searchQuestion";
+import { insertConsultLogs } from "@/lib/grandma/consultLogs";
 import { DEFAULT_LOCALE, LOCALE_HEADER, toLocale, type Locale } from "@/lib/i18n/config";
 import { fetchAiPrompts } from "@/lib/grandma/prompts/promptStore.server";
 import {
@@ -382,20 +383,18 @@ async function finalizeConsultResponse(options: {
       visitor_key: visitorKey ?? null,
     }));
     // 投げっぱなしにすると、サーバーレスでは応答を返したあとに処理が止まり、ログが抜け落ちる。待ってから返す
-    const { error } = await supabase.from("ai_consult_logs").insert(logs);
-    if (error) console.error("[ai_consult_logs] insert failed:", error.message);
+    await insertConsultLogs(supabase, logs);
   } else {
-    const { error } = await supabase
-      .from("ai_consult_logs")
-      .insert({
+    await insertConsultLogs(supabase, [
+      {
         store_id: null,
         intent_category: intentCategory,
         keywords,
         location_type: locationType,
         is_recommendation: false,
         visitor_key: visitorKey ?? null,
-      });
-    if (error) console.error("[ai_consult_logs] insert failed:", error.message);
+      },
+    ]);
   }
 
   const safeFollowUpQuestion = isValidFollowUpQuestion(followUpQuestion ?? "", locale)
