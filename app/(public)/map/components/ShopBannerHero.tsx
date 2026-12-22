@@ -33,7 +33,9 @@ import {
 } from "lucide-react";
 import type { ShopProfile as Shop } from "../types/shopData";
 import { FavoriteHeartButton } from "@/components/ui";
-import { useT } from "@/lib/i18n/LocaleContext";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
+import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
 import { RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import { toIsoDate } from "@/lib/market/calendar";
 import { formatMarketAddress } from "@/lib/market-schedule/address";
@@ -125,12 +127,12 @@ export function CategoryPlaceholder({
 }
 
 // ─── Shop info list ───────────────────────────────────────────────────────────
-function formatBusinessHours(start?: string, end?: string) {
+function formatBusinessHours(start: string | undefined, end: string | undefined, t: (text: string) => string) {
   const s = start?.trim();
   const e = end?.trim();
   if (s && e) return `${s} 〜 ${e}`;
-  if (s) return `${s}から`;
-  if (e) return `${e}まで`;
+  if (s) return t("{time}から").replace("{time}", s);
+  if (e) return t("{time}まで").replace("{time}", e);
   return null;
 }
 
@@ -193,7 +195,7 @@ export function ShopInfoList({ shop }: { shop: Shop }) {
   // 高校の部活など団体名を出したい店のために表示は残し、空なら行ごと出さない
   const ownerName = shop.ownerName?.trim();
   const schedule = shop.schedule?.trim();
-  const businessHours = formatBusinessHours(shop.businessHoursStart, shop.businessHoursEnd);
+  const businessHours = formatBusinessHours(shop.businessHoursStart, shop.businessHoursEnd, t);
   const rainPolicy = shop.rainPolicy ? RAIN_POLICY_LABELS[shop.rainPolicy] : undefined;
   const payments = shop.paymentMethods ?? [];
   const styles = [...(shop.stallStyleTags ?? []).map(t), ...(shop.stallStyle?.trim() ? [shop.stallStyle.trim()] : [])];
@@ -323,6 +325,10 @@ export function ShopBannerHero({
   /** 全周写真の店。バナーにはサムネイルを出し、タップするとドラッグで見渡せることを示す */
   isPanorama?: boolean;
 }) {
+  const t = useT();
+  const locale = useLocale();
+  // 英語名は英語のときだけ使う。日本語の画面は、これまでどおり日本語のカテゴリー名
+  const categoryLabel = (locale === DEFAULT_LOCALE ? shop.category : shopCategoryLabel(shop)) || t("ショップ");
   if (mode === "compact") {
     return (
       <div className="flex items-center gap-3">
@@ -332,7 +338,7 @@ export function ShopBannerHero({
           ) : (
             <Image
               src={bannerImage}
-              alt={`${shop.name}の写真`}
+              alt={t("{name}の写真").replace("{name}", shop.name)}
               fill
               // 枠は 64px 固定。sizes が無いと画面幅ぶんの大きさで取りに行く
               sizes="64px"
@@ -356,11 +362,11 @@ export function ShopBannerHero({
               className="rounded-chip px-2.5 py-0.5 text-sm font-bold"
               style={{ backgroundColor: theme.light, color: theme.text }}
             >
-              {shop.category || "ショップ"}
+              {categoryLabel}
             </span>
             {isOpenToday(shop) && (
               <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
-                今日の出店予定
+                {t("今日の出店予定")}
               </span>
             )}
           </div>
@@ -404,7 +410,7 @@ export function ShopBannerHero({
           )}
           <Image
             src={bannerImage}
-            alt={`${shop.name}の写真`}
+            alt={t("{name}の写真").replace("{name}", shop.name)}
             fill
             // 画面幅いっぱい（PC では最大でもバナーの幅）。sizes が無いと 1920px 幅を取りに行く
             sizes={photoOnly ? (isPanorama ? "1920px" : "520px") : "(max-width: 768px) 100vw, 640px"}
@@ -418,12 +424,12 @@ export function ShopBannerHero({
         <button
           type="button"
           onClick={onOpenPhoto}
-          aria-label={isPanorama ? `${shop.name}の写真を360度見渡す` : `${shop.name}の写真を大きく見る`}
+          aria-label={(isPanorama ? t("{name}の写真を360度見渡す") : t("{name}の写真を大きく見る")).replace("{name}", shop.name)}
           className="absolute inset-0 z-[1]"
         >
           <span className="absolute left-3 top-3 flex h-8 items-center gap-1 rounded-chip bg-black/35 px-2.5 text-xs font-bold text-white backdrop-blur-sm">
             {isPanorama ? <Rotate3d className="h-3.5 w-3.5" aria-hidden /> : <Expand className="h-3.5 w-3.5" aria-hidden />}
-            {isPanorama ? "360°" : "拡大"}
+            {isPanorama ? "360°" : t("拡大")}
           </span>
         </button>
       )}
@@ -443,11 +449,11 @@ export function ShopBannerHero({
               className="rounded-chip px-2.5 py-1 text-xs font-bold"
               style={{ backgroundColor: theme.light, color: theme.text }}
             >
-              {shop.category || "ショップ"}
+              {categoryLabel}
             </span>
             {isOpenToday(shop) && (
               <span className="rounded-full bg-leaf-soft px-2.5 py-1 text-xs font-bold text-nicchyo-ink">
-                今日の出店予定
+                {t("今日の出店予定")}
               </span>
             )}
           </div>
@@ -462,7 +468,7 @@ export function ShopBannerHero({
         </div>
         {onToggleFavorite && (
           <FavoriteHeartButton
-            label={isFavorite ? "お気に入りから外す" : "お気に入りに入れる"}
+            label={isFavorite ? t("お気に入りから外す") : t("お気に入りに入れる")}
             pressed={isFavorite}
             onClick={onToggleFavorite}
           />
@@ -496,6 +502,10 @@ export function ShopSubviewHeader({
   onClose?: () => void;
   rightSlot?: ReactNode;
 }) {
+  const t = useT();
+  const locale = useLocale();
+  // 英語名は英語のときだけ使う。日本語の画面は、これまでどおり日本語のカテゴリー名
+  const categoryLabel = (locale === DEFAULT_LOCALE ? shop.category : shopCategoryLabel(shop)) || t("ショップ");
   return (
     <div
       className="sticky top-0 z-10 shrink-0 border-b bg-white/95 px-3 py-3 backdrop-blur-sm"
@@ -508,7 +518,7 @@ export function ShopSubviewHeader({
           className="pointer-events-auto flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-nicchyo-ink/80 transition hover:bg-nicchyo-base active:scale-95"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          戻る
+          {t("戻る")}
         </button>
 
         <div className="flex flex-1 items-center justify-center gap-1.5 text-sm font-bold text-nicchyo-ink">
@@ -524,7 +534,7 @@ export function ShopSubviewHeader({
                 type="button"
                 onClick={onClose}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
-                aria-label="閉じる"
+                aria-label={t("閉じる")}
               >
                 <XIcon className="h-4 w-4" />
               </button>
@@ -543,7 +553,7 @@ export function ShopSubviewHeader({
             ) : (
               <Image
                 src={bannerImage}
-                alt={`${shop.name}の写真`}
+                alt={t("{name}の写真").replace("{name}", shop.name)}
                 fill
                 sizes="48px"
                 className="object-cover object-center"
@@ -557,11 +567,11 @@ export function ShopSubviewHeader({
                 className="rounded-chip px-2 py-0.5 text-xs font-bold"
                 style={{ backgroundColor: theme.light, color: theme.text }}
               >
-                {shop.category || "ショップ"}
+                {categoryLabel}
               </span>
               {isOpenToday(shop) && (
                 <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-bold text-nicchyo-ink">
-                  今日の出店予定
+                  {t("今日の出店予定")}
                 </span>
               )}
             </div>
