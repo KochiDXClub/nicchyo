@@ -7,6 +7,7 @@ import {
   type MarketCalendarDate,
 } from "@/lib/market/calendar";
 
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
 import { usePageVisibility } from "@/lib/pageVisibility/PageVisibilityContext";
 
 type Props = {
@@ -20,6 +21,8 @@ const TONE_CLASS = {
   highlight: "bg-nicchyo-accent text-nicchyo-ink",
 } as const;
 
+const ENGLISH_DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
 /**
  * 「今週の日曜市：開催 / 荒天中止」を1行で伝えるバー（マップ用）。
  * 例外の詳細は同日を選択した近況で読める。
@@ -29,6 +32,8 @@ const TONE_CLASS = {
  */
 export default function MarketStatusBar({ date, className = "" }: Props) {
   const { isLinkVisible } = usePageVisibility();
+  const t = useT();
+  const locale = useLocale();
   if (!date?.status) return null;
   const { status, day, dateLabel, marketName } = date;
 
@@ -41,14 +46,14 @@ export default function MarketStatusBar({ date, className = "" }: Props) {
   const classNames = `flex items-center gap-2 rounded-full px-4 py-2 text-sm shadow-sm ${TONE_CLASS[tone]} ${className}`;
   const content = (
     <>
-      <span className="shrink-0 font-bold">{dateLabel}</span>
+      <span className="shrink-0 font-bold">{locale === "en" ? ENGLISH_DATE.format(new Date(`${date.dateIso}T00:00:00Z`)) : dateLabel}</span>
       {marketName && <span className="min-w-0 truncate font-bold">{marketName}</span>}
       <span
         className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
           tone === "neutral" ? "bg-nicchyo-primary/15 text-nicchyo-ink" : "bg-black/15"
         }`}
       >
-        {label}
+        {t(label)}
       </span>
       {day?.note && <span className="truncate opacity-90">{day.note}</span>}
       {canOpen && <svg

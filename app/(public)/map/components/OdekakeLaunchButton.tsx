@@ -11,6 +11,7 @@
 
 import type { Ref } from 'react';
 import { cn } from '@/lib/utils/cn';
+import { useT } from '@/lib/i18n/LocaleContext';
 import SpotKindIcon from './SpotKindIcon';
 import { MAP_QUIET_CONTROL_CLASS } from './mapControlStyles';
 
@@ -23,6 +24,7 @@ export default function OdekakeLaunchButton({
   className?: string;
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
+  const t = useT();
   return (
     <button
       ref={buttonRef}
@@ -31,11 +33,11 @@ export default function OdekakeLaunchButton({
         e.stopPropagation();
         onClick();
       }}
-      aria-label="トイレを探す"
+      aria-label={t('トイレを探す')}
       className={cn(MAP_QUIET_CONTROL_CLASS, 'pl-1.5', className)}
     >
       <SpotKindIcon kind="restroom" size={24} />
-      <span className="leading-none">トイレを探す</span>
+      <span className="leading-none">{t('トイレを探す')}</span>
     </button>
   );
 }
