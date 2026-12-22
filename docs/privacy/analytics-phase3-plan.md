@@ -15,6 +15,7 @@
 | D おでかけサポート | 日ごとの集計表 `guide_daily` に置き換える（D1） |
 | E 新表の管理画面 | 公開後に、必要になったものから作る（Phase 3 では作らない） |
 | F 旧表の既存データ | テスト時のデータなので、移さずに捨てる |
+| G 近況のハート・閲覧数 | ID をやめ、端末側で「押した・見た」を覚え、サーバーは投稿ごと・日ごとの件数だけを持つ（決定済み・下記） |
 
 ## 前提が変わった点
 
@@ -71,6 +72,17 @@
 `usage_daily`（機能別）と `locale_daily`（言語）の読み手を管理画面に作るか、公開後まで作らないか。
 - **推奨**：Phase 3 では作らない。公開前は件数が貯まらず、画面を作っても何を見たいかが決められないため。公開後、必要になったものから作る。
 
+### 判断 G：近況のハート（`content_reactions`）と閲覧数（`content_views`）【決定済み】
+どちらも、AI 相談と**同じ** localStorage の ID（`getOrCreateConsultVisitorKey`）を 1 投稿 1 行で保存しており、相談とハート・閲覧が同じ ID で結び付きます。また、この ID の保存はポリシーに書かれていません。
+- **決定**：ID を使うのをやめる。
+  - 「押した」「見た」は端末の localStorage に投稿 ID の一覧として覚え、サーバーには ID を送らない
+  - サーバーは `content_reaction_daily(day, vendor_content_id, count)` と `content_view_daily(day, vendor_content_id, count)` だけを持つ。ハートは押すと +1、外すと −1
+  - 出店者向けの「合計」「この 1 週間」は日ごとの件数の合計で出す。出店者は自分の投稿の分だけを RPC で読む（今の RLS ポリシーに代わる）
+- **引き換えになること**：
+  - 同じ人の二重のハートを防ぐのは端末側とレート制限だけになる（水増ししても、近況のハートの数が増えるだけ）
+  - 端末のデータを消すと、もう一度押せる・もう一度数えられる
+- **進め方**：G1 新表と RPC（`/migration`）→ G2 API・画面・出店者の読み手の切り替え → 旧表の削除は 8 にまとめる
+
 ### 判断 F：旧表の既存データ
 dev・本番とも、旧表の中身（テスト時のデータ）は捨ててよいか。
 - **推奨**：新表へは移さずに捨てる。来訪者に使われる前のデータで、残す価値がないため。
@@ -86,14 +98,13 @@ dev・本番とも、旧表の中身（テスト時のデータ）は捨てて�
 5. **ページ単位のアクセス**（判断 A）：`PageVisitTracker`・page-visit・`TrafficOverview` を整理する。
 6. **Cookie `nicchyo_visitor_id` をやめる**：web-vitals のサンプリング（`lib/observability/webVitalsSampling.ts`）と `lib/analytics/sendEvent.ts` も使っているので、代わりの方法と合わせて対応する。
 7. **ポリシー・FAQ・`docs/ANALYTICS_EVENTS.md` の更新**：1〜6 で変わった分をまとめて反映する。取得をやめる方向の変更なので、ポリシーの更新が後になっても「書いていない取得」は生まれない。リリース前に必ず入れる。
-8. **旧テーブルの削除**（`/migration`、破壊的）：7 つの旧表と、関係する RPC・`purge_expired_personal_data` の該当処理・管理画面の取得設定（`pageVisits` などで不要になったもの）を消す。`supabase/checks/` に「旧表がないこと」の確認を足す。
+8. **旧テーブルの削除**（`/migration`、破壊的）：7 つの旧表と `content_reactions`・`content_views`（判断 G）、`ai_consult_logs.visitor_key` の列と、関係する RPC・`purge_expired_personal_data` の該当処理・管理画面の取得設定（`pageVisits` などで不要になったもの）を消す。`supabase/checks/` に「旧表がないこと」の確認を足す。
 
 ### 順番の制約
 - **8 は 1〜6 がすべて develop に入ってから**出す。develop にマージすると dev DB にマイグレーションが自動適用されるため、まだ旧表を読むコードが残っていると dev が壊れる。
 - 本番では、8 のマイグレーションと 1〜6 のコードが同じリリースに入るようにする（コードが先、または同時）。
 - 8 は `docs/RELEASE.md` §4.2 の「破壊的な文」に書き、本番の適用承認（Yutodesuy さん・RK200781 さん）を 30 日以内に受ける。
 
-## この計画の対象外（別 Issue で扱う）
-- `ai_consult_logs.visitor_key`：書いているが、管理画面・出店者画面とも読んでいない。消せる見込みが高いが、AI 相談側の変更なので分ける。
-- `content_reactions` / `content_views` の `visitor_key`：ハートの付け外しと閲覧の重複除外という**機能**に使っているため、集計の話とは別に扱う。
+## 関連する変更・対象外
+- `ai_consult_logs.visitor_key`：書き込みは #1518 でやめる（列の削除は 8 にまとめる）。
 - `usage_daily.area`、`shop_distance_weekly`：自己評価書 7 章のとおり見送り。
