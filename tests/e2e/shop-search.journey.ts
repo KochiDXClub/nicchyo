@@ -143,13 +143,13 @@ test("トイレ・休憩に入ると地図の上を空け、閉じると元の�
   expect(backBox?.y).toBeGreaterThan(700);
   expect(backBox?.height).toBeGreaterThanOrEqual(44);
 
-  await expect(panel.getByRole("button", { name: "お手洗い" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "お手洗い", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByRole("button", { name: /のりもの|観光地/ })).toHaveCount(0);
   await panel.getByRole("button", { name: /試験用のお手洗い.*場所を見る/ }).click();
   const detail = page.getByRole("dialog", { name: "試験用のお手洗い" });
   await expect(detail).toBeVisible();
   await detail.getByRole("button", { name: /一覧に戻る/ }).click();
-  await panel.getByRole("button", { name: "休憩" }).click();
+  await panel.getByRole("button", { name: "休憩", exact: true }).click();
   await expect(panel.getByRole("button", { name: /試験用の休憩所/ })).toBeVisible();
 
   await back.click();
