@@ -10,6 +10,13 @@ describe("解析項目の設定", () => {
   });
   it("異常な設定を受けても既存項目以外を増やさない", () => {
     expect(parseAnalyticsCollectionSettings({ extra: false })).not.toHaveProperty("extra");
-    expect(Object.values(parseAnalyticsCollectionSettings(null)).every(Boolean)).toBe(true);
+    const { chomePresence, ...others } = parseAnalyticsCollectionSettings(null);
+    expect(Object.values(others).every(Boolean)).toBe(true);
+    expect(chomePresence).toBe(false);
+  });
+  it("位置情報を使う丁目の件数は、管理者が選ぶまで取得しない", () => {
+    expect(parseAnalyticsCollectionSettings({ pageVisits: true }).chomePresence).toBe(false);
+    expect(parseAnalyticsCollectionSettings({ chomePresence: "true" }).chomePresence).toBe(false);
+    expect(parseAnalyticsCollectionSettings({ chomePresence: true }).chomePresence).toBe(true);
   });
 });

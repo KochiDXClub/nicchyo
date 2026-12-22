@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
-import { guardAdminShopWrite } from "@/lib/admin/shopApiGuard";
+import { guardAdminShopWrite, type AdminShopWriteContext } from "@/lib/admin/shopApiGuard";
 import { sniffImageType } from "@/lib/admin/imageSniff";
 import {
   PRODUCT_IMAGE_BUCKET,
@@ -9,6 +9,10 @@ import {
   productImagePath,
   removeProductImageFiles,
 } from "@/lib/admin/productImages";
+import { publicMediaKeys } from "@/lib/objectStorage/keys";
+import { PRUNE_GRACE_MS } from "@/lib/objectStorage/prune";
+import { getR2 } from "@/lib/objectStorage/r2.server";
+import { contentVersion } from "@/lib/objectStorage/storeImages.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const guard = await guardAdminShopWrite(request, params, { bucket: "admin-product-image", limit: 120 });
     if ("error" in guard) return guard.error;
-    const { user, role, adminClient, ip, id } = guard.ctx;
+    const { adminClient, id } = guard.ctx;
 
     // 本文を読む前に、大きすぎるものを断る
     const declared = Number(request.headers.get("content-length") ?? 0);
@@ -105,6 +109,37 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       productId = created.id;
     }
 
+    const r2 = getR2();
+    if (r2) {
+      // R2: 中身の版入りのキーに置く（上書きしないので ?v= は要らない）
+      const key = publicMediaKeys.productImage(id, productId, contentVersion(webp), "webp");
+      try {
+        await r2.put("public", key, webp, { contentType: "image/webp" });
+      } catch {
+        return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
+      }
+      const url = r2.publicUrl(key);
+      const { error: updateError } = await adminClient
+        .from("products")
+        .update({ image_url: url, updated_at: new Date().toISOString() })
+        .eq("id", productId)
+        .eq("vendor_id", id);
+      if (updateError) {
+        // 置いた写真はここでは消さない。中身の版のキーは、同じ写真を同時に上げた別のリクエストが
+        // 保存した URL と同じことがある。参照されずに残ったものは、次の差し替えの掃除か週1の掃除で消える
+        return NextResponse.json({ error: "写真の URL を保存できませんでした" }, { status: 500 });
+      }
+      // Supabase に残っている前の写真と、R2 の前の版を片付ける
+      await removeProductImageFiles(adminClient, id, productId, {
+        imageUrl: existing?.image_url,
+        r2,
+        keepR2Key: key,
+        r2GraceMs: PRUNE_GRACE_MS,
+      });
+      await logProductImageUpload(guard.ctx, vendor.shop_name, name);
+      return NextResponse.json({ ok: true, name, url });
+    }
+
     const path = productImagePath(id, productId);
     const upload = await adminClient.storage
       .from(PRODUCT_IMAGE_BUCKET)
@@ -128,23 +163,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // URL を書けてから、前の写真（別の形式・前の商品 id のもの）を片付ける。先に消すと、書き損ねたときに壊れた URL が残る
     await removeProductImageFiles(adminClient, id, productId, { keepPath: path, imageUrl: existing?.image_url });
 
-    await logAdminAudit(
-      adminClient,
-      { id: user.id, email: user.email, role },
-      {
-        action: "product_image_upload",
-        targetType: "vendor",
-        targetId: id,
-        targetName: (vendor.shop_name ?? id).slice(0, 500),
-        details: `商品写真を代理でアップロード: ${name}`,
-        ipAddress: ip,
-      },
-    );
+    await logProductImageUpload(guard.ctx, vendor.shop_name, name);
 
     return NextResponse.json({ ok: true, name, url });
   } catch {
     return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
   }
+}
+
+function logProductImageUpload(ctx: AdminShopWriteContext, shopName: string | null, name: string) {
+  return logAdminAudit(
+    ctx.adminClient,
+    { id: ctx.user.id, email: ctx.user.email, role: ctx.role },
+    {
+      action: "product_image_upload",
+      targetType: "vendor",
+      targetId: ctx.id,
+      targetName: (shopName ?? ctx.id).slice(0, 500),
+      details: `商品写真を代理でアップロード: ${name}`,
+      ipAddress: ctx.ip,
+    },
+  );
 }
 
 /**
@@ -177,6 +216,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     // 写真が無い（行が無い）なら、すでに外れている
     if (withPhoto.length === 0) return NextResponse.json({ ok: true, name });
 
+    const r2 = getR2();
     let cleaned = true;
     for (const product of withPhoto) {
       const { error: updateError } = await adminClient
@@ -185,7 +225,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         .eq("id", product.id)
         .eq("vendor_id", id);
       if (updateError) return NextResponse.json({ error: "写真を外せませんでした" }, { status: 500 });
-      if (!(await removeProductImageFiles(adminClient, id, product.id, { imageUrl: product.image_url }))) cleaned = false;
+      if (!(await removeProductImageFiles(adminClient, id, product.id, { imageUrl: product.image_url, r2 }))) cleaned = false;
     }
 
     await logAdminAudit(

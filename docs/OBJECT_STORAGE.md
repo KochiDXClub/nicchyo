@@ -45,13 +45,16 @@ private-media
 | 画像 | 保存の入口 | R2 |
 |---|---|---|
 | 店舗写真（運営の代理アップロード・全周写真のサムネイル差し替え） | `app/api/admin/shops/[id]/image` | 対応済み |
-| 商品写真・イベント画像（運営） | `app/api/admin/...` | 未 |
+| 商品写真（運営の代理登録・削除、主な商品から外したときの掃除） | `app/api/admin/shops/[id]/product-image`・`app/api/admin/shops/[id]` | 対応済み |
+| 開催イベント・日曜市カレンダーの画像（運営） | `app/api/admin/events/image` | 対応済み |
 | 店舗・商品写真（出店者）・アイコン | ブラウザから Supabase へ直接 | 未（API 経由に変える） |
 | 問い合わせ画像・近況写真 | ブラウザから Supabase へ直接 | 未 |
 
 **`R2_PUBLIC_BASE_URL` は、出店者の店舗写真の操作（差し替え・削除・サムネイルの切り直し）が R2 に対応するまで設定しない。** それまでは、運営が R2 に置いた写真を出店者が削除しても R2 のファイルが残り、切り直しもできない（切り直しのボタンは Supabase の写真のときだけ出す）。
 
-読み出し側は、店舗写真の URL として Supabase と R2 の両方を受け付ける（`lib/admin/shopEdit.ts` の `isVendorImageUrl`、`lib/shopImages.ts` のサムネイルの導出、`next.config.js` の `remotePatterns`）。
+差し替えたあとの掃除は、置いてから15分経っていない版を残す（同じ店舗・商品へ同時に上げている別の人のファイルを消さないため。`lib/objectStorage/prune.ts`）。削除のときは猶予なしで消す。
+
+読み出し側は、店舗写真の URL として Supabase と R2 の両方を受け付ける（`lib/admin/shopEdit.ts` の `isVendorImageUrl`、`lib/shopImages.ts` のサムネイルの導出、`next.config.js` の `remotePatterns`）。運営の店舗編集で出す商品写真は、その店舗の `shops/{店舗}/products/` の下だけ、カレンダーの画像は `events/` の下だけを受け付ける。管理画面の店舗プレビュー（`components/admin/ShopPreview.tsx`）はブラウザで判定するため、R2 の店舗写真はまだ出さない（カテゴリの画像になる）。
 
 ## バケットの設定（2026-12-21 時点）
 
