@@ -13,7 +13,7 @@ const baseGuide: OdekakeGuide = {
   origin: null, inaccurateLocation: false, loadingWalkNetwork: false, recommendation: null, preview: null, canNavigateTo: () => false, outsideMarket: false, geoStatus: 'prompt', requestLocation: action,
   spots: [nearest.spot], visibleSpots: [nearest.spot], ranked: [nearest], nearest, selected: null,
   selectedId: null, select: action, selectForPreview: action, routes: [], navigating: false,
-  startNavigation: action, stopNavigation: action, arrived: false, progress: 0,
+  navigationPauseReason: null, startNavigation: action, stopNavigation: action, arrived: false, progress: 0,
 };
 
 it('現在地の取得中もフォーカスを残し、失敗後はキーボードで再試行できる', () => {

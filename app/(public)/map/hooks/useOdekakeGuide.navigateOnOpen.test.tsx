@@ -206,3 +206,59 @@ it('地図の個別ピンから開いたときも測位許可を自動では求�
   expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled();
   expect(result.current.routes).toEqual([]);
 });
+
+it('お手洗い以外の案内を止めると、お手洗いの候補と徒歩ルートに戻る', async () => {
+  mockGeolocation();
+  const { result } = renderHook(() => useOdekakeGuide({
+    query: { kinds: [] }, landmarks: LANDMARKS, mapRoute: undefined,
+  }));
+  await waitFor(() => expect(result.current.preview?.route).toBeTruthy());
+  const shop = { id: 'shop:1001', kind: 'shop' as const, lat: 33.5605, lng: 133.5311, name: '試験店舗', description: '', accentColor: '#333' };
+  act(() => result.current.startNavigation(shop));
+  expect(result.current.navigating).toBe(true);
+  expect(result.current.selectedId).toBe(shop.id);
+  act(() => result.current.stopNavigation());
+  expect(result.current.navigating).toBe(false);
+  expect(result.current.selectedId).toBeNull();
+  expect(result.current.preview?.spot.landmarkKey).toBe('restroom-a');
+  expect(result.current.routes).toHaveLength(1);
+});
+
+it('案内中の細かな精度の変化では経路を維持し、精度不足・遠方は一時停止から復帰する', async () => {
+  mockGeolocation();
+  let updatePosition: PositionCallback = () => { throw new Error('watchPosition has not started'); };
+  vi.mocked(navigator.geolocation.watchPosition).mockImplementation((success) => {
+    updatePosition = success;
+    return 42;
+  });
+  const { result } = renderHook(() => useOdekakeGuide({
+    query: { kinds: [] }, landmarks: LANDMARKS, mapRoute: undefined,
+  }));
+  await waitFor(() => expect(result.current.preview?.route).toBeTruthy());
+  act(() => result.current.startNavigation(result.current.preview!.spot));
+  const initialOrigin = result.current.origin;
+  const initialRoute = result.current.routes;
+  const emit = (latitude: number, accuracy: number) => act(() => updatePosition({
+    coords: { latitude, longitude: 133.5311, accuracy },
+  } as GeolocationPosition));
+  emit(33.56001, 5.3);
+  expect(result.current.origin).toBe(initialOrigin);
+  expect(result.current.routes).toBe(initialRoute);
+
+  emit(33.56001, 100);
+  expect(result.current.navigationPauseReason).toContain('現在地を正確に確認できるまで');
+  expect(result.current.navigating).toBe(true);
+  expect(result.current.arrived).toBe(false);
+  expect(result.current.routes).toEqual([]);
+  expect(navigator.geolocation.clearWatch).not.toHaveBeenCalled();
+
+  emit(33.76, 5);
+  expect(result.current.navigationPauseReason).toContain('日曜市の周辺から離れた');
+  expect(result.current.routes).toEqual([]);
+  emit(33.56002, 5.6);
+  expect(result.current.navigationPauseReason).toBeNull();
+  expect(result.current.routes).toHaveLength(1);
+  expect(navigator.geolocation.watchPosition).toHaveBeenCalledOnce();
+  act(() => result.current.stopNavigation());
+  expect(navigator.geolocation.clearWatch).toHaveBeenCalledWith(42);
+});

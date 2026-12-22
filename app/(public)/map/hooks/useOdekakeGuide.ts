@@ -48,6 +48,10 @@ const DEFAULT_KINDS: SpotKind[] = ['restroom'];
 
 type Geolocation = { point: LatLng; accuracyMeters?: number };
 
+function hasReliableAccuracy(accuracyMeters?: number): boolean {
+  return accuracyMeters !== undefined && Number.isFinite(accuracyMeters) && accuracyMeters >= 0 && accuracyMeters <= MAX_RESTROOM_ACCURACY_METERS;
+}
+
 /**
  * 位置情報の状態
  *   checking    : 許可状態を調べている
@@ -115,6 +119,8 @@ export function useOdekakeGuide({
   // ── 選択・案内中 ──
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [navigating, setNavigating] = useState(false);
+  const navigatingRef = useRef(navigating);
+  navigatingRef.current = navigating;
 
   // ── 現在地（案内が開いている間だけ追う） ──
   const [geolocation, setGeolocation] = useState<Geolocation | null>(null);
@@ -155,7 +161,9 @@ export function useOdekakeGuide({
       choiceReporter.onAllowed();
       setGeoStatus('granted');
       setGeolocation((prev) => {
-        if (track && prev && prev.accuracyMeters === position.coords.accuracy && distanceInMeters(prev.point, point) < ORIGIN_MOVE_THRESHOLD_METERS) return prev;
+        if (track && prev
+          && hasReliableAccuracy(prev.accuracyMeters) === hasReliableAccuracy(position.coords.accuracy)
+          && distanceInMeters(prev.point, point) < ORIGIN_MOVE_THRESHOLD_METERS) return prev;
         return { point, accuracyMeters: position.coords.accuracy };
       });
     };
@@ -207,7 +215,7 @@ export function useOdekakeGuide({
         setGeolocation(null);
         setGeoStatus('denied');
       } else if (state === 'granted') {
-        if (watchIdRef.current === null && !locatingRef.current) requestLocation();
+        if (watchIdRef.current === null && !locatingRef.current) requestPosition(navigatingRef.current);
       } else if (watchIdRef.current === null && !locatingRef.current) {
         setGeoStatus('prompt');
       }
@@ -231,7 +239,7 @@ export function useOdekakeGuide({
       if (permission) permission.onchange = null;
       cancelPosition();
     };
-  }, [active, requestLocation, stopWatching, cancelPosition, choiceReporter]);
+  }, [active, requestPosition, stopWatching, cancelPosition, choiceReporter]);
 
   // 許可ダイアログが放置された等で「取得中」のまま止まらないよう、一定時間で失敗扱いにする
   useEffect(() => {
@@ -252,7 +260,7 @@ export function useOdekakeGuide({
     return distanceInMeters(origin.point, getNearestPointOnRoad(lat, lng)) > MARKET_WALK_RADIUS_METERS;
   }, [origin]);
 
-  const inaccurateLocation = Boolean(origin && (origin.accuracyMeters == null || !Number.isFinite(origin.accuracyMeters) || origin.accuracyMeters > MAX_RESTROOM_ACCURACY_METERS));
+  const inaccurateLocation = Boolean(origin && !hasReliableAccuracy(origin.accuracyMeters));
   const restroomSearch = kinds.every((kind) => kind === 'restroom');
 
   // ── スポットと道のネットワーク ──
@@ -339,7 +347,15 @@ export function useOdekakeGuide({
     Number(b.isOpen === true) - Number(a.isOpen === true) || a.route.distanceMeters - b.route.distanceMeters
   )[0] ?? null, [ranked]);
   const nearest = recommendation ?? ranked[0] ?? null;
-  const preview = restroomSearch && !navigating ? (selectedId ? (selected?.route ? selected : null) : recommendation) : null;
+  // 一時的な測位・経路の問題では案内自体を終了しない。経路が戻ったら自動再開する。
+  const navigationPauseReason = navigating && restroomSearch && !selected?.route
+    ? geoStatus === 'denied' ? '位置情報の許可がありません。案内を再開するには位置情報を許可してください。'
+      : !origin || inaccurateLocation ? '現在地を正確に確認できるまで、徒歩案内を一時停止しています。'
+        : outsideMarket ? '日曜市の周辺から離れたため、徒歩案内を一時停止しています。'
+          : selected?.isOpen === false ? 'このお手洗いは利用時間外です。案内を終了してほかのお手洗いをご確認ください。'
+            : '徒歩ルートを確認できないため、案内を一時停止しています。'
+    : null;
+  const preview = restroomSearch && !navigating ? (selected ? (selected.route ? selected : null) : recommendation) : null;
   const canNavigateTo = useCallback((spot: MapSpot) => spot.kind === 'restroom'
     ? Boolean(ranked.find((entry) => entry.spot.id === spot.id)?.route)
     : Boolean(origin), [origin, ranked]);
@@ -374,9 +390,9 @@ export function useOdekakeGuide({
       : 0;
 
   const arrived = useMemo(() => {
-    if (!navigating || !selected || !origin || origin.type !== 'geolocation') return false;
+    if (!navigating || !selected || !origin || origin.type !== 'geolocation' || navigationPauseReason) return false;
     return distanceInMeters(origin.point, selected.spot) <= ARRIVAL_METERS;
-  }, [navigating, origin, selected]);
+  }, [navigating, navigationPauseReason, origin, selected]);
 
   // ── 利用ログ（open / navigation_start / arrived / navigation_stop） ──
   const eventContext = useCallback(
@@ -469,9 +485,6 @@ export function useOdekakeGuide({
     if (spot) sendEvent('guide_navigation_start', eventContextRef.current(spot), { toServer: true });
   }, [geolocation, ranked, selectedId, spots]);
   useEffect(() => {
-    if (navigating && restroomSearch && !selected?.route) setNavigating(false);
-  }, [navigating, restroomSearch, selected]);
-  useEffect(() => {
     if (!active) pendingNavigationRef.current = null;
   }, [active]);
   const stopNavigation = useCallback(() => {
@@ -480,6 +493,7 @@ export function useOdekakeGuide({
     // 店を目的地にしていたら候補から外し、種類の一覧にも残さない
     setPinnedSpot(null);
     setKinds(DEFAULT_KINDS);
+    if (selected?.spot.kind !== 'restroom') setSelectedId(null);
     if (selected && arrivedLoggedRef.current !== selected.spot.id) {
       sendEvent('guide_navigation_stop', eventContextRef.current(selected.spot), { toServer: true });
     }
@@ -513,6 +527,7 @@ export function useOdekakeGuide({
     selectForPreview,
     routes,
     navigating,
+    navigationPauseReason,
     startNavigation,
     stopNavigation,
     arrived,

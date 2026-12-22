@@ -236,3 +236,23 @@ for (const overVenue of [true, false]) {
     }
   });
 }
+
+test("案内中に測位の精度が落ちても理由が見え、位置が戻ると再開する", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.grantPermissions(["geolocation"]);
+  const fix = { latitude: 33.5605, longitude: 133.5347 };
+  await context.setGeolocation({ ...fix, accuracy: 5 });
+  await page.getByRole("button", { name: "トイレを探す" }).click();
+  await page.getByRole("button", { name: "現在地を追いながら案内" }).click({ timeout: 20000 });
+  const stop = page.getByRole("button", { name: "案内をやめる" });
+  await expect(stop).toBeVisible();
+  await context.setGeolocation({ ...fix, accuracy: 180 });
+  await expect(page.getByText("案内を一時停止中")).toBeVisible();
+  await expect(page.getByText(/正確に確認できるまで/)).toBeVisible();
+  await expect(stop).toBeVisible();
+  await context.setGeolocation({ ...fix, accuracy: 8 });
+  await expect(page.getByText("案内を一時停止中")).toHaveCount(0);
+  await expect(stop).toBeVisible();
+  await stop.click();
+  await expect(page.getByText(/現在地から徒歩 約/)).toBeVisible();
+});

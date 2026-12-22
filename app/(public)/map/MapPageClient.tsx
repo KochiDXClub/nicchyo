@@ -1208,6 +1208,7 @@ export default function MapPageClient({
               originLabel={guide.origin?.label ?? "現在地"}
               arrived={guide.arrived}
               progress={guide.progress}
+              pauseReason={guide.navigationPauseReason}
               onStop={() => {
                 outingFocusTarget.current = "guide";
                 guide.stopNavigation();
