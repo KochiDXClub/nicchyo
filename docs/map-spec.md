@@ -65,12 +65,11 @@ nicchyo は、高知の日曜市のマップを基盤に、以下の要素をつ
     *   マップのショップバナー内「今日のお知らせ」と同じデータを参照し、公開条件を満たし店舗を特定できるときに地図へリンクする。旧日曜市配置の移行期間の扱いは [出店予定と公開](./requirements/market-schedule.md)。
 
 *   **トイレ・休憩（`/facilities` は `/map?guide=menu` へのリダイレクトのみ）**
-    *   起動は `OdekakeLaunchButton`、カテゴリと候補は `OdekakeGuidePanel`、詳細は `OdekakeSpotDetail`（`SpotCard` から表示）、案内中は `GuideNavigationBar`。状態は `hooks/useOdekakeGuide.ts` が持つ。旧 URL `?facility=<カテゴリ>` も受け付ける。
+    *   起動は `OdekakeLaunchButton`、カテゴリと候補は `OdekakeGuidePanel`、詳細は `OdekakeSpotDetail`（`SpotCard` から表示）、案内中は `GuideNavigationBar`。状態は `hooks/useOdekakeGuide.ts` が持つ。旧 URL `?facility=restroom` と `?facility=rest` も受け付ける。
     *   探している間は地図のヘッダー、ぼかし、検索結果を隠し、画面下に候補・経路案内・地図へ戻る操作を置く。戻る操作で元の検索条件を保った地図に復帰する。電停・観光地は通常の地図表示を維持する（旧 `?facility=transport` も通常地図）。
     *   現在地取得・最寄りスポットのランキング・道なり経路は `lib/guide/`（`ranking.ts` / `routing.ts` など）と `lib/facilities/`、地図への描画は `GuideLayer`。
-    *   「のりもの」は静的データを持たず、マップ上のランドマーク（路面電車停留場・JR駅。`lib/facilities/transitLandmarks.ts`）から動的に生成する。
     *   利用ログは `guide_events`（[ANALYTICS_EVENTS.md](./ANALYTICS_EVENTS.md)）。
-    *   許可済みなら開くと現在地を取得し、未許可・許可状態不明なら「現在地を使う」を押して取得する。通常はお手洗いを初期カテゴリとする。URL で複数カテゴリが指定された場合は初回のみすべて表示し、チップを押すとそのカテゴリだけを表示する。選択中のカテゴリのピンを表示し、パネルは選択中の1件と候補の展開を提供する。現在地が日曜市の道から約1kmを超える場合は候補の徒歩時間を表示しない。経路は案内開始後に描く。
+    *   許可済みなら開くと現在地を取得し、未許可・許可状態不明なら「現在地を使う」か「ここへ案内」を押したときに取得する。通常はお手洗いを初期カテゴリとし、「休憩」に切り替えられる。選択中のカテゴリのピンを表示し、パネルは選択中の1件と候補の展開を提供する。現在地が日曜市の道から約1kmを超える場合は候補の徒歩時間を表示しない。経路は案内開始後に描く。
 
 *   **`app/(public)/calendar/`（日曜市カレンダー）**
     *   [開催カレンダー](../app/(public)/calendar/page.tsx)は `loadPublicMarketCalendar()` で公開日程を取得し、月表示と選択日の情報を表示する。マップの開催ステータスバー、近況の開催回表示とは別の画面で、市・開催日・休市等のデータを共有する。
