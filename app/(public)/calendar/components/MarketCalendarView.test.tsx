@@ -65,4 +65,39 @@ describe("MarketCalendarView", () => {
     // 赤い日は緑の枠が見分けにくいので、濃い色の枠にする
     expect(screen.getByRole("button", { name: /12\/20（日）/ })).toHaveClass("border-nicchyo-ink");
   });
+
+  it("復元した市・日付の近況に直接進み、市を変えると新しい選択に追従する", () => {
+    const story = {
+      path: "/story", today: "2026-12-14",
+      markets: [{ id: "sun", slug: "nichiyo", name: "日曜市" }, { id: "thu", slug: "mokuyo", name: "木曜市" }],
+    };
+    const days = dates;
+    render(<MarketCalendarView heading={<h1>開催カレンダー</h1>} dates={days} monthDates={days}
+      story={story} initialDate="2026-12-27" initialMarket="nichiyo" />);
+    expect(screen.getByRole("link", { name: "この日の近況を見る" }))
+      .toHaveAttribute("href", "/story/nichiyo/2026-12-27?from=calendar&market=nichiyo");
+    fireEvent.click(screen.getByRole("button", { name: "木曜市" }));
+    expect(screen.getByRole("link", { name: "この日の近況を見る" }))
+      .toHaveAttribute("href", "/story/mokuyo/2026-12-17?from=calendar&market=mokuyo");
+  });
+
+  it("同日の複数の市は個別にリンクし、催事のみの日と近況の対象期間外はリンクしない", () => {
+    const days = [date("sun", "2026-12-20"), date("thu", "2026-12-20", "special"),
+      date("thu", "2026-12-24", null), date("sun", "2027-01-17")];
+    const story = {
+      path: "/en/story", today: "2026-12-14",
+      markets: [{ id: "sun", slug: "nichiyo", name: "日曜市" }, { id: "thu", slug: "mokuyo", name: "木曜市" }],
+    };
+    render(<MarketCalendarView heading={<h1>開催カレンダー</h1>} dates={days} monthDates={days} story={story} />);
+    expect(screen.getByRole("link", { name: "木曜市の近況を見る" }))
+      .toHaveAttribute("href", "/en/story/mokuyo/2026-12-20?from=calendar");
+    expect(screen.getByRole("link", { name: "日曜市の近況を見る" }))
+      .toHaveAttribute("href", "/en/story/nichiyo/2026-12-20?from=calendar");
+    fireEvent.click(screen.getByRole("button", { name: /12\/24/ }));
+    expect(screen.queryByRole("link", { name: /近況を見る/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "次の月" }));
+    fireEvent.click(screen.getByRole("button", { name: /1\/17/ }));
+    expect(screen.queryByRole("link", { name: /近況を見る/ })).not.toBeInTheDocument();
+  });
+
 });

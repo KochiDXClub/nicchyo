@@ -6,6 +6,8 @@ import MarketCalendarView from "./components/MarketCalendarView";
 import { getMarketCalendarDates, PUBLIC_CALENDAR_WEEKS } from "@/lib/market/calendar";
 import { loadPublicMarketCalendar } from "@/lib/market/calendar.server";
 import { EmptyStall, PageShell, SymbolCalendar, SymbolNews } from "@/components/ui";
+import { getLocale } from "@/lib/i18n/server";
+import { localizePath } from "@/lib/i18n/config";
 import { findNextMarketDate } from "./marketFilter";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +18,9 @@ export const metadata: Metadata = {
     "高知の市の開催状況とこれからのイベント予定。荒天中止や特別開催のお知らせもここで確認できます。",
 };
 
-export default async function MarketCalendarPage() {
-  const calendar = await loadPublicMarketCalendar().catch(() => null);
+export default async function MarketCalendarPage({ searchParams }: { searchParams: Promise<{ date?: string; market?: string }> }) {
+  const [calendar, locale, params] = await Promise.all([loadPublicMarketCalendar().catch(() => null), getLocale(), searchParams]);
+  const storyPath = localizePath("/story", locale);
   const dates = calendar ? getMarketCalendarDates(calendar, PUBLIC_CALENDAR_WEEKS.full) : [];
   // 月カレンダー「開催予定」は一覧より長い期間を塗る。取得できた期間の外の日は未定として空けて描く
   const monthDates = calendar ? getMarketCalendarDates(calendar, PUBLIC_CALENDAR_WEEKS.landing) : [];
@@ -52,7 +55,7 @@ export default async function MarketCalendarPage() {
   const footer = (
     <div className="mt-6 border-t border-line-warm pt-4">
       <div className="flex flex-wrap gap-3">
-        <Link href="/story" className="sticker inline-flex min-h-tap items-center gap-2 rounded-chip bg-white px-4 text-sm font-bold">
+        <Link href={storyPath} className="sticker inline-flex min-h-tap items-center gap-2 rounded-chip bg-white px-4 text-sm font-bold">
           <SymbolNews className="h-7 w-7" />
           近況
         </Link>
@@ -74,6 +77,9 @@ export default async function MarketCalendarPage() {
         notice={notice}
         footer={footer}
         monthDates={monthDates}
+        initialDate={typeof params.date === "string" ? params.date : undefined}
+        initialMarket={typeof params.market === "string" ? params.market : undefined}
+        story={calendar ? { path: storyPath, today: calendar.todayIso, markets: calendar.markets.map(({ id, name, slug }) => ({ id, name, slug })) } : undefined}
       />
 
       <NavigationBar backBarOnTop />

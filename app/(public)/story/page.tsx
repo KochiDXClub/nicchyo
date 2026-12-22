@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: s("story.meta.title"), description: s("story.meta.description") };
 }
 
-export default async function StoryPage({ searchParams }: { searchParams: Promise<{ market?: string; content?: string; month?: string }> }) {
+export default async function StoryPage({ searchParams }: { searchParams: Promise<{ market?: string; content?: string; month?: string; date?: string }> }) {
   const params = await searchParams;
   if (params.content !== undefined && (typeof params.content !== "string" || !isStoryId(params.content))) notFound();
   const locale = await getLocale();
@@ -44,6 +44,7 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
     ...all.map(({ marketSlug, marketName }) => [marketSlug, marketName] as const),
   ])];
   const filter = marketOptions.some(([slug]) => slug === params.market) ? params.market : undefined;
+  const requestedDate = typeof params.date === "string" ? params.date : undefined;
   const searchParamsForBack = new URLSearchParams();
   if (filter) searchParamsForBack.set("market", filter);
   if (requested === month) searchParamsForBack.set("month", month);
@@ -51,8 +52,8 @@ export default async function StoryPage({ searchParams }: { searchParams: Promis
 
   return (
     <OccurrenceLayout title="近況" bottomMapBack>
-      {calendar ? <StoryMonthCalendar key={`${filter ?? ""}:${month ?? ""}`} occurrences={all} today={calendar.today}
-        path={path} filter={filter} marketOptions={marketOptions} requestedMonth={month} />
+      {calendar ? <StoryMonthCalendar key={`${filter ?? ""}:${month}:${requestedDate ?? ""}`} occurrences={all} today={calendar.today}
+        path={path} filter={filter} marketOptions={marketOptions} requestedMonth={month} requestedDate={requestedDate} />
         : <p className="mb-6 text-sm" role="alert">開催回を取得できませんでした。</p>}
       <Link href={`${path}/other${search}`} prefetch={false}
         className="mb-6 flex min-h-tap items-center justify-between gap-2 rounded-card border border-line bg-white px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-leaf-deep">
