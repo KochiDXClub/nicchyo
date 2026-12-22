@@ -64,13 +64,14 @@ describe("sitemap", () => {
     expect(urls.some((u) => /^https?:\/\/[^/]+\/$/.test(u))).toBe(true);
   });
 
-  it("カレンダー・活動記録などの静的ページを載せる", async () => {
+  it("近況・活動記録を載せ、旧カレンダーを載せない", async () => {
     fetchPublicShops.mockResolvedValue([]);
     const urls = (await sitemap()).map((entry) => entry.url);
-    for (const path of ["/calendar", "/story", "/activities", "/support", "/about/site", "/about/team"]) {
+    for (const path of ["/story", "/activities", "/support", "/about/site", "/about/team"]) {
       expect(urls.some((u) => u.endsWith(path))).toBe(true);
     }
     expect(urls.some((u) => u.includes("/activities/"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/calendar"))).toBe(false);
   });
 
   it("木曜市は公開されているときだけ載せる", async () => {

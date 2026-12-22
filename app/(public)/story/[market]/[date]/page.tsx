@@ -17,15 +17,16 @@ export default async function StoryOccurrencePage({ params, searchParams }: {
   if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) notFound();
   const calendar = await loadStoryOccurrences({ month: date.slice(0, 7) }).catch(() => null);
   const path = localizePath("/story", locale);
-  if (!calendar) return <OccurrenceLayout title="開催回" back={path} backLabel="近況に戻る"><p role="alert">開催回を取得できませんでした。</p></OccurrenceLayout>;
+  const backLabel = "近況に戻る";
+  const query = new URLSearchParams({ month: date.slice(0, 7), date });
+  if (filters.market === market) query.set("market", market);
+  const back = `${path}?${query}#day-${date}`;
+  if (!calendar) return <OccurrenceLayout title="開催回" back={back} backLabel={backLabel}><p role="alert">開催回を取得できませんでした。</p></OccurrenceLayout>;
   const occurrence = calendar.occurrences.find((row) => row.marketSlug === market && row.date === date);
   if (!occurrence) notFound();
   const notices = await loadStoryNotices(occurrence).catch(() => null);
-  const query = new URLSearchParams({ month: date.slice(0, 7) });
-  if (filters.market === market) query.set("market", market);
-  const back = `${path}?${query}#day-${date}`;
   return (
-    <OccurrenceLayout title={`${formatEventDate(date)} ${occurrence.marketName}`} back={back} backLabel="近況に戻る">
+    <OccurrenceLayout title={`${formatEventDate(date)} ${occurrence.marketName}`} back={back} backLabel={backLabel}>
       <div className="mb-5 rounded-card border border-line-warm bg-sun-soft px-3 py-2 text-sm">
         <p className="font-bold">{storyOccurrenceStatus(occurrence.status, date > calendar.today)}</p>
         {occurrence.note && <p className="mt-1 whitespace-pre-wrap break-words">{occurrence.note}</p>}

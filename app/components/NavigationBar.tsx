@@ -8,7 +8,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   Building2,
-  CalendarDays,
   CircleHelp,
   Compass,
   FileText,
@@ -77,7 +76,7 @@ const STORY_DEMO_HREF = "/demo/story";
 
 /** 近況ボタンを押したときに出す行き先。上から順に並べる */
 const STORY_CHOICES = [
-  { href: "/story", label: "近況", description: "出店者の投稿" },
+  { href: "/story", label: "近況", description: "開催日程と出店者の投稿" },
   { href: STORY_DEMO_HREF, label: "近況（デモ）", description: "見本の投稿と店のAIキャラ" },
 ] as const;
 
@@ -99,7 +98,6 @@ const visitMenuItems: SheetItem[] = [
   // 地図の上で種類を選ぶ画面を直接開く（/facilities のページは廃止し、ここへ送るだけにした）。
   // 行き先は常に公開の /map なので、表示の可否は「おでかけサポート」の設定で決める
   { label: "おでかけサポート", href: "/map?guide=menu", icon: Compass, visibilityPath: ODEKAKE_VISIBILITY_PATH },
-  { label: "日曜市カレンダー", href: "/calendar", icon: CalendarDays },
   // 中身がまだサンプル値なので、開く前に分かるようにしておく
   { label: "日曜市をデータで見る", href: "/analysis", icon: BarChart3, badge: "デモ" },
 ];
