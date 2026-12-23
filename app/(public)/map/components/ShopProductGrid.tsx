@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useT } from "@/lib/i18n/LocaleContext";
 import { FavoriteHeartButton } from "@/components/ui";
 import type { ShopProfile as Shop } from "../types/shopData";
 
@@ -19,9 +20,10 @@ function ProductFavoriteButton({
   onToggle: () => void;
   className: string;
 }) {
+  const t = useT();
   return (
     <FavoriteHeartButton
-      label={isFavorite ? `${product}をお気に入りから外す` : `${product}をお気に入りに入れる`}
+      label={(isFavorite ? t("{product}をお気に入りから外す") : t("{product}をお気に入りに入れる")).replace("{product}", () => product)}
       pressed={isFavorite}
       onClick={onToggle}
       className={className}
@@ -50,13 +52,14 @@ export function ShopProductGrid({
   onToggleProduct: (product: string) => void;
   onOpenPhoto: (src: string) => void;
 }) {
+  const t = useT();
   const withPhoto = shop.products.filter((product) => !!imageOf(product));
   const withoutPhoto = shop.products.filter((product) => !imageOf(product));
 
   if (shop.products.length === 0) {
     return (
       <p className="rounded-card bg-white px-4 py-4 text-sm text-nicchyo-ink/55 ring-1 ring-line">
-        商品情報は準備中です
+        {t("商品情報は準備中です")}
       </p>
     );
   }
@@ -74,12 +77,12 @@ export function ShopProductGrid({
                   <button
                     type="button"
                     onClick={() => onOpenPhoto(src)}
-                    aria-label={`${product}の写真を大きく見る`}
+                    aria-label={t("{name}の写真を大きく見る").replace("{name}", () => product)}
                     className="absolute inset-0"
                   >
                     <Image
                       src={src}
-                      alt={`${product}の写真`}
+                      alt={t("{name}の写真").replace("{name}", () => product)}
                       fill
                       sizes="(max-width: 768px) 50vw, 260px"
                       className="object-cover"
@@ -94,7 +97,7 @@ export function ShopProductGrid({
                 </div>
                 <div className="px-3 py-2.5">
                   <p className="line-clamp-2 text-sm font-semibold leading-snug text-nicchyo-ink">{product}</p>
-                  <p className="mt-0.5 text-xs text-nicchyo-ink/55">{formatProductPrice(shop.productPrices?.[product])}</p>
+                  <p className="mt-0.5 text-xs text-nicchyo-ink/55">{t(formatProductPrice(shop.productPrices?.[product]))}</p>
                 </div>
               </li>
             );
@@ -110,7 +113,7 @@ export function ShopProductGrid({
               <li key={product} className="flex items-center gap-3 py-2 pl-4 pr-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-nicchyo-ink">{product}</p>
-                  <p className="mt-0.5 text-xs text-nicchyo-ink/55">{formatProductPrice(shop.productPrices?.[product])}</p>
+                  <p className="mt-0.5 text-xs text-nicchyo-ink/55">{t(formatProductPrice(shop.productPrices?.[product]))}</p>
                 </div>
                 <ProductFavoriteButton
                   product={product}

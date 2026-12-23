@@ -16,6 +16,8 @@
  * 地図ライブラリ本体は SSR で評価しないよう、使うときに動的 import する。
  */
 
+import { useT } from '@/lib/i18n/LocaleContext';
+import type { Translate } from '@/lib/i18n/translate';
 import { useEffect, useRef } from 'react';
 import type { Map as MapLibreMap, Marker as MapLibreMarker, GeoJSONSource } from 'maplibre-gl';
 import type { MapSpot } from '@/lib/spots';
@@ -76,6 +78,7 @@ const MAPLIBRE_SOURCE_PREFIX = 'nicchyo-guide-route-';
 const MAPLIBRE_ROUTE_BEFORE_LAYER = 'nicchyo-shops';
 
 type MapLibreState = {
+  t: Translate;
   map: MapLibreMap;
   maplibregl: typeof import('maplibre-gl') | null;
   markers: Map<string, { marker: MapLibreMarker; spot: MapSpot; selected: boolean }>;
@@ -131,7 +134,7 @@ function maplibreSyncMarkers(state: MapLibreState, spots: MapSpot[], selectedSpo
     el.style.zIndex = selected ? '2' : '1';
     if (onSelectSpot) {
       el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', `${spot.name}を選ぶ`);
+      el.setAttribute('aria-label', state.t('{name}を選ぶ').replace('{name}', () => spot.name));
       el.setAttribute('aria-pressed', String(selected));
       el.tabIndex = 0;
       el.style.cursor = 'pointer';
@@ -220,8 +223,9 @@ function maplibreSyncRoutes(state: MapLibreState, routes: GuideRouteLine[]) {
 export default function GuideLayer({ map, spots, selectedSpotId, routes, onSelectSpot }: GuideLayerProps) {
   const maplibreRef = useRef<MapLibreState | null>(null);
   // 最新の props（ライブラリ読み込み完了時にその時点の内容で描くため）
-  const latestRef = useRef({ spots, selectedSpotId, routes, onSelectSpot });
-  latestRef.current = { spots, selectedSpotId, routes, onSelectSpot };
+  const t = useT();
+  const latestRef = useRef({ spots, selectedSpotId, routes, onSelectSpot, t });
+  latestRef.current = { spots, selectedSpotId, routes, onSelectSpot, t };
 
   // ── 土台（レイヤーグループ / ライブラリ）は地図ごとに1回だけ用意する ──
   useEffect(() => {
@@ -230,7 +234,7 @@ export default function GuideLayer({ map, spots, selectedSpotId, routes, onSelec
 
     const maplibreMap = getMapLibreMap(map);
     if (!maplibreMap) return;
-    const state: MapLibreState = { map: maplibreMap, maplibregl: null, markers: new Map(), routeStyles: new Map(), pendingSpots: null };
+    const state: MapLibreState = { t: latestRef.current.t, map: maplibreMap, maplibregl: null, markers: new Map(), routeStyles: new Map(), pendingSpots: null };
     maplibreRef.current = state;
     const latest = latestRef.current;
     maplibreSyncRoutes(state, latest.routes);

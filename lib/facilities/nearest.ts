@@ -5,6 +5,7 @@
  * センターラインが渡されない場合は直線距離に迂回係数をかけて代用する。
  */
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { Facility, FacilityCategoryId } from './facilities';
 import { distanceInMeters, type LatLng } from './geo';
 import { buildRouteAlongRoad, type FacilityRoute } from './route';
@@ -85,9 +86,11 @@ export function findNearestFacility(
 }
 
 /** 距離を「約120m」「約1.2km」の形に整える */
-export function formatDistance(meters: number): string {
+export function formatDistance(meters: number, locale: Locale = DEFAULT_LOCALE): string {
+  const about = locale === "en" ? "about " : "約";
+  const space = locale === "en" ? " " : "";
   if (meters >= 1000) {
-    return `約${(meters / 1000).toFixed(1)}km`;
+    return `${about}${(meters / 1000).toFixed(1)}${space}km`;
   }
-  return `約${Math.round(meters / 10) * 10}m`;
+  return `${about}${Math.round(meters / 10) * 10}${space}m`;
 }

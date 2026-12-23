@@ -10,6 +10,8 @@ describe("解析項目の設定", () => {
   });
   it("異常な設定を受けても既存項目以外を増やさない", () => {
     expect(parseAnalyticsCollectionSettings({ extra: false })).not.toHaveProperty("extra");
+    // 位置情報の許可・拒否の件数は GA4 で数えるようになり、この設定では止められないため項目ごと外した
+    expect(parseAnalyticsCollectionSettings({ locationPermission: false })).not.toHaveProperty("locationPermission");
     const { chomePresence, ...others } = parseAnalyticsCollectionSettings(null);
     expect(Object.values(others).every(Boolean)).toBe(true);
     expect(chomePresence).toBe(false);

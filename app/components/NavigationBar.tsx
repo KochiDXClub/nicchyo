@@ -95,9 +95,9 @@ type SheetItem = {
 /** 日曜市を歩くときに使うページ */
 const visitMenuItems: SheetItem[] = [
   { label: "お気に入り", href: "/favorites", icon: Heart },
-  // 地図の上で種類を選ぶ画面を直接開く（/facilities のページは廃止し、ここへ送るだけにした）。
+  // 地図のお手洗い検索を直接開く（/facilities のページは廃止し、ここへ送るだけにした）。
   // 行き先は常に公開の /map なので、表示の可否は「おでかけサポート」の設定で決める
-  { label: "おでかけサポート", href: "/map?guide=menu", icon: Compass, visibilityPath: ODEKAKE_VISIBILITY_PATH },
+  { label: "トイレを探す", href: "/map?guide=menu", icon: Compass, visibilityPath: ODEKAKE_VISIBILITY_PATH },
   // 中身がまだサンプル値なので、開く前に分かるようにしておく
   { label: "日曜市をデータで見る", href: "/analysis", icon: BarChart3, badge: "デモ" },
 ];

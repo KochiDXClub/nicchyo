@@ -63,8 +63,10 @@ function detectSpam(text: string): boolean {
   // 同じフレーズの繰り返し（3回以上）
   if (/(.{3,})\1{3,}/.test(text)) return true;
 
-  // アルファベットのランダム羅列（5文字以上の母音のない連続）
-  if (/[bcdfghjklmnpqrstvwxyz]{6,}/i.test(text.replace(/\s/g, ""))) return true;
+  // アルファベットのランダム羅列（1語の中で、母音を挟まない子音が6文字以上続く）。
+  // 空白を消してから調べると、ふつうの英語でも語の境目で子音がつながる
+  // （"first street" → "firststreet" の rstst r）。語ごとに調べ、y は母音の役もするので子音に数えない
+  if (text.split(/[^a-z]+/i).some((word) => /[bcdfghjklmnpqrstvwxz]{6,}/i.test(word))) return true;
 
   return false;
 }

@@ -24,6 +24,7 @@ import { motion } from 'framer-motion';
 import { ExternalLink, MapPin, Navigation, X as XIcon } from 'lucide-react';
 import type { MapSpot } from '@/lib/spots';
 import { getSpotKindMeta } from '@/lib/spots';
+import { useLocale, useT } from '@/lib/i18n/LocaleContext';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import {
   DETOUR_RATIO,
@@ -75,6 +76,8 @@ function SpotIcon({ spot, sizeClass }: { spot: MapSpot; sizeClass: string }) {
 }
 
 export default function SpotCard({ spot, map, origin, onClose, onNavigate, guideDetail }: SpotCardProps) {
+  const t = useT();
+  const locale = useLocale();
   const meta = getSpotKindMeta(spot.kind, spot.transitMode);
   // 店舗は店舗バナー側で案内するので、ここでは出さない。
   // おでかけサポートを隠しているときは onNavigate が渡ってこない
@@ -93,10 +96,10 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
   const venueNote = useMemo(() => {
     const onRoad = getNearestPointOnRoad(spot.lat, spot.lng);
     const meters = distanceInMeters(spot, onRoad);
-    if (meters <= ON_ROAD_METERS) return '日曜市の通り沿い';
+    if (meters <= ON_ROAD_METERS) return t('日曜市の通り沿い');
     const walkMeters = meters * DETOUR_RATIO;
-    return `日曜市の通りまで徒歩約${estimateWalkMinutes(walkMeters)}分（${formatDistance(walkMeters)}）`;
-  }, [spot]);
+    return t('日曜市の通りまで徒歩約{minutes}分（{distance}）').replace('{minutes}', String(estimateWalkMinutes(walkMeters))).replace('{distance}', formatDistance(walkMeters, locale));
+  }, [spot, t, locale]);
 
   // シートに隠れる位置にあるスポットだけ、見える高さまで地図を寄せる
   useEffect(() => {
@@ -132,19 +135,19 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
       <SpotIcon spot={spot} sizeClass="h-11 w-11 text-xl" />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold leading-none" style={{ color: spot.accentColor }}>
-          {meta.label}
+          {t(meta.label)}
         </p>
         <h3 className="mt-1 text-[17px] font-bold leading-tight text-slate-900">{spot.name}</h3>
         {walk && (
           <p className="mt-1 text-xs font-medium text-slate-500">
-            現在地から徒歩{walk.minutes}分・{formatDistance(walk.meters)}
+            {t('現在地から徒歩{minutes}分・{distance}').replace('{minutes}', String(walk.minutes)).replace('{distance}', formatDistance(walk.meters, locale))}
           </p>
         )}
       </div>
       <button
         type="button"
         onClick={onClose}
-        aria-label="閉じる"
+        aria-label={t('閉じる')}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors active:bg-slate-200"
       >
         <XIcon size={16} />
@@ -160,7 +163,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={spot.photoUrl}
-            alt={`${spot.name}の写真`}
+            alt={t('{name}の写真').replace('{name}', () => spot.name)}
             className="h-full w-full object-cover object-center"
             loading="lazy"
             draggable={false}
@@ -177,7 +180,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={spot.photoUrl}
-            alt={`${spot.name}の写真`}
+            alt={t('{name}の写真').replace('{name}', () => spot.name)}
             className="aspect-[16/9] w-full object-cover"
             loading="lazy"
             draggable={false}
@@ -208,7 +211,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
       */}
       {spot.verified === false && (
         <p className="mt-1 pl-[17px] text-xs leading-relaxed text-slate-400">
-          場所はおおよその位置です。現地の案内表示もあわせてご確認ください。
+          {t('場所はおおよその位置です。現地の案内表示もあわせてご確認ください。')}
         </p>
       )}
 
@@ -257,7 +260,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
               style={{ backgroundColor: spot.accentColor }}
             >
               <Navigation size={15} />
-              ここへ案内
+              {spot.kind === 'restroom' ? t('徒歩ルートを見る') : t('ここへ案内')}
             </button>
           )}
           {spot.externalUrl && (
@@ -268,7 +271,7 @@ export default function SpotCard({ spot, map, origin, onClose, onNavigate, guide
               className="flex items-center gap-1.5 rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors active:bg-slate-200"
             >
               <ExternalLink size={15} />
-              {spot.kind === 'transit' ? '時刻表を見る' : '公式サイト'}
+              {spot.kind === 'transit' ? t('時刻表を見る') : t('公式サイト')}
             </a>
           )}
         </div>
