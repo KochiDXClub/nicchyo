@@ -576,6 +576,25 @@ export async function createMapLayoutSnapshot(
   summary: SnapshotSummary,
   preloaded?: { shops: EditableShop[]; roads: EditableRoad[] }
 ): Promise<void> {
+  const row = await buildMapLayoutSnapshotRow(supabase, createdBy, summary, preloaded);
+  const { error } = await adminWriteClient.from("map_layout_snapshots").insert(row);
+
+  if (error) {
+    throw new Error("Failed to create map layout snapshot");
+  }
+}
+
+/**
+ * 現在のマップ状態から、map_layout_snapshots に入れる1行を作る（書き込みはしない）。
+ * 地図編集の保存は、この行を save_map_layout に渡し、版の照合と同じトランザクションで書く
+ * （照合で断られた保存のスナップショットを残さないため）。
+ */
+export async function buildMapLayoutSnapshotRow(
+  supabase: ReturnType<typeof createServerClient>,
+  createdBy: string,
+  summary: SnapshotSummary,
+  preloaded?: { shops: EditableShop[]; roads: EditableRoad[] }
+) {
   const [shops, landmarks, roads, routePoints] = await Promise.all([
     preloaded ? Promise.resolve(preloaded.shops) : loadEditableShops(supabase),
     fetchLandmarksFromDb(supabase),
@@ -586,7 +605,7 @@ export async function createMapLayoutSnapshot(
   ]);
   const mapRoute = await fetchMapRouteFromDb(supabase);
 
-  const { error } = await adminWriteClient.from("map_layout_snapshots").insert({
+  return {
     shops_json: shops,
     landmarks_json: landmarks,
     route_json: routePoints,
@@ -594,11 +613,7 @@ export async function createMapLayoutSnapshot(
     roads_json: roads.map(({ points: _points, ...road }) => road),
     created_by: createdBy,
     summary,
-  });
-
-  if (error) {
-    throw new Error("Failed to create map layout snapshot");
-  }
+  };
 }
 
 /**
