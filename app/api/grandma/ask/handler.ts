@@ -287,7 +287,6 @@ async function finalizeConsultResponse(options: {
   text: string;
   keywords: string[];
   location: { lat: number; lng: number } | null;
-  visitorKey: string | null;
   targetShopName: string | null;
   targetShop: Shop | null;
   candidateShops: Shop[];
@@ -307,7 +306,6 @@ async function finalizeConsultResponse(options: {
     text,
     keywords,
     location,
-    visitorKey,
     targetShopName,
     targetShop,
     candidateShops,
@@ -369,7 +367,8 @@ async function finalizeConsultResponse(options: {
   );
   // 相談内容そのもの（質問文）と IP アドレスは保存しない。読み手が無く、
   // 保存すると来訪者の相談内容と IP が対で溜まるだけになるため（#629）。
-  // 解析に使うのは意図分類・キーワード・場所種別だけ。
+  // 解析に使うのは意図分類・キーワード・場所種別だけ。来訪者の ID（visitorKey）も読み手が無いので
+  // 書かない（#1069）。visitorKey は不正利用の検知（abuseDetection）にだけ使う。
   if (internal || !(await isAnalyticsCollectionEnabled("consultLogs"))) {
     // 管理画面の対話テスト・記録停止中は集計に混ぜない
   } else if (logVendorIds.length > 0) {
@@ -379,7 +378,6 @@ async function finalizeConsultResponse(options: {
       keywords,
       location_type: locationType,
       is_recommendation: true,
-      visitor_key: visitorKey ?? null,
     }));
     // 投げっぱなしにすると、サーバーレスでは応答を返したあとに処理が止まり、ログが抜け落ちる。待ってから返す
     const { error } = await supabase.from("ai_consult_logs").insert(logs);
@@ -393,7 +391,6 @@ async function finalizeConsultResponse(options: {
         keywords,
         location_type: locationType,
         is_recommendation: false,
-        visitor_key: visitorKey ?? null,
       });
     if (error) console.error("[ai_consult_logs] insert failed:", error.message);
   }
@@ -455,7 +452,6 @@ export async function createStreamingConsultResponse(options: {
   text: string;
   keywords: string[];
   location: { lat: number; lng: number } | null;
-  visitorKey: string | null;
   targetShopName: string | null;
   targetShop: Shop | null;
   candidateShops: Shop[];
@@ -474,7 +470,6 @@ export async function createStreamingConsultResponse(options: {
     text,
     keywords,
     location,
-    visitorKey,
     targetShopName,
     targetShop,
     candidateShops,
@@ -639,7 +634,6 @@ export async function createStreamingConsultResponse(options: {
           text,
           keywords,
           location,
-          visitorKey,
           targetShopName,
           targetShop,
           candidateShops,
@@ -1069,7 +1063,6 @@ export async function handleConsultAsk(
         text,
         keywords,
         location,
-        visitorKey,
         targetShopName,
         targetShop,
         candidateShops,
@@ -1187,7 +1180,6 @@ export async function handleConsultAsk(
       text,
       keywords,
       location,
-      visitorKey,
       targetShopName,
       targetShop,
       candidateShops,
