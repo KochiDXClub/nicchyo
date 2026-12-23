@@ -156,7 +156,7 @@ function EmailNotificationSection() {
               </p>
             )}
             <p className="mt-1 text-xs text-nicchyo-ink/55">
-              通報・問い合わせはメールでは届きません。管理画面のダッシュボードの通知で確認してください。
+              テスト送信は環境変数 ADMIN_NOTIFICATION_EMAIL に設定したアドレスにだけ送れます。通報・問い合わせはメールでは届きません。管理画面のダッシュボードの通知で確認してください。
             </p>
           </div>
         </div>
