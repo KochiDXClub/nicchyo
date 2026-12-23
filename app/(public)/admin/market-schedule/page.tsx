@@ -31,7 +31,7 @@ import type { ScheduleAdminData } from "@/lib/market-schedule/adminTypes";
 
 function placeLabel(place: ScheduleAdminData["places"][number]) {
   const address = place.official_number == null ? `住所未設定（区画 ${place.marker_code ?? place.store_number}）` : `住所 ${formatMarketAddress({ main: place.official_number, branch: place.branch_number })}`;
-  return [place.district, place.place_name, address].filter(Boolean).join(" / ");
+  return [place.district, address].filter(Boolean).join(" / ");
 }
 
 function ScheduleOverrideField({ date, value, busy, children, onSave }: {

@@ -15,7 +15,6 @@ export const INTENTION_MIN_REPORTABLE = 3;
 export type IntentionPlaceCell = {
   placeId: string;
   storeNumber: number;
-  name: string | null;
   chome: ChomeId | null;
   /** 地図の点の位置（分からなければ null） */
   lat: number | null;
@@ -97,7 +96,6 @@ export function summariseIntentions(
     places: places.map((place) => ({
       placeId: place.id,
       storeNumber: place.storeNumber,
-      name: place.name,
       chome: place.chome,
       lat: place.lat,
       lng: place.lng,

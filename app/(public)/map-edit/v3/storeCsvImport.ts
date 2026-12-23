@@ -405,7 +405,7 @@ export function planStoreImport(input: {
   // 名前付きの出店場所は、CSVの置換で店舗の紐付けや区画を黙って変えない。
   const changedPlace = shops.find((shop) => shop.placeName && !nextShops.some((next) => next.locationId === shop.locationId && next.vendorId === shop.vendorId));
   if (changedPlace) {
-    errors.push({ line: null, message: `出店場所「${changedPlace.placeName}」の区画・店舗はCSVで変更できません。現場登録で場所を確認してください。` });
+    errors.push({ line: null, message: `区画 ${changedPlace.position} とその店舗はCSVで変更できません。現場登録で場所を確認してください。` });
     return { ...empty, errors, warnings, next: null };
   }
 

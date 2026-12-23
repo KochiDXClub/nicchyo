@@ -170,10 +170,9 @@ export default function SlotVendorPanel({
         </select>
       </label>
 
-      {(shop.placeName || shop.placeVendors?.length) ? <div style={{ ...noteStyle, marginBottom: 12 }}>
-        {shop.placeName && <p>出店場所: {shop.placeName}</p>}
+      {shop.placeVendors?.length ? <div style={{ ...noteStyle, marginBottom: 12 }}>
         <p>この場所に登録されている店舗（公開配置とは別）:</p>
-        {shop.placeVendors?.length ? <ul>{shop.placeVendors.map((item) => <li key={item.id}><button type="button" onClick={() => setPreviewVendor(item.id)}>{item.name}</button>（<a href={`/admin/field/${item.id}`} target="_blank" rel="noopener noreferrer">詳細を開く</a>）</li>)}</ul> : <p>なし</p>}
+        <ul>{shop.placeVendors.map((item) => <li key={item.id}><button type="button" onClick={() => setPreviewVendor(item.id)}>{item.name}</button>（<a href={`/admin/field/${item.id}`} target="_blank" rel="noopener noreferrer">詳細を開く</a>）</li>)}</ul>
       </div> : null}
       {vendor ? (
         <>
