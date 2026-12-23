@@ -214,7 +214,7 @@ jobs:
 
       - name: Check market visibility and weekdays
         run: |
-          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql supabase/tests/stall_measurements.sql; do
+          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql supabase/tests/stall_measurements.sql supabase/tests/market_occurrence_editing.sql; do
             if [ -f "$file" ]; then
               psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$file"
             fi

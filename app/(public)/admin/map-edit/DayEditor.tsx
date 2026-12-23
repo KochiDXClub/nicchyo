@@ -18,6 +18,7 @@ type Props = {
 };
 
 export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
+  const marketId = data.market!.id;
   const picker = useRef<HTMLSelectElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const lock = useRef(false);
@@ -36,13 +37,13 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
   const [draft,setDraft] = useState(toDraft(unknownSize));
   useEffect(() => {
     let active = true;
-    void fetch(endpoint,{cache:"no-store"}).then(async res => {
+    void fetch(`${endpoint}?market=${marketId}`,{cache:"no-store"}).then(async res => {
       if (!res.ok) throw new Error();
       const state = await res.json();
       if (active) setMeasurements(state);
     }).catch(()=>{ if (active) setFailed(true); });
     return () => { active=false; };
-  },[refresh]);
+  },[refresh,marketId]);
   const sizes = useMemo(()=>measurements && stallPlan(data,date,measurements),[data,date,measurements]);
   const place = data.places.find(p => p.id === selected);
   const edit = place && plan.edit(selected, choice);
@@ -120,7 +121,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
         return;
       }
       const response = await fetch(endpoint, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({...edit.change, kind:"allocation",location:selected,version:measurements.version,enabled:data.enabled,...actual}),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({...edit.change, marketId, kind:"allocation",location:selected,version:measurements.version,enabled:data.enabled,...actual}),
       });
       if (response.status === 409) { setStale(true); return; }
       if (!response.ok || !(await response.json()).ok) throw new Error();
@@ -172,7 +173,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
           endpoint={endpoint}
           title={form==="site" ? placeName(place)+" の実測範囲（全開催）" : edit.action+" の希望（日曜市・"+(form==="normal"?"通常":date)+"）"}
           previous={form==="site" ? sizes.sites.get(selected) : sizes.request(vendor!,form==="normal"?null:date)}
-          payload={{version:measurements.version,...(form==="site" ? {kind:"site",location:selected,latitude:place.latitude??null,longitude:place.longitude??null} :
+          payload={{marketId,version:measurements.version,...(form==="site" ? {kind:"site",location:selected,latitude:place.latitude??null,longitude:place.longitude??null} :
             {kind:"request",vendor,date:form==="normal"?null:date})}}
           cancel={cancel} pending={v=>{lock.current=v;setBusy(v);}}
           saved={()=>{setForm(undefined);setMeasurements(undefined);setRefresh(r=>r+1);setNotice("寸法を保存しました。予定は変わりません。");}} />

@@ -71,3 +71,21 @@ export function sundaysBetween(from: MarketDate, through: MarketDate): MarketDat
   for (let time = first + offset * DAY_MS; time <= last; time += 7 * DAY_MS) dates.push(new Date(time).toISOString().slice(0, 10));
   return dates;
 }
+export type MarketOccurrence = { date: MarketDate; status: string };
+/**
+ * 市の開催回。開催曜日の日と、曜日外の特別開催を日付順に返す（公開カレンダーと同じ数え方）。
+ * 休市・中止の回も飛ばさず、状態を付けて返す。
+ */
+export function marketOccurrences(weekday: number, marketDays: readonly { market_date: string; status: string }[], from: MarketDate, through: MarketDate): MarketOccurrence[] {
+  const first = parseDate(from), last = parseDate(through);
+  if (first > last || last - first > 366 * DAY_MS) throw new Error("期間を確認してください");
+  const statuses = new Map(marketDays.map((day) => [day.market_date, day.status]));
+  const result: MarketOccurrence[] = [];
+  for (let time = first; time <= last; time += DAY_MS) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    const status = statuses.get(date);
+    if (new Date(time).getUTCDay() === weekday) result.push({ date, status: status ?? "open" });
+    else if (status && status !== "open") result.push({ date, status });
+  }
+  return result;
+}

@@ -11,13 +11,13 @@ import { readMeasurements, record } from "@/lib/market-schedule/stalls.server";
 import { stallPlan, validSize } from "@/lib/market-schedule/stalls";
 import { isMarketDate } from "@/lib/market-schedule/calendar";
 import { planFor } from "@/lib/market-schedule/dayPlan";
-import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
+import { readScheduleVisibility } from "@/lib/market-schedule/markets.server";
 
 const headers = privateNoStoreHeaders();
 const fail = (status: number) => NextResponse.json({error: "寸法・予定を確認してください"},{status,headers});
 const uuid = z.string().uuid();
 const day = z.string().refine(isMarketDate);
-const size = {version:z.number().int().nonnegative(), width:z.number().nullable(),depth:z.number().nullable()};
+const size = {marketId:uuid,version:z.number().int().nonnegative(), width:z.number().nullable(),depth:z.number().nullable()};
 const schema = z.discriminatedUnion("kind",[
   z.object({...size,kind:z.literal("request"),vendor:uuid,date:day.nullable()}),
   z.object({...size,kind:z.literal("site"),location:uuid,bearing:z.number().int().min(0).max(179).nullable(),
@@ -26,11 +26,13 @@ const schema = z.discriminatedUnion("kind",[
     expected:z.number().int().positive().nullable(),mode:z.enum(["set","clear"]),enabled:z.boolean()}),
 ]);
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAdminApi();
   if ("error" in auth) return auth.error;
+  const market = uuid.safeParse(new URL(request.url).searchParams.get("market"));
+  if (!market.success) return fail(400);
   try {
-    return NextResponse.json((await readMeasurements(auth.adminClient as unknown as SupabaseClient)).state,{headers});
+    return NextResponse.json(await readMeasurements(auth.adminClient as unknown as SupabaseClient,market.data),{headers});
   } catch { return fail(503); }
 }
 
@@ -43,12 +45,13 @@ export async function POST(request: Request) {
   const {ctx} = guard;
   const db = ctx.adminClient as unknown as SupabaseClient;
   try {
-    const {id,state} = await readMeasurements(db);
+    const state = await readMeasurements(db,body.marketId);
     if (body.version !== state.version) return fail(409);
     let payload: object = body;
     if (body.kind === "allocation") {
-      const schedule = await readScheduleData(db);
-      const enabled = await readPublicScheduleRollout();
+      const schedule = await readScheduleData(db,{marketId:body.marketId});
+      if (!schedule.market) return fail(409);
+      const enabled = await readScheduleVisibility(schedule.market);
       const plan = planFor({...schedule,enabled},body.date);
       const row = plan.byId.get(body.location);
       if (!row || enabled !== body.enabled || row.state === "market_closed") return fail(409);
@@ -69,7 +72,7 @@ export async function POST(request: Request) {
         payload = {...body,bearing:site?.bearing,latitude:site?.latitude,longitude:site?.longitude};
       }
     }
-    if (!await record(db,id,ctx.user.id,body.version,payload)) return fail(409);
+    if (!await record(db,body.marketId,ctx.user.id,body.version,payload)) return fail(409);
     if (body.kind === "allocation") revalidatePublicShops();
     await logAdminAudit(ctx.adminClient,{id:ctx.user.id,email:ctx.user.email,role:ctx.role},{
       action:"market_schedule_edit",targetType:"market_schedule",targetId:body.kind==="request"?body.vendor:body.location,
