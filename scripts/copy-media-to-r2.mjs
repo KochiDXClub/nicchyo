@@ -29,6 +29,8 @@ const R2_PRIVATE_PREFIX = "private-media:";
 const STORY_PREFIX = "/api/stories/media/";
 const STORAGE_PATH = "/storage/v1/object/public/";
 const PAGE = 500;
+/** listUsers が1回に返す件数の上限（lib/auth/listAllUsers.ts と同じ） */
+const USER_PAGE = 200;
 
 /** このスクリプトが移さない列。Supabase の画像を指す行があれば件数だけ知らせる（元のファイルを消す前に見つけるため） */
 const WATCHED_COLUMNS = [
@@ -66,7 +68,7 @@ async function selectAll(db, table, keys, column, extra = []) {
 async function listAllUsers(db) {
   const users = [];
   for (let page = 1; ; page += 1) {
-    const { users: batch } = check(await db.auth.admin.listUsers({ page, perPage: PAGE }), "利用者を読めません");
+    const { users: batch } = check(await db.auth.admin.listUsers({ page, perPage: USER_PAGE }), "利用者を読めません");
     if (batch.length === 0) return users;
     users.push(...batch);
   }
