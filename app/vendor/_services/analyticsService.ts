@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ShopViewSummary, SearchKeywordTrend, AiConsultAnalytics, HeartSummary } from "../_types";
 import { hourlyCounts, sourceShares, type ViewRow } from "@/lib/vendor/analyticsSummary";
 import { countShopViews } from "@/lib/vendor/shopViewCounts";
+import { loadHeartSummary } from "@/lib/vendor/heartSummary";
 
 // ─── お店が見られた数 ────────────────────────────────────────
 
@@ -44,40 +45,22 @@ export async function fetchShopViews(vendorId: string): Promise<ShopViewSummary>
 }
 
 /**
- * 自分の投稿がもらったハート数の集計（累計・過去7日）。
- *
- * content_reactions の「自分の投稿への SELECT」ポリシー
- * （20260713 マイグレーション）により、認証済み出店者には
- * 自分の投稿分の行しか返らないので vendor_id フィルタは不要。
- * テーブルが生成済み Database 型に未登録のためクライアントはキャストする。
+ * 自分の投稿がもらったハート数の集計（累計・日本時間の今日を含む 7 日）。
+ * 読み方は lib/vendor/heartSummary.ts（RLS で自分の店舗の投稿の分だけになる）。
  */
 export async function fetchVendorHeartSummary(): Promise<HeartSummary> {
   const supabase = createClient() as unknown as SupabaseClient;
-  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   try {
-    const [totalRes, weekRes] = await Promise.all([
-      supabase
-        .from("content_reactions")
-        .select("id", { count: "exact", head: true }),
-      supabase
-        .from("content_reactions")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", weekAgo),
-    ]);
+    const summary = await loadHeartSummary(supabase);
     // Supabase はクエリ失敗時も基本的に throw せず { error } を返すため、
     // catch だけでは拾えない（例: RLSポリシー未適用で 0 が静かに返り続ける）。
     // デプロイ後の問題発見を容易にするため明示的にログする
-    if (totalRes.error || weekRes.error) {
-      console.error(
-        "[fetchVendorHeartSummary] content_reactions query failed",
-        totalRes.error ?? weekRes.error
-      );
+    if (!summary) {
+      console.error("[fetchVendorHeartSummary] content_reaction_summary query failed");
+      return { total: 0, thisWeek: 0 };
     }
-    return {
-      total: totalRes.count ?? 0,
-      thisWeek: weekRes.count ?? 0,
-    };
+    return summary;
   } catch (error) {
     console.error("[fetchVendorHeartSummary] unexpected error", error);
     return { total: 0, thisWeek: 0 };

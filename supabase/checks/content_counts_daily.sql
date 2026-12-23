@@ -8,6 +8,7 @@
 --   - 押した日より後に外すと、その日の行は負になり、全日の合計は合う
 --   - 日は日本時間: 土曜 23:30 UTC は日曜の day に入る
 --   - お店の分析の権限があるメンバー（と代表者）は、自店の投稿のハートの行だけを読める。権限の無いメンバー・別の店舗には 0 行
+--   - content_reaction_summary（出店者のハートの合計・この 1 週間）も同じ範囲だけを足す。anon は読めない
 -- 作った行はすべて rollback で消える。
 --
 -- 使い方（CI の Migrations Check で実行している）:
@@ -94,6 +95,10 @@ begin
   begin
     perform 1 from public.content_reaction_daily;
     raise exception 'anon could select content_reaction_daily';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform 1 from public.content_reaction_summary;
+    raise exception 'anon could select content_reaction_summary';
   exception when insufficient_privilege then null; end;
   reset role;
 end $$;
@@ -235,6 +240,11 @@ do $$ begin
      or exists (select 1 from public.content_reaction_daily where vendor_content_id <> 'ee200003-0000-4000-8000-00000000000a') then
     raise exception 'analytics member of A should see only A''s reaction rows';
   end if;
+  -- A の投稿の合計は 1。日曜（2026-11-22・11-29）の分は 1 週間に入らず、今日の +1 だけが入る
+  if (select total from public.content_reaction_summary) is distinct from 1
+     or (select this_week from public.content_reaction_summary) is distinct from 1 then
+    raise exception 'summary for A should be total 1 / this_week 1';
+  end if;
 end $$;
 reset role;
 
@@ -254,6 +264,9 @@ select set_config('request.jwt.claims', '{"sub":"ee200001-0000-4000-8000-0000000
 do $$ begin
   if exists (select 1 from public.content_reaction_daily) then
     raise exception 'member without analytics should see 0 reaction rows';
+  end if;
+  if (select total from public.content_reaction_summary) is distinct from 0 then
+    raise exception 'member without analytics should get a 0 summary';
   end if;
 end $$;
 reset role;

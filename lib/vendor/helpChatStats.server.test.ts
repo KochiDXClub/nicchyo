@@ -55,7 +55,8 @@ describe("loadVendorHelpShopStats", () => {
         filters.includes("is_recommendation=true")
           ? { count: 1 }
           : { count: 2, data: [{ keywords: ["トマト", "甘い"] }, { keywords: ["トマト"] }] },
-      content_reactions: (filters) => ({ count: filters.includes("created_at>=") ? 2 : 9 }),
+      // ハートは日ごとの件数を DB で足した view（content_reaction_summary）を 1 行で読む（#1069）
+      content_reaction_summary: { data: [{ total: 9, this_week: 2 }] },
       // 直近7日（viewed_at>= だけ）と、その前の7日（viewed_at< もある）
       shop_page_views: (filters) => ({ count: filters.includes("viewed_at<") ? 8 : 12 }),
     });
@@ -70,7 +71,7 @@ describe("loadVendorHelpShopStats", () => {
   it("読めなかった項目は空にして、相談は止めない", async () => {
     const supabase = fakeClient({
       ai_consult_logs: { error: { message: "denied" } },
-      content_reactions: { error: { message: "denied" } },
+      content_reaction_summary: { error: { message: "denied" } },
       shop_page_views: { error: { message: "denied" } },
     });
 
