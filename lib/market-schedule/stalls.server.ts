@@ -2,13 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Measurements } from "./stalls";
 
-export async function readMeasurements(db: SupabaseClient) {
-  const market = await db.from("markets").select("id").eq("slug","nichiyo").single();
-  if (market.error || !market.data) throw new Error("市を確認できません");
-  const id = market.data.id as string;
-  const {data,error} = await db.rpc("stall_measurement_state",{p_market:id});
+/** 寸法と版は市ごと。市の指定を省けないようにし、別の市の寸法を読ませない。 */
+export async function readMeasurements(db: SupabaseClient, market: string) {
+  const {data,error} = await db.rpc("stall_measurement_state",{p_market:market});
   if (error || !data) throw new Error("寸法を取得できません");
-  return { id, state: data as Measurements };
+  return data as Measurements;
 }
 
 export async function record(db: SupabaseClient, market: string, actor: string, version: number, body: object) {

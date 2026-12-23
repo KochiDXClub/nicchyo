@@ -136,7 +136,7 @@ export default function MarketSchedulePage() {
   async function mutate(body: Record<string, unknown>, allowConfirmation = false) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const send = (payload: Record<string, unknown>) => fetch("/api/admin/market-schedule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const send = (payload: Record<string, unknown>) => fetch("/api/admin/market-schedule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, marketId: data?.market?.id }) });
       let response = await send(body);
       let result = await response.json() as { error?: string; needsConfirmation?: boolean; count?: number };
       if (allowConfirmation && result.needsConfirmation) {
