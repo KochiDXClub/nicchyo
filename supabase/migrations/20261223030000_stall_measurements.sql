@@ -64,7 +64,9 @@ begin
   if loc is not null then
     select latitude,longitude into lat,lng from public.market_locations where id=loc and market_id=p_market for update;
     if not found then return '{"status":"missing"}'; end if;
-    if (k='site' or (p_body->>'width') is not null) and (lat is distinct from (p_body->>'latitude')::float8 or lng is distinct from (p_body->>'longitude')::float8) then return '{"status":"stale"}'; end if;
+    -- 画面が読む座標は15桁に丸められて届く。numeric への変換で両方を同じ桁にそろえて比べる。
+    if (k='site' or (p_body->>'width') is not null) and (lat::numeric is distinct from (p_body->>'latitude')::float8::numeric
+      or lng::numeric is distinct from (p_body->>'longitude')::float8::numeric) then return '{"status":"stale"}'; end if;
   end if;
   if k='request' and not exists(select 1 from public.vendors where id=vendor) then return '{"status":"missing"}'; end if;
   if d is not null and (d < (now() at time zone 'Asia/Tokyo')::date or extract(dow from d)<>0
