@@ -1,7 +1,12 @@
 -- vendor-images の SELECT（一覧・上書き・削除の前提）が、店舗メンバーの権限どおりに絞られていることを確かめる。
 -- 監査 SEC-DB-05: ログインしていない人や別の店が、店舗フォルダのファイル名を一覧できないこと。
--- 写真の表示は公開 URL（RLS を通らない）なので、ここでは扱わない。
+-- あわせて、許可されたメンバーだけが上書き（UPDATE。upsert の前提）・削除できることを確かめる。
+-- 写真の表示は公開 URL（RLS を通らない）なので、ここでは扱わない（公開バケットであることは
+-- supabase/checks/private_inquiry_images.sql で確かめる）。
 begin;
+-- Storage API と同じく、直接 SQL での DELETE を許す（RLS の拒否を、削除ガードの拒否と取り違えないため）。
+-- rollback で破棄される。
+set local storage.allow_delete_query = 'true';
 
 do $$
 declare
@@ -13,6 +18,9 @@ declare
   other_id uuid := gen_random_uuid();
   scenario record;
   visible text[];
+  updated integer;
+  deleted integer;
+  expected_count integer;
 begin
   insert into auth.users (id) values (owner_id), (poster_id), (editor_id), (other_id);
   insert into public.vendors (shop_name) values ('写真一覧テスト店') returning id into shop;
@@ -44,9 +52,40 @@ begin
     execute format('set local role %I', scenario.db_role);
     select coalesce(array_agg(split_part(name, '/', 2) order by name), array[]::text[]) into visible
       from storage.objects where bucket_id = 'vendor-images' and name like shop || '/%';
+
+    -- 上書き・削除は、ほかの場面に影響しないよう、件数だけ数えて取り消す
+    -- （例外で内側のブロックを巻き戻す。変数の値は巻き戻らない）
+    updated := 0;
+    deleted := 0;
+    begin
+      update storage.objects set metadata = '{"probe": true}'::jsonb
+        where bucket_id = 'vendor-images' and name like shop || '/%' and name not like shop || '/inquiries/%';
+      get diagnostics updated = row_count;
+      raise exception using errcode = 'P0001', message = 'probe rollback';
+    exception
+      when raise_exception then null;
+      when insufficient_privilege then updated := 0;
+    end;
+    begin
+      delete from storage.objects
+        where bucket_id = 'vendor-images' and name like shop || '/%' and name not like shop || '/inquiries/%';
+      get diagnostics deleted = row_count;
+      raise exception using errcode = 'P0001', message = 'probe rollback';
+    exception
+      when raise_exception then null;
+      when insufficient_privilege then deleted := 0;
+    end;
     reset role;
+
     if visible is distinct from scenario.expected then
       raise exception '% に見える vendor-images のファイルが違う: % (期待: %)', scenario.label, visible, scenario.expected;
+    end if;
+    expected_count := coalesce(array_length(scenario.expected, 1), 0);
+    if updated <> expected_count then
+      raise exception '% が上書きできた vendor-images のファイル数が違う: % (期待: %)', scenario.label, updated, expected_count;
+    end if;
+    if deleted <> expected_count then
+      raise exception '% が削除できた vendor-images のファイル数が違う: % (期待: %)', scenario.label, deleted, expected_count;
     end if;
   end loop;
 end $$;
