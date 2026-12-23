@@ -45,6 +45,8 @@ async function fetchMapLayout() {
     mapSettingsLimits?: MapSettingsLimits;
     /** 市ごとの丁目（古い API・マイグレーション前は無い／空） */
     marketAreas?: MarketArea[];
+    /** 読み込んだ時点の地図の版。保存のときに送り返す（ほかの人の保存を上書きしないため） */
+    layoutVersion?: number;
   }>;
 }
 
@@ -120,6 +122,8 @@ export function useMapEditData({
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const originRef = useRef<{ lat: number; lng: number } | null>(null);
+  // 画面に出すものではないので ref で持つ。読み込み・読み直しのたびに、サーバーの版で置き換える
+  const layoutVersionRef = useRef<number | null>(null);
 
   /**
    * 保存・復元・移行のあとに、サーバーの内容で画面を読み直す。
@@ -127,6 +131,7 @@ export function useMapEditData({
    */
   const reloadAfterWrite = useCallback(async () => {
     const nextData = await fetchMapLayout();
+    layoutVersionRef.current = nextData.layoutVersion ?? null;
     setShops(Array.isArray(nextData.shops) ? nextData.shops : []);
     setLandmarks(Array.isArray(nextData.landmarks) ? nextData.landmarks : []);
     setRoads(Array.isArray(nextData.roads) ? nextData.roads : []);
@@ -149,6 +154,7 @@ export function useMapEditData({
         const nextConfig = { ...getDefaultMapRouteConfig(), ...(data.route?.config ?? {}) };
         const nextVendors = Array.isArray(data.vendors) ? data.vendors : [];
 
+        layoutVersionRef.current = data.layoutVersion ?? null;
         setShops(nextShops);
         setLandmarks(nextLandmarks);
         setRoads(nextRoads);
@@ -205,6 +211,8 @@ export function useMapEditData({
           vendors: diff.vendors,
           route: { points: routePoints, config: routeConfig },
           roads: roads.map(({ points: _points, ...road }) => road),
+          // 読み込んだあとにほかの人が保存していたら、サーバーが 409（STALE）で断る
+          layoutVersion: layoutVersionRef.current,
         }),
       });
 
@@ -215,7 +223,7 @@ export function useMapEditData({
       }
 
       // 保存の一部（道と市の対応）が失敗したときは、API が warning を返す
-      const saved = (await response.json().catch(() => null)) as { warning?: string } | null;
+      const saved = (await response.json().catch(() => null)) as { warning?: string; layoutVersion?: number } | null;
 
       // 保存はもう終わっているので、読み直しの失敗は「保存に失敗」とは分けて知らせる
       try {
@@ -225,6 +233,8 @@ export function useMapEditData({
         // 保存済みの変更を、まだ未保存のものとして残さない（もう一度保存すると二重に登録されるおそれがあるため）。
         // 画面の内容は古いままなので、再読み込みを促す
         clearPending?.();
+        // 画面の内容は今保存したものなので、保存後の版を持てば、続けて保存しても断られない
+        if (typeof saved?.layoutVersion === "number") layoutVersionRef.current = saved.layoutVersion;
         setMessage("保存しました。ただし画面の読み直しに失敗しました。ページを再読み込みしてください。");
       }
     } catch {
