@@ -184,7 +184,11 @@ async function putVerified(r2, bucket, key, bytes, contentType) {
   return existing ? "already" : "copied";
 }
 
-/** 参照が from のままのときだけ to に変える。変えられたら true */
+/**
+ * 参照が from のままのときだけ to に変える。変えられたら true。
+ * アイコンだけは、認証の API に条件つきの更新が無いので、直前に読んで比べる。読んでから書くまでの一瞬に
+ * 本人が写真を変えると前の写真に戻る（手順書のとおり、利用の少ない時間に実行する）
+ */
 async function replaceReference(db, { table, where, column }, from, to) {
   if (table === "auth.users") {
     const { user } = check(await db.auth.admin.getUserById(where.id), "利用者を読めません");

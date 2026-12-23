@@ -136,7 +136,8 @@ describe("copyMediaToR2", () => {
     await copyMediaToR2(f.db, f.r2, { ...options, mode: "rewrite", record: (entry: Row) => records.push(entry) });
 
     const main = String(f.tables.vendors[0].shop_image_url);
-    expect(main).toMatch(new RegExp(`^${MEDIA}/shops/${VENDOR}/store/main-[0-9a-f]{16}\\.webp$`));
+    expect(main.startsWith(`${MEDIA}/`)).toBe(true);
+    expect(main).toMatch(new RegExp(`/shops/${VENDOR}/store/main-[0-9a-f]{16}\\.webp$`));
     expect(f.r2.objects.has(`public/${main.slice(MEDIA.length + 1).replace("/main-", "/thumb-")}`)).toBe(true);
     // 別の商品の写真を指していた行も、自分の商品 ID のキーを持つ
     expect(f.tables.products[0].image_url).toMatch(new RegExp(`/shops/${VENDOR}/products/${PRODUCT}-[0-9a-f]{16}\\.webp$`));
