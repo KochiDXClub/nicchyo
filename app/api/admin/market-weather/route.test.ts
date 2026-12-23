@@ -59,6 +59,7 @@ describe("開催日の天気の Cron", () => {
     "?from=2026-12-01&to=2026-12-23",
     "?from=2025-01-01&to=2026-12-22",
     "?from=2026-02-30&to=2026-03-01",
+    "?from=2026-13-01&to=2026-12-22",
     "?from=yesterday&to=2026-12-22",
   ])("正しくない期間は断る: %s", async (query) => {
     const response = await GET(request(query));

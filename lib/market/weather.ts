@@ -7,6 +7,7 @@
  * どちらも鍵は要らない（非商用の無料枠）。データは CC BY 4.0 なので、画面に出すときは出典を書く。
  */
 import { addDaysToDateString } from "@/lib/time/jstDate";
+import { isCalendarDate } from "@/lib/vendor/intentionSeasonAdmin";
 
 export type MarketWeatherSource = "open-meteo-forecast" | "open-meteo-archive";
 
@@ -58,12 +59,9 @@ export type MarketWeatherRow = {
   source: MarketWeatherSource;
 };
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** YYYY-MM-DD として正しい暦の日付か */
+/** YYYY-MM-DD として正しい暦の日付か（判定は既存の isCalendarDate に任せる） */
 export function isDateString(value: unknown): value is string {
-  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
-  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  return typeof value === "string" && isCalendarDate(value);
 }
 
 /** from〜to の日数（両端を含まない差）。 */

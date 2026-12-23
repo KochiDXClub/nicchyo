@@ -36,7 +36,7 @@ function dayResponse(date: string, values: Partial<Record<string, (number | null
 
 describe("isDateString", () => {
   it.each(["2026-12-20", "2024-02-29"])("正しい日付を受け付ける: %s", (v) => expect(isDateString(v)).toBe(true));
-  it.each(["2026-02-30", "2026-1-01", "20261220", "", null, 20261220])("正しくない日付を弾く: %s", (v) =>
+  it.each(["2026-02-30", "2026-13-01", "2026-12-32", "2026-1-01", "20261220", "", null, 20261220])("正しくない日付を弾く: %s", (v) =>
     expect(isDateString(v)).toBe(false));
 });
 
