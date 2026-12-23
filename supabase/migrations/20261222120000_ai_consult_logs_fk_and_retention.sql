@@ -10,11 +10,14 @@
 --    手順（store_knowledge と同じ）: 列を使うポリシーを消す → 型を変える → ポリシーを作り直す → 外部キーを付ける。
 --    型を変える前に、uuid として読めない値と、もう無い店舗を指す値を null にする（上の on delete set null と同じ扱い）。
 --
--- 2. purge_expired_personal_data() に、ai_consult_logs の 90 日削除を足す。
---    visitor_key（来訪者を識別する匿名キー）を持つ行が、期限なく残っていた。
---    使っているのは、出店者の画面（直近 7 日）・管理画面の解析（今月分）と、管理画面の CSV 出力（最大 365 日）だけ。
---    保存期間は検索ログ（product_search_logs、#923）と同じ 90 日にする。
---    最新定義（20261117100000_purge_product_search_logs.sql）に削除を 1 つ足しただけで、
+-- 2. purge_expired_personal_data() に、ai_consult_logs の保存期間を足す。
+--    visitor_key（ブラウザごとのランダムな識別子）を持つ行が、期限なく残っていた。
+--    - visitor_key は 90 日で null にする。同じ人の相談を結びつける値で、どこからも読まれていない
+--      （出店者の画面・管理画面の解析・CSV 出力のどれも使わない）。長く持つほど、1 人の 1 年分の相談の
+--      ことば・種類・時刻がつながってしまうので、短く切る
+--    - 行は 365 日で消す。意図分類・キーワード・場所の区分は、日曜市の季節ごとの比べ（去年の同じ時期）に使えるので、
+--      識別子を外したうえで 1 年残す。管理画面の CSV 出力（最大 365 日）とも揃う
+--    最新定義（20261117100000_purge_product_search_logs.sql）に 2 つ足しただけで、
 --    既存の処理は 1 つも変えていない（lib/privacy/purgeMigration.test.ts で確かめている）。
 --
 -- 影響しないもの:
@@ -25,7 +28,8 @@
 -- 破壊的な文・不可逆な処理（docs/RELEASE.md §4.2 に記載）:
 --   - UPDATE: uuid として読めない store_id・もう無い店舗を指す store_id を null にする
 --   - DROP POLICY: "vendors can read own store logs" を消して、同じ内容（uuid どうしの比較）で作り直す
---   - 適用後の最初の定期実行（pg_cron）で、90 日より前の相談ログが行ごと削除される
+--   - 適用後の最初の定期実行（pg_cron）で、90 日より前の相談ログの visitor_key が null になり、
+--     365 日より前の相談ログが行ごと削除される
 -- 2 回流しても同じ結果になる（型の変更と外部キーは、済んでいれば飛ばす）。
 
 -- ── 1. store_id → vendors(id) の外部キー ─────────────────────────────────
@@ -85,7 +89,7 @@ begin
 end;
 $$;
 
--- ── 2. 保存期間（90 日） ────────────────────────────────────────────────
+-- ── 2. 保存期間（識別子は 90 日・行は 365 日） ─────────────────────────────
 
 create or replace function public.purge_expired_personal_data()
 returns void
@@ -163,9 +167,15 @@ begin
   delete from public.product_search_logs
    where searched_at < now() - interval '90 days';
 
-  -- AI相談ログ: visitor_key を持つので、検索ログと同じ90日で行ごと削除（#1503）
+  -- AI相談ログ: 同じ人の相談を結びつける visitor_key は90日でNULL化（どこからも読まれていない）（#1503）
+  update public.ai_consult_logs
+     set visitor_key = null
+   where visitor_key is not null
+     and consulted_at < now() - interval '90 days';
+
+  -- AI相談ログ: 識別子を外した行は、季節ごとの比べに使うので365日で行ごと削除（#1503）
   delete from public.ai_consult_logs
-   where consulted_at < now() - interval '90 days';
+   where consulted_at < now() - interval '365 days';
 
   -- ページ解析: 日次サマリーへ集計してから、生ログを35日で削除
   perform public.aggregate_web_page_daily_summaries();
