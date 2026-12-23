@@ -30,13 +30,17 @@ export function footprint(site: RecordSize, {width,depth}: Size): Point[] | null
   ]);
 }
 
-// Separating axes of both rectangles. Touching at an edge is not an overlap.
+// 1cm以下の食い込みは、緯度経度の丸めで生じる誤差として「接している」とみなす。
+const TOUCH_METERS = 0.01;
+// Separating axes of both rectangles, in metres. Touching at an edge is not an overlap.
 export function overlaps(a: Point[], b: Point[]) {
-  return [a,b].every(poly => [0,1].every(i => {
-    const dx = poly[i+1][0]-poly[i][0], dy = poly[i+1][1]-poly[i][1];
-    const project = ([x,y]: Point) => (x-a[0][0])*dy-(y-a[0][1])*dx;
-    const left = a.map(project), right = b.map(project);
-    return Math.min(Math.max(...left),Math.max(...right)) > Math.max(Math.min(...left),Math.min(...right)) + 1e-18;
+  const [lng,lat] = a[0], scale = Math.cos(lat*Math.PI/180);
+  const [p,q] = [a,b].map(poly => poly.map(([x,y]): Point => [(x-lng)*111320*scale,(y-lat)*111320]));
+  return [p,q].every(poly => [0,1].every(i => {
+    const dx = poly[i+1][0]-poly[i][0], dy = poly[i+1][1]-poly[i][1], length = Math.hypot(dx,dy);
+    const project = ([x,y]: Point) => (x*dy-y*dx)/length;
+    const left = p.map(project), right = q.map(project);
+    return Math.min(Math.max(...left),Math.max(...right)) - Math.max(Math.min(...left),Math.min(...right)) > TOUCH_METERS;
   }));
 }
 
@@ -46,6 +50,11 @@ export function stallPlan(data: ScheduleAdminData, date: string, state: Measurem
   const request = (vendor: string, day: string | null) => items.find(r => r.kind === "request" && r.vendor_id === vendor && r.market_date === day);
   const desired = (vendor: string) => sizeOf(request(vendor,date)?.width_mm ? request(vendor,date) : request(vendor,null));
   const sites = new Map(items.filter(r => r.kind === "site").map(r => [r.location_id,r]));
+  // 区画を動かした・地図を復元したあとは、以前の位置で測った記録を今の位置の根拠にしない。
+  const inPlace = (record: RecordSize) => {
+    const place = data.places.find(p => p.id === record.location_id);
+    return !!place && record.latitude === place.latitude && record.longitude === place.longitude;
+  };
   const allocations = new Map<string, RecordSize>();
   const shapes = new Map<string,Point[]>();
   for (const row of rows) {
@@ -56,13 +65,12 @@ export function stallPlan(data: ScheduleAdminData, date: string, state: Measurem
       r.vendor_id === row.vendorIds[0] && r.assignment_revision === rev);
     if (!record) continue;
     allocations.set(id,record);
-    const polygon = footprint(record,sizeOf(record));
+    const polygon = inPlace(record) ? footprint(record,sizeOf(record)) : null;
     if (polygon) shapes.set(id,polygon);
   }
   function assess(id: string, size: Size) {
     const site = sites.get(id);
-    const place = data.places.find(p => p.id === id);
-    if (!site || !place || site.latitude !== place.latitude || site.longitude !== place.longitude) return "要確認：位置・寸法未確認";
+    if (!site || !inPlace(site)) return "要確認：位置・寸法未確認";
     if (site.clearance === "blocked") return "不可：通行帯・出入口等の制約";
     if (!size.width || !size.depth || !site.width_mm || !site.depth_mm) return "要確認：寸法未確認";
     if (size.width > site.width_mm || size.depth > site.depth_mm) return "不可：間口・奥行が不足";

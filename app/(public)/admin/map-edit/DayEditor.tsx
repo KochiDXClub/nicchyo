@@ -167,7 +167,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
           <AdminButton size="sm" variant="ghost" disabled={busy} onClick={() => select("")}>閉じる</AdminButton>
         </div>
         <p className="text-sm">変更前　{edit.before}</p>
-        <p className="text-xs">割当　{labelSize(previous)}<br/>区画　{labelSize(sizeOf(sizes?.sites.get(selected)))}</p>
+        <p className="text-xs">割当　{labelSize(previous)}{previous.width && !sizes?.shapes.has(selected) && "　位置の変更後は未確認"}<br/>区画　{labelSize(sizeOf(sizes?.sites.get(selected)))}</p>
         {form && sizes && measurements ? <MeasurementForm
           endpoint={endpoint}
           title={form==="site" ? placeName(place)+" の実測範囲（全開催）" : edit.action+" の希望（日曜市・"+(form==="normal"?"通常":date)+"）"}

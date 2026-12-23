@@ -41,4 +41,23 @@ describe("出店寸法",()=>{
     expect(p.assess("b",sizeOf(site))).toContain("重複");
     expect(overlaps(p.shapes.get("a")!,footprint({...site,longitude:133.54},sizeOf(site))!)).toBe(false);
   });
+  it("辺が接するだけの隣の区画を重複にしない。2cmの食い込みは重複にする",()=>{
+    const next=(bearing:number,metres:number)=>{
+      const a=bearing*Math.PI/180;
+      return {...site,bearing,latitude:site.latitude!+metres*Math.cos(a)/111320,
+        longitude:site.longitude!+metres*Math.sin(a)/(111320*Math.cos(site.latitude!*Math.PI/180))};
+    };
+    for (let bearing=0;bearing<180;bearing++) {
+      const here=footprint({...site,bearing},sizeOf(site))!;
+      expect(overlaps(here,footprint(next(bearing,2),sizeOf(site))!)).toBe(false);
+      expect(overlaps(here,footprint(next(bearing,1.98),sizeOf(site))!)).toBe(true);
+    }
+  });
+  it("区画を動かしたあとは、以前の位置の実線を出さず、記録した寸法は残す",()=>{
+    const moved={...data,places:data.places.map(p=>p.id==="a"?{...p,latitude:33.57}:p)};
+    const p=stallPlan(moved,date,{version:1,items:[site,assigned]});
+    expect(p.shapes.size).toBe(0);
+    expect(p.allocations.get("a")?.width_mm).toBe(2000);
+    expect(p.assess("a",sizeOf(site))).toMatch(/^要確認/);
+  });
 });
