@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useAuth } from "../../../lib/auth/AuthContext";
 import { NicchyoLogoLink } from "@/components/navigation/NicchyoLogoLink";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import { oauthDestination } from "@/lib/auth/oauthRedirect";
 import NavigationBar from "../../components/NavigationBar";
 import { Mail, Lock, LogIn, ChevronRight, UserPlus, Eye, EyeOff, AlertCircle } from "lucide-react";
 
@@ -38,13 +39,8 @@ export default function LoginPage() {
       setError("ログインできませんでした。メールアドレスやパスワードにお間違いがないか確認してください。");
       return;
     }
-    const destination =
-      loggedInUser.role === "vendor"
-        ? "/my-shop"
-        : loggedInUser.role === "admin"
-          ? "/admin/dashboard"
-          : "/map";
-    router.push(destination);
+    // ログイン後の行き先は Google ログイン（/auth/callback）と同じ判定を使う
+    router.push(oauthDestination(loggedInUser.role, null));
   };
 
   return (

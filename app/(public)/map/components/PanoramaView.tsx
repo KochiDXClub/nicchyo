@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/LocaleContext";
 import dynamic from "next/dynamic";
 import Image, { getImageProps } from "next/image";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
@@ -23,6 +24,7 @@ const PanoramaSphere = dynamic(() => import("./PanoramaSphere"), { ssr: false })
  * この部品の上では touch-action: none でブラウザのスクロールを止める。
  */
 export function PanoramaView({ src, alt }: { src: string; alt: string }) {
+  const t = useT();
   // 元の画像は数 MB になりやすいので、next/image が作る縮小版（WebP）を読む。同じ配信元なので画像の読み込みに CORS も要らない
   const { props: imageProps } = getImageProps({ src, alt: "", width: 1920, height: 960 });
   const viewerRef = useRef<Viewer | null>(null);
@@ -58,7 +60,7 @@ export function PanoramaView({ src, alt }: { src: string; alt: string }) {
   return (
     <div
       role="application"
-      aria-label={`${alt}（360度。ドラッグして見渡せます）`}
+      aria-label={t("{name}（360度。ドラッグして見渡せます）").replace("{name}", () => alt)}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className="absolute inset-0 select-none bg-black"

@@ -1,18 +1,18 @@
 import React from "react";
-import { EmptyState as BaseEmptyState, Button } from "@/components/ui";
+import { Inbox, type LucideIcon } from "lucide-react";
+import { EmptyState as BaseEmptyState } from "@/components/ui";
+import { AdminButton } from "./AdminButton";
 
 /**
  * 管理画面の空状態。
  *
  * 中身は共通の EmptyState（components/ui/empty-state.tsx）。
- * 呼び出し側の書き方（絵文字と action: {label, onClick}）はそのままにしたいので、
- * ここで受け取って渡し替えている。新しく書くところは共通のほうを直接使う。
- *
- * 管理画面は情報量が多いので tone は neutral。ボタンの色も、以前の blue-600 から
- * プロダクトの主色（amber）に揃えた。
+ * 図は lucide のアイコン（既定は受信箱）。呼び出し側の action: {label, onClick} はそのまま受け取る。
+ * 管理画面は情報量が多いので tone は neutral、ボタンは管理画面のボタン（AdminButton）。
  */
 interface EmptyStateProps {
-  icon?: string;
+  /** lucide のアイコン。絵文字の文字列も互換のため受け取るが、新しく書くときは lucide を渡す */
+  icon?: LucideIcon | string;
   title: string;
   description?: string;
   action?: {
@@ -21,12 +21,7 @@ interface EmptyStateProps {
   };
 }
 
-export const EmptyState = React.memo(function EmptyState({
-  icon = "📭",
-  title,
-  description,
-  action,
-}: EmptyStateProps) {
+export const EmptyState = React.memo(function EmptyState({ icon = Inbox, title, description, action }: EmptyStateProps) {
   return (
     <BaseEmptyState
       icon={icon}
@@ -36,9 +31,9 @@ export const EmptyState = React.memo(function EmptyState({
       bordered={false}
       action={
         action ? (
-          <Button size="sm" onClick={action.onClick}>
+          <AdminButton variant="primary" onClick={action.onClick}>
             {action.label}
-          </Button>
+          </AdminButton>
         ) : undefined
       }
     />

@@ -8,7 +8,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   Building2,
-  CalendarDays,
   CircleHelp,
   Compass,
   FileText,
@@ -77,7 +76,7 @@ const STORY_DEMO_HREF = "/demo/story";
 
 /** 近況ボタンを押したときに出す行き先。上から順に並べる */
 const STORY_CHOICES = [
-  { href: "/story", label: "近況", description: "出店者の投稿" },
+  { href: "/story", label: "近況", description: "開催日程と出店者の投稿" },
   { href: STORY_DEMO_HREF, label: "近況（デモ）", description: "見本の投稿と店のAIキャラ" },
 ] as const;
 
@@ -96,10 +95,9 @@ type SheetItem = {
 /** 日曜市を歩くときに使うページ */
 const visitMenuItems: SheetItem[] = [
   { label: "お気に入り", href: "/favorites", icon: Heart },
-  // 地図の上で種類を選ぶ画面を直接開く（/facilities のページは廃止し、ここへ送るだけにした）。
+  // 地図のお手洗い検索を直接開く（/facilities のページは廃止し、ここへ送るだけにした）。
   // 行き先は常に公開の /map なので、表示の可否は「おでかけサポート」の設定で決める
-  { label: "おでかけサポート", href: "/map?guide=menu", icon: Compass, visibilityPath: ODEKAKE_VISIBILITY_PATH },
-  { label: "日曜市カレンダー", href: "/calendar", icon: CalendarDays },
+  { label: "トイレを探す", href: "/map?guide=menu", icon: Compass, visibilityPath: ODEKAKE_VISIBILITY_PATH },
   // 中身がまだサンプル値なので、開く前に分かるようにしておく
   { label: "日曜市をデータで見る", href: "/analysis", icon: BarChart3, badge: "デモ" },
 ];
@@ -419,7 +417,7 @@ function NavigationBarInner({
       >
         {isHome ? (
           /* ── マップ：フルナビ ── */
-          <div className="mx-auto flex h-16 max-w-lg items-center lg:h-12 lg:gap-1 lg:px-2">
+          <div className="mx-auto flex h-16 max-w-lg items-center lg:h-12 lg:max-w-none lg:gap-1 lg:px-2">
             {/* 左：相談（ページ公開設定で非表示のときはレイアウト維持のため空枠にする） */}
             {!isConsultVisible ? (
               <div className="flex-1" aria-hidden />
@@ -427,7 +425,7 @@ function NavigationBarInner({
               <button
                 type="button"
                 onClick={onConsultClick}
-                className="group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 text-nicchyo-ink/80 transition-colors duration-200 hover:text-nicchyo-ink lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5"
+                className="group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 text-nicchyo-ink/80 transition-colors duration-200 hover:text-nicchyo-ink lg:flex-none lg:flex-row lg:gap-1 lg:whitespace-nowrap lg:rounded-full lg:px-2 xl:gap-2 xl:px-4 lg:hover:bg-nicchyo-ink/5"
               >
                 <consultItem.icon
                   className="h-8 w-8 transition-transform duration-200 group-hover:scale-105 group-active:scale-95"

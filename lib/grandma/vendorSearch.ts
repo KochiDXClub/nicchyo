@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { Shop } from "@/app/(public)/map/data/shops";
@@ -14,6 +15,20 @@ import { toChomeLabel } from "@/lib/map/chomeLabel";
 import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
+
+// 1回の相談の中で、季節の候補と店の情報の両方が公開中の店舗データを使う。組み立てを2回しないよう共有する
+const loadPublicShopData = cache(() => fetchPublicShopData());
+
+/**
+ * 公開切り替え後に、来訪者へ出してよい店（地図・店舗ページと同じ基準）の vendor_id。
+ * 非公開の市にだけ登録した店は fetchPublicShopData の profiles に入らないので、ここに入らない（#1336）。
+ * 公開切り替え前は市が日曜市だけなので絞らない（null）。
+ */
+async function readPublicVendorIds(): Promise<Set<string> | null> {
+  if (!(await readPublicScheduleRollout())) return null;
+  const { profiles } = await loadPublicShopData();
+  return new Set(profiles.flatMap((profile) => (profile.vendorId ? [profile.vendorId] : [])));
+}
 
 export async function fetchCandidateVendorIds(
   supabase: SupabaseClient<Database>,
@@ -133,7 +148,12 @@ export async function fetchSeasonalProductContext(
     .from("products")
     .select("id, vendor_id, name")
     .in("id", productIds);
-  const products = Array.isArray(productsData) ? productsData : [];
+  // 非公開の市にだけ登録した店の名前・商品を、にちよさんの回答の材料に入れない（#1336）。
+  // この一覧は店舗候補（fetchShopsByVendorIds）を通らずに、店名と商品名がそのままプロンプトに載る
+  const publicVendorIds = await readPublicVendorIds();
+  const products = (Array.isArray(productsData) ? productsData : []).filter(
+    (row) => !publicVendorIds || (!!row.vendor_id && publicVendorIds.has(row.vendor_id))
+  );
   if (products.length === 0) return [];
 
   const vendorIds = Array.from(
@@ -187,7 +207,7 @@ export async function fetchShopsByVendorIds(
   const publicRollout = await readPublicScheduleRollout();
   // 公開切り替え後は、地図に次の日曜の配置として出ている店舗だけを使う（地図と同じ解決）。旧配置は見ない。
   const placedByVendor = publicRollout
-    ? new Map((await fetchPublicShopData()).shops.flatMap((shop) => (shop.vendorId ? [[shop.vendorId, shop] as const] : [])))
+    ? new Map((await loadPublicShopData()).shops.flatMap((shop) => (shop.vendorId ? [[shop.vendorId, shop] as const] : [])))
     : null;
 
   const [
@@ -386,32 +406,35 @@ export async function fetchShopByStoreNumber(
   return shops[0] ?? null;
 }
 
+/** 名前で店を探すときに引く件数。公開できない店に当たっても、公開中の店が残るだけの数 */
+const SHOP_NAME_MATCH_LIMIT = 5;
+
 export async function fetchShopByName(
   supabase: SupabaseClient<Database>,
   shopName: string
 ): Promise<Shop | null> {
   const keyword = sanitizeLikeKeyword(shopName);
   if (!keyword) return null;
+  // 1件だけ引くと、非公開の市にだけいる店や掲載の許可がない店に当たったとき、公開中の同じ名前の店が
+  // 見つからなくなる。少し多めに引き、来訪者に出せる店（fetchShopsByVendorIds が絞る）の先頭を使う（#1336）
   const { data } = await supabase
     .from("vendors")
     .select("id")
     .ilike("shop_name", `%${keyword}%`)
-    .limit(1);
-  let vendorId = data?.[0]?.id;
+    .limit(SHOP_NAME_MATCH_LIMIT);
+  const byName = await fetchShopsByVendorIds(supabase, (data ?? []).map((row) => row.id).filter(Boolean));
+  if (byName[0]) return byName[0];
 
   // 屋号で見つからなければ、公開設定された出店者名でも探す
-  if (!vendorId) {
-    const { data: ownerData } = await supabase
-      .from("vendor_owner_profiles")
-      .select("vendor_id")
-      .eq("is_public", true)
-      .ilike("owner_name", `%${keyword}%`)
-      .limit(1);
-    vendorId = ownerData?.[0]?.vendor_id;
-  }
-  if (!vendorId) return null;
-  const shops = await fetchShopsByVendorIds(supabase, [vendorId]);
-  return shops[0] ?? null;
+  const { data: ownerData } = await supabase
+    .from("vendor_owner_profiles")
+    .select("vendor_id")
+    .eq("is_public", true)
+    .ilike("owner_name", `%${keyword}%`)
+    .limit(SHOP_NAME_MATCH_LIMIT);
+  const vendorIds = (ownerData ?? []).map((row) => row.vendor_id).filter((value): value is string => !!value);
+  const byOwner = await fetchShopsByVendorIds(supabase, vendorIds);
+  return byOwner[0] ?? null;
 }
 
 export function summarizeShops(shops: Shop[], limit = 6) {

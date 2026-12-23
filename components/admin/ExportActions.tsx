@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, Download } from "lucide-react";
-import { Button } from "@/components/ui";
+import { AdminButton } from "./AdminButton";
 
 /** 一覧の CSV / JSON 出力ボタン（ページ見出しの actions に置く） */
 export function ExportActions({
@@ -21,11 +21,15 @@ export function ExportActions({
     return (
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <Button variant="quiet" disabled={loading} className="shrink-0 px-4">
-            <Download size={16} aria-hidden="true" />
+          <AdminButton
+            variant="secondary"
+            disabled={loading}
+            className="shrink-0"
+            icon={<Download className="h-4 w-4" aria-hidden="true" />}
+          >
             {loading ? "出力中…" : "出力"}
-            <ChevronDown size={14} aria-hidden="true" />
-          </Button>
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+          </AdminButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={8} collisionPadding={16} className="z-[10020] min-w-44 rounded-panel bg-white p-2 shadow-float ring-1 ring-line">
@@ -41,12 +45,12 @@ export function ExportActions({
   }
   return (
     <>
-      <Button variant="quiet" size="sm" onClick={onCsv} disabled={loading} aria-label="CSVファイルをエクスポート">
+      <AdminButton variant="secondary" size="sm" onClick={onCsv} disabled={loading} aria-label="CSVファイルをエクスポート">
         CSV出力
-      </Button>
-      <Button variant="quiet" size="sm" onClick={onJson} disabled={loading} aria-label="JSONファイルをエクスポート">
+      </AdminButton>
+      <AdminButton variant="secondary" size="sm" onClick={onJson} disabled={loading} aria-label="JSONファイルをエクスポート">
         JSON出力
-      </Button>
+      </AdminButton>
     </>
   );
 }

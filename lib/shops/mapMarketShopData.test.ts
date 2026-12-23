@@ -35,7 +35,7 @@ it("木曜を選ぶと木曜の区画を優先し、日曜にも出る店は旧I
   const { shops } = await buildMarketShopData(base, [], { markets: [sunday, thursday], initial: thursday }, plans, ids, new Set(), false, "ja");
   expect(shops).toHaveLength(1);
   expect(shops[0]).toMatchObject({
-    id: 12, lat: thursdaySlot.latitude, lng: thursdaySlot.longitude, position: 80,
+    id: 12, marketId: thursday.id, lat: thursdaySlot.latitude, lng: thursdaySlot.longitude, position: 80,
     otherMarketLocations: [{ marketId: sunday.id, lat: sundaySlot.latitude, position: 12 }],
   });
 });
@@ -43,7 +43,7 @@ it("木曜を選ぶと木曜の区画を優先し、日曜にも出る店は旧I
 it("木曜が非公開になったら、キャッシュに木曜の区画や予定が残っていても返さない", async () => {
   const { shops } = await buildMarketShopData(base, [], { markets: [sunday], initial: sunday }, plans, ids, new Set(), false, "ja");
   expect(shops).toHaveLength(1);
-  expect(shops[0]).toMatchObject({ id: 12, lat: sundaySlot.latitude, position: 12 });
+  expect(shops[0]).toMatchObject({ id: 12, marketId: sunday.id, lat: sundaySlot.latitude, position: 12 });
   expect(shops[0].otherMarketLocations).toBeUndefined();
 });
 

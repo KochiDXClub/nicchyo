@@ -15,6 +15,8 @@ import { buildShopChatSuggestions } from "@/lib/grandma/shopChat/suggestions";
 import { SHOP_CHAT_MAX_QUESTION_CHARS } from "@/lib/grandma/shopChat/request";
 import type { ShopChatCharacterView } from "@/lib/grandma/shopChat/character";
 import { ConsultFeedback } from "@/components/consult/ConsultFeedback";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
 
 /** 会話の中で、答えの横に出す小さな顔 */
 function CharacterFace({ character, background }: { character: ShopChatCharacterView; background: string }) {
@@ -62,6 +64,10 @@ export function AiConsultPanel({
   const { character: loadedCharacter, settled } = useShopChatCharacter(shop.id);
   // 取れなかったときは、既定のにちよさんで続ける（相談自体は止めない）
   const character: ShopChatCharacterView = loadedCharacter ?? DEFAULT_CONSULT_CHARACTER;
+  const t = useT();
+  const locale = useLocale();
+  // キャラクターの名前は辞書にある（相談ページと同じ）
+  const characterName = t(character.name);
 
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -81,12 +87,29 @@ export function AiConsultPanel({
   useEffect(() => {
     setNow(new Date());
   }, [shop.id]);
-  const greeting = useMemo(
-    () => (now ? buildConsultGreeting({ now, script: character.greeting, index: shop.id }) : null),
-    [now, character, shop.id]
-  );
+  // あいさつも相談ページ（ConsultStage）と同じく、部品ごとに訳してから組み立てる
+  const greeting = useMemo(() => {
+    if (!now) return null;
+    const script = character.greeting;
+    return buildConsultGreeting({
+      now,
+      script: {
+        morning: t(script.morning),
+        afternoon: t(script.afternoon),
+        evening: t(script.evening),
+        lines: script.lines.map((line) => t(line)),
+      },
+      index: shop.id,
+      separator: locale === DEFAULT_LOCALE ? "" : " ",
+      fallbackLine: t("なんでも聞いてね。"),
+    });
+  }, [now, character, shop.id, t, locale]);
 
-  const suggestions = useMemo(() => buildShopChatSuggestions(shop), [shop]);
+  // 候補の質問は、見えている言葉（英語ページなら英語）のまま送る
+  const suggestions = useMemo(
+    () => buildShopChatSuggestions(shop).map((suggestion) => ({ ...suggestion, text: t(suggestion.text) })),
+    [shop, t]
+  );
 
   const adjustTextarea = useCallback((el: HTMLTextAreaElement) => {
     el.style.height = "auto";
@@ -141,7 +164,7 @@ export function AiConsultPanel({
         heroImageError={heroImageError}
         onImageError={() => {}}
         theme={theme}
-        title={settled ? `${character.name}に相談` : "AIに相談する"}
+        title={settled ? t("{name}に相談").replace("{name}", characterName) : t("AIに相談する")}
         titleIcon={<Sparkles className="h-3.5 w-3.5" style={{ color: theme.accent }} />}
         onBack={onBack}
         onClose={onClose}
@@ -152,7 +175,7 @@ export function AiConsultPanel({
               onClick={handleClear}
               className="rounded-full px-2 py-1.5 text-xs font-semibold text-nicchyo-ink/55 transition hover:bg-nicchyo-base hover:text-nicchyo-ink"
             >
-              クリア
+              {t("クリア")}
             </button>
           ) : undefined
         }
@@ -175,10 +198,10 @@ export function AiConsultPanel({
 
             <div className={`mt-2 flex flex-col items-center transition-opacity duration-300 ${settled ? "opacity-100" : "opacity-0"}`}>
               <p className="text-sm font-bold text-nicchyo-ink">
-                {character.name}
+                {characterName}
                 <span className="ml-1.5 align-middle text-xs font-semibold text-nicchyo-ink/55">AI</span>
               </p>
-              <p className="mt-0.5 text-center text-xs leading-relaxed text-nicchyo-ink/55">{character.subtitle}</p>
+              <p className="mt-0.5 text-center text-xs leading-relaxed text-nicchyo-ink/55">{t(character.subtitle)}</p>
 
               {/* そのキャラの言い方の、最初のひとこと */}
               {greeting && (
@@ -193,7 +216,7 @@ export function AiConsultPanel({
                   />
                   {greeting}
                   <span className="mt-1 block text-xs font-semibold text-nicchyo-ink/70">
-                    {shop.name}のこと、聞いてね。
+                    {t("{shop}のこと、聞いてね。").replace("{shop}", shop.name)}
                   </span>
                 </div>
               )}
@@ -217,8 +240,8 @@ export function AiConsultPanel({
             </ul>
 
             <p className="mt-5 text-center text-xs leading-relaxed text-nicchyo-ink/40">
-              AIの回答はお店の情報に基づく参考情報です。<br />
-              内容の正確性を保証するものではありません。
+              {t("AIの回答はお店の情報に基づく参考情報です。")}<br />
+              {t("内容の正確性を保証するものではありません。")}
             </p>
           </div>
         ) : (
@@ -245,7 +268,7 @@ export function AiConsultPanel({
                     style={!isUser ? { borderColor: theme.border, backgroundColor: theme.bg } : undefined}
                   >
                     {showTyping ? (
-                      <span className="inline-flex items-center gap-1 px-0.5 py-0.5" role="status" aria-label="考えています">
+                      <span className="inline-flex items-center gap-1 px-0.5 py-0.5" role="status" aria-label={t("考えています")}>
                         {[0, 160, 320].map((delay) => (
                           <span
                             key={delay}
@@ -285,7 +308,7 @@ export function AiConsultPanel({
               className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-nicchyo-ink/70 shadow-sm ring-1 ring-line transition hover:bg-nicchyo-base active:scale-95 motion-reduce:active:scale-100"
             >
               <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: theme.accent }} />
-              生成を停止
+              {t("生成を停止")}
             </button>
           </div>
         )}
@@ -298,8 +321,8 @@ export function AiConsultPanel({
             value={input}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder={streaming ? "回答中…" : `${character.name}に質問を入力`}
-            aria-label="質問を入力"
+            placeholder={streaming ? t("回答中…") : t("{name}に質問を入力").replace("{name}", characterName)}
+            aria-label={t("質問を入力")}
             disabled={streaming}
             rows={1}
             maxLength={SHOP_CHAT_MAX_QUESTION_CHARS}
@@ -312,7 +335,7 @@ export function AiConsultPanel({
             disabled={!input.trim() || streaming}
             className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-btn text-white shadow transition hover:opacity-90 active:scale-95 disabled:opacity-30 motion-reduce:active:scale-100"
             style={{ backgroundColor: theme.accent }}
-            aria-label="送信"
+            aria-label={t("送信")}
           >
             <Send className="h-3.5 w-3.5" />
           </button>

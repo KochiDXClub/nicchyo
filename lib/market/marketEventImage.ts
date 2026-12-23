@@ -6,6 +6,8 @@
  * 元は app/api/admin/events/_helpers.ts にあったが、market_days からも使うため移した。
  */
 
+import { isPublicMediaUrl } from "@/lib/objectStorage/publicUrl";
+
 /** アップロードAPIが書き込む場所。ここ以外のパスは受け付けない */
 export const MARKET_EVENT_IMAGE_PREFIX =
   "/storage/v1/object/public/vendor-images/market-events/";
@@ -50,8 +52,9 @@ export function validateImageUrl(
   }
 
   const isOwnUpload =
-    parsed.origin === allowedOrigin &&
-    parsed.pathname.startsWith(MARKET_EVENT_IMAGE_PREFIX) &&
+    // Supabase の market-events/ か、R2 の公開バケットの events/（R2_PUBLIC_BASE_URL の下）
+    ((parsed.origin === allowedOrigin && parsed.pathname.startsWith(MARKET_EVENT_IMAGE_PREFIX)) ||
+      isPublicMediaUrl(trimmed, "events/")) &&
     // エンコードされた ../ でプレフィックスの外に出るのを防ぐ
     !/%2e/i.test(parsed.pathname) &&
     !parsed.pathname.includes("..") &&

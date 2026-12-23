@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/LocaleContext";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,7 @@ function PostHeartButton({
   state: ReactionState | undefined;
   onToggle: () => void;
 }) {
+  const t = useT();
   const reacted = state?.reacted ?? false;
   return (
     <button
@@ -29,7 +31,7 @@ function PostHeartButton({
         onToggle();
       }}
       className="-ml-2 flex items-center gap-1 rounded-full px-2 py-1 transition-transform active:scale-90 disabled:opacity-40"
-      aria-label={reacted ? "ハートを外す" : "ハートを送る"}
+      aria-label={reacted ? t("ハートを外す") : t("ハートを送る")}
     >
       <svg
         width="16"
@@ -69,6 +71,7 @@ export function PostCarousel({
   activePostRef: RefObject<HTMLDivElement>;
   activePostCarouselRef: RefObject<HTMLDivElement>;
 }) {
+  const t = useT();
   const router = useRouter();
   // vendor_contents の id ごとのハート状態（id を持つ投稿のみ対象）
   const [reactions, setReactions] = useState<Record<string, ReactionState>>({});
@@ -138,7 +141,7 @@ export function PostCarousel({
     >
       <div className="flex items-center gap-2 px-4 py-2.5" style={{ backgroundColor: theme.light }}>
         <Megaphone className="h-4 w-4" style={{ color: theme.text }} aria-hidden />
-        <span className="text-sm font-bold" style={{ color: theme.text }}>今日のお知らせ</span>
+        <span className="text-sm font-bold" style={{ color: theme.text }}>{t("今日のお知らせ")}</span>
         {activePosts.length > 1 && (
           <div className="ml-auto flex gap-1">
             {activePosts.map((_, i) => (
@@ -159,7 +162,7 @@ export function PostCarousel({
             <>
               {post.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={post.imageUrl} alt="お知らせ画像" className="h-48 w-full object-cover" />
+                <img src={post.imageUrl} alt={t("お知らせ画像")} className="h-48 w-full object-cover" />
               )}
               {/* 写真だけの投稿（ひとこと無し）もある */}
               {post.text && (
@@ -176,7 +179,7 @@ export function PostCarousel({
                   type="button"
                   onClick={() => openStory(post)}
                   className="block w-full text-left"
-                  aria-label="このお知らせをストーリーで見る"
+                  aria-label={t("このお知らせをストーリーで見る")}
                 >
                   {postBody}
                 </button>
@@ -196,10 +199,10 @@ export function PostCarousel({
                   <span>
                     {(() => {
                       const diff = new Date(post.expiresAt).getTime() - Date.now();
-                      if (diff <= 0) return "期限切れ";
+                      if (diff <= 0) return t("期限切れ");
                       const h = Math.floor(diff / 3600000);
                       const m = Math.floor((diff % 3600000) / 60000);
-                      return h > 0 ? `あと${h}時間` : `あと${m}分`;
+                      return h > 0 ? t("あと{hours}時間").replace("{hours}", String(h)) : t("あと{minutes}分").replace("{minutes}", String(m));
                     })()}
                   </span>
                   {post.createdAt && (

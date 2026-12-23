@@ -32,7 +32,7 @@ const copy = {
   more: "もっと詳しく",
   links: [
     { label: "データの扱いと保存期間", href: "/privacy#data-collected" },
-    { label: "日曜市の開催情報", href: "/calendar" },
+    { label: "開催日と近況", href: "/story" },
     { label: "サイトの更新履歴", href: "/about/versions" },
     { label: "公開ソースコード（GitHub）", href: GITHUB_REPO_URL },
   ],

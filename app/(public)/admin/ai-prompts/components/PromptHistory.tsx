@@ -9,6 +9,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { AdminActions, AdminButton, AdminLoadingState, AdminNotice } from "@/components/admin";
+import { Badge } from "@/components/ui";
 import { showToast } from "@/lib/admin/toast";
 import type { AiPromptDef, AiPromptKey } from "@/lib/grandma/prompts/promptKeys";
 
@@ -90,74 +92,68 @@ export function PromptHistory({
   );
 
   return (
-    <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-      <div className="flex items-center gap-2">
-        <h3 className="text-[13px] font-bold text-slate-900">{def.label} の履歴</h3>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-auto text-[12px] text-slate-500 underline"
-        >
+    <div className="space-y-3 rounded-btn p-4 ring-1 ring-inset ring-line">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="min-w-0 break-words text-sm font-bold text-nicchyo-ink">{def.label} の履歴</h3>
+        <AdminButton variant="ghost" size="sm" onClick={onClose}>
           閉じる
-        </button>
+        </AdminButton>
       </div>
 
       {loading ? (
-        <p className="mt-2 text-[12px] text-slate-500">読み込み中...</p>
+        <AdminLoadingState />
       ) : versions.length === 0 ? (
-        <p className="mt-2 text-[12px] text-slate-500">
-          まだ保存された版はありません。いまはコード側の既定値が使われています。
-        </p>
+        <AdminNotice>まだ保存された版はありません。いまはコード側の既定値が使われています。</AdminNotice>
       ) : (
-        <ul className="mt-2 space-y-2">
-          {versions.map((version) => (
-            <li key={version.id} className="rounded-md border border-slate-200 bg-white p-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12px] font-semibold text-slate-700">
-                  v{version.version}
-                </span>
-                {version.is_active ? (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                    いま使用中
-                  </span>
-                ) : null}
-                <span className="text-[12px] text-slate-500">
-                  {formatDate(version.created_at)}
-                </span>
-                {version.note ? (
-                  <span className="text-[12px] text-slate-500">— {version.note}</span>
-                ) : null}
-                <div className="ml-auto flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpanded((current) =>
-                        current === version.version ? null : version.version
-                      )
-                    }
-                    className="text-[12px] text-slate-500 underline"
-                  >
-                    {expanded === version.version ? "本文を隠す" : "本文を見る"}
-                  </button>
-                  {!version.is_active ? (
-                    <button
-                      type="button"
-                      onClick={() => handleRestore(version.version)}
-                      disabled={restoring !== null}
-                      className="rounded-md border border-slate-300 px-2 py-1 text-[12px] font-semibold text-slate-700 disabled:opacity-40"
+        <ul className="divide-y divide-line">
+          {versions.map((version) => {
+            const isExpanded = expanded === version.version;
+            return (
+              <li key={version.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-sm font-semibold text-nicchyo-ink">v{version.version}</span>
+                    {version.is_active ? <Badge variant="good">いま使用中</Badge> : null}
+                    <span className="text-xs text-nicchyo-ink/70">{formatDate(version.created_at)}</span>
+                    {version.note ? (
+                      <span className="min-w-0 break-words text-xs text-nicchyo-ink/70">— {version.note}</span>
+                    ) : null}
+                  </div>
+                  <AdminActions>
+                    <AdminButton
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpanded((current) =>
+                          current === version.version ? null : version.version
+                        )
+                      }
                     >
-                      {restoring === version.version ? "戻しています..." : "この版に戻す"}
-                    </button>
-                  ) : null}
+                      {isExpanded ? "本文を隠す" : "本文を見る"}
+                    </AdminButton>
+                    {!version.is_active ? (
+                      <AdminButton
+                        size="sm"
+                        onClick={() => handleRestore(version.version)}
+                        // 戻している最中の版は loading（押しても動かない）、他の版は押せない
+                        loading={restoring === version.version}
+                        loadingText="戻しています..."
+                        disabled={restoring !== null && restoring !== version.version}
+                      >
+                        この版に戻す
+                      </AdminButton>
+                    ) : null}
+                  </AdminActions>
                 </div>
-              </div>
-              {expanded === version.version ? (
-                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-2 text-[12px] leading-relaxed text-slate-700">
-                  {version.body}
-                </pre>
-              ) : null}
-            </li>
-          ))}
+                {isExpanded ? (
+                  <pre className="whitespace-pre-wrap break-words rounded-btn bg-nicchyo-ink/[0.03] p-3 font-mono text-xs leading-relaxed text-nicchyo-ink sm:max-h-64 sm:overflow-y-auto">
+                    {version.body}
+                  </pre>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

@@ -1,8 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import {
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminInput,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  AdminSelect,
+  adminInputClass,
+} from "@/components/admin";
 import { DEFAULT_MARKET_MARKER_COLOR, resolveMarkerColor } from "@/lib/market/markerColor";
+import { Badge } from "@/components/ui";
 import MarketAreasEditor from "./components/MarketAreasEditor";
 
 type Market = {
@@ -79,99 +91,128 @@ export default function AdminMarketsPage() {
   };
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="Markets" title="市の管理" description="市の名前・公開URL・開催曜日・マーカーの色・公開の有無を登録・編集します" />
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-5">
-        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {notice && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+    <AdminPage
+      title="市の管理"
+      width="form"
+      description="市の名前・公開URL・開催曜日・マーカーの色・公開の有無を登録・編集します"
+    >
+      {(error || notice) && (
+        <div className="space-y-3">
+          {error && (
+            <AdminNotice tone="critical" announce="assertive">
+              {error}
+            </AdminNotice>
+          )}
+          {notice && (
+            <AdminNotice tone="success" announce="polite">
+              {notice}
+            </AdminNotice>
+          )}
+        </div>
+      )}
 
-        <section aria-labelledby="markets-list" className="space-y-2">
-          <h2 id="markets-list" className="text-lg font-bold">登録されている市</h2>
-          <ul className="divide-y rounded-lg border bg-white">
+      <AdminSection title="登録されている市">
+        <AdminPanel padding="none">
+          <ul className="divide-y divide-line" aria-label="登録されている市">
             {markets.map((market) => (
-              <li key={market.id} className="flex items-center justify-between gap-3 p-3">
-                <div>
-                  <p className="flex items-center gap-2 font-bold">
-                    <span aria-hidden className="inline-block h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: resolveMarkerColor(market.marker_color) }} />
+              <li key={market.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-bold text-nicchyo-ink">
+                    <span aria-hidden className="inline-block h-4 w-4 shrink-0 rounded-chip ring-1 ring-nicchyo-ink/15" style={{ backgroundColor: resolveMarkerColor(market.marker_color) }} />
                     {market.name}
                   </p>
-                  <p className="text-sm text-nicchyo-ink/70">
-                    /{market.slug} ・ 毎週{WEEKDAYS[market.weekday]}曜 ・ {market.is_public ? "公開中" : "非公開"}
+                  <p className="text-xs text-nicchyo-ink/70">
+                    /{market.slug} ・ 毎週{WEEKDAYS[market.weekday]}曜
                   </p>
+                  <Badge variant={market.is_public ? "good" : "neutral"} className="mt-1">{market.is_public ? "公開中" : "非公開"}</Badge>
                 </div>
-                <button type="button" className="rounded-lg border px-3 py-1 text-sm font-bold" onClick={() => startEdit(market)}>
+                <AdminButton size="sm" onClick={() => startEdit(market)}>
                   編集
-                </button>
+                </AdminButton>
               </li>
             ))}
           </ul>
-        </section>
+        </AdminPanel>
+      </AdminSection>
 
-        <section aria-labelledby="market-form" className="space-y-3 rounded-lg border bg-white p-4">
-          <h2 id="market-form" className="text-lg font-bold">{editingId ? "市を編集" : "市を登録"}</h2>
-          <label className="block text-sm font-bold">
-            市の名前（例: 火曜市）
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={40} />
-          </label>
-          <label className="block text-sm font-bold">
-            公開URLの名前（英小文字。例: kayo）
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} maxLength={32} />
-          </label>
-          <label className="block text-sm font-bold">
-            開催曜日
-            <select className="mt-1 w-full rounded-lg border px-3 py-2" value={form.weekday} onChange={(e) => setForm({ ...form, weekday: Number(e.target.value) })}>
+      <AdminPanel
+        as="section"
+        title={editingId ? "市を編集" : "市を登録"}
+        footer={
+          <>
+            {editingId && <AdminButton onClick={reset}>編集をやめる</AdminButton>}
+            <AdminButton variant="primary" disabled={busy} onClick={() => void submit()}>
+              {editingId ? "更新する" : "登録する"}
+            </AdminButton>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <AdminField label="市の名前（例: 火曜市）">
+            <AdminInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={40} />
+          </AdminField>
+          <AdminField label="公開URLの名前（英小文字。例: kayo）">
+            <AdminInput value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} maxLength={32} />
+          </AdminField>
+          <AdminField label="開催曜日">
+            <AdminSelect value={form.weekday} onChange={(e) => setForm({ ...form, weekday: Number(e.target.value) })}>
               {WEEKDAYS.map((label, index) => (
                 <option key={label} value={index}>{label}曜</option>
               ))}
-            </select>
-          </label>
-          <label className="block text-sm font-bold">
-            地図のマーカーの色
-            <span className="mt-1 flex items-center gap-3">
-              <input type="color" aria-label="地図のマーカーの色" disabled={form.slug === "nichiyo"} className="h-10 w-16 cursor-pointer rounded-lg border disabled:cursor-not-allowed disabled:opacity-50" value={form.markerColor} onChange={(e) => setForm({ ...form, markerColor: e.target.value.toUpperCase() })} />
-              <span className="text-sm font-normal text-nicchyo-ink/70">{form.markerColor}（マップ編集で、この市の出店位置がこの色で表示されます）</span>
-            </span>
-            <span className="mt-1 block text-xs font-normal text-nicchyo-ink/70">
-              {form.slug === "nichiyo"
-                ? "日曜市は従来の色で表示するため、変更できません。"
-                : "赤系（空き区画）と、青（保存していない変更の印）は見分けにくくなるため避けてください。"}
-            </span>
-          </label>
-          <label className="flex items-center gap-2 text-sm font-bold">
-            <input type="checkbox" checked={form.isPublic} onChange={(e) => setForm({ ...form, isPublic: e.target.checked })} />
-            一般の利用者に公開する
-          </label>
-          <div className="flex gap-2">
-            <button type="button" disabled={busy} className="rounded-lg bg-nicchyo-primary px-4 py-2 font-bold disabled:opacity-50" onClick={() => void submit()}>
-              {editingId ? "更新する" : "登録する"}
-            </button>
-            {editingId && (
-              <button type="button" className="rounded-lg border px-4 py-2 font-bold" onClick={reset}>
-                編集をやめる
-              </button>
-            )}
-          </div>
-        </section>
-        <section aria-labelledby="market-areas" className="space-y-3 rounded-lg border bg-white p-4">
-          <h2 id="market-areas" className="text-lg font-bold">丁目（区画のエリア）</h2>
-          <p className="text-sm text-nicchyo-ink/70">市ごとの丁目を登録します。マップ編集で区画の丁目を選ぶときの選択肢になります。</p>
-          <label className="block text-sm font-bold">
-            丁目を編集する市
-            <select className="mt-1 w-full rounded-lg border px-3 py-2" value={areaMarketId} onChange={(e) => setAreaMarketId(e.target.value)}>
+            </AdminSelect>
+          </AdminField>
+          <AdminField
+            label="地図のマーカーの色"
+            hint={
+              <>
+                <span className="block">{form.markerColor}（マップ編集で、この市の出店位置がこの色で表示されます）</span>
+                <span className="mt-1 block">
+                  {form.slug === "nichiyo"
+                    ? "日曜市は従来の色で表示するため、変更できません。"
+                    : "赤系（空き区画）と、青（保存していない変更の印）は見分けにくくなるため避けてください。"}
+                </span>
+              </>
+            }
+          >
+            <input
+              type="color"
+              aria-label="地図のマーカーの色"
+              disabled={form.slug === "nichiyo"}
+              className={adminInputClass("w-16 cursor-pointer px-1 py-1 disabled:cursor-not-allowed disabled:opacity-50")}
+              value={form.markerColor}
+              onChange={(e) => setForm({ ...form, markerColor: e.target.value.toUpperCase() })}
+            />
+          </AdminField>
+          <AdminCheckbox
+            label="一般の利用者に公開する"
+            checked={form.isPublic}
+            onChange={(e) => setForm({ ...form, isPublic: e.target.checked })}
+          />
+        </div>
+      </AdminPanel>
+
+      <AdminPanel
+        as="section"
+        title="丁目（区画のエリア）"
+        description="市ごとの丁目を登録します。マップ編集で区画の丁目を選ぶときの選択肢になります。"
+      >
+        <div className="space-y-4">
+          <AdminField label="丁目を編集する市">
+            <AdminSelect value={areaMarketId} onChange={(e) => setAreaMarketId(e.target.value)}>
               <option value="">選んでください</option>
               {markets.map((market) => (
                 <option key={market.id} value={market.id}>{market.name}</option>
               ))}
-            </select>
-          </label>
+            </AdminSelect>
+          </AdminField>
           {areaMarketId && (
             <MarketAreasEditor
               marketId={areaMarketId}
               marketName={markets.find((market) => market.id === areaMarketId)?.name ?? ""}
             />
           )}
-        </section>
-      </main>
-    </AdminLayout>
+        </div>
+      </AdminPanel>
+    </AdminPage>
   );
 }

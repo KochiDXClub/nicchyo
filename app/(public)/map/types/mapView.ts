@@ -32,7 +32,7 @@ export type MapViewProps = {
   highlightEventTargets?: boolean;
   /** 地図のカメラ操作（Leaflet 版は L.Map をそのまま渡す。MapLibre 版はアダプタ） */
   onMapInstance?: (map: MapCamera) => void;
-  onUserLocationUpdate?: (coords: { lat: number; lng: number; inMarket: boolean }) => void;
+  onUserLocationUpdate?: (coords: { lat: number; lng: number; inMarket: boolean; accuracyMeters?: number }) => void;
   aiShopIds?: number[];
   commentShopId?: number;
   onZoomChange?: (zoom: number) => void;

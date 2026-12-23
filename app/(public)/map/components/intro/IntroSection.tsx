@@ -46,11 +46,11 @@ export default function IntroSection({
       className="relative z-[1] snap-start snap-always border-t border-nicchyo-ink/[0.07] py-4 md:py-5"
     >
       <div className="flex items-center gap-2.5 pl-[var(--intro-rail)] pr-5 md:pr-8">
-        <span className="sticker flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sun">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sun/25 ring-1 ring-nicchyo-ink/10">
           {STEP_ART[step] ?? <SymbolMap className="h-8 w-8" />}
           <span className="sr-only">{step}</span>
         </span>
-        <h3 className="text-xl font-black leading-tight text-nicchyo-ink">
+        <h3 className="text-xl font-bold leading-tight text-nicchyo-ink">
           {title}
         </h3>
       </div>

@@ -134,6 +134,7 @@ describe("fetchLandmarksFromDb", () => {
     const order = vi
       .fn()
       .mockResolvedValueOnce({ data: null, error: { message: "column map_landmarks.category does not exist" } })
+      .mockResolvedValueOnce({ data: null, error: { message: "column map_landmarks.category does not exist" } })
       .mockResolvedValueOnce({
         data: [
           {
@@ -157,12 +158,58 @@ describe("fetchLandmarksFromDb", () => {
 
     const result = await fetchLandmarksFromDb(supabase);
 
-    expect(select).toHaveBeenCalledTimes(2);
-    expect(select.mock.calls[1][0]).not.toContain("category");
+    expect(select).toHaveBeenCalledTimes(3);
+    expect(select.mock.calls[2][0]).not.toContain("category");
     expect(result.map((l) => l.key)).toEqual(["castle"]);
     expect(result[0].category).toBeUndefined();
     // 列が無いだけなのに全件「未確認」にしない（SpotCardの注記が誤って一斉に出る）
     expect(result[0].verified).toBeUndefined();
+    consoleWarnSpy.mockRestore();
+  });
+
+  it("英語名・英語の説明を引き継ぎ、未登録なら付けない", async () => {
+    const row = {
+      key: "restroom-central-park", name: "中央公園 公衆お手洗い", description: "通りから南へすぐ", image_url: "/restroom.svg",
+      latitude: 33.56, longitude: 133.54, width_px: 40, height_px: 40,
+    };
+    const [registered, missing] = await fetchLandmarksFromDb(makeSupabase({
+      data: [
+        { ...row, name_en: "Central Park Public Restroom", description_en: "Just south of the market." },
+        { ...row, name_en: null, description_en: null },
+      ],
+    }));
+
+    expect(registered).toMatchObject({
+      name: "中央公園 公衆お手洗い",
+      nameEn: "Central Park Public Restroom",
+      descriptionEn: "Just south of the market.",
+    });
+    expect(missing).not.toHaveProperty("nameEn");
+    expect(missing).not.toHaveProperty("descriptionEn");
+  });
+
+  it("英語の列だけが無い環境では、スポット用の列を保ったまま取り直す", async () => {
+    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const order = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: "column map_landmarks.name_en does not exist" } })
+      .mockResolvedValueOnce({
+        data: [{
+          key: "restroom-central-park", name: "中央公園 公衆お手洗い", image_url: "/restroom.svg",
+          latitude: 33.56, longitude: 133.54, width_px: 40, height_px: 40, category: "restroom",
+        }],
+        error: null,
+      });
+    const select = vi.fn().mockReturnValue({ order });
+    const supabase = { from: vi.fn().mockReturnValue({ select }) } as unknown as Parameters<
+      typeof fetchLandmarksFromDb
+    >[0];
+
+    const [result] = await fetchLandmarksFromDb(supabase);
+
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(select.mock.calls[1][0]).not.toContain("name_en");
+    expect(result.category).toBe("restroom");
     consoleWarnSpy.mockRestore();
   });
 

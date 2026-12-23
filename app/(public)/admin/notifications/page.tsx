@@ -6,15 +6,17 @@ import { useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader, EmptyState } from "@/components/admin";
+import { AdminButton, AdminNotice, AdminPage, AdminPanel, EmptyState, adminButtonClass } from "@/components/admin";
 import { InboxTabs } from "@/components/admin/InboxTabs";
+import { Badge } from "@/components/ui";
 import { useAdminNotifications } from "@/lib/hooks/useAdminNotifications";
 import { notifyInboxChanged } from "@/lib/hooks/useAdminInboxCounts";
-import { Bell } from "lucide-react";
+import { ArrowRight, Bell, FileText, Settings, type LucideIcon } from "lucide-react";
 
-const TYPE_ICONS: Record<string, string> = {
-  new_application: "📝",
-  system: "⚙️",
+/** 通知の種類ごとのアイコン（docs/ADMIN_UI.md：絵文字は使わず lucide） */
+const TYPE_ICONS: Record<string, LucideIcon> = {
+  new_application: FileText,
+  system: Settings,
 };
 
 function formatDate(iso: string) {
@@ -45,72 +47,65 @@ export default function NotificationsPage() {
   if (authLoading || !canAccess) return null;
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="受信トレイ" title="通知" description="出店申請やことづて報告などの通知を確認します。お知らせを送るのは「お知らせ」から行います。" />
-      <InboxTabs />
-
-      <div className="mx-auto max-w-3xl px-4 py-8 pb-20">
-
-        {/* ヘッダーアクション */}
-        {unreadCount > 0 && (
-          <div className="mb-4 flex items-center justify-between rounded-xl border border-orange-200 bg-orange-50 px-5 py-3">
-            <span className="text-sm text-orange-700">
-              <Bell size={14} className="mr-1.5 inline" />
-              未読通知が {unreadCount} 件あります
-            </span>
-            <button
-              type="button"
-              onClick={handleMarkAllRead}
-              className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-700"
-            >
+    <AdminPage
+      title="通知"
+      description="出店申請やことづて報告などの通知を確認します。お知らせを送るのは「お知らせ」から行います。"
+      tabs={<InboxTabs />}
+    >
+      {unreadCount > 0 && (
+        <AdminNotice
+          tone="info"
+          action={
+            <AdminButton size="sm" variant="primary" onClick={handleMarkAllRead}>
               すべて既読にする
-            </button>
-          </div>
-        )}
+            </AdminButton>
+          }
+        >
+          未読通知が {unreadCount} 件あります
+        </AdminNotice>
+      )}
 
-        {notifications.length === 0 ? (
-          <EmptyState icon="🔔" title="通知はありません" description="新しい出店申請やことづて報告があるとここに表示されます。" />
-        ) : (
-          <div className="space-y-2">
-            {notifications.map((n) => (
-              <div
+      {notifications.length === 0 ? (
+        <EmptyState icon={Bell} title="通知はありません" description="新しい出店申請やことづて報告があるとここに表示されます。" />
+      ) : (
+        <ul className="space-y-2" aria-label="通知の一覧">
+          {notifications.map((n) => {
+            const Icon = TYPE_ICONS[n.type] ?? Bell;
+            return (
+              <AdminPanel
                 key={n.id}
-                className={`flex items-start gap-4 rounded-xl border px-5 py-4 ${
-                  n.is_read
-                    ? "border-slate-200 bg-white"
-                    : "border-orange-200 bg-orange-50"
-                }`}
-              >
-                <span className="mt-0.5 text-2xl flex-shrink-0">
-                  {TYPE_ICONS[n.type] ?? "🔔"}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className={`text-sm font-semibold ${n.is_read ? "text-slate-700" : "text-slate-900"}`}>
-                      {n.title}
-                    </p>
-                    <span className="shrink-0 text-xs text-slate-400">{formatDate(n.created_at)}</span>
-                  </div>
-                  {n.body && (
-                    <p className="mt-0.5 text-sm text-slate-500">{n.body}</p>
-                  )}
-                  {n.link && (
-                    <Link
-                      href={n.link}
-                      className="mt-1.5 inline-block text-xs text-blue-600 hover:underline"
-                    >
-                      詳細を確認 →
+                as="li"
+                footer={
+                  n.link ? (
+                    <Link href={n.link} className={adminButtonClass({ size: "sm" })}>
+                      詳細を確認
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
-                  )}
+                  ) : undefined
+                }
+              >
+                <div className="flex items-start gap-4">
+                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-nicchyo-ink/70" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <p className={`text-sm text-nicchyo-ink ${n.is_read ? "font-medium" : "font-bold"}`}>
+                        {!n.is_read && (
+                          <Badge variant="amber" className="mr-2 align-middle">
+                            未読
+                          </Badge>
+                        )}
+                        {n.title}
+                      </p>
+                      <span className="shrink-0 text-xs text-nicchyo-ink/70">{formatDate(n.created_at)}</span>
+                    </div>
+                    {n.body && <p className="mt-1 text-sm text-nicchyo-ink/70">{n.body}</p>}
+                  </div>
                 </div>
-                {!n.is_read && (
-                  <div className="mt-2 h-2 w-2 shrink-0 rounded-full bg-orange-500" />
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </AdminLayout>
+              </AdminPanel>
+            );
+          })}
+        </ul>
+      )}
+    </AdminPage>
   );
 }

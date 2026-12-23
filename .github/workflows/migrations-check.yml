@@ -72,6 +72,35 @@ jobs:
 
           exit $bad
 
+      # この PR で足したマイグレーションに、DROP / DELETE FROM / TRUNCATE / REVOKE があればサマリーに出す。
+      # 本番適用時（migrations-deploy.yml）と同じ検出を、レビューの段階でも見られるようにする。
+      # 正しい変更でも使う文なので、失敗にはしない（警告だけ）。載っていたら docs/RELEASE.md §4.2 に追記する。
+      - name: List destructive statements in added migrations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- supabase/migrations \
+            | sed 's#^supabase/migrations/##' > "$RUNNER_TEMP/added.txt"
+          hits=$(scripts/ci/destructive-statements.sh "$RUNNER_TEMP/added.txt")
+          {
+            echo "### この PR で足したマイグレーションの、破壊的・不可逆になりうる文"
+            if [ ! -s "$RUNNER_TEMP/added.txt" ]; then
+              echo "足したマイグレーションはありません。"
+            elif [ -z "$hits" ]; then
+              echo "該当なし（$(wc -l < "$RUNNER_TEMP/added.txt" | tr -d ' ') 件を確認）。"
+            else
+              echo "DROP / DELETE FROM / TRUNCATE / REVOKE を含む行（\`--\` コメント行は除外）。PR 説明に書き、\`docs/RELEASE.md\` §4.2 の表に載せる。"
+              echo '```'
+              echo "$hits"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$hits" ]; then
+            echo "::warning::この PR で足したマイグレーションに破壊的・不可逆になりうる文があります。ジョブのサマリーを確認してください"
+          fi
+
       - name: Start local Postgres
         run: supabase db start
 
@@ -158,6 +187,11 @@ jobs:
       - name: Check shop pair weekly counts
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_pair_weekly.sql
 
+      # 丁目ごとの混み具合の 10 分件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計・90 日での削除の動き。
+      # 詳しくは supabase/checks/chome_presence_10min.sql
+      - name: Check chome presence 10min counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/chome_presence_10min.sql
+
       - name: Check private inquiry attachments
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql
 
@@ -180,7 +214,7 @@ jobs:
 
       - name: Check market visibility and weekdays
         run: |
-          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql; do
+          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql supabase/tests/stall_measurements.sql supabase/tests/market_occurrence_editing.sql; do
             if [ -f "$file" ]; then
               psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$file"
             fi
@@ -202,6 +236,9 @@ jobs:
 
       - name: Check shop translation run exclusion and recovery
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/shop_translation_runs.sql
+
+      - name: Check vendor market attendance
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/vendor_market_attendance.sql
 
       - name: Show applied migrations
         run: supabase migration list --local

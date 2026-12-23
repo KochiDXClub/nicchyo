@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   ADMIN_NAV_GROUPS,
+  findAdminNavContext,
   getAdminSubPanelGroup,
   getAllAdminNavHrefs,
   getAllAdminNavItems,
@@ -151,5 +152,14 @@ describe("adminNav", () => {
     expect(isAdminNavItemActive("/admin/shops", "/admin/shops/12")).toBe(true);
     // 前方一致だけで誤判定しない
     expect(isAdminNavItemActive("/admin/field", "/admin/field-notes")).toBe(false);
+  });
+
+  it("findAdminNavContext: 今のパスのメインとサブを返す（中の画面・詳細ページも含む）", () => {
+    expect(findAdminNavContext("/admin/reports")?.item.href).toBe("/admin/notifications");
+    expect(findAdminNavContext("/admin/reports")?.group.label).toBe("ホーム");
+    expect(findAdminNavContext("/admin/shops/12")?.item.href).toBe("/admin/shops");
+    expect(findAdminNavContext("/admin/shops/12")?.group.id).toBe("data");
+    expect(findAdminNavContext("/admin/unknown")).toBeNull();
+    expect(findAdminNavContext(null)).toBeNull();
   });
 });

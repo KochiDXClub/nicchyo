@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Surface } from "@/components/ui";
+import { AdminLoadingState, AdminNotice, AdminSection } from "@/components/admin";
 import { fetchShopClaims, type ShopClaimRow } from "@/lib/admin/shopClaimsClient";
 import { ShopClaimSection } from "./ShopClaimSection";
 import { ShopInviteSection } from "./ShopInviteSection";
@@ -31,18 +31,20 @@ export function ShopAccountSection({ vendorId }: { vendorId: string }) {
   }, [load]);
 
   return (
-    <Surface as="section" padding="sm" aria-label="出店者アカウント" className="space-y-6">
-      <h2 className="text-sm font-semibold text-nicchyo-ink/70">出店者アカウント</h2>
+    <AdminSection title="出店者アカウント">
       {error ? (
-        <p role="alert" className="text-sm text-rose-700">{error}</p>
+        // 解除・発行のあとの読み直しでも失敗しうるので、読み上げで知らせる（従来どおり）
+        <AdminNotice tone="critical" announce="assertive">
+          {error}
+        </AdminNotice>
       ) : !claim ? (
-        <p className="text-sm text-nicchyo-ink/55">読み込み中…</p>
+        <AdminLoadingState />
       ) : (
         <>
           <ShopClaimSection claim={claim} onChanged={load} />
           <ShopInviteSection claim={claim} />
         </>
       )}
-    </Surface>
+    </AdminSection>
   );
 }

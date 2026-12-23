@@ -21,7 +21,7 @@ interface ReviewCardProps {
  */
 export function ReviewCard({ image, badges, children, meta, actions }: ReviewCardProps) {
   return (
-    <Surface as="li" padding="sm" className="flex flex-col gap-4 sm:flex-row sm:items-start">
+    <Surface as="li" elevation="flat" padding="sm" className="flex flex-col gap-4 sm:flex-row sm:items-start">
       <div className="flex min-w-0 flex-1 items-start gap-4">
         {image !== undefined &&
           (image ? (
@@ -34,7 +34,7 @@ export function ReviewCard({ image, badges, children, meta, actions }: ReviewCar
         <div className="min-w-0 flex-1">
           {badges && <div className="mb-1 flex flex-wrap items-center gap-2">{badges}</div>}
           {children}
-          {meta && <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-nicchyo-ink/55">{meta}</div>}
+          {meta && <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-nicchyo-ink/70">{meta}</div>}
         </div>
       </div>
       {actions && <div className="flex shrink-0 gap-2 sm:flex-col">{actions}</div>}

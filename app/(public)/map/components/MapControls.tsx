@@ -10,6 +10,8 @@ import { Minus, Navigation, Plus } from "lucide-react";
 import type { MapCamera } from "../types/mapCamera";
 import { hideWhilePanningClass, useMapPanning } from "../hooks/useMapPanning";
 import { cn } from "@/lib/utils/cn";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { useMediaQuery, LG_MEDIA_QUERY } from "@/lib/hooks/useMediaQuery";
 
 // ===== テーパー型縦ズームスライダー =====
@@ -40,6 +42,7 @@ function VerticalZoomSlider({
   max: number;
   onValueChange: (v: number) => void;
 }) {
+  const t = useT();
   const svgRef = useRef<SVGSVGElement>(null);
   const isDragging = useRef(false);
   // つまんでいるあいだはサムを大きくして、指の下で掴めていることを見せる
@@ -97,7 +100,7 @@ function VerticalZoomSlider({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       role="slider"
-      aria-label="ズーム"
+      aria-label={t("ズーム")}
       aria-orientation="vertical"
       aria-valuenow={Math.round(value * 10) / 10}
       aria-valuemin={min}
@@ -177,6 +180,8 @@ export function MapControls({
   /** 現在地ボタンの top 位置（px）。検索エリアの高さに追従させるために外から渡す */
   trackingButtonTop?: number;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const zoomFrameRef = useRef<number | null>(null);
   const pendingZoomRef = useRef<number | null>(null);
   // 地図をドラッグしているあいだは、上に浮いている検索バーなどと一緒に現在地ボタンも隠す
@@ -231,7 +236,7 @@ export function MapControls({
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => { e.stopPropagation(); onZoomSliderInteract(); }}
       >
-        <ZoomStepButton label="拡大" hidden={!sliderShown} disabled={currentZoom >= maxZoom - 0.01} onClick={() => handleZoomStep(1)}>
+        <ZoomStepButton label={locale === DEFAULT_LOCALE ? "拡大" : t("地図を拡大")} hidden={!sliderShown} disabled={currentZoom >= maxZoom - 0.01} onClick={() => handleZoomStep(1)}>
           <Plus className="h-4 w-4" strokeWidth={2.6} aria-hidden />
         </ZoomStepButton>
         <VerticalZoomSlider
@@ -240,7 +245,7 @@ export function MapControls({
           max={maxZoom}
           onValueChange={handleZoomValueChange}
         />
-        <ZoomStepButton label="縮小" hidden={!sliderShown} disabled={currentZoom <= minZoom + 0.01} onClick={() => handleZoomStep(-1)}>
+        <ZoomStepButton label={locale === DEFAULT_LOCALE ? "縮小" : t("地図を縮小")} hidden={!sliderShown} disabled={currentZoom <= minZoom + 0.01} onClick={() => handleZoomStep(-1)}>
           <Minus className="h-4 w-4" strokeWidth={2.6} aria-hidden />
         </ZoomStepButton>
       </div>
@@ -270,7 +275,7 @@ export function MapControls({
                 ? "bg-amber-500 text-white shadow-pop hover:bg-amber-600"
                 : "bg-white text-nicchyo-ink/70 shadow-float ring-1 ring-line hover:bg-amber-50"
             )}
-            aria-label="現在地に追従する"
+            aria-label={t("現在地に追従する")}
             aria-pressed={isTracking}
           >
             <Navigation className={`h-5 w-5 ${isTracking ? "fill-current" : ""}`} />

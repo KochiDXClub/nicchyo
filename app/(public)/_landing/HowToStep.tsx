@@ -24,13 +24,13 @@ export default function HowToStep({
   const panelId = useId();
 
   return (
-    <li className={`sticker overflow-hidden rounded-tile ${bg}`}>
+    <li className={`overflow-hidden rounded-tile border border-line-warm ${bg}`}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-[5.5rem] w-full items-center gap-4 px-4 py-3 text-left"
+        className="flex min-h-[5.5rem] w-full items-center gap-4 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-nicchyo-ink"
       >
         <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-nicchyo-ink text-lg font-black text-white">
           {no}
@@ -41,7 +41,7 @@ export default function HowToStep({
           {open ? "−" : "＋"}
         </span>
       </button>
-      <div id={panelId} hidden={!open} className="border-t-3 border-nicchyo-ink bg-white p-3">
+      <div id={panelId} hidden={!open} className="border-t border-line-warm bg-white p-3">
         {children}
       </div>
     </li>

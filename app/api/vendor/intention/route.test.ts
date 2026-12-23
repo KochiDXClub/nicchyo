@@ -48,6 +48,8 @@ const openSeason = { seasonYear: 2027, title: "2027年の出店意向", opensOn:
 const allowed = { ok: true, user: { id: "u1" }, vendorId: OWN_VENDOR, membership: {}, supabase: {} };
 const forbidden = { ok: false, response: new Response(JSON.stringify({ error: "この操作をする権限がありません" }), { status: 403 }) };
 
+const get = (query = "") => GET(new Request(`http://localhost/api/vendor/intention${query}`));
+
 const put = (body: unknown) =>
   PUT(new Request("http://localhost/api/vendor/intention", { method: "PUT", body: JSON.stringify(body) }));
 
@@ -74,7 +76,7 @@ beforeEach(() => {
 describe("出店意向の権限と保存（丁目 → 場所）", () => {
   it("読み書きとも store_edit の権限を確かめる", async () => {
     requireVendorContext.mockResolvedValue(allowed);
-    await GET();
+    await get();
     await put(chomeOnly);
     expect(requireVendorContext).toHaveBeenNthCalledWith(1, { permission: "store_edit" });
     expect(requireVendorContext).toHaveBeenNthCalledWith(2, { permission: "store_edit" });
@@ -158,7 +160,7 @@ describe("出店意向の権限と保存（丁目 → 場所）", () => {
   it("GET は受付中の季節・自分の回答・選べる場所・今の場所だけを返す（受付外なら editable は false）", async () => {
     requireVendorContext.mockResolvedValue(allowed);
     findOpenIntentionSeason.mockResolvedValue(null);
-    const res = await GET();
+    const res = await get();
     expect(await res.json()).toEqual({ season: null, response: null, places: [], currentPlaceId: null, editable: false });
     expect(readOwnIntentionResponse).not.toHaveBeenCalled();
     expect(readVendorCurrentPlaceId).not.toHaveBeenCalled();
@@ -166,8 +168,27 @@ describe("出店意向の権限と保存（丁目 → 場所）", () => {
 
   it("GET は今出店している場所を currentPlaceId で返す（初期選択用）", async () => {
     requireVendorContext.mockResolvedValue(allowed);
-    const res = await GET();
+    const res = await get();
     expect((await res.json()).currentPlaceId).toBe(PLACE);
     expect(readVendorCurrentPlaceId).toHaveBeenCalledWith(expect.anything(), OWN_VENDOR);
+  });
+
+  it("summary は受付状態と本人の回答有無だけを返し、区画や現在地は照会しない", async () => {
+    requireVendorContext.mockResolvedValue(allowed);
+    readOwnIntentionResponse.mockResolvedValue({ placeId: PLACE, chome: 3 });
+    const res = await get("?view=summary");
+    expect(await res.json()).toEqual({ season: openSeason, answered: true });
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(readOwnIntentionResponse).toHaveBeenCalledWith(expect.anything(), 2027, OWN_VENDOR);
+    expect(listIntentionPlaces).not.toHaveBeenCalled();
+    expect(readVendorCurrentPlaceId).not.toHaveBeenCalled();
+  });
+
+  it("summary は権限のないメンバーに公開しない", async () => {
+    requireVendorContext.mockResolvedValue(forbidden);
+    const res = await get("?view=summary");
+    expect(res.status).toBe(403);
+    expect(requireVendorContext).toHaveBeenCalledWith({ permission: "store_edit" });
+    expect(findOpenIntentionSeason).not.toHaveBeenCalled();
   });
 });

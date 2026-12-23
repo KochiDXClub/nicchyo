@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   readPublicScheduleData: vi.fn(),
   fetchAllRows: vi.fn(),
   marketDay: vi.fn(),
+  marketDays: vi.fn(),
   otherSchedules: vi.fn(),
   readPublicMarkets: vi.fn(),
 }));
@@ -24,7 +25,7 @@ vi.mock("next/cache", () => ({
   revalidateTag: mocks.revalidateTag,
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/supabase/adminClient", () => ({ createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.marketDay }) }) }) }) }) }));
+vi.mock("@/lib/supabase/adminClient", () => ({ createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.marketDay }) }), in: () => ({ in: mocks.marketDays }) }) }) }) }));
 vi.mock("@/lib/market-schedule/read.server", () => ({
   readPublicSchedulesByMarket: async () => [{ id: "sunday", slug: "nichiyo", schedule: await mocks.readPublicScheduleData() }, ...(mocks.otherSchedules() ?? [])],
 }));
@@ -62,6 +63,7 @@ describe("fetchPublicShops", () => {
     mocks.fetchActiveContentRows.mockResolvedValue([]);
     mocks.readPublicScheduleRollout.mockResolvedValue(false);
     mocks.marketDay.mockResolvedValue({ data: null, error: null });
+    mocks.marketDays.mockResolvedValue({ data: [], error: null });
     mocks.otherSchedules.mockReturnValue([]);
     mocks.readPublicMarkets.mockResolvedValue([{ id: "sunday", slug: "nichiyo", name: "日曜市", weekday: 0 }]);
     mocks.buildVendorShops.mockReturnValue([{ id: 1 }]);
@@ -182,6 +184,42 @@ describe("fetchPublicShops", () => {
     await fetchPublicShops();
     expect(mocks.buildVendorShops).toHaveBeenCalledWith(expect.objectContaining({ assignments: [] }), [], { stableIds: true });
   });
+  it("出店確認だけは次の通常曜日でなく、指定の特別開催日の配置を読む", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-26T00:00:00+09:00"));
+    try {
+      const date = "2026-12-26";
+      const market = { id: "sunday", slug: "nichiyo", name: "日曜市", weekday: 0 };
+      const place = { id: "p1", market_id: market.id, store_number: 1 };
+      const weeklyPlace = { id: "p2", market_id: market.id, store_number: 2 };
+      const assignment = { vendor_id: "v1", location_id: place.id, market_date: date };
+      const weeklyAssignment = { vendor_id: "v2", location_id: weeklyPlace.id, market_date: "2026-12-27" };
+      mocks.fetchVendorShopBaseRows.mockResolvedValue({ rows: { ...baseRows, locations: [place, weeklyPlace], assignments: [weeklyAssignment] }, failedTables: [] });
+      mocks.readPublicScheduleRollout.mockResolvedValue(true);
+      mocks.fetchAllRows.mockResolvedValue({ data: [{ id: "v1", public_shop_id: 1001 }, { id: "v2", public_shop_id: 1002 }], error: null });
+      mocks.readPublicScheduleData.mockResolvedValue({
+        places: [place, weeklyPlace], vendors: [],
+        memberships: [{ id: "m1", vendor_id: "v1", location_id: place.id }],
+        periods: [{ id: "p", membership_id: "m1", starts_on: "2026-12-20", ends_on: null }],
+        rules: [{ id: "r", membership_id: "m1", period_id: "p", starts_on: "2026-12-20", ends_on: null, cadence: "weekly" }],
+        overrides: [{ market_date: date, location_id: place.id, membership_id: "m1", is_cleared: false }],
+      });
+      mocks.marketDays.mockResolvedValue({ data: [{ market_id: market.id, market_date: date, status: "special" }], error: null });
+
+      await fetchPublicShopData("ja", Promise.resolve({ markets: [market], occurrenceDates: new Map([[market.id, date]]) }));
+      expect(mocks.marketDays).toHaveBeenLastCalledWith("market_date", [date]);
+      expect(mocks.buildVendorShops).toHaveBeenLastCalledWith(expect.objectContaining({ assignments: [assignment] }), [], expect.anything());
+
+      await fetchPublicShopData("ja", Promise.resolve({ markets: [market] }));
+      expect(mocks.marketDays).toHaveBeenLastCalledWith("market_date", ["2026-12-27"]);
+      expect(mocks.buildVendorShops).toHaveBeenLastCalledWith(expect.objectContaining({ assignments: [
+        { ...assignment, market_date: "2026-12-27" }, weeklyAssignment,
+      ] }), [], expect.anything());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("基本データと投稿を組み立てて返す", async () => {
     mocks.fetchVendorShopBaseRows.mockResolvedValue({ rows: baseRows, failedTables: [] });
 

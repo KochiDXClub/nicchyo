@@ -1,30 +1,61 @@
-import { Surface } from "@/components/ui";
+import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { AdminPanel } from "@/components/admin";
 
-// 現場登録の画面（FieldShopEditor とその部品）で共有する、フォームの見た目の部品。
+// 現場登録の画面（FieldShopEditor とその部品）で共有する、画面の部品（docs/ADMIN_UI.md の管理画面の部品の上に乗る）。
 
-export const inputClass =
-  "w-full rounded-lg border border-line bg-white px-3 py-3 text-base text-nicchyo-ink placeholder:text-nicchyo-ink/40 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200";
-export const buttonClass =
-  "inline-flex min-h-12 items-center justify-center rounded-lg px-4 py-3 text-base font-semibold disabled:opacity-50";
-
-export function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+/** 現場登録のひとまとまり（見出し付きの白い面）。中身は縦に並べる */
+export function FieldCard({
+  title,
+  hint,
+  actions,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <Surface as="section" padding="sm">
-      <h2 className="text-base font-bold text-nicchyo-ink">{title}</h2>
-      {hint ? <p className="mt-1 text-[13px] text-nicchyo-ink/55">{hint}</p> : null}
-      <div className="mt-3 space-y-3">{children}</div>
-    </Surface>
+    <AdminPanel as="section" title={title} description={hint} actions={actions}>
+      <div className="space-y-4">{children}</div>
+    </AdminPanel>
   );
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/**
+ * 開くと中身が出る欄（<details>）。見出しの行全体が指で押せる大きさになる。
+ * 見出しの文はそのまま <summary> の中に置く（呼び出し側の文言を変えない）
+ */
+export function FieldDisclosure({
+  summary,
+  children,
+  className,
+}: {
+  summary: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <label className="block">
-      <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">{label}</span>
-      {children}
-    </label>
+    <details className={["group", className].filter(Boolean).join(" ")}>
+      <summary className="flex min-h-tap cursor-pointer list-none items-center gap-2 rounded-btn text-sm font-semibold text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          className="h-4 w-4 shrink-0 text-nicchyo-ink/70 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+        {summary}
+      </summary>
+      <div className="pt-2">{children}</div>
+    </details>
   );
 }
+
+/** 文中のリンク（地図を開く・別の管理画面へ移る）。指で押せる高さを持たせる */
+export const fieldLinkClass =
+  "inline-flex min-h-tap items-center rounded-btn text-sm font-semibold text-nicchyo-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink";
+
+/** 写真の確認・切り取りなど、まとまりの中の一段（白い面の中の薄い面） */
+export const fieldInsetClass = "space-y-3 rounded-btn bg-nicchyo-ink/[0.03] p-3";
 
 /** API のエラー応答から、画面に出す文とエラーコードを取り出す */
 export async function readError(res: Response, fallback: string): Promise<{ message: string; code?: string }> {

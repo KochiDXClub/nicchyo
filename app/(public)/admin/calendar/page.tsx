@@ -4,9 +4,18 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import {
+  AdminButton,
+  AdminCheckbox,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+} from "@/components/admin";
+import { cn } from "@/lib/utils/cn";
 import { formatEventDate, getRelativeSundayLabel } from "@/lib/market/calendar";
 import { useAdminEvents, SUNDAY_COUNT } from "./useAdminEvents";
 import type { MarketEvent } from "@/app/api/admin/events/route";
@@ -60,134 +69,128 @@ export default function AdminCalendarPage() {
   };
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="日曜市カレンダー" title="開催ステータス・予定の入稿" />
+    <AdminPage title="日曜市カレンダー" width="wide">
+      <div className="space-y-3">
+        <AdminNotice tone="info">
+          開催ステータスは<strong>「保存する」を押した時点で公開</strong>され、マップと近況ページの
+          最上部に表示されます。予定は日曜ごとに何件でも追加でき、
+          <strong>必須はタイトルと種別だけ</strong>です。各日のカードはタップで開閉します。
+        </AdminNotice>
 
-      <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        開催ステータスは<strong>「保存する」を押した時点で公開</strong>され、マップと近況ページの
-        最上部に表示されます。予定は日曜ごとに何件でも追加でき、
-        <strong>必須はタイトルと種別だけ</strong>です。各日のカードはタップで開閉します。
-      </div>
-
-      <div className="mb-4 flex items-center gap-3">
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-nicchyo-ink/70">
-          <input
-            type="checkbox"
-            checked={e.showAll}
-            onChange={(ev) => e.setShowAll(ev.target.checked)}
-            className="accent-amber-500"
-          />
-          非公開の予定も表示する
-        </label>
+        <AdminCheckbox
+          label="非公開の予定も表示する"
+          checked={e.showAll}
+          onChange={(ev) => e.setShowAll(ev.target.checked)}
+        />
       </div>
 
       {e.loading || d.loading ? (
-        <div className="flex items-center justify-center py-16 text-nicchyo-ink/55">読み込み中...</div>
+        <AdminLoadingState />
       ) : (
-        <div className="space-y-3">
+        <>
           <AdminMonthCalendar events={e.events} days={d.days} onOpenDay={openDay} />
 
-          {e.sundays.map(({ dateIso, weeksAhead, items }) => {
-            const isExpanded = expandedDates.has(dateIso);
-            return (
-              <div
-                key={dateIso}
-                id={`day-${dateIso}`}
-                className={`rounded-xl border bg-white shadow-sm ${
-                  weeksAhead === 0 ? "border-amber-300" : "border-line"
-                }`}
+          <AdminSection title="日曜ごとの開催ステータスと予定">
+            {e.sundays.map(({ dateIso, weeksAhead, items }) => {
+              const isExpanded = expandedDates.has(dateIso);
+              const isThisWeek = weeksAhead === 0;
+              return (
+                // 月カレンダーから scrollIntoView で飛んでくるための id。AdminPanel は id を受け取らないので外側に持つ
+                <div key={dateIso} id={`day-${dateIso}`}>
+                  <AdminPanel padding="none" className={cn(isThisWeek && "ring-2 ring-nicchyo-ink/40")}>
+                    <button
+                      type="button"
+                      onClick={() => toggleExpanded(dateIso)}
+                      className={cn(
+                        "flex min-h-tap w-full flex-wrap items-center gap-2 px-4 py-2.5 text-left",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nicchyo-ink",
+                        isThisWeek ? "bg-nicchyo-ink/[0.08]" : "bg-nicchyo-ink/5"
+                      )}
+                      aria-expanded={isExpanded}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-nicchyo-ink/70" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-nicchyo-ink/70" aria-hidden="true" />
+                      )}
+                      <span className="font-semibold text-nicchyo-ink">{formatEventDate(dateIso)}</span>
+                      <span className="text-xs text-nicchyo-ink/70">{getRelativeSundayLabel(weeksAhead)}</span>
+                      <MarketDayStatusChip status={d.committedStatusFor(dateIso)} />
+                      <span className="text-xs text-nicchyo-ink/70">{items.length}件</span>
+                    </button>
+
+                    {isExpanded && (
+                      <>
+                        <div className="border-b border-line px-4 py-3">
+                          <MarketDayStatusEditorForDate days={d} dateIso={dateIso} withImage />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                          <span className="text-xs font-semibold text-nicchyo-ink/70">予定</span>
+                          <AdminButton
+                            size="sm"
+                            icon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => openCreateIn(dateIso)}
+                          >
+                            予定を追加
+                          </AdminButton>
+                        </div>
+
+                        {items.length === 0 ? (
+                          <p className="px-4 pb-4 text-sm text-nicchyo-ink/70">予定はありません</p>
+                        ) : (
+                          <div className="divide-y divide-line border-t border-line">
+                            {items.map((event) => (
+                              <EventRow
+                                key={`${dateIso}-${event.id}`}
+                                event={event}
+                                sundayIso={dateIso}
+                                deleting={e.deletingId === event.id}
+                                onEdit={(ev) => openEditIn(dateIso, ev)}
+                                onDelete={e.handleDelete}
+                                onTogglePublish={e.handleTogglePublish}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        {e.showForm && formDateIso === dateIso && (
+                          <EventForm e={e} onClose={() => e.setShowForm(false)} />
+                        )}
+                      </>
+                    )}
+                  </AdminPanel>
+                </div>
+              );
+            })}
+
+            {e.outOfRange.length > 0 && (
+              <AdminPanel
+                padding="none"
+                title="表示範囲外の予定"
+                description={`過去、または${SUNDAY_COUNT}週より先`}
               >
-                <button
-                  type="button"
-                  onClick={() => toggleExpanded(dateIso)}
-                  className={`flex w-full items-center gap-2 px-4 py-2.5 text-left ${
-                    isExpanded ? "rounded-t-xl" : "rounded-xl"
-                  } ${weeksAhead === 0 ? "bg-amber-50" : "bg-nicchyo-ink/5"}`}
-                  aria-expanded={isExpanded}
-                >
-                  {isExpanded ? (
-                    <ChevronDown className="h-4 w-4 shrink-0 text-nicchyo-ink/55" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4 shrink-0 text-nicchyo-ink/55" />
-                  )}
-                  <span className="font-semibold text-nicchyo-ink">{formatEventDate(dateIso)}</span>
-                  <span className="text-xs text-nicchyo-ink/55">{getRelativeSundayLabel(weeksAhead)}</span>
-                  <MarketDayStatusChip status={d.committedStatusFor(dateIso)} />
-                  <span className="text-xs text-nicchyo-ink/55">{items.length}件</span>
-                </button>
-
-                {isExpanded && (
-                  <>
-                    <div className="border-b border-line px-4 py-3">
-                      <MarketDayStatusEditorForDate days={d} dateIso={dateIso} withImage />
-                    </div>
-
-                    <div className="flex items-center justify-between px-4 py-2.5">
-                      <span className="text-xs font-semibold text-nicchyo-ink/70">予定</span>
-                      <button
-                        type="button"
-                        onClick={() => openCreateIn(dateIso)}
-                        className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600"
-                      >
-                        ＋ 予定を追加
-                      </button>
-                    </div>
-
-                    {items.length === 0 ? (
-                      <p className="px-4 pb-4 text-sm text-nicchyo-ink/55">予定はありません</p>
-                    ) : (
-                      <div className="divide-y divide-line border-t border-line">
-                        {items.map((event) => (
-                          <EventRow
-                            key={`${dateIso}-${event.id}`}
-                            event={event}
-                            sundayIso={dateIso}
-                            deleting={e.deletingId === event.id}
-                            onEdit={(ev) => openEditIn(dateIso, ev)}
-                            onDelete={e.handleDelete}
-                            onTogglePublish={e.handleTogglePublish}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {e.showForm && formDateIso === dateIso && (
-                      <EventForm e={e} onClose={() => e.setShowForm(false)} />
-                    )}
-                  </>
+                <div className="divide-y divide-line">
+                  {e.outOfRange.map((event) => (
+                    <EventRow
+                      key={event.id}
+                      event={event}
+                      sundayIso={null}
+                      deleting={e.deletingId === event.id}
+                      onEdit={(ev) => openEditIn(null, ev)}
+                      onDelete={e.handleDelete}
+                      onTogglePublish={e.handleTogglePublish}
+                    />
+                  ))}
+                </div>
+                {e.showForm && formDateIso === null && (
+                  <EventForm e={e} onClose={() => e.setShowForm(false)} />
                 )}
-              </div>
-            );
-          })}
-
-          {e.outOfRange.length > 0 && (
-            <div className="rounded-xl border border-line bg-white shadow-sm">
-              <div className="rounded-t-xl bg-nicchyo-ink/5 px-4 py-2.5">
-                <span className="font-semibold text-nicchyo-ink">表示範囲外の予定</span>
-                <span className="ml-2 text-xs text-nicchyo-ink/55">
-                  過去、または{SUNDAY_COUNT}週より先
-                </span>
-              </div>
-              <div className="divide-y divide-line">
-                {e.outOfRange.map((event) => (
-                  <EventRow
-                    key={event.id}
-                    event={event}
-                    sundayIso={null}
-                    deleting={e.deletingId === event.id}
-                    onEdit={(ev) => openEditIn(null, ev)}
-                    onDelete={e.handleDelete}
-                    onTogglePublish={e.handleTogglePublish}
-                  />
-                ))}
-              </div>
-              {e.showForm && formDateIso === null && (
-                <EventForm e={e} onClose={() => e.setShowForm(false)} />
-              )}
-            </div>
-          )}
-        </div>
+              </AdminPanel>
+            )}
+          </AdminSection>
+        </>
       )}
-    </AdminLayout>
+    </AdminPage>
   );
 }

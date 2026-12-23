@@ -5,8 +5,19 @@ export const dynamic = "force-dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader, EmptyState } from "@/components/admin";
+import {
+  AdminButton,
+  AdminField,
+  AdminLoadingState,
+  AdminPage,
+  AdminPanel,
+  AdminSelect,
+  AdminTextarea,
+  AdminToolbar,
+  EmptyState,
+} from "@/components/admin";
 import { InboxTabs } from "@/components/admin/InboxTabs";
+import { Badge, type BadgeProps } from "@/components/ui";
 import { notifyInboxChanged } from "@/lib/hooks/useAdminInboxCounts";
 import { showToast } from "@/lib/admin/toast";
 import {
@@ -33,11 +44,12 @@ const STATUS_ACTIONS: Record<VendorInquiryTopic, { status: string; label: string
   question: [{ status: "human_answered", label: "回答済みにする" }],
 };
 
-const TONE_CLASSES = {
-  waiting: "bg-red-100 text-red-800",
-  progress: "bg-amber-100 text-amber-800",
-  done: "bg-emerald-100 text-emerald-800",
-} as const;
+/** 状態の札の色（docs/ADMIN_UI.md：良否の3段）。待ち＝要対応、進行中＝注意、済み＝良 */
+const TONE_BADGE: Record<ReturnType<typeof statusLabel>["tone"], BadgeProps["variant"]> = {
+  waiting: "critical",
+  progress: "warning",
+  done: "good",
+};
 
 const REPLY_ROLE_LABELS: Record<VendorInquiryReplyRow["sender_role"], string> = {
   vendor: "出店者",
@@ -109,30 +121,22 @@ export default function AdminVendorInquiriesPage() {
   };
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="受信トレイ"
-        title="出店者からの連絡"
-        description="出店者が「連絡する」から送った質問・報告・相談。新しい順に表示します"
-      />
-      <InboxTabs />
-
-      <div className="mx-auto max-w-4xl px-4 py-4">
-        <div className="mb-4 flex flex-wrap gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as "open" | "all")}
-            className="rounded-btn border border-line bg-white px-3 py-1.5 text-sm text-nicchyo-ink"
-            aria-label="状態で絞り込む"
-          >
+    <AdminPage
+      title="出店者からの連絡"
+      description="出店者が「連絡する」から送った質問・報告・相談。新しい順に表示します"
+      tabs={<InboxTabs />}
+    >
+      <AdminToolbar>
+        <AdminField label="状態" className="w-full sm:w-48">
+          <AdminSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "open" | "all")}>
             <option value="open">対応が必要なもの</option>
             <option value="all">すべて</option>
-          </select>
-          <select
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="用件" className="w-full sm:w-48">
+          <AdminSelect
             value={topicFilter}
             onChange={(e) => setTopicFilter(e.target.value as VendorInquiryTopic | "all")}
-            className="rounded-btn border border-line bg-white px-3 py-1.5 text-sm text-nicchyo-ink"
-            aria-label="用件で絞り込む"
           >
             <option value="all">すべての用件</option>
             {(Object.entries(TOPIC_LABELS) as [VendorInquiryTopic, { label: string }][]).map(([value, { label }]) => (
@@ -140,15 +144,17 @@ export default function AdminVendorInquiriesPage() {
                 {label}
               </option>
             ))}
-          </select>
-        </div>
+          </AdminSelect>
+        </AdminField>
+      </AdminToolbar>
 
+      <div className="space-y-4">
         {loading && inquiries.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-nicchyo-ink/40">読み込み中...</div>
+          <AdminLoadingState />
         ) : inquiries.length === 0 ? (
           <EmptyState title="該当する連絡はありません" />
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-3" aria-label="出店者からの連絡の一覧">
             {inquiries.map((inquiry) => (
               <InquiryCard
                 key={inquiry.id}
@@ -161,16 +167,12 @@ export default function AdminVendorInquiriesPage() {
           </ul>
         )}
         {hasMore && !loading ? (
-          <button
-            type="button"
-            onClick={() => void fetchInquiries(inquiries[inquiries.length - 1]?.created_at)}
-            className="mt-4 w-full rounded-btn bg-white py-2 text-sm font-medium text-nicchyo-ink ring-1 ring-line"
-          >
+          <AdminButton block onClick={() => void fetchInquiries(inquiries[inquiries.length - 1]?.created_at)}>
             さらに読み込む
-          </button>
+          </AdminButton>
         ) : null}
       </div>
-    </AdminLayout>
+    </AdminPage>
   );
 }
 
@@ -277,23 +279,45 @@ function InquiryCard({
   const actions = STATUS_ACTIONS[inquiry.topic].filter((a) => a.status !== inquiry.status);
 
   return (
-    <li className="rounded-card bg-white p-4 shadow-sm ring-1 ring-line">
-      <button type="button" onClick={onToggle} aria-expanded={expanded} className="block w-full text-left">
+    <AdminPanel
+      as="li"
+      footer={
+        expanded ? (
+          <>
+            {actions.map((action) => (
+              <AdminButton
+                key={action.status}
+                size="sm"
+                onClick={() => void changeStatus(action.status)}
+                disabled={busy}
+              >
+                {action.label}
+              </AdminButton>
+            ))}
+            <AdminButton
+              size="sm"
+              variant="primary"
+              onClick={() => void sendReply()}
+              disabled={busy || !replyBody.trim()}
+            >
+              返信する
+            </AdminButton>
+          </>
+        ) : undefined
+      }
+    >
+      {/* カード全体を押して開閉する（中身は札・店名・本文・日時だけで、ボタンの見た目にはしない） */}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className="block w-full rounded-btn text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-ink focus-visible:ring-offset-2"
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASSES[status.tone]}`}>
-            {status.label}
-          </span>
-          <span className="rounded-full bg-nicchyo-base px-2 py-0.5 text-xs text-nicchyo-ink/70">
-            {TOPIC_LABELS[inquiry.topic].label}
-          </span>
-          <span className="rounded-full bg-nicchyo-base px-2 py-0.5 text-xs text-nicchyo-ink/70">
-            宛先: {CATEGORY_LABELS[inquiry.category]}
-          </span>
-          {inquiry.urgency === "high" ? (
-            <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">
-              {URGENCY_LABELS.high.label}
-            </span>
-          ) : null}
+          <Badge variant={TONE_BADGE[status.tone]}>{status.label}</Badge>
+          <Badge>{TOPIC_LABELS[inquiry.topic].label}</Badge>
+          <Badge>宛先: {CATEGORY_LABELS[inquiry.category]}</Badge>
+          {inquiry.urgency === "high" ? <Badge variant="critical">{URGENCY_LABELS.high.label}</Badge> : null}
         </div>
         <p className="mt-2 text-sm font-medium text-nicchyo-ink">
           {inquiry.shop_name ?? (inquiry.vendor_id ? "店名未設定の出店者" : "出店者なし")}
@@ -301,33 +325,29 @@ function InquiryCard({
         <p className={`mt-1 whitespace-pre-wrap text-sm leading-relaxed text-nicchyo-ink/80 ${expanded ? "" : "line-clamp-3"}`}>
           {inquiry.body}
         </p>
-        <p className="mt-2 text-xs text-nicchyo-ink/40">{formatDateTime(inquiry.created_at)}</p>
+        <p className="mt-2 text-xs text-nicchyo-ink/70">{formatDateTime(inquiry.created_at)}</p>
       </button>
 
       {expanded ? (
-        <div className="mt-3 space-y-3 border-t border-line pt-3">
+        <div className="mt-4 space-y-4 border-t border-line pt-4">
           {safeImageUrl ? (
-            <button
-              type="button"
-              onClick={() => void openAttachment()}
-              className="inline-block text-xs text-amber-700 underline"
-            >
+            <AdminButton size="sm" variant="ghost" onClick={() => void openAttachment()}>
               添付された画像を開く
-            </button>
+            </AdminButton>
           ) : null}
 
           {detailLoading ? (
-            <p className="text-xs text-nicchyo-ink/40">やり取りを読み込み中...</p>
+            <AdminLoadingState label="やり取りを読み込み中…" />
           ) : replies.length > 0 ? (
-            <ul className="space-y-2">
+            <ul className="space-y-2" aria-label="やり取り">
               {replies.map((reply) => (
                 <li
                   key={reply.id}
                   className={`rounded-btn px-3 py-2 text-sm ${
-                    reply.sender_role === "vendor" ? "bg-nicchyo-base" : "bg-emerald-50"
+                    reply.sender_role === "vendor" ? "bg-nicchyo-base" : "bg-nicchyo-ink/[0.04]"
                   }`}
                 >
-                  <p className="text-[11px] font-semibold text-nicchyo-ink/55">
+                  <p className="text-xs font-semibold text-nicchyo-ink/70">
                     {REPLY_ROLE_LABELS[reply.sender_role]} ・ {formatDateTime(reply.created_at)}
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap text-nicchyo-ink">{reply.body}</p>
@@ -335,51 +355,27 @@ function InquiryCard({
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-nicchyo-ink/40">まだ返信はありません</p>
+            <p className="text-xs text-nicchyo-ink/70">まだ返信はありません</p>
           )}
 
-          <div className="space-y-2">
-            <textarea
-              value={replyBody}
-              onChange={(e) => setReplyBody(e.target.value)}
-              rows={3}
-              maxLength={VENDOR_INQUIRY_REPLY_BODY_MAX_LENGTH}
-              placeholder="出店者への返信"
-              className="w-full rounded-btn border border-line px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={replyAs}
-                onChange={(e) => setReplyAs(e.target.value as "operator" | "city")}
-                className="rounded-btn border border-line bg-white px-2 py-1.5 text-xs text-nicchyo-ink"
-                aria-label="返信の名義"
-              >
+          <div className="space-y-3">
+            <AdminField label="出店者への返信">
+              <AdminTextarea
+                value={replyBody}
+                onChange={(e) => setReplyBody(e.target.value)}
+                rows={3}
+                maxLength={VENDOR_INQUIRY_REPLY_BODY_MAX_LENGTH}
+              />
+            </AdminField>
+            <AdminField label="返信の名義" className="w-full sm:w-72">
+              <AdminSelect value={replyAs} onChange={(e) => setReplyAs(e.target.value as "operator" | "city")}>
                 <option value="operator">nicchyo運営として返信</option>
                 <option value="city">高知市役所の代理として返信</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => void sendReply()}
-                disabled={busy || !replyBody.trim()}
-                className="rounded-btn bg-amber-500 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
-              >
-                返信する
-              </button>
-              {actions.map((action) => (
-                <button
-                  key={action.status}
-                  type="button"
-                  onClick={() => void changeStatus(action.status)}
-                  disabled={busy}
-                  className="rounded-btn bg-nicchyo-base px-3 py-1.5 text-xs font-semibold text-nicchyo-ink ring-1 ring-line disabled:opacity-40"
-                >
-                  {action.label}
-                </button>
-              ))}
-            </div>
+              </AdminSelect>
+            </AdminField>
           </div>
         </div>
       ) : null}
-    </li>
+    </AdminPanel>
   );
 }

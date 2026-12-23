@@ -13,6 +13,7 @@ import {
   type MarketDayStatus,
   type MarketEvent,
 } from "@/lib/market/calendar";
+import { getCategoryIcon } from "@/lib/market/categoryIcons";
 import { cn } from "@/lib/utils/cn";
 import {
   buildMonthGrid,
@@ -240,7 +241,7 @@ export default function MarketMonthCalendar<T extends MarketEvent>({
               <button
                 type="button"
                 onClick={() => onOpenDay(selected.dateIso)}
-                className="rounded-lg bg-nicchyo-ink/5 px-3 py-1.5 text-xs font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
+                className="inline-flex min-h-tap items-center rounded-btn bg-nicchyo-ink/5 px-3 text-xs font-semibold text-nicchyo-ink hover:bg-nicchyo-ink/10"
               >
                 この日のカードを開く
               </button>
@@ -269,15 +270,17 @@ function MonthDayEventItem<T extends MarketEvent>({
   event: T;
   renderEventStatus?: (event: T) => ReactNode;
 }) {
-  const { label, emoji } = getCategoryPresentation(event.category);
+  const { label } = getCategoryPresentation(event.category);
+  const CategoryIcon = getCategoryIcon(event.category);
   const time = formatEventTime(event.start_time, event.end_time);
   const period = formatEventPeriod(event);
   return (
     <li className="py-2">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         {renderEventStatus?.(event)}
-        <span className="rounded-full bg-nicchyo-ink/5 px-2 py-0.5 font-semibold text-nicchyo-ink/70">
-          {emoji} {label}
+        <span className="inline-flex items-center gap-1 rounded-full bg-nicchyo-ink/5 px-2 py-0.5 font-semibold text-nicchyo-ink/70">
+          <CategoryIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {label}
         </span>
       </div>
       <p className="mt-1 font-semibold text-nicchyo-ink">{event.title}</p>

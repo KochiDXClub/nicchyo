@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui";
 import VendorSheet from "@/components/vendor/VendorSheet";
 import { cn } from "@/lib/utils/cn";
@@ -157,15 +157,8 @@ export default function NoteSheet({
           )}
 
           <div className="flex flex-col gap-2">
-            <Button type="submit" size="lg" disabled={!canSave} aria-describedby={tooLong ? "note-too-long" : undefined}>
-              {saving ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-                  覚えさせています…
-                </>
-              ) : (
-                "これで覚えちょいて"
-              )}
+            <Button type="submit" size="lg" disabled={!canSave} loading={saving} loadingText="覚えさせています…" aria-describedby={tooLong ? "note-too-long" : undefined}>
+              これで覚えちょいて
             </Button>
             <Button variant="quiet" size="lg" onClick={onClose} disabled={saving}>
               閉じる
