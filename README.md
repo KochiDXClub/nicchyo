@@ -114,8 +114,21 @@ PR を出す前の確認（`npm run code-health:diff` など）は [docs/CODE_HE
 | スプレッドシートでの文言編集 | [docs/SITE_COPY.md](docs/SITE_COPY.md) |
 | 開発の進め方・AI エージェント向けガイドライン | [CONTRIBUTING.md](CONTRIBUTING.md) / [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) |
 
-## 運営・ライセンス
+## 運営
 *   **主体**: 高知高専 nicchyo プロジェクト（re-KOSEN 採択事業 / 2025年度より部活動化予定）
 *   **協力要請先**: 高知市商業振興課街路市担当、日曜市出店者の皆様
+
+## ライセンス
+
+二次利用は自由です。使うときは、必ず出典を表示してください。
+
+| 対象 | ライセンス | 使うときにすること |
+|---|---|---|
+| プログラム（ソースコード） | [MIT](LICENSE) | 著作権表示とライセンス文をコピーに残す |
+| 文章・画像・公開データ（メンバーが作ったもの） | [CC BY 4.0](LICENSE-CONTENT.md) | 出典を表示する。改変したらそのことも書く |
+| 出店者さんの写真・紹介文 | 各出店者さんの権利 | 使う前に出店者さんの許可をとる |
+| 地図データ・地図タイル・フォント・アイコン | それぞれのライセンス（[一覧](THIRD_PARTY_NOTICES.md)） | それぞれの条件に従う |
+
+出典表記の例: `出典：nicchyo（KochiDXClub）／CC BY 4.0`
 
 詳細なプロジェクト情報は [docs/PROJECT_INFO.md](docs/PROJECT_INFO.md) をご覧ください。
