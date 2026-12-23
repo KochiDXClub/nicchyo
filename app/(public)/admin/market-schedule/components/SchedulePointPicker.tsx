@@ -1,5 +1,6 @@
 "use client";
 
+import type { SizeLayers } from "../../../map-edit/v3/slotSymbols";
 import type { PlannedDay } from "@/lib/market-schedule/calendar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../../map-edit/v3/mapEditor.css";
@@ -22,7 +23,7 @@ const NO_DRAFT: never[] = [];
 const ZOOM_MAX = 2;
 const noop = () => {};
 
-export function SchedulePointPicker({ selected, onSelect, plan, className }: { plan?: ReadonlyMap<string, PlannedDay>; className?: string; selected: string; onSelect: (locationId: string) => void }) {
+export function SchedulePointPicker({ selected, onSelect, plan, className, shapes, candidates }: SizeLayers & { plan?: ReadonlyMap<string, PlannedDay>; className?: string; selected: string; onSelect: (locationId: string) => void }) {
   const layout = useMapEditData({ changes: NO_CHANGES });
   const [zoomIdx, setZoomIdx] = useState(1);
   const [focus, setFocus] = useState({ x: 0, y: 0 });
@@ -85,6 +86,7 @@ export function SchedulePointPicker({ selected, onSelect, plan, className }: { p
       tool="select"
       editable={false}
       slotSymbols={!!plan}
+      shapes={shapes} candidates={candidates}
       selection={selected ? { kind: "slot", id: selected } : null}
       unsavedKeys={NO_KEYS}
       shops={shops}

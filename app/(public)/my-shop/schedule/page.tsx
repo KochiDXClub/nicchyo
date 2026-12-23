@@ -3,6 +3,7 @@
 import { useAuth } from "@/lib/auth/AuthContext";
 import { hasShopPermission } from "@/lib/vendor/shopPermissions";
 import NextSundayMarket from "@/components/vendor/NextSundayMarket";
+import { StallRequest } from "@/components/vendor/StallRequest";
 import ClosedDaysCalendar from "@/components/vendor/ClosedDaysCalendar";
 import { PageContainer, PageShell, PageTitle, Surface } from "@/components/ui";
 
@@ -22,7 +23,7 @@ export default function MyShopSchedulePage() {
 
         {user?.vendorId ? (
           hasShopPermission(user.shopMembership, "store_edit") ? (
-            <ClosedDaysCalendar key={user.vendorId} vendorId={user.vendorId} variant="full" />
+            <><ClosedDaysCalendar key={user.vendorId} vendorId={user.vendorId} variant="full" /><StallRequest key={"size-" + user.vendorId} /></>
           ) : (
             <Surface className="text-nicchyo-ink/70">お休みを登録するには、店舗情報を編集できるメンバーにお願いしてください。</Surface>
           )

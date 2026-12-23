@@ -18,7 +18,7 @@
  * center/zoom/bearingとの相互変換は mapEditCamera.ts に閉じ込めている。
  */
 
-import { addSlotSymbols } from "../slotSymbols";
+import { addSlotSymbols, installSizes, type SizeLayers } from "../slotSymbols";
 import { useEditCurrentLocation } from "../useEditCurrentLocation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
@@ -44,6 +44,8 @@ type Props = {
   /** false のとき（読み取り専用の地図）は、点をドラッグしても出店者も出店位置も動かさず、地図のパンを妨げない */
   editable?: boolean;
   slotSymbols?: boolean;
+  shapes?: SizeLayers["shapes"];
+  candidates?: SizeLayers["candidates"];
   selection: Selection | null;
   /** 保存していない変更がある要素（"shops:<locationId>" / "roads:<id>" / "landmarks:<key>"） */
   unsavedKeys: ReadonlySet<string>;
@@ -191,6 +193,7 @@ function buildShopFeatureCollection(
     query: string;
     unsavedKeys: ReadonlySet<string>;
     slotMarketColors?: ReadonlyMap<string, string>;
+    shapes?: SizeLayers["shapes"];
   }
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = shops.map((shop) => {
@@ -213,6 +216,7 @@ function buildShopFeatureCollection(
         label: slotLabel(shop),
         opacity: match ? 1 : 0.15,
         hasVendor: !!shop.vendorId,
+        measured: !!opts.shapes?.has(shop.locationId),
         // 出店者のいる区画はオレンジのピン、空き区画は赤で、ひと目で空きと分かるようにする
         color: shop.vendorId
           ? isSelected
@@ -396,7 +400,7 @@ function RotationControl({
 export default function MapEditCanvasMapLibre({
   tool,
   editable = true,
-  slotSymbols = false,
+  slotSymbols = false, shapes, candidates,
   selection,
   unsavedKeys,
   shops,
@@ -848,6 +852,7 @@ export default function MapEditCanvasMapLibre({
         });
       }
 
+      if (slotSymbols) installSizes(map, LAYER_SHOP_NUMBERS);
       setReady(true);
     });
 
@@ -942,9 +947,24 @@ export default function MapEditCanvasMapLibre({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const data = buildShopFeatureCollection(shops, { selectedLocationId, query, unsavedKeys, slotMarketColors });
+    const data = buildShopFeatureCollection(shops, { selectedLocationId, query, unsavedKeys, slotMarketColors, shapes });
     (map.getSource(SRC_SHOPS) as maplibregl.GeoJSONSource).setData(data);
-  }, [shops, selectedLocationId, query, unsavedKeys, slotMarketColors, ready]);
+  }, [shops, selectedLocationId, query, unsavedKeys, slotMarketColors, shapes, ready]);
+
+  useEffect(() => {
+    if (!ready || !slotSymbols) return;
+    const source = mapRef.current?.getSource<maplibregl.GeoJSONSource>("sizes");
+    if (!source) return;
+    const features: GeoJSON.Feature[] = [];
+    for (const shop of shops) {
+      const shape = shapes?.get(shop.locationId);
+      if (shape) features.push({type:"Feature",properties:{selected:shop.locationId===selectedLocationId},geometry:{type:"Polygon",coordinates:[shape]}});
+      const hint = candidates?.get(shop.locationId);
+      if (hint) features.push({type:"Feature",properties:{mark:hint.startsWith("候補")?"fit":hint.startsWith("不可")?"blocked":"unknown"},
+        geometry:{type:"Point",coordinates:[shop.lng,shop.lat]}});
+    }
+    source.setData({type:"FeatureCollection",features});
+  },[ready,shops,shapes,candidates,selectedLocationId,slotSymbols]);
 
   // ── 建物（Marker）。ドラッグ中も要素を作り直さないよう、key で使い回す ──────────
   useEffect(() => {
