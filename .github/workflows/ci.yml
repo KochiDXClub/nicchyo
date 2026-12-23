@@ -40,9 +40,16 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: node scripts/architecture/check.mjs "$BASE_SHA"
 
+      # 警告もためない（コミット時の lint-staged と同じ --max-warnings 0）
       - name: Lint
         id: lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings 0
+
+      # 本番で使う依存（devDependencies を除く）に、重さが high 以上の既知の脆弱性があれば落とす。
+      # 開発用の道具だけの脆弱性は、GitHub の Dependabot の通知で扱う（ここで落とすと関係ない PR まで止まる）
+      - name: Audit production dependencies
+        id: audit
+        run: npm audit --omit=dev --audit-level=high
 
       # docs/ に書かれたファイルパスが実在するか（#511）
       - name: Check doc paths
@@ -110,6 +117,7 @@ jobs:
           | 検査 | ステップの実行結果 |
           |---|---|
           | Lint | ${{ steps.lint.outcome }} |
+          | 本番の依存の脆弱性 | ${{ steps.audit.outcome }} |
           | ドキュメントのパス | ${{ steps.docs.outcome }} |
           | 型チェック | ${{ steps.types.outcome }} |
           | 単体テスト | ${{ steps.test.outcome }} |

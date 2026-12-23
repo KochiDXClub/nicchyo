@@ -70,6 +70,7 @@ export default async function LandingHighlights({ shopPhotos }: { shopPhotos: La
               <li key={shop.id} className="w-36 shrink-0 snap-start sm:w-44">
                 <Link
                   href={`/shops/${shop.code}`}
+                  prefetch={false}
                   className="group relative block aspect-[9/16] overflow-hidden rounded-card bg-nicchyo-ink/10"
                 >
                   <Image

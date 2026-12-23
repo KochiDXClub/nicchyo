@@ -5,6 +5,8 @@
  * 出店者本人の保存と同じ置き方（vendor-images/<店舗id>/product-<商品id>.*）なので、名前の付け方を変えない。
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { removeR2ProductImages } from "@/lib/objectStorage/productImages";
+import type { R2Storage } from "@/lib/objectStorage/r2.server";
 
 export const PRODUCT_IMAGE_BUCKET = "vendor-images";
 
@@ -40,17 +42,47 @@ export function ownProductImagePath(url: string | null | undefined, vendorId: st
   return parts.length === 2 && parts[0] === vendorId && /^product-[0-9a-f-]+\.[a-z0-9]+$/i.test(parts[1]) ? path : null;
 }
 
+export type ProductImageCleanupOptions = {
+  /** Supabase Storage で残すファイル */
+  keepPath?: string;
+  /** 商品の行が指していた URL */
+  imageUrl?: string | null;
+  /** R2 が使えるときは R2 の写真も消す */
+  r2?: R2Storage | null;
+  /** R2 で残すファイル */
+  keepR2Key?: string;
+  /** R2 で、これより新しいファイルは消さない（同時に上げている別のリクエストのため） */
+  r2GraceMs?: number;
+};
+
 /**
  * 商品の写真ファイルを Storage から消す。
  *   - product-<商品id>.*（形式が変わったときの前回分も含む）
  *   - imageUrl が指している自店舗の写真（出店者側の保存で商品の行の id が変わり、URL だけ前の id を指すことがある）
+ *   - r2 を渡したときは、R2 の同じ商品の写真も（lib/objectStorage/productImages.ts）
  * keepPath は残すファイル。消せなくても本処理は成功させたいので、失敗は投げず、消し切れたかを返す
  */
 export async function removeProductImageFiles(
   client: SupabaseClient,
   vendorId: string,
   productId: string,
-  options: { keepPath?: string; imageUrl?: string | null } = {},
+  options: ProductImageCleanupOptions = {},
+): Promise<boolean> {
+  const r2Cleaned = options.r2
+    ? await removeR2ProductImages(options.r2, vendorId, productId, {
+        keepKey: options.keepR2Key,
+        imageUrl: options.imageUrl,
+        graceMs: options.r2GraceMs,
+      })
+    : true;
+  return (await removeSupabaseProductImageFiles(client, vendorId, productId, options)) && r2Cleaned;
+}
+
+async function removeSupabaseProductImageFiles(
+  client: SupabaseClient,
+  vendorId: string,
+  productId: string,
+  options: ProductImageCleanupOptions,
 ): Promise<boolean> {
   try {
     const storage = client.storage.from(PRODUCT_IMAGE_BUCKET);
@@ -89,6 +121,7 @@ export async function purgeRemovedProducts(
   vendorId: string,
   previousNames: string[],
   nextNames: string[],
+  r2: R2Storage | null = null,
 ): Promise<void> {
   if (previousNames.length === 0) return;
   try {
@@ -135,7 +168,7 @@ export async function purgeRemovedProducts(
         const { error } = await client.from("products").delete().eq("id", row.id).eq("vendor_id", vendorId);
         if (error) throw error;
       }
-      await removeProductImageFiles(client, vendorId, row.id, { imageUrl: row.image_url });
+      await removeProductImageFiles(client, vendorId, row.id, { imageUrl: row.image_url, r2 });
     }
   } catch (error) {
     console.warn("[admin/productImages] 外した商品の掃除に失敗しました:", error);

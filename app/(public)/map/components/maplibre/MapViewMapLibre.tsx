@@ -30,6 +30,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "@/lib/map/maplibreWorker";
 import { isWebGLAvailable } from "@/lib/map/webgl";
 import MapWebglUnsupported from "./MapWebglUnsupported";
+import { prepareBasemapWithoutSprite } from "./deferredBasemapSprite";
 import type { MapViewProps } from "../../types/mapView";
 import type { Shop } from "../../data/shops";
 import type { Landmark } from "../../types/landmark";
@@ -73,7 +74,9 @@ import {
   toLngLatBoundsPair,
 } from "@/lib/map/mapViewSettings";
 import { resolveChomeBadge, type ChomeBadgeSetting } from "@/lib/map/chomeBadge";
-import { OPENFREEMAP_STYLE_URL } from "../../config/basemap";
+import { REDUCED_MOTION_QUERY, revealLandmarkLayers } from "./landmarkEntrance";
+import { PUBLIC_VECTOR_STYLE_PATH } from "../../config/basemap";
+import { applyIllustratedBasemap } from "./illustratedBasemap";
 import {
   DETAIL_STALL_SCALE,
   DETAIL_ZOOM_OFFSET,
@@ -102,7 +105,7 @@ import { PhotoSpriteRegistry } from "./photoSpriteRegistry";
 import { getShopMapPhotoImage, getShopPreviewImage, getShopThumbnailImage } from "../../../../../lib/shopImages";
 import { MAPLIBRE_MAP_KEY, type MapCamera, type MapCameraEvent } from "../../types/mapCamera";
 import { LiveZoomMapControls } from "../MapControls";
-import SearchResultsSheet, { SpotlightCountdownBar } from "../SearchResultsSheet";
+import { SpotlightCountdownBar } from "../SearchResultsSheet";
 import { useMapLibreUserLocation } from "./useMapLibreUserLocation";
 import {
   buildShopFeatures,
@@ -114,6 +117,7 @@ import {
 } from "./shopFeatures";
 import { ROAD_SNAP_DELAY_MS, ROAD_SNAP_MIN_DISTANCE_METERS } from "@/lib/constants";
 
+import { brandColors } from "@/lib/design/brandColors";
 const ZOOM_BOUNDS = getRecommendedZoomBounds();
 /**
  * MapLibre は 512px タイル基準なので、同じ縮尺でもズーム値が Leaflet（256px 基準）より 1 小さい。
@@ -278,7 +282,7 @@ function buildRasterStyle(tileOpacityByZoom: boolean, minZoom: number): StyleSpe
       },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#FFFAF0" } },
+      { id: "background", type: "background", paint: { "background-color": brandColors.base } },
       {
         id: "basemap",
         type: "raster",
@@ -353,7 +357,6 @@ function MapViewMapLibre({
   mapViewSettings: mapViewSettingsProp,
   chomeBadgeSettings,
   searchShopIds,
-  searchHighlightQuery,
   aiShopIds,
   commentShopId,
   onMapReady,
@@ -368,7 +371,7 @@ function MapViewMapLibre({
   focusShopRequest = null,
   onUserLocationUpdate,
   suppressInitialLocationFocus = false,
-  onClearSearch,
+  suppressAutomaticLocation = false,
   overlaySlot,
   spotlightShopId,
   onShopSelect,
@@ -392,6 +395,8 @@ function MapViewMapLibre({
   landmarksRef.current = landmarks;
   // 画像の登録に成功したランドマーク（ソースに載せたもの）。選択の切り替え時に setData で使う
   const landmarkSpecsRef = useRef<Landmark[]>([]);
+  const selectedSpotRef = useRef(selectedSpotId);
+  selectedSpotRef.current = selectedSpotId;
   // ページ側（「このへん」の出現判定、施設案内の flyTo、ズームスライダー）に渡すカメラ操作
   const [camera, setCamera] = useState<MapCamera | null>(null);
   // ズームスライダーは操作中とその直後だけ出す（Leaflet 版と同じ 3 秒）
@@ -431,8 +436,8 @@ function MapViewMapLibre({
   const minZoom = viewSettings.minZoom + ZOOM_OFFSET;
 
   const handleUserLocationUpdate = useCallback(
-    (inMarket: boolean, position: [number, number]) => {
-      onUserLocationUpdate?.({ lat: position[0], lng: position[1], inMarket });
+    (inMarket: boolean, position: [number, number], accuracyMeters?: number) => {
+      onUserLocationUpdate?.({ lat: position[0], lng: position[1], inMarket, accuracyMeters });
     },
     [onUserLocationUpdate]
   );
@@ -442,6 +447,7 @@ function MapViewMapLibre({
     zoomOffset: ZOOM_OFFSET,
     onLocationUpdate: handleUserLocationUpdate,
     suppressInitialFocus: suppressInitialLocationFocus,
+    suppressAutomaticLocation,
     routePoints,
     routeConfig,
   });
@@ -548,6 +554,11 @@ function MapViewMapLibre({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const withPerfMarks = new URLSearchParams(window.location.search).get("perf") === "1";
+    const mark = (phase: string) => {
+      if (withPerfMarks) performance.mark(`nicchyo-map:${phase}`);
+    };
+    mark("init");
 
     const { initialPoints, ensureMarketBounds } = getMarketMapGeometry(routePoints, mapRoute?.roads, initialMarketId, sundayMarketId);
     const center = getRouteCenter(initialPoints);
@@ -574,7 +585,7 @@ function MapViewMapLibre({
     try {
       map = new maplibregl.Map({
         container,
-        style: useVector ? OPENFREEMAP_STYLE_URL : buildRasterStyle(featureFlags.tileOpacityByZoom, minZoom),
+        style: useVector ? undefined : buildRasterStyle(featureFlags.tileOpacityByZoom, minZoom),
         center: initialCenter,
         zoom: minZoom,
         minZoom,
@@ -635,41 +646,35 @@ function MapViewMapLibre({
     let disposed = false;
     let readyTimer: number | null = null;
 
-    // 屋台スプライトとランドマーク画像は地図（スタイル・タイル）に依存しない。
-    // `load` を待たずここで読み込みを始め、`load` 後の setupOverlays では待つだけにする
-    // （タイル取得とスプライト生成・画像取得が直列にならないようにする）
-    const stallSpritesPromise = buildStallSprites(
-      shopsRef.current,
-      Math.min(3, window.devicePixelRatio || 2)
-    );
-    const landmarkSpecs = landmarks ?? [];
-    const landmarkRatio = Math.min(3, window.devicePixelRatio || 2);
-    const landmarkImagesPromise = Promise.all(
-      landmarkSpecs.map(async (spec) => {
-        try {
-          return await rasterizeImageUrl(spec.url, spec.widthPx, landmarkRatio);
-        } catch (error) {
-          console.warn("[MapViewMapLibre] ランドマーク画像を読めませんでした", spec.key, error);
-          return null;
-        }
-      })
-    );
+    // 屋台は操作に必要なので先に準備。ランドマーク・人影は最初の操作を待たせない。
+    const pixelRatio = Math.min(3, window.devicePixelRatio || 2);
+    const stallSpritesPromise = buildStallSprites(shopsRef.current, pixelRatio);
+    let hydrateCrowd: (() => Promise<void>) | undefined;
+    let hydrateLandmarks: (() => Promise<void>) | undefined;
+    let decorationTimer: number | null = null;
+    let stopLandmarkEntrance: (() => void) | undefined;
+    let backgroundSprite: ReturnType<typeof prepareBasemapWithoutSprite>["deferred"];
     // load が来る前に破棄された場合の未処理の拒否を防ぐ（拒否は load 側の await で従来どおり扱う）
     stallSpritesPromise.catch(() => {});
 
     // ローディングのゲージ用。スタイルを読み終えた時点を最初の節目として報告する
     map.once("styledata", () => {
-      if (!disposed) onMapStage?.("style");
+      if (!disposed) {
+        mark("style");
+        onMapStage?.("style");
+      }
     });
 
     map.on("load", async () => {
       if (disposed) return;
+      mark("basemap-loaded");
       try {
         await setupOverlays();
       } catch (error) {
         console.error("[MapViewMapLibre] 初期化に失敗しました", error);
       }
       if (disposed) return;
+      mark("critical-layers");
       setMapLoaded(true);
       onMapStage?.("loaded");
       // ページ側の部品に渡すカメラ操作（ズーム値は Leaflet 換算に揃える）
@@ -750,7 +755,24 @@ function MapViewMapLibre({
           window.clearTimeout(readyTimer);
           readyTimer = null;
         }
+        mark("interactive");
         onMapReady?.();
+        // 準備完了の描画と演出の開始を先に反映してから、任意の飾りを読み込む。
+        decorationTimer = window.setTimeout(() => {
+          if (disposed) return;
+          if (backgroundSprite) {
+            mark("background-sprite-start");
+            map.setSprite(backgroundSprite.sprite);
+            for (const id of backgroundSprite.layers) {
+              // 自前の丁目の札に重なるラベルは従来どおり非表示。
+              if (!/poi|place|housenumber|label_city/.test(id) && map.getLayer(id)) {
+                map.setLayoutProperty(id, "visibility", "visible");
+              }
+            }
+          }
+          void hydrateCrowd?.().catch(() => {});
+          void hydrateLandmarks?.().catch(() => {});
+        }, 0);
       };
       map.once("idle", reportReady);
       readyTimer = window.setTimeout(reportReady, 2500);
@@ -765,6 +787,15 @@ function MapViewMapLibre({
           if (layer.type === "symbol" && /poi|place|housenumber|label_city/.test(layer.id)) {
             map.setLayoutProperty(layer.id, "visibility", "none");
           }
+        }
+      }
+
+      if (useVector && featureFlags.illustratedBasemap) {
+        try {
+          applyIllustratedBasemap(map);
+        } catch (error) {
+          // 外部スタイルが変わっても、市場レイヤーの初期化は続ける。
+          console.warn("[MapViewMapLibre] 背景のイラストスタイルを適用できませんでした", error);
         }
       }
 
@@ -1018,18 +1049,20 @@ function MapViewMapLibre({
       // 店舗より下のレイヤーに置き、不透明度を落として背景に沈める。
       // クリックハンドラは付けない（触れるものが増えると「主役は屋台」の原則が崩れる）
       if (featureFlags.crowd === "sprite") {
-        const crowdRatio = Math.min(3, window.devicePixelRatio || 2);
-        const crowdSprites = await buildCrowdSprites(crowdRatio);
-        if (disposed) return;
-        for (const sprite of crowdSprites) {
-          if (!map.hasImage(sprite.id)) {
-            map.addImage(sprite.id, sprite.image, { pixelRatio: sprite.pixelRatio });
+        map.addSource(SRC_CROWD, { type: "geojson", data: crowdToGeoJSON([]) });
+        hydrateCrowd = async () => {
+          mark("crowd-start");
+          const sprites = await buildCrowdSprites(pixelRatio);
+          if (disposed) return;
+          for (const sprite of sprites) {
+            if (!map.hasImage(sprite.id)) {
+              map.addImage(sprite.id, sprite.image, { pixelRatio: sprite.pixelRatio });
+            }
           }
-        }
-        const people = buildCrowdPeople(routePoints, {
-          halfWidthMeters: routeConfig.roadHalfWidthMeters,
-        });
-        map.addSource(SRC_CROWD, { type: "geojson", data: crowdToGeoJSON(people) });
+          const people = buildCrowdPeople(routePoints, { halfWidthMeters: routeConfig.roadHalfWidthMeters });
+          map.getSource<maplibregl.GeoJSONSource>(SRC_CROWD)?.setData(crowdToGeoJSON(people));
+          mark("crowd-registered");
+        };
         map.addLayer({
           id: LAYER_CROWD,
           type: "symbol",
@@ -1051,23 +1084,49 @@ function MapViewMapLibre({
 
       // ランドマーク画像（ズームに応じて 1.22^(z-18) 倍、Leaflet 版と同じ式）。
       // SVG も混ざるので、表示幅 × pixelRatio で描き起こしてから登録する
-      const specs = landmarkSpecs;
-      const landmarkImages = await landmarkImagesPromise;
-      specs.forEach((spec, index) => {
-        const data = landmarkImages[index];
-        if (data && !map.hasImage(`landmark:${spec.key}`)) {
-          map.addImage(`landmark:${spec.key}`, data, { pixelRatio: landmarkRatio });
+      landmarkSpecsRef.current = [];
+      const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+      const fadeLandmarks = !reducedMotion.matches;
+      // 縮小時の既存の濃さを、フェード後も維持する。
+      const iconOpacity: ExpressionSpecification = [
+        "interpolate", ["linear"], ["zoom"], 9, 0.7, LANDMARK_DETAIL_MIN_ZOOM, 1,
+      ];
+      map.addSource(SRC_LANDMARKS, { type: "geojson", data: buildLandmarkFeatures([], null) });
+      hydrateLandmarks = async () => {
+        mark("landmarks-start");
+        const loaded = await Promise.all((landmarksRef.current ?? []).map(async (spec) => {
+          try {
+            const image = await rasterizeImageUrl(spec.url, spec.widthPx, pixelRatio);
+            return { spec, image };
+          } catch {
+            return { spec, image: null };
+          }
+        }));
+        if (disposed) return;
+        landmarkSpecsRef.current = loaded.flatMap(({ spec, image }) => {
+          if (!image) return [];
+          const id = `landmark:${spec.key}`;
+          if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio });
+          return [spec];
+        });
+        // 生成待ちの間に選択が変わった場合は最新の選択を使う。
+        const spot = selectedSpotRef.current;
+        const key = spot?.startsWith("landmark:") ? spot.slice("landmark:".length) : null;
+        const source = map.getSource<maplibregl.GeoJSONSource>(SRC_LANDMARKS);
+        if (!source || landmarkSpecsRef.current.length === 0) return;
+        await source.setData(buildLandmarkFeatures(landmarkSpecsRef.current, key));
+        if (disposed) return;
+        mark("landmarks-registered");
+        if (fadeLandmarks) {
+          stopLandmarkEntrance = revealLandmarkLayers(map, {
+            sourceId: SRC_LANDMARKS,
+            iconLayers: LANDMARK_ICON_LAYERS,
+            labelLayers: [LAYER_LANDMARK_LABELS, LAYER_LANDMARK_DETAIL_LABELS],
+            iconOpacity,
+            getReducedMotion: () => reducedMotion.matches,
+          });
         }
-      });
-      if (disposed) return;
-      // 選択中（スポットカード表示中）のランドマークは properties.selected を 1 にして
-      // 拡大する。layout プロパティでは feature-state が使えないので、選択が変わるたびに
-      // setData で属性ごと差し替える（buildLandmarkFeatures を共有）
-      landmarkSpecsRef.current = specs.filter((spec) => map.hasImage(`landmark:${spec.key}`));
-      map.addSource(SRC_LANDMARKS, {
-        type: "geojson",
-        data: buildLandmarkFeatures(landmarkSpecsRef.current, null),
-      });
+      };
       // 画像は表示幅で登録済みなので、倍率は 1.22^(z-18) だけ（0.5〜2.8 に制限）。
       // スポットカードで選択中のランドマークは 1.18 倍にして目立たせる
       // （"zoom" は interpolate の直下でしか使えないので、選択倍率は各出力側に掛ける）
@@ -1103,7 +1162,7 @@ function MapViewMapLibre({
       };
       // 大きく縮小したときだけ薄くして背景に退ける（13.5 以上は従来どおり不透明）
       const landmarkPaint = {
-        "icon-opacity": ["interpolate", ["linear"], ["zoom"], 9, 0.7, LANDMARK_DETAIL_MIN_ZOOM, 1] as ExpressionSpecification,
+        "icon-opacity": fadeLandmarks ? 0 : iconOpacity,
       };
       // 主要な建物（showAtMinZoom）は常に出す。副次的な建物は従来どおり minZoom + 0.8 から、
       // 停留場・電車（minor）は従来どおり minZoom から。どちらも LANDMARK_DETAIL_MIN_ZOOM より縮小したときは出さない
@@ -1141,7 +1200,7 @@ function MapViewMapLibre({
         maxzoom: DETAIL_ZOOM,
         filter: ["==", ["get", "decorative"], true],
         layout: landmarkLayout,
-        paint: landmarkPaint,
+        paint: { "icon-opacity": iconOpacity },
       });
       // ランドマークのタップ → スポットカード（店舗バナーは閉じる）
       const handleLandmarkClick = (e: maplibregl.MapLayerMouseEvent) => {
@@ -1176,9 +1235,10 @@ function MapViewMapLibre({
           "text-pitch-alignment": "viewport" as const,
         },
         paint: {
-          "text-color": "#3a3a3a",
+          "text-color": brandColors.ink,
           "text-halo-color": "rgba(255,255,255,0.92)",
           "text-halo-width": 1.6,
+          "text-opacity": fadeLandmarks ? 0 : 1,
         },
       };
       // 最大縮小付近は「日曜市」の文字が主役なので、建物の名前は LANDMARK_NAME_MIN_ZOOM まで寄ってから出す
@@ -1207,7 +1267,9 @@ function MapViewMapLibre({
       }
 
       // 店舗スプライト
+      mark("stall-sprites-wait");
       const sprites = await stallSpritesPromise;
+      mark("stall-sprites-ready");
       if (disposed) return;
       for (const sprite of sprites) {
         if (!map.hasImage(sprite.id)) map.addImage(sprite.id, sprite.image, { pixelRatio: sprite.pixelRatio });
@@ -1527,9 +1589,9 @@ function MapViewMapLibre({
         el.dataset.minZoom = String(minZoom);
         el.dataset.maxZoom = String(maxZoom);
         el.innerHTML =
-          `<div class="chome-area-kanji">${CHOME_KANJI[chome] ?? chome[0]}</div>` +
-          `<div class="chome-area-sublabel">丁目</div>` +
-          `<div class="chome-area-count">${g.lats.length}店</div>`;
+          `<div class="chome-area-kanji">${t(CHOME_KANJI[chome] ?? chome[0])}</div>` +
+          `<div class="chome-area-sublabel">${t("丁目")}</div>` +
+          `<div class="chome-area-count">${t("{count}店").replace("{count}", String(g.lats.length))}</div>`;
         el.addEventListener("click", () => {
           map.flyTo({ center: [lng, lat], zoom: OVERVIEW_MAX + 0.2, duration: 600 });
         });
@@ -1558,9 +1620,21 @@ function MapViewMapLibre({
       }
     };
 
+    if (useVector) {
+      map.setStyle(PUBLIC_VECTOR_STYLE_PATH, {
+        transformStyle: (_previous, style) => {
+          const prepared = prepareBasemapWithoutSprite(style);
+          backgroundSprite = prepared.deferred;
+          return prepared.style;
+        },
+      });
+    }
+
     return () => {
       disposed = true;
       if (readyTimer !== null) window.clearTimeout(readyTimer);
+      if (decorationTimer !== null) window.clearTimeout(decorationTimer);
+      stopLandmarkEntrance?.();
       chomeMarkersRef.current.forEach((m) => m.remove());
       chomeMarkersRef.current = [];
       setMapLoaded(false);
@@ -1719,16 +1793,6 @@ function MapViewMapLibre({
     };
   }, [mapLoaded, featureFlags, applyShopData]);
 
-  // 検索結果シート: 検索結果を優先し、無ければ AI おすすめ
-  const activeHighlightShopIds = useMemo(() => {
-    if (searchShopIds && searchShopIds.length > 0) return searchShopIds;
-    if (aiShopIds && aiShopIds.length > 0) return aiShopIds;
-    return undefined;
-  }, [aiShopIds, searchShopIds]);
-  const resultsBadgeBottom = overlaySlot
-    ? "calc(4.5rem + env(safe-area-inset-bottom,0px) + 5.5rem + 25px)"
-    : "calc(4.5rem + env(safe-area-inset-bottom,0px) + 0.5rem + 25px)";
-
   if (webglUnsupported) return <MapWebglUnsupported />;
 
   return (
@@ -1736,7 +1800,7 @@ function MapViewMapLibre({
       {/* maplibre-gl.css が .maplibregl-map に position:relative を当てるので、サイズはインラインで明示する */}
       <div
         ref={containerRef}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: "#FFFAF0" }}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: brandColors.base }}
       />
       {showDebugBadge && (
         <div className="pointer-events-none absolute left-3 top-3 z-[500] rounded-full bg-white/85 px-3 py-1 text-xs font-semibold text-slate-600 shadow">
@@ -1756,17 +1820,6 @@ function MapViewMapLibre({
         />
       )}
       {spotlightShopId && <SpotlightCountdownBar shopId={spotlightShopId} />}
-
-      {activeHighlightShopIds && activeHighlightShopIds.length > 0 && (
-        <SearchResultsSheet
-          shops={shops}
-          searchShopIds={activeHighlightShopIds}
-          map={camera}
-          onClearSearch={onClearSearch}
-          badgeBottom={resultsBadgeBottom}
-          highlightQuery={searchHighlightQuery}
-        />
-      )}
 
       {/* ページ側から差し込む UI（「このへん、なにがある？」のパネル、AI 相談など） */}
       {overlaySlot}

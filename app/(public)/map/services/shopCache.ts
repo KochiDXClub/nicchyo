@@ -159,7 +159,9 @@ async function loadMarketShopData(
   const admin = createAdminClient();
   if (!admin) throw new Error("公開予定を取得できません");
   const now = new Date();
-  const dates = scheduledMarkets.map((market) => [market.id, nextWeekdayJstString(market.weekday, now)] as const);
+  const dates = scheduledMarkets.map((market) => [
+    market.id, selection.occurrenceDates?.get(market.id) ?? nextWeekdayJstString(market.weekday, now),
+  ] as const);
   const [schedules, ids, days] = await Promise.all([
     getCachedSchedulesByMarket(),
     readCachedPublicShopIds(),

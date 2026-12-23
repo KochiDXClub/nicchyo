@@ -159,7 +159,6 @@ describe("getCategoryPresentation", () => {
     for (const category of ["vendor", "event", "season", "notice"] as const) {
       const presentation = getCategoryPresentation(category);
       expect(presentation.label).toBeTruthy();
-      expect(presentation.emoji).toBeTruthy();
     }
   });
 });

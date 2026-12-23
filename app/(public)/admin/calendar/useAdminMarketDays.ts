@@ -44,6 +44,8 @@ export function useAdminMarketDays({
   const [days, setDays] = useState<MarketDayRow[]>([]);
   const [history, setHistory] = useState<MarketDayHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   // ソフトウェアキーボードや連続操作でも再レンダーを待たず、同じ日付の処理を直列化する。
   const pending = useRef(new Map<string, "save" | "upload">());
   const [operations, setOperations] = useState(() => new Map(pending.current));
@@ -74,8 +76,13 @@ export function useAdminMarketDays({
       if (latestFetch.current !== fetchId) return;
       setDays(data.days);
       setHistory(data.history ?? []);
+      setHasLoaded(true);
+      setLoadError(false);
     } catch {
-      if (latestFetch.current === fetchId) showToast.error("開催ステータスの取得に失敗しました");
+      if (latestFetch.current === fetchId) {
+        setLoadError(true);
+        showToast.error("開催ステータスの取得に失敗しました");
+      }
     } finally {
       if (latestFetch.current === fetchId) setLoading(false);
     }
@@ -208,6 +215,9 @@ export function useAdminMarketDays({
 
   return {
     loading,
+    loadError,
+    hasLoaded,
+    retry: fetchDays,
     days,
     history,
     isSaving: (dateIso: string) => operations.get(dateIso) === "save",

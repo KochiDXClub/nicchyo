@@ -239,6 +239,18 @@ body.grandma-chat-open .leaflet-container {
   pointer-events: none;
 }
 
+/* 位置・大きさ・タップ判定は変えず、検索欄がわずかに馴染む。 */
+@media (prefers-reduced-motion: no-preference) {
+  .map-search-entrance {
+    animation: map-search-entrance 140ms ease-out;
+  }
+}
+
+@keyframes map-search-entrance {
+  from { opacity: 0.92; }
+  to { opacity: 1; }
+}
+
 .map-loading-overlay.is-leaving .map-loading-silhouette {
   transform: scale(1.14) translateY(-6px);
   opacity: 0;
@@ -1837,7 +1849,7 @@ html:has(.support-page) {
 
 
 /* ===== B「イラスト中心」：シール風の面 ===== */
-/* 太めの輪郭 + ぼかさない影。絵と同じ描き方を、ボタン・タイルの面にも使う */
+/* 太めの輪郭は残し、押せる要素と装飾用の面で影を使い分ける */
 .sticker {
   border: 3px solid #3A3A3A;
   box-shadow: 0 4px 0 #3A3A3A;
@@ -1847,6 +1859,15 @@ html:has(.support-page) {
   transform: translateY(3px);
   box-shadow: 0 1px 0 #3A3A3A;
 }
+/* 共通 Button / buttonClass と、直接 sticker を使うボタン・リンクに適用。 */
+.sticker:where(button, a[href], [role="button"]) {
+  box-shadow: 0 2px 5px rgb(58 58 58 / 0.14);
+}
+.sticker:where(button, a[href], [role="button"]):active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgb(58 58 58 / 0.10);
+}
 @media (prefers-reduced-motion: reduce) {
   .sticker { transition: none; }
+  .sticker:where(button, a[href], [role="button"]):active { transform: none; }
 }

@@ -25,7 +25,7 @@
 ```bash
 npx supabase migration list          # 追加したファイルが Local に出ているか
 ```
-ローカルの Supabase が無い環境では、CI の `migrations-check.yml` が2回適用・構文・順序を検証するので、PR を出して結果を見る。
+手元で `npx supabase db reset` を実行し、マイグレーションが頭から最後まで通ることを確認する（Docker が必要。デモデータも入る）。CI の `migrations-check.yml` も空の DB に全件適用して検証するので、PR を出して結果も見る。本番データに近い検証は `docs/RELEASE.md` §4.6 のリハーサルに従う。
 
 ### 5. 報告する
 - 追加したファイル名、変更するテーブル・ポリシー、破壊的な文の有無を一言ずつ書く

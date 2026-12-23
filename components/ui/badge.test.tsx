@@ -11,12 +11,12 @@ describe("Badge", () => {
 
   it("既定は neutral", () => {
     render(<Badge data-testid="b">分類</Badge>);
-    expect(screen.getByTestId("b").className).toContain("text-nicchyo-ink/65");
+    expect(screen.getByTestId("b").className).toContain("text-nicchyo-ink/70");
   });
 
   it("variant ごとに色が変わる", () => {
     const cases = [
-      ["neutral", "text-nicchyo-ink/65"],
+      ["neutral", "text-nicchyo-ink/70"],
       ["amber", "text-amber-800"],
       ["solid", "text-white"],
       ["favorite", "text-favorite-fg"],

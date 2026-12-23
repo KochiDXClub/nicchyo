@@ -74,8 +74,10 @@ export default function NoticeList({
   onConfirmed: (id: string) => void;
 }) {
   const unconfirmed = notices.filter((n) => !n.confirmed).length;
+  const priority = (notice: VendorNotice) => notice.confirmed ? 2 : notice.important ? 0 : 1;
+  const orderedNotices = [...notices].sort((a, b) => priority(a) - priority(b));
   return (
-    <section id="notices" aria-labelledby="notices-heading" className="scroll-mt-4">
+    <section id="notices" aria-labelledby="notices-heading" className="scroll-mt-20">
       <h2 id="notices-heading" className="mb-2.5 px-1 text-lg font-bold text-nicchyo-ink">
         運営・市役所からのお知らせ
         {unconfirmed > 0 && (
@@ -83,7 +85,7 @@ export default function NoticeList({
         )}
       </h2>
       <ul className="flex flex-col gap-3">
-        {notices.map((notice) => (
+        {orderedNotices.map((notice) => (
           <NoticeItem key={notice.id} notice={notice} onConfirmed={onConfirmed} />
         ))}
       </ul>

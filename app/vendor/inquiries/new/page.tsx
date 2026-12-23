@@ -6,7 +6,8 @@ import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ImagePlus, Loader2, Send, X } from "lucide-react";
+import { ArrowLeft, ImagePlus, Send, X } from "lucide-react";
+import { Button } from "@/components/ui";
 import { useAuth } from "@/lib/auth/AuthContext";
 import {
   canDecodeImage,
@@ -113,7 +114,7 @@ export default function NewVendorInquiryPage() {
     // 別の画像になったので、前の画像は使わない。上げ済みなら消しておく
     const uploaded = uploadedImageRef.current;
     uploadedImageRef.current = null;
-    if (uploaded) void removeInquiryImage(uploaded.path);
+    if (uploaded && user?.vendorId) void removeInquiryImage(user.vendorId, uploaded.path);
     setImageFile(file);
     setImagePreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -144,7 +145,7 @@ export default function NewVendorInquiryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] pb-24">
+    <div className="min-h-screen bg-nicchyo-base pb-24">
       <div className="border-b border-amber-100 bg-white/90 px-4 py-4 backdrop-blur-sm">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <Link
@@ -364,24 +365,18 @@ export default function NewVendorInquiryPage() {
 
         {error && <InquiryErrorNotice message={error} needsLogin={needsLogin} />}
 
-        <button
+        <Button
           type="button"
+          size="lg"
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="flex w-full items-center justify-center gap-2 rounded-3xl bg-amber-500 py-4 text-base font-bold text-white shadow transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-nicchyo-ink/10 disabled:text-nicchyo-ink/55"
+          loading={isSending}
+          loadingText="送信しています..."
+          icon={<Send size={18} aria-hidden="true" />}
+          className="w-full"
         >
-          {isSending ? (
-            <>
-              <Loader2 size={18} className="animate-spin" />
-              送信しています...
-            </>
-          ) : (
-            <>
-              <Send size={18} />
-              {category ? CATEGORY_GUIDES[category].submitLabel : "送信する"}
-            </>
-          )}
-        </button>
+          {category ? CATEGORY_GUIDES[category].submitLabel : "送信する"}
+        </Button>
       </div>
     </div>
   );

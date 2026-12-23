@@ -8,7 +8,9 @@
  * Leaflet 版・MapLibre 版で共用するため、地図は MapCamera だけを使う。
  */
 
+import Link from 'next/link';
 import { shopCategoryLabel } from "@/lib/i18n/shopTranslation";
+import { useT } from "@/lib/i18n/LocaleContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Shop } from '../data/shops';
 import type { MapCamera } from '../types/mapCamera';
@@ -55,6 +57,7 @@ export default function SearchResultsSheet({
   /** 検索バーの語。店名・商品名の一致部分を強調し、一致した商品を店の下に出す */
   highlightQuery?: string;
 }) {
+  const t = useT();
   const [isOpen, setIsOpen] = useState(false);
   const searchTerms = useMemo(() => splitSearchTerms(highlightQuery), [highlightQuery]);
   const [focusedId, setFocusedId] = useState<number | null>(null);
@@ -103,6 +106,7 @@ export default function SearchResultsSheet({
   };
 
   if (searchShops.length === 0) return null;
+  const shopCountLabel = t('{count}件のお店').replace('{count}', String(searchShops.length));
 
   return (
     <>
@@ -124,7 +128,7 @@ export default function SearchResultsSheet({
               <circle cx="5.5" cy="5.5" r="4.5" stroke="white" strokeWidth="1.8"/>
               <path d="M9 9l3 3" stroke="white" strokeWidth="1.8" strokeLinecap="round"/>
             </svg>
-            <span className="text-sm font-bold">{searchShops.length}件のお店</span>
+            <span className="text-sm font-bold">{shopCountLabel}</span>
             <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className="shrink-0 opacity-80">
               <path d="M1 5L5 1L9 5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
@@ -163,14 +167,14 @@ export default function SearchResultsSheet({
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-2.5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-amber-600">Search Results</p>
-              <h3 className="text-base font-bold text-slate-900">{searchShops.length}件のお店</h3>
+              <h3 className="text-base font-bold text-slate-900">{shopCountLabel}</h3>
             </div>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onClearSearch?.(); setIsOpen(false); }}
               className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 active:bg-slate-200 transition-colors"
             >
-              検索を解除
+              {t('検索を解除')}
             </button>
           </div>
         </div>
@@ -180,6 +184,19 @@ export default function SearchResultsSheet({
           {searchShops.map((shop) => {
             const matched = pickMatchingProducts(shop.products ?? [], searchTerms);
             const photos = buildRowPhotos(shop, matched.items);
+            const rowLabel = (
+              <>
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <p className="min-w-0 text-base font-bold leading-tight text-nicchyo-ink">{shop.name}</p>
+                    {shop.position && (
+                      <span className="shrink-0 text-xs text-nicchyo-ink/50">{t('{n}番').replace('{n}', String(shop.position))}</span>
+                    )}
+                  </div>
+                  {shop.category && (
+                    <span className="text-sm text-nicchyo-ink/70">{shopCategoryLabel(shop)}</span>
+                  )}
+              </>
+            );
             return (
               <div
                 key={shop.id}
@@ -187,22 +204,16 @@ export default function SearchResultsSheet({
                   focusedId === shop.id ? 'bg-amber-50' : 'bg-white'
                 }`}
               >
-                {/* 店名・カテゴリー（タップで店へ寄る） */}
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }}
-                  className="flex w-full flex-col gap-1 px-5 text-left"
-                >
-                  <div className="flex min-w-0 items-start justify-between gap-2">
-                    <p className="min-w-0 text-base font-bold leading-tight text-nicchyo-ink">{shop.name}</p>
-                    {shop.position && (
-                      <span className="shrink-0 text-xs text-nicchyo-ink/50">{shop.position}番</span>
-                    )}
-                  </div>
-                  {shop.category && (
-                    <span className="text-sm text-nicchyo-ink/70">{shopCategoryLabel(shop)}</span>
-                  )}
-                </button>
+                {/* 描画前は地図を動かせないので、店舗情報へ直接進める。 */}
+                {map ? (
+                  <button type="button" onClick={(e) => { e.stopPropagation(); handleRowTap(shop); }} className="flex w-full flex-col gap-1 px-5 text-left">
+                    {rowLabel}
+                  </button>
+                ) : (
+                  <Link href={`/shops/${shop.id}`} className="flex w-full flex-col gap-1 px-5 text-left">
+                    {rowLabel}
+                  </Link>
+                )}
 
                 {/* 写真を横に並べる（店の写真 → 一致した商品の写真） */}
                 {photos.length > 0 && (
@@ -230,7 +241,7 @@ export default function SearchResultsSheet({
                       <li key={`${product}-${index}`}>・{product}</li>
                     ))}
                     {matched.total > SEARCH_PRODUCT_PREVIEW_LIMIT && (
-                      <li className="text-xs text-nicchyo-ink/60">ほか {matched.total - SEARCH_PRODUCT_PREVIEW_LIMIT} 件</li>
+                      <li className="text-xs text-nicchyo-ink/60">{t('ほか {count} 件').replace('{count}', String(matched.total - SEARCH_PRODUCT_PREVIEW_LIMIT))}</li>
                     )}
                   </ul>
                 )}

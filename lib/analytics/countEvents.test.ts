@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "@/lib/i18n/config";
+import { PRESENCE_AREAS } from "./chomePresenceWindow";
 import { parseCountEvent, USAGE_FEATURES } from "./countEvents";
 
 describe("parseCountEvent", () => {
@@ -47,6 +48,17 @@ describe("parseCountEvent", () => {
   it("余計なキーがあれば null（端末の ID や丁目などを紛れ込ませない）", () => {
     expect(parseCountEvent({ kind: "usage", feature: "map", visitorId: "abc" })).toBeNull();
     expect(parseCountEvent({ kind: "usage", feature: "map", area: "1" })).toBeNull();
+  });
+
+  it("丁目の区分（chome）だけを受け付け、知らない区分や数値は null", () => {
+    for (const area of PRESENCE_AREAS) expect(parseCountEvent({ kind: "chome", area })).toEqual({ kind: "chome", area });
+    for (const area of ["8", "0", 3, "三丁目", undefined]) expect(parseCountEvent({ kind: "chome", area })).toBeNull();
+  });
+
+  it("chome に緯度・経度・精度・店などが付いていたら丸ごと断る", () => {
+    for (const extra of [{ lat: 33.56 }, { lng: 133.53 }, { accuracy: 10 }, { shopId: 1 }, { visitorId: "abc" }]) {
+      expect(parseCountEvent({ kind: "chome", area: "3", ...extra })).toBeNull();
+    }
   });
 
   it("オブジェクトでない値は null", () => {

@@ -1,3 +1,6 @@
+
+import { brandColors } from "@/lib/design/brandColors";
+
 /**
  * 現地で位置を決める地図（LocationPicker）の色。
  * MapLibre の paint はクラス名ではなく色の文字列を取るので、ここにまとめる
@@ -5,7 +8,7 @@
  */
 export const PICKER_COLORS = {
   /** 配置済みの区画（nicchyo-primary と同じ緑） */
-  assigned: "#7ED957",
+  assigned: brandColors.primary,
   /** 空きの区画 */
   vacant: "#9ca3af",
   /** 点の縁・ピンの白抜き */

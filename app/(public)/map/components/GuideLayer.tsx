@@ -6,7 +6,7 @@
  * おでかけサポートで案内中のスポットと経路をマップに描く。
  *
  * - 表示中の種類のスポットをマーカーで出す。選択中はひとまわり大きく脈打つ
- * - 経路は複数描ける。上位数件は薄く、選択中は濃い破線
+ * - 経路は案内開始後に描く（表示用のデモでは複数の線を描ける）
  *
  * マーカーと経路線は別々に管理し、変わったものだけを差し替える
  * （毎回すべて消して描き直すと、地図を動かすたびに点滅して見える）。
@@ -16,6 +16,8 @@
  * 地図ライブラリ本体は SSR で評価しないよう、使うときに動的 import する。
  */
 
+import { useT } from '@/lib/i18n/LocaleContext';
+import type { Translate } from '@/lib/i18n/translate';
 import { useEffect, useRef } from 'react';
 import type { Map as MapLibreMap, Marker as MapLibreMarker, GeoJSONSource } from 'maplibre-gl';
 import type { MapSpot } from '@/lib/spots';
@@ -76,9 +78,11 @@ const MAPLIBRE_SOURCE_PREFIX = 'nicchyo-guide-route-';
 const MAPLIBRE_ROUTE_BEFORE_LAYER = 'nicchyo-shops';
 
 type MapLibreState = {
+  t: Translate;
   map: MapLibreMap;
   maplibregl: typeof import('maplibre-gl') | null;
-  markers: MapLibreMarker[];
+  markers: Map<string, { marker: MapLibreMarker; spot: MapSpot; selected: boolean }>;
+  onSelectSpot?: (spot: MapSpot) => void;
   /** 経路 id → 見た目のキー（変わったらレイヤーを作り直す） */
   routeStyles: Map<string, string>;
   pendingSpots: { spots: MapSpot[]; selectedSpotId: string | null | undefined; onSelectSpot?: (spot: MapSpot) => void } | null;
@@ -91,23 +95,56 @@ function maplibreSyncMarkers(state: MapLibreState, spots: MapSpot[], selectedSpo
     return;
   }
   const { maplibregl, map } = state;
-  for (const marker of state.markers) marker.remove();
-  state.markers = [];
+  state.onSelectSpot = onSelectSpot;
+  const visibleIds = new Set(spots.filter((spot) => spot.kind !== 'shop').map((spot) => spot.id));
+  for (const [id, entry] of state.markers) {
+    if (visibleIds.has(id)) continue;
+    entry.marker.remove();
+    state.markers.delete(id);
+  }
   for (const spot of spots) {
-    if (spot.kind === 'shop') continue;
-    const isSelected = spot.id === selectedSpotId;
-    const el = document.createElement('div');
-    el.className = 'facility-marker-container';
-    el.innerHTML = buildFacilityMarkerHtml(spot, isSelected);
-    el.style.zIndex = isSelected ? '2' : '1';
-    if (onSelectSpot) {
-      el.style.cursor = 'pointer';
-      el.addEventListener('click', (event) => {
+    if (!visibleIds.has(spot.id)) continue;
+    const selected = spot.id === selectedSpotId;
+    let entry = state.markers.get(spot.id);
+    if (!entry) {
+      const el = document.createElement('div');
+      el.className = 'facility-marker-container';
+      const select = (event: Event) => {
+        if (!entry || !state.onSelectSpot) return;
+        event.preventDefault();
         event.stopPropagation();
-        onSelectSpot(spot);
+        state.onSelectSpot(entry.spot);
+      };
+      el.addEventListener('click', select);
+      el.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') select(event);
       });
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([spot.lng, spot.lat]).addTo(map);
+      entry = { marker, spot, selected };
+      el.innerHTML = buildFacilityMarkerHtml(spot, selected);
+      state.markers.set(spot.id, entry);
     }
-    state.markers.push(new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([spot.lng, spot.lat]).addTo(map));
+    const el = entry.marker.getElement();
+    if (entry.spot !== spot || entry.selected !== selected) {
+      el.innerHTML = buildFacilityMarkerHtml(spot, selected);
+      entry.marker.setLngLat([spot.lng, spot.lat]);
+      entry.spot = spot;
+      entry.selected = selected;
+    }
+    el.style.zIndex = selected ? '2' : '1';
+    if (onSelectSpot) {
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', state.t('{name}を選ぶ').replace('{name}', () => spot.name));
+      el.setAttribute('aria-pressed', String(selected));
+      el.tabIndex = 0;
+      el.style.cursor = 'pointer';
+    } else {
+      el.removeAttribute('role');
+      el.removeAttribute('aria-label');
+      el.removeAttribute('aria-pressed');
+      el.removeAttribute('tabindex');
+      el.style.cursor = '';
+    }
   }
 }
 
@@ -186,8 +223,9 @@ function maplibreSyncRoutes(state: MapLibreState, routes: GuideRouteLine[]) {
 export default function GuideLayer({ map, spots, selectedSpotId, routes, onSelectSpot }: GuideLayerProps) {
   const maplibreRef = useRef<MapLibreState | null>(null);
   // 最新の props（ライブラリ読み込み完了時にその時点の内容で描くため）
-  const latestRef = useRef({ spots, selectedSpotId, routes, onSelectSpot });
-  latestRef.current = { spots, selectedSpotId, routes, onSelectSpot };
+  const t = useT();
+  const latestRef = useRef({ spots, selectedSpotId, routes, onSelectSpot, t });
+  latestRef.current = { spots, selectedSpotId, routes, onSelectSpot, t };
 
   // ── 土台（レイヤーグループ / ライブラリ）は地図ごとに1回だけ用意する ──
   useEffect(() => {
@@ -196,7 +234,7 @@ export default function GuideLayer({ map, spots, selectedSpotId, routes, onSelec
 
     const maplibreMap = getMapLibreMap(map);
     if (!maplibreMap) return;
-    const state: MapLibreState = { map: maplibreMap, maplibregl: null, markers: [], routeStyles: new Map(), pendingSpots: null };
+    const state: MapLibreState = { t: latestRef.current.t, map: maplibreMap, maplibregl: null, markers: new Map(), routeStyles: new Map(), pendingSpots: null };
     maplibreRef.current = state;
     const latest = latestRef.current;
     maplibreSyncRoutes(state, latest.routes);
@@ -210,8 +248,8 @@ export default function GuideLayer({ map, spots, selectedSpotId, routes, onSelec
     return () => {
       disposed = true;
       maplibreRef.current = null;
-      for (const marker of state.markers) marker.remove();
-      state.markers = [];
+      for (const { marker } of state.markers.values()) marker.remove();
+      state.markers.clear();
       // マップ破棄後（map.remove 済み）の後片付けでは何もしない
       if (!maplibreMap.getStyle()) return;
       for (const id of Array.from(state.routeStyles.keys())) maplibreRemoveRoute(maplibreMap, id);

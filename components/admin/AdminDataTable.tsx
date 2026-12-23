@@ -44,8 +44,10 @@ interface AdminDataTableProps<T> {
    */
   onRowClick?: (row: T) => void;
   /**
-   * 親の残りの高さいっぱいに広げ、スクロールは表の本体だけで行う（見出しと表の外枠は動かない）。
-   * 親は高さが決まった flex の縦並びであること。maxHeightClass より優先する。
+   * PC 幅（sm 以上）で、親の残りの高さいっぱいに広げ、スクロールは表の本体だけで行う（見出しと表の外枠は動かない）。
+   * 親は sm 以上で高さが決まった flex の縦並びであること。maxHeightClass より優先する。
+   * スマホ幅のカード一覧（mobileCard）には効かない。スマホでは画面全体を1つのスクロールにし、
+   * 一覧を小さな箱の中でスクロールさせない（箱が狭くなって行が見えなくなるため）。
    */
   fillHeight?: boolean;
   /**
@@ -122,7 +124,7 @@ export function AdminDataTable<T>({
     <>
       <div
         className={cn(
-          "overflow-hidden rounded-card bg-white shadow-card ring-1 ring-line",
+          "overflow-hidden rounded-card bg-white ring-1 ring-line",
           mobileCard ? "hidden sm:block" : fillHeight && "flex",
           fillHeight && (mobileCard ? "sm:flex" : "flex-1"),
           fillHeight && "min-h-0 flex-1 flex-col"
@@ -140,7 +142,7 @@ export function AdminDataTable<T>({
                         aria-label={selectAllLabel}
                         checked={selection.allSelected}
                         onChange={selection.toggleAll}
-                        className="h-4 w-4 rounded border-line accent-amber-600"
+                        className="h-4 w-4 rounded border-line accent-nicchyo-ink"
                       />
                     </Tooltip>
                   </th>
@@ -157,13 +159,13 @@ export function AdminDataTable<T>({
                       className={col.className}
                     />
                   ) : (
-                    <th key={col.key} scope="col" className={cn("px-4 py-3 text-left text-xs font-medium text-nicchyo-ink/55", col.className)}>
+                    <th key={col.key} scope="col" className={cn("px-4 py-3 text-left text-xs font-medium text-nicchyo-ink/70", col.className)}>
                       {col.header}
                     </th>
                   )
                 )}
                 {actions && (
-                  <th scope="col" className={cn("px-4 py-3 text-right text-xs font-medium text-nicchyo-ink/55", virtualize && "w-56")}>
+                  <th scope="col" className={cn("px-4 py-3 text-right text-xs font-medium text-nicchyo-ink/70", virtualize && "w-56")}>
                     操作
                   </th>
                 )}
@@ -190,7 +192,7 @@ export function AdminDataTable<T>({
                           aria-label={selectionLabel?.(row) ?? "この行を選択"}
                           checked={selection.isSelected(id)}
                           onChange={(e) => selection.toggle(id, index, (e.nativeEvent as MouseEvent).shiftKey)}
-                          className="h-4 w-4 rounded border-line accent-amber-600"
+                          className="h-4 w-4 rounded border-line accent-nicchyo-ink"
                         />
                       </td>
                     )}
@@ -218,12 +220,7 @@ export function AdminDataTable<T>({
       </div>
 
       {mobileCard && mobileLayout === "list" && (
-        <div
-          className={cn(
-            "rounded-card bg-white shadow-card ring-1 ring-line sm:hidden",
-            fillHeight ? "min-h-0 flex-1 overflow-y-auto" : "overflow-hidden"
-          )}
-        >
+        <div className="overflow-hidden rounded-card bg-white ring-1 ring-line sm:hidden">
           <ul className="divide-y divide-line">
             {rows.map((row, index) => (
               <li key={getRowId(row)} onClick={rowClickHandler(onRowClick, row)}>{mobileCard(row, index)}</li>

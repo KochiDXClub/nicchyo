@@ -12,6 +12,9 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { useAdminInboxCounts } from "@/lib/hooks/useAdminInboxCounts";
 import type { InboxCounts } from "@/app/api/admin/inbox-counts/route";
 import { CountBadge } from "./CountBadge";
+import type { AdminPageWidth } from "./adminPageWidth";
+import { useAdminPageWidth } from "./AdminPageContext";
+import { adminTabClass, adminTabListClass } from "./adminTabStyles";
 
 type InboxTab = { href: string; label: string; countKey: keyof InboxCounts; visible: (p: ReturnType<typeof useAuth>["permissions"]) => boolean };
 
@@ -23,7 +26,9 @@ export const INBOX_TABS: readonly InboxTab[] = [
   { href: "/admin/vendor-inquiries", label: "出店者連絡", countKey: "vendorInquiries", visible: (p) => p.isModerator },
 ];
 
-export function InboxTabs() {
+/** AdminPage の中では本文の幅に自動でそろう。width は AdminPage の外で使うときだけ渡す */
+export function InboxTabs({ width }: { width?: AdminPageWidth } = {}) {
+  const resolvedWidth = useAdminPageWidth(width);
   const pathname = usePathname();
   const { permissions } = useAuth();
   const tabs = INBOX_TABS.filter((tab) => tab.visible(permissions));
@@ -32,7 +37,7 @@ export function InboxTabs() {
 
   return (
     <nav aria-label="受信トレイの種類" className="border-b border-line bg-white">
-      <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4">
+      <div className={adminTabListClass(resolvedWidth)}>
         {tabs.map((tab) => {
           const isActive = pathname === tab.href || pathname?.startsWith(`${tab.href}/`);
           return (
@@ -40,11 +45,7 @@ export function InboxTabs() {
               key={tab.href}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors ${
-                isActive
-                  ? "border-nicchyo-ink text-nicchyo-ink"
-                  : "border-transparent text-nicchyo-ink/55 hover:border-line hover:text-nicchyo-ink"
-              }`}
+              className={adminTabClass(Boolean(isActive))}
             >
               {tab.label}
               <CountBadge count={counts[tab.countKey]} label={tab.label} />

@@ -24,8 +24,6 @@ export type MapViewProps = {
   initialShopId?: number;
   openInitialShopBanner?: boolean;
   searchShopIds?: number[];
-  /** 検索結果シートで、店名・商品名の一致部分を強調する語 */
-  searchHighlightQuery?: string;
   /** 地図が描き終えた（ローディングを畳んでよい） */
   onMapReady?: () => void;
   /** 読み込みの途中経過。ローディングのゲージに使う（MapLibre 版のみ報告する） */
@@ -34,11 +32,13 @@ export type MapViewProps = {
   highlightEventTargets?: boolean;
   /** 地図のカメラ操作（Leaflet 版は L.Map をそのまま渡す。MapLibre 版はアダプタ） */
   onMapInstance?: (map: MapCamera) => void;
-  onUserLocationUpdate?: (coords: { lat: number; lng: number; inMarket: boolean }) => void;
+  onUserLocationUpdate?: (coords: { lat: number; lng: number; inMarket: boolean; accuracyMeters?: number }) => void;
   aiShopIds?: number[];
   commentShopId?: number;
   onZoomChange?: (zoom: number) => void;
   suppressInitialLocationFocus?: boolean;
+  /** 手動の現在地ボタンは残し、地図側の自動測位だけを止める。 */
+  suppressAutomaticLocation?: boolean;
   /** 管理画面で保存したマップ動作フラグ。URL の ?mapFlags= がクライアント側で上書きする */
   featureFlags?: MapFeatureFlags;
   /**
@@ -62,7 +62,6 @@ export type MapViewProps = {
   /** 選択中のスポットID（MapSpot.id）。該当するランドマークを少し大きく表示する */
   selectedSpotId?: string;
   spotlightShopId?: number;
-  onClearSearch?: () => void;
   /** マップ座標系内にレンダリングするオーバーレイ（キャラクターなど） */
   overlaySlot?: ReactNode;
   /** trueのとき拡大縮小スライダーと検索バーを非表示にする */

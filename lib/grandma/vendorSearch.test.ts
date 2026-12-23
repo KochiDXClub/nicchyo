@@ -8,6 +8,8 @@ import {
   fetchShopsByVendorIds,
   rankAreaVendorIds,
   fetchAreaShops,
+  fetchSeasonalProductContext,
+  fetchShopByName,
 } from "./vendorSearch";
 import type { Shop } from "@/app/(public)/map/data/shops";
 
@@ -15,10 +17,12 @@ import type { Shop } from "@/app/(public)/map/data/shops";
 const publicState = vi.hoisted(() => ({
   enabled: false,
   placed: [] as Array<{ id: number; vendorId: string; position: number; lat: number; lng: number; chome: string | null }>,
+  // 来訪者に出してよい店のプロフィール（非公開の市にだけいる店は入らない）
+  profiles: [] as Array<{ id: number; vendorId: string }>,
 }));
 vi.mock("@/lib/market-schedule/rollout.server", () => ({ readPublicScheduleRollout: async () => publicState.enabled }));
 vi.mock("@/app/(public)/map/services/shopCache", () => ({
-  fetchPublicShopData: async () => ({ shops: publicState.placed, profiles: [] }),
+  fetchPublicShopData: async () => ({ shops: publicState.placed, profiles: publicState.profiles }),
 }));
 
 /**
@@ -32,14 +36,20 @@ function fakeSupabase(
 ) {
   const query = (data: unknown[], table = "") => {
     const q: Record<string, unknown> = {};
+    let rows = data;
     for (const method of ["select", "in", "eq", "gt", "order", "ilike", "or", "limit", "returns"]) {
       q[method] = (...args: unknown[]) => {
         calls?.push({ table, method, args });
+        // in(列, 値) だけは効かせる（どの店の行を取りに行ったかで結果が変わるテストのため）
+        if (method === "in") {
+          const [column, values] = args as [string, unknown[]];
+          rows = rows.filter((row) => !(column in (row as object)) || values.includes((row as Record<string, unknown>)[column]));
+        }
         return q;
       };
     }
     q.then = (resolve: (value: { data: unknown[]; error: null }) => unknown) =>
-      resolve({ data, error: null });
+      resolve({ data: rows, error: null });
     return q;
   };
   return {
@@ -249,5 +259,77 @@ describe("fetchAreaShops", () => {
     publicState.placed = [];
     const shops = await fetchAreaShops(fakeSupabase({ vendors: [] }), [1, 2], []);
     expect(shops).toEqual([]);
+  });
+});
+
+// 非公開の市にだけ登録した店が、市を指定しない経路でにちよさんの回答の材料に入っていた（#1336）
+describe("非公開の市にだけ登録した店（公開切り替え後）", () => {
+  const withPublicState = async (run: () => Promise<void>) => {
+    publicState.enabled = true;
+    publicState.placed = [{ id: 1001, vendorId: "v-public", position: 7, lat: 33.6, lng: 133.6, chome: "1丁目" }];
+    publicState.profiles = [{ id: 1001, vendorId: "v-public" }];
+    try {
+      await run();
+    } finally {
+      publicState.enabled = false;
+      publicState.placed = [];
+      publicState.profiles = [];
+    }
+  };
+
+  it("季節の候補に、非公開の市にだけいる店の名前と商品を入れない", async () => {
+    await withPublicState(async () => {
+      const supabase = fakeSupabase({
+        product_seasons: [{ product_id: "p-public", season_id: 1 }, { product_id: "p-hidden", season_id: 1 }],
+        products: [
+          { id: "p-public", vendor_id: "v-public", name: "文旦" },
+          { id: "p-hidden", vendor_id: "v-hidden", name: "木曜市の新しょうが" },
+        ],
+        vendors: [
+          { id: "v-public", shop_name: "日曜市の店" },
+          { id: "v-hidden", shop_name: "木曜市だけの店" },
+        ],
+      });
+
+      const rows = await fetchSeasonalProductContext(supabase, 1);
+
+      expect(rows.map((row) => row.shopName)).toEqual(["日曜市の店"]);
+      expect(JSON.stringify(rows)).not.toContain("木曜市");
+    });
+  });
+
+  it("公開切り替え前は、季節の候補を市で絞らない", async () => {
+    const supabase = fakeSupabase({
+      product_seasons: [{ product_id: "p-1", season_id: 1 }],
+      products: [{ id: "p-1", vendor_id: "v-1", name: "文旦" }],
+      vendors: [{ id: "v-1", shop_name: "店" }],
+    });
+    expect(await fetchSeasonalProductContext(supabase, 1)).toHaveLength(1);
+  });
+
+  it("名前で探すと非公開の市の店が先に当たっても、公開中の同じ名前の店を返す", async () => {
+    await withPublicState(async () => {
+      const supabase = fakeSupabase({
+        vendors: [
+          // 名前の一致では非公開の市の店が先に返る
+          { id: "v-hidden", shop_name: "山田青果（木曜）", public_shop_id: 1002 },
+          { id: "v-public", shop_name: "山田青果", public_shop_id: 1001 },
+        ],
+      });
+
+      const shop = await fetchShopByName(supabase, "山田青果");
+
+      expect(shop?.vendorId).toBe("v-public");
+      expect(shop?.id).toBe(1001);
+    });
+  });
+
+  it("名前に当たる店がすべて出せない店なら、見つからない扱いにする", async () => {
+    await withPublicState(async () => {
+      const supabase = fakeSupabase({
+        vendors: [{ id: "v-hidden", shop_name: "木曜市だけの店", public_shop_id: 1002 }],
+      });
+      expect(await fetchShopByName(supabase, "木曜市だけの店")).toBeNull();
+    });
   });
 });

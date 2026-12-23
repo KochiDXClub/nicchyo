@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Loader2, Send } from "lucide-react";
+import { ArrowLeft, Send } from "lucide-react";
+import { Button } from "@/components/ui";
 import { CenteredLoading } from "@/components/ui/loading-spinner";
 import {
   VENDOR_INQUIRY_REPLY_BODY_MAX_LENGTH,
@@ -102,7 +103,7 @@ export default function VendorInquiryDetailPage() {
     inquiry?.image_url && isAllowedVendorInquiryImageUrl(inquiry.image_url) ? inquiry.image_url.trim() : null;
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] pb-24">
+    <div className="min-h-screen bg-nicchyo-base pb-24">
       <div className="border-b border-amber-100 bg-white/90 px-4 py-4 backdrop-blur-sm">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <Link
@@ -204,28 +205,18 @@ export default function VendorInquiryDetailPage() {
                   </div>
                 )}
 
-                <button
+                <Button
                   type="button"
+                  size="lg"
                   onClick={handleReply}
-                  disabled={
-                    isSending ||
-                    !replyBody.trim() ||
-                    replyBody.length > VENDOR_INQUIRY_REPLY_BODY_MAX_LENGTH
-                  }
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-3xl bg-amber-500 py-3.5 text-base font-bold text-white shadow transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-nicchyo-ink/10 disabled:text-nicchyo-ink/55"
+                  disabled={!replyBody.trim() || replyBody.length > VENDOR_INQUIRY_REPLY_BODY_MAX_LENGTH}
+                  loading={isSending}
+                  loadingText="送信しています..."
+                  icon={<Send size={18} aria-hidden="true" />}
+                  className="mt-3 w-full"
                 >
-                  {isSending ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      送信しています...
-                    </>
-                  ) : (
-                    <>
-                      <Send size={18} />
-                      返信を送る
-                    </>
-                  )}
-                </button>
+                  返信を送る
+                </Button>
               </section>
             ) : (
               <p className="px-1 text-sm leading-relaxed text-nicchyo-ink/70">

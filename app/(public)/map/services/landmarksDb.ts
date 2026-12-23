@@ -27,6 +27,16 @@ type LandmarkRow = {
   open_until: string | null;
   show_on_map: boolean | null;
   verified: boolean | null;
+  name_en: string | null;
+  description_en: string | null;
+};
+
+// 写真のURLを差し替えると古い目印の説明も外れる。地点IDではなく写真にひも付ける。
+const PHOTO_LANDMARKS: Readonly<Record<string, NonNullable<Landmark["photoLandmark"]>>> = {
+  "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Hirome_Market_Entrance.jpg/960px-Hirome_Market_Entrance.jpg": {
+    label: "ひろめ市場の建物入口",
+    note: "お手洗いの入口ではありません",
+  },
 };
 
 const CATEGORIES: LandmarkCategory[] = ["transit", "landmark", "restroom", "rest"];
@@ -48,6 +58,17 @@ const BASE_COLUMNS =
   "key, name, description, image_url, latitude, longitude, width_px, height_px, show_at_min_zoom";
 const SPOT_COLUMNS =
   "category, transit_mode, lines, tags, notes, external_url, photo_url, photo_credit, open_from, open_until, show_on_map, verified";
+const ENGLISH_COLUMNS = "name_en, description_en";
+
+/**
+ * 読む列の組み合わせ（多い順）。後から足した列のマイグレーションがまだ無い環境でも
+ * 建物・電停の表示が消えないよう、読めなければ次の少ない組み合わせで取り直す。
+ */
+const COLUMN_SETS = [
+  `${BASE_COLUMNS}, ${SPOT_COLUMNS}, ${ENGLISH_COLUMNS}`,
+  `${BASE_COLUMNS}, ${SPOT_COLUMNS}`,
+  BASE_COLUMNS,
+];
 
 async function selectLandmarkRows(
   supabase: SupabaseClient<Database>,
@@ -64,13 +85,11 @@ async function selectLandmarkRows(
 export async function fetchLandmarksFromDb(
   supabase: SupabaseClient<Database>
 ): Promise<Landmark[]> {
-  let result = await selectLandmarkRows(supabase, `${BASE_COLUMNS}, ${SPOT_COLUMNS}`);
-
-  if (result.error) {
-    // スポット用の列（20260905123611 のマイグレーション）がまだ無い環境でも
-    // 建物・電停の表示が消えないよう、基本列だけで取り直す
-    console.warn("[fetchLandmarksFromDb] spot columns unavailable, falling back:", result.error);
-    result = await selectLandmarkRows(supabase, BASE_COLUMNS);
+  let result = await selectLandmarkRows(supabase, COLUMN_SETS[0]);
+  for (const columns of COLUMN_SETS.slice(1)) {
+    if (!result.error) break;
+    console.warn("[fetchLandmarksFromDb] columns unavailable, falling back:", result.error);
+    result = await selectLandmarkRows(supabase, columns);
   }
 
   if (result.error || !result.rows) {
@@ -101,6 +120,8 @@ export async function fetchLandmarksFromDb(
         key: row.key,
         name: row.name,
         description: row.description ?? "",
+        ...(row.name_en ? { nameEn: row.name_en } : {}),
+        ...(row.description_en ? { descriptionEn: row.description_en } : {}),
         url: row.image_url,
         lat: Number(row.latitude),
         lng: Number(row.longitude),
@@ -115,6 +136,9 @@ export async function fetchLandmarksFromDb(
         externalUrl: row.external_url ?? undefined,
         photoUrl: row.photo_url ?? undefined,
         photoCredit: row.photo_credit ?? undefined,
+        ...(row.photo_url && Object.hasOwn(PHOTO_LANDMARKS, row.photo_url)
+          ? { photoLandmark: PHOTO_LANDMARKS[row.photo_url] }
+          : {}),
         openFrom: row.open_from ?? undefined,
         openUntil: row.open_until ?? undefined,
         showOnMap: row.show_on_map ?? true,
@@ -139,6 +163,6 @@ export const fetchPublicLandmarksCached = unstable_cache(
     if (landmarks.length === 0) throw new Error("公開の建物データが空です");
     return landmarks;
   },
-  ["public-map-landmarks-v1"],
+  ["public-map-landmarks-v2"],
   { revalidate: 30, tags: [PUBLIC_MAP_LAYOUT_CACHE_TAG] }
 );

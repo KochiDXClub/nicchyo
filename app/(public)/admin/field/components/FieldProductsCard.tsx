@@ -1,6 +1,8 @@
 "use client";
 
-import { Card, Field, buttonClass, inputClass } from "./fieldFormParts";
+import { X } from "lucide-react";
+import { AdminButton, AdminField, AdminInput } from "@/components/admin";
+import { FieldCard } from "./fieldFormParts";
 import { ProductPhotoCell } from "./ProductPhotoCell";
 
 export type ProductRow = { name: string; price: string };
@@ -30,66 +32,68 @@ export function FieldProductsCard({
   onRemovePhoto: (name: string) => void;
 }) {
   return (
-      <Card
+      <FieldCard
         title="売っているもの"
         hint="主な商品と価格（価格は分からなければ空欄でよい）。写真は、商品を保存したあとで登録できます。商品名を変えると、前の名前の写真は外れます"
       >
-        {products.map((p, i) => {
-          const name = p.name.trim();
-          // 写真を置けるのは、保存済みの商品で、写真の使用許可が記録済みのときだけ
-          const disabledReason = !(savedNames).includes(name)
-            ? "先に保存すると、写真を登録できます"
-            : !photoUseAllowed
-              ? "保存済みの設定で写真の許可がありません"
-              : undefined;
-          return (
-            <div key={i} className="grid grid-cols-[3rem_1fr_6rem_auto] items-end gap-2">
-              <div>
-                {i === 0 ? <span className="mb-1 block text-[13px] font-medium text-nicchyo-ink/70">写真</span> : null}
-                <ProductPhotoCell
-                  name={p.name}
-                  imageUrl={name ? productImages?.[name] : undefined}
-                  busy={busyName === name && name !== ""}
-                  disabledReason={disabledReason}
-                  onPick={(file) => onUploadPhoto(name, file)}
-                  onRemove={() => onRemovePhoto(name)}
-                />
-              </div>
-              <Field label={i === 0 ? "商品名" : ""}>
-                <input
-                  value={p.name}
-                  onChange={(e) => onChange(products.map((row, j) => (j === i ? { ...row, name: e.target.value } : row)))}
-                  maxLength={60}
-                  className={inputClass}
-                />
-              </Field>
-              <Field label={i === 0 ? "価格(円)" : ""}>
-                <input
-                  value={p.price}
-                  inputMode="numeric"
-                  onChange={(e) => onChange(products.map((row, j) => (j === i ? { ...row, price: e.target.value } : row)))}
-                  className={inputClass}
-                />
-              </Field>
-              <button
-                type="button"
-                aria-label={`${p.name || "この行"}を削除`}
-                onClick={() => onChange(products.filter((_, j) => j !== i))}
-                className={`${buttonClass} border border-line bg-white text-nicchyo-ink/70`}
-              >
-                ✕
-              </button>
-            </div>
-          );
-        })}
-        <button
-          type="button"
+        {products.length > 0 ? (
+          <div className="space-y-3">
+            {products.map((p, i) => {
+              const name = p.name.trim();
+              // 写真を置けるのは、保存済みの商品で、写真の使用許可が記録済みのときだけ
+              const disabledReason = !(savedNames).includes(name)
+                ? "先に保存すると、写真を登録できます"
+                : !photoUseAllowed
+                  ? "保存済みの設定で写真の許可がありません"
+                  : undefined;
+              return (
+                <div key={i} className="grid grid-cols-[3rem_minmax(0,1fr)_5.5rem_auto] items-end gap-2">
+                  <div>
+                    {i === 0 ? <span className="mb-1.5 block text-xs font-semibold text-nicchyo-ink/80">写真</span> : null}
+                    <ProductPhotoCell
+                      name={p.name}
+                      imageUrl={name ? productImages?.[name] : undefined}
+                      busy={busyName === name && name !== ""}
+                      disabledReason={disabledReason}
+                      onPick={(file) => onUploadPhoto(name, file)}
+                      onRemove={() => onRemovePhoto(name)}
+                    />
+                  </div>
+                  {/* 見出しは1行目にだけ見せる。2行目からは読み上げにだけ行番号つきで伝える */}
+                  <AdminField label={i === 0 ? "商品名" : <span className="sr-only">商品名（{i + 1}行目）</span>}>
+                    <AdminInput
+                      value={p.name}
+                      onChange={(e) => onChange(products.map((row, j) => (j === i ? { ...row, name: e.target.value } : row)))}
+                      maxLength={60}
+                    />
+                  </AdminField>
+                  <AdminField label={i === 0 ? "価格(円)" : <span className="sr-only">価格(円)（{i + 1}行目）</span>}>
+                    <AdminInput
+                      value={p.price}
+                      inputMode="numeric"
+                      onChange={(e) => onChange(products.map((row, j) => (j === i ? { ...row, price: e.target.value } : row)))}
+                    />
+                  </AdminField>
+                  <AdminButton
+                    size="sm"
+                    className="min-w-tap"
+                    aria-label={`${p.name || "この行"}を削除`}
+                    onClick={() => onChange(products.filter((_, j) => j !== i))}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </AdminButton>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        <AdminButton
+          block
           disabled={products.length >= 50}
           onClick={() => onChange([...products, { name: "", price: "" }])}
-          className={`${buttonClass} w-full border border-dashed border-nicchyo-ink/40 bg-white text-nicchyo-ink/70`}
         >
           ＋ 商品を追加
-        </button>
-      </Card>
+        </AdminButton>
+      </FieldCard>
   );
 }

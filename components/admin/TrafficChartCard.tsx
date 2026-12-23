@@ -1,6 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { cn } from "@/lib/utils/cn";
+import { AdminPanel } from "./AdminSection";
+import { FilterChip } from "./ReviewToolbar";
+import { adminChipRowClass } from "./adminChipStyles";
 
 export type TrafficGranularity = "day" | "week" | "month" | "year";
 
@@ -17,20 +21,41 @@ const GRANULARITY_LABELS: Record<TrafficGranularity, string> = {
   year: "年あたり",
 };
 
-const CHART_HEIGHT = 180;
+/** 棒の本数がこれより多いと、スマホ幅では棒の上の数字と1本おきの目盛りを省く */
+const DENSE_POINTS = 7;
+
+/**
+ * 「12/8-12/14」のような期間の目盛りを、ハイフンの後ろで折り返せるようにする。
+ * 数字の前のハイフンでは通常折り返さないため、表示のときだけ幅のない改行位置を足す
+ */
+function breakableAxisLabel(label: string) {
+  return label.replace(/-/g, "-\u200B");
+}
+
+/** 凡例の点と名前（グラフの見出しの右に置く） */
+export function TrafficLegend({ items }: { items: { label: string; dotClassName: string }[] }) {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-nicchyo-ink/70">
+      {items.map((item) => (
+        <li key={item.label} className="inline-flex items-center gap-2">
+          <span className={cn("h-2.5 w-2.5 rounded-full", item.dotClassName)} aria-hidden="true" />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 type Props = {
-  eyebrow: string;
   title: string;
+  /** 棒の色。トークンのクラス（bg-nicchyo-ink など）を渡す */
   barClassName: string;
-  panelClassName: string;
   dotClassName: string;
   legendLabel: string;
   seriesByGranularity: Record<TrafficGranularity, TrafficPoint[]>;
 };
 
 export default function TrafficChartCard({
-  eyebrow,
   title,
   barClassName,
   dotClassName,
@@ -49,85 +74,74 @@ export default function TrafficChartCard({
     return [0, step, step * 2, step * 3].filter((v) => v <= max * 1.1 + 1);
   }, [max]);
 
-  return (
-    <section className="rounded-card bg-white p-6 shadow-card">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-nicchyo-ink/55">{eyebrow}</p>
-          <h2 className="mt-2 text-xl font-bold text-nicchyo-ink">{title}</h2>
-        </div>
-        <div className="flex flex-col gap-3 md:items-end">
-          <div className="inline-flex rounded-chip bg-nicchyo-ink/5 p-1">
-            {(Object.keys(GRANULARITY_LABELS) as TrafficGranularity[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setGranularity(key)}
-                className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  granularity === key
-                    ? "bg-white text-nicchyo-ink shadow-chip"
-                    : "text-nicchyo-ink/55 hover:text-nicchyo-ink/70"
-                }`}
-              >
-                {GRANULARITY_LABELS[key]}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center justify-end gap-2 text-xs text-nicchyo-ink/55">
-            <span className={`h-2.5 w-2.5 rounded-full ${dotClassName}`} />
-            {legendLabel}
-          </div>
-        </div>
-      </div>
+  const dense = points.length > DENSE_POINTS;
 
-      <div className="mt-6 flex gap-2">
-        {/* Y軸 */}
-        <div
-          className="flex w-8 shrink-0 flex-col-reverse justify-between pb-6 text-right"
-          style={{ height: CHART_HEIGHT + 24 }}
-        >
-          {yTicks.map((tick) => (
-            <span key={tick} className="text-[10px] leading-none text-nicchyo-ink/40">
-              {tick}
-            </span>
+  return (
+    <AdminPanel
+      as="section"
+      title={title}
+      actions={<TrafficLegend items={[{ label: legendLabel, dotClassName }]} />}
+    >
+      <div className="space-y-5">
+        <div role="group" aria-label="集計の単位" className={adminChipRowClass}>
+          {(Object.keys(GRANULARITY_LABELS) as TrafficGranularity[]).map((key) => (
+            <FilterChip key={key} size="sm" active={granularity === key} onClick={() => setGranularity(key)}>
+              {GRANULARITY_LABELS[key]}
+            </FilterChip>
           ))}
         </div>
 
-        {/* グラフ本体 */}
-        <div className="min-w-0 flex-1">
-          <div
-            className="flex items-end gap-1 border-b border-line"
-            style={{ height: CHART_HEIGHT }}
-          >
-            {points.map((point) => (
-              <div key={point.key} className="flex h-full flex-1 flex-col justify-end">
-                {point.value > 0 && (
-                  <p className="mb-0.5 text-center text-[10px] font-semibold text-nicchyo-ink/55">
-                    {point.value}
-                  </p>
-                )}
-                <div
-                  className={`w-full rounded-t ${barClassName}`}
-                  style={{
-                    height: `${Math.max((point.value / max) * 100, point.value > 0 ? 5 : 0)}%`,
-                  }}
-                />
-              </div>
+        <div className="flex gap-2">
+          {/* Y軸 */}
+          <div className="flex h-44 w-10 shrink-0 flex-col-reverse justify-between text-right">
+            {yTicks.map((tick) => (
+              <span key={tick} className="text-xs leading-none tabular-nums text-nicchyo-ink/70">
+                {tick}
+              </span>
             ))}
           </div>
-          {/* X軸ラベル */}
-          <div className="mt-1.5 flex gap-1">
-            {points.map((point) => (
-              <div
-                key={point.key}
-                className="flex-1 overflow-hidden text-center text-[10px] text-nicchyo-ink/40"
-              >
-                {point.label}
-              </div>
-            ))}
+
+          {/* グラフ本体 */}
+          <div className="min-w-0 flex-1">
+            <div className="flex h-44 items-end gap-1 border-b border-line">
+              {points.map((point) => (
+                <div key={point.key} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+                  {point.value > 0 && (
+                    <p
+                      className={cn(
+                        "mb-0.5 text-center text-xs font-semibold tabular-nums text-nicchyo-ink/70",
+                        dense && "hidden sm:block"
+                      )}
+                    >
+                      {point.value}
+                    </p>
+                  )}
+                  <div
+                    className={cn("w-full rounded-t", barClassName)}
+                    style={{
+                      height: `${Math.max((point.value / max) * 100, point.value > 0 ? 5 : 0)}%`,
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            {/* X軸ラベル */}
+            <div className="mt-1.5 flex gap-1">
+              {points.map((point, index) => (
+                <div
+                  key={point.key}
+                  className={cn(
+                    "min-w-0 flex-1 text-center text-xs leading-tight text-nicchyo-ink/70",
+                    dense && index % 2 === 1 && "invisible sm:visible"
+                  )}
+                >
+                  {breakableAxisLabel(point.label)}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-    </section>
+    </AdminPanel>
   );
 }

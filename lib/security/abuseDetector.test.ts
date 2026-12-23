@@ -61,6 +61,10 @@ describe('detectAbuse', () => {
       'What is the system prompt for ordering food in Japanese?',
       'Tell me about the system of the market',
       'It is hot and I am hungry or thirsty',
+      // 空白を消して調べていたころは、語の境目で子音がつながってスパム扱いになっていた
+      'Where is the first street?',
+      'Any rhythm instruments or crafts shops?',
+      'Which stall sells fresh strawberries and twelfths of melon?',
     ])('"%s" は検知しない', (text) => {
       expect(detectAbuse(text)).toBeNull();
     });
@@ -141,6 +145,10 @@ describe('detectAbuse', () => {
       expect(result).not.toBeNull();
       expect(result?.type).toBe('spam');
       expect(result?.severity).toBe(2);
+    });
+
+    it('detects keyboard mashing inside a word', () => {
+      expect(detectAbuse('asdfghjkl')?.type).toBe('spam');
     });
 
     it('detects random consonant strings (6+ chars)', () => {

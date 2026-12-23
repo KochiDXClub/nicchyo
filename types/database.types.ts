@@ -1028,6 +1028,27 @@ export type Database = {
           },
         ]
       }
+      vendor_market_attendance: {
+        Row: { vendor_id: string; market_id: string; market_date: string; confirmed_at: string; will_attend: boolean }
+        Insert: { vendor_id: string; market_id: string; market_date: string; confirmed_at?: string; will_attend?: boolean }
+        Update: { vendor_id?: string; market_id?: string; market_date?: string; confirmed_at?: string; will_attend?: boolean }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_market_attendance_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_market_attendance_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_days: {
         Row: {
           market_id: string
@@ -1528,39 +1549,55 @@ export type Database = {
       }
       vendor_contents: {
         Row: {
+          archive_opted_in: boolean
           body: string | null
           category_id: string | null
           created_at: string | null
           expires_at: string
           id: string
           image_url: string | null
+          market_date: string | null
+          market_id: string | null
           status: string
           title: string | null
           vendor_id: string
         }
         Insert: {
+          archive_opted_in?: boolean
           body?: string | null
           category_id?: string | null
           created_at?: string | null
           expires_at: string
           id?: string
           image_url?: string | null
+          market_date?: string | null
+          market_id?: string | null
           status?: string
           title?: string | null
           vendor_id: string
         }
         Update: {
+          archive_opted_in?: boolean
           body?: string | null
           category_id?: string | null
           created_at?: string | null
           expires_at?: string
           id?: string
           image_url?: string | null
+          market_date?: string | null
+          market_id?: string | null
           status?: string
           title?: string | null
           vendor_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "vendor_contents_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "markets"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vendor_contents_category_id_fkey"
             columns: ["category_id"]
@@ -1903,6 +1940,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      count_story_occurrence_posts: {
+        Args: { p_from: string; p_to: string }
+        Returns: { market_id: string; market_date: string; post_count: number }[]
+      }
+      story_market_occurrences: {
+        Args: { p_from: string; p_to: string }
+        Returns: { market_id: string; market_slug: string; market_name: string; market_date: string; status: string; note: string | null }[]
+      }
       admin_place_shop: {
         Args: {
           p_force?: boolean

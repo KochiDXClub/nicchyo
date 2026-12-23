@@ -17,7 +17,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@/lib/map/maplibreWorker";
-import { Loader2, RotateCcw, Save } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
+import {
+  AdminActions,
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminFieldset,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPanel,
+  AdminRadio,
+} from "@/components/admin";
 import { OPENFREEMAP_STYLE_URL } from "@/app/(public)/map/config/basemap";
 import type { MapRoute } from "@/app/(public)/map/types/mapRoute";
 import {
@@ -35,6 +46,11 @@ import {
   type MapViewSettings,
 } from "@/lib/map/mapViewSettings";
 
+import { brandColors } from "@/lib/design/brandColors";
+
+/** スライダーの見た目（つまみと塗りはインク。管理画面に共通のスライダー部品は無い） */
+const rangeClass = "block h-tap w-full cursor-pointer accent-nicchyo-ink";
+
 /** MapLibre は 512px タイル基準なので、Leaflet 基準のズーム値から 1 引く */
 const ZOOM_OFFSET = -1;
 
@@ -43,6 +59,7 @@ const SRC_ROAD = "road";
 
 type Corner = "nw" | "ne" | "se" | "sw";
 const CORNERS: Corner[] = ["nw", "ne", "se", "sw"];
+const CORNER_LABELS: Record<Corner, string> = { nw: "北西", ne: "北東", se: "南東", sw: "南西" };
 
 function cornerLngLat(bounds: MapViewBounds, corner: Corner): [number, number] {
   switch (corner) {
@@ -216,7 +233,7 @@ export default function MapViewRangeClient() {
         type: "line",
         source: SRC_ROAD,
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#7ED957", "line-width": 6, "line-opacity": 0.9 },
+        paint: { "line-color": brandColors.primary, "line-width": 6, "line-opacity": 0.9 },
       });
 
       map.addSource(SRC_RANGE, {
@@ -227,13 +244,13 @@ export default function MapViewRangeClient() {
         id: "range-fill",
         type: "fill",
         source: SRC_RANGE,
-        paint: { "fill-color": "#3A3A3A", "fill-opacity": 0.08 },
+        paint: { "fill-color": brandColors.ink, "fill-opacity": 0.08 },
       });
       map.addLayer({
         id: "range-outline",
         type: "line",
         source: SRC_RANGE,
-        paint: { "line-color": "#3A3A3A", "line-width": 2, "line-dasharray": [3, 2] },
+        paint: { "line-color": brandColors.ink, "line-width": 2, "line-dasharray": [3, 2] },
       });
       setMapReady(true);
     });
@@ -264,8 +281,8 @@ export default function MapViewRangeClient() {
       }
       const el = document.createElement("div");
       el.className =
-        "h-4 w-4 cursor-grab rounded-full border-2 border-white bg-slate-900 shadow-md active:cursor-grabbing";
-      el.setAttribute("aria-label", `表示範囲の${corner}角`);
+        "h-4 w-4 cursor-grab rounded-full border-2 border-white bg-nicchyo-ink shadow-md active:cursor-grabbing";
+      el.setAttribute("aria-label", `表示範囲の${CORNER_LABELS[corner]}の角`);
       const marker = new maplibregl.Marker({ element: el, draggable: true })
         .setLngLat(lngLat)
         .addTo(map);
@@ -366,141 +383,134 @@ export default function MapViewRangeClient() {
   }, [settings]);
 
   if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center text-slate-400">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    );
+    return <AdminLoadingState label="表示範囲の設定を読み込み中…" />;
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* 地図 */}
-        <div className="relative h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-          {/*
-            位置とサイズは Tailwind のクラスではなくインラインで書く。
-            MapLibre はこの div に .maplibregl-map を付け、maplibre-gl.css が
-            そこへ position:relative を当てる。Tailwind の .absolute と詳細度が
-            同じなので、後から読み込まれる maplibre-gl.css が勝つ。そうなると
-            inset-0 が効かず、中身は絶対配置の canvas だけなので高さが 0 に潰れ、
-            地図が一切見えなくなる（MapViewMapLibre も同じ理由でインライン指定）。
-          */}
-          <div
-            ref={containerRef}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-          />
-          <div className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-600 shadow">
-            黒い四隅をドラッグして範囲を決める
-          </div>
-        </div>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* 地図 */}
+      <div className="relative h-[520px] overflow-hidden rounded-card border border-line bg-nicchyo-base">
+        {/*
+          位置とサイズは Tailwind のクラスではなくインラインで書く。
+          MapLibre はこの div に .maplibregl-map を付け、maplibre-gl.css が
+          そこへ position:relative を当てる。Tailwind の .absolute と詳細度が
+          同じなので、後から読み込まれる maplibre-gl.css が勝つ。そうなると
+          inset-0 が効かず、中身は絶対配置の canvas だけなので高さが 0 に潰れ、
+          地図が一切見えなくなる（MapViewMapLibre も同じ理由でインライン指定）。
+        */}
+        <div
+          ref={containerRef}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+        />
+        <p className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-nicchyo-ink/80 ring-1 ring-line">
+          黒い四隅をドラッグして範囲を決める
+        </p>
+      </div>
 
-        {/* 操作 */}
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-          <fieldset className="space-y-2">
-            <legend className="text-[13px] font-semibold text-slate-900">範囲の決め方</legend>
-            <label className="flex items-start gap-2 text-[13px] text-slate-700">
-              <input
-                type="radio"
-                name="map-view-mode"
-                className="mt-1"
-                checked={settings.mode === "auto"}
-                onChange={() => setSettings((prev) => ({ ...prev, mode: "auto" }))}
-              />
-              <span>
-                自動（道の範囲＋余白）
-                <span className="block text-[11px] text-slate-400">道を編集すると範囲も追従する</span>
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-[13px] text-slate-700">
-              <input
-                type="radio"
-                name="map-view-mode"
-                className="mt-1"
-                checked={settings.mode === "manual"}
-                disabled={!settings.bounds}
-                onChange={() => setSettings((prev) => ({ ...prev, mode: "manual" }))}
-              />
-              <span>
-                手動（四隅で決めた長方形）
-                <span className="block text-[11px] text-slate-400">
-                  {settings.bounds ? "道を編集しても範囲は変わらない" : "地図の四隅をドラッグすると選べる"}
-                </span>
-              </span>
-            </label>
-          </fieldset>
+      {/* 操作 */}
+      <AdminPanel
+        as="section"
+        title="範囲の設定"
+        footer={
+          <AdminButton
+            variant="primary"
+            block
+            loading={saving}
+            loadingText="保存中…"
+            disabled={!coversRoute}
+            icon={<Save className="h-4 w-4" aria-hidden="true" />}
+            onClick={save}
+          >
+            保存する
+          </AdminButton>
+        }
+      >
+        <div className="space-y-5">
+          <AdminFieldset legend="範囲の決め方">
+            <AdminRadio
+              name="map-view-mode"
+              label="自動（道の範囲＋余白）"
+              hint="道を編集すると範囲も追従する"
+              checked={settings.mode === "auto"}
+              onChange={() => setSettings((prev) => ({ ...prev, mode: "auto" }))}
+            />
+            <AdminRadio
+              name="map-view-mode"
+              label="手動（四隅で決めた長方形）"
+              hint={settings.bounds ? "道を編集しても範囲は変わらない" : "地図の四隅をドラッグすると選べる"}
+              checked={settings.mode === "manual"}
+              disabled={!settings.bounds}
+              onChange={() => setSettings((prev) => ({ ...prev, mode: "manual" }))}
+            />
+          </AdminFieldset>
 
           {settings.mode === "auto" ? (
-            <label className="block space-y-1">
-              <span className="text-[13px] font-semibold text-slate-900">
-                余白: {Math.round(settings.paddingMeters)}m
-              </span>
+            <AdminField
+              label={
+                <>
+                  余白: <span aria-hidden="true">{Math.round(settings.paddingMeters)}m</span>
+                </>
+              }
+              hint="道の範囲の外側にこれだけ足す。広げるほど遠くまで動かせる"
+            >
               <input
                 type="range"
-                className="w-full"
+                className={rangeClass}
                 min={MAP_VIEW_LIMITS.paddingMeters.min}
                 max={3000}
                 step={20}
                 value={settings.paddingMeters}
+                aria-valuetext={`${Math.round(settings.paddingMeters)}メートル`}
                 onChange={(e) =>
                   setSettings((prev) => ({ ...prev, paddingMeters: Number(e.target.value) }))
                 }
               />
-              <span className="block text-[11px] text-slate-400">
-                道の範囲の外側にこれだけ足す。広げるほど遠くまで動かせる
-              </span>
-            </label>
+            </AdminField>
           ) : (
-            <button
-              type="button"
-              onClick={useCurrentView}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
+            <AdminButton block onClick={useCurrentView}>
               いま見えている範囲を取り込む
-            </button>
+            </AdminButton>
           )}
 
-          <label className="block space-y-1">
-            <span className="text-[13px] font-semibold text-slate-900">
-              どこまで引けるか: ズーム {settings.minZoom}
-            </span>
+          <AdminField
+            label={
+              <>
+                どこまで引けるか: <span aria-hidden="true">ズーム {settings.minZoom}</span>
+              </>
+            }
+            hint={`小さいほど広く引ける（既定は ${DEFAULT_MAP_VIEW_SETTINGS.minZoom}）。長方形が画面に収まる倍率までしか引けないので、範囲が狭いとここを下げても効かない`}
+          >
             <input
               type="range"
-              className="w-full"
+              className={rangeClass}
               min={MAP_VIEW_LIMITS.minZoom.min}
               max={MAP_VIEW_LIMITS.minZoom.max}
               step={0.5}
               value={settings.minZoom}
+              aria-valuetext={`ズーム ${settings.minZoom}`}
               onChange={(e) => setSettings((prev) => ({ ...prev, minZoom: Number(e.target.value) }))}
             />
-            <span className="block text-[11px] text-slate-400">
-              小さいほど広く引ける（既定は {DEFAULT_MAP_VIEW_SETTINGS.minZoom}）。
-              長方形が画面に収まる倍率までしか引けないので、範囲が狭いとここを下げても効かない
-            </span>
-          </label>
+          </AdminField>
 
-          <label className="flex items-center gap-2 text-[13px] text-slate-700">
-            <input
-              type="checkbox"
-              checked={restrictPreview}
-              onChange={(e) => setRestrictPreview(e.target.checked)}
-            />
-            この範囲で動かしてみる
-          </label>
+          <AdminCheckbox
+            label="この範囲で動かしてみる"
+            checked={restrictPreview}
+            onChange={(e) => setRestrictPreview(e.target.checked)}
+          />
 
           {resolvedBounds ? (
-            <dl className="space-y-1 rounded-lg bg-slate-50 p-3 text-[12px] text-slate-600">
-              <div className="flex justify-between">
+            <dl className="space-y-1 rounded-btn bg-nicchyo-ink/[0.03] p-3 text-xs text-nicchyo-ink/80">
+              <div className="flex justify-between gap-3">
                 <dt>大きさ</dt>
                 <dd className="font-mono">{describeSize(resolvedBounds)}</dd>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <dt>北 / 南</dt>
                 <dd className="font-mono">
                   {resolvedBounds.north.toFixed(5)} / {resolvedBounds.south.toFixed(5)}
                 </dd>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <dt>東 / 西</dt>
                 <dd className="font-mono">
                   {resolvedBounds.east.toFixed(5)} / {resolvedBounds.west.toFixed(5)}
@@ -510,55 +520,34 @@ export default function MapViewRangeClient() {
           ) : null}
 
           {!coversRoute ? (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+            <AdminNotice tone="critical">
               道の全体が範囲に入っていません。このままでは市場の端の店に近づけなくなります。
-            </p>
+            </AdminNotice>
           ) : null}
 
           {message ? (
-            <p
-              className={`rounded-lg px-3 py-2 text-[12px] ${
-                message.kind === "ok"
-                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border border-red-200 bg-red-50 text-red-700"
-              }`}
+            <AdminNotice
+              tone={message.kind === "ok" ? "success" : "critical"}
+              announce={message.kind === "ok" ? "polite" : "assertive"}
             >
               {message.text}
-            </p>
+            </AdminNotice>
           ) : null}
 
-          <div className="flex gap-2">
-            <button
-              type="button"
+          <AdminActions align="start">
+            <AdminButton
+              icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
               onClick={() => {
                 setSettings(DEFAULT_MAP_VIEW_SETTINGS);
                 setMessage(null);
               }}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-50"
             >
-              <RotateCcw className="h-4 w-4" />
               既定に戻す
-            </button>
-            <button
-              type="button"
-              onClick={fitToRange}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
-              範囲に合わせる
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || !coversRoute}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2.5 text-[13px] font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            保存する
-          </button>
+            </AdminButton>
+            <AdminButton onClick={fitToRange}>範囲に合わせる</AdminButton>
+          </AdminActions>
         </div>
-      </div>
+      </AdminPanel>
     </div>
   );
 }

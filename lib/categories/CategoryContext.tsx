@@ -33,7 +33,13 @@ export function CategoryProvider({ initial, children }: { initial: Category[]; c
         }
       } catch { /* 一時的な通信失敗では最後の正常な一覧を維持 */ }
     };
-    void refresh();
+    // 初期データはサーバーと API が同じ fetchCategories を使う。
+    // 読み込めている場合は起動時の二重取得をせず、変更通知・復帰・定期取得は今まで通り。
+    if (current.current.length === 0) {
+      void refresh();
+    } else {
+      lastFetchedAt.current = Date.now();
+    }
     const timer = setInterval(() => void refresh(), 300_000);
     const onStorage = (event: StorageEvent) => { if (event.key === UPDATE_EVENT) void refresh(true); };
     const onUpdate = () => { void refresh(true); };

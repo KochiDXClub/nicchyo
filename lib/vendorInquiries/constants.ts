@@ -52,6 +52,11 @@ function supabaseStorageHost(): string | null {
   }
 }
 
+/** R2 のエンドポイントのホスト（next.config.js が R2_ACCOUNT_ID から作る）。無ければ R2 の署名 URL は許可しない */
+function r2EndpointHost(): string | null {
+  return process.env.NEXT_PUBLIC_R2_ENDPOINT_HOST?.trim() || null;
+}
+
 /**
  * image_url に許可する形式か判定する。
  * サイト内の絶対パスと、このプロジェクトのSupabase Storageのhttps URLのみ許可する。
@@ -73,7 +78,8 @@ function supabaseStorageHost(): string | null {
 export function isAllowedVendorInquiryImageUrl(
   value: string,
   // 既定はこのプロジェクトのSupabaseホスト。テストからは明示的に渡す
-  allowedStorageHost: string | null = supabaseStorageHost()
+  allowedStorageHost: string | null = supabaseStorageHost(),
+  allowedR2Host: string | null = r2EndpointHost(),
 ): boolean {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH) return false;
@@ -83,20 +89,17 @@ export function isAllowedVendorInquiryImageUrl(
 
   if (/^\/(?![/\\])/.test(trimmed)) return true;
 
-  // ホストは前方一致ではなく完全一致で見る。`*.supabase.co` をまるごと許すと
-  // 他人のSupabaseプロジェクトの画像も指定できてしまう
-  if (!allowedStorageHost) return false;
   try {
     const url = new URL(trimmed);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    // R2 の非公開バケットの署名 URL（サーバーが閲覧を認めたときだけ作る）。このアカウントのホストと完全一致で見る
+    if (allowedR2Host && url.host === allowedR2Host && url.searchParams.has("X-Amz-Signature")) return true;
+    // ホストは前方一致ではなく完全一致で見る。`*.supabase.co` をまるごと許すと
+    // 他人のSupabaseプロジェクトの画像も指定できてしまう
+    if (!allowedStorageHost) return false;
     // ホストが合っていても、Storage 以外のパス（/auth/v1/... など）や、ユーザー情報付きの URL は通さない。
     // 公開 URL（/object/public/）と署名 URL（/object/sign/）のどちらも /storage/v1/object/ の下にある
-    return (
-      url.protocol === "https:" &&
-      url.host === allowedStorageHost &&
-      url.pathname.startsWith("/storage/v1/object/") &&
-      !url.username &&
-      !url.password
-    );
+    return url.host === allowedStorageHost && url.pathname.startsWith("/storage/v1/object/");
   } catch {
     return false;
   }

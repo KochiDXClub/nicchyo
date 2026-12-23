@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Store, Megaphone, ChevronRight, Sparkles, CalendarClock } from "lucide-react";
+import { Store, Megaphone, ChevronRight, Sparkles, CalendarDays, ShoppingBasket } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { hasShopPermission } from "@/lib/vendor/shopPermissions";
 import { fetchVendorStore } from "@/app/vendor/_services/storeService";
 import { fetchVendorPosts } from "@/app/vendor/_services/postsService";
 import type { Post } from "@/app/vendor/_types";
 import { NicchyoLogo } from "@/components/navigation/NicchyoLogoLink";
-import ClosedDaysCalendar from "@/components/vendor/ClosedDaysCalendar";
+import MarketAttendanceCard from "@/components/vendor/MarketAttendanceCard";
+import NextSundayMarket from "@/components/vendor/NextSundayMarket";
+import VendorSeasonInvitation from "@/components/vendor/VendorSeasonInvitation";
 import VendorBackdrop from "@/components/vendor/VendorBackdrop";
 import VendorAskStage from "./ask/VendorAskStage";
 import NoticeBanner from "./components/NoticeBanner";
@@ -31,11 +33,6 @@ type Summary = {
   shopName: string;
   shopImageUrl?: string;
 };
-
-// 今日から次の日曜市（毎週日曜開催）までの日数。0なら当日。
-function daysUntilNextSunday(): number {
-  return (7 - new Date().getDay()) % 7;
-}
 
 export default function MyShopPage() {
   const { user } = useAuth();
@@ -78,12 +75,16 @@ export default function MyShopPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const incompleteSteps = setupSteps?.filter((step) => !step.done) ?? [];
-
-  const sundayLabel = useMemo(() => {
-    const d = daysUntilNextSunday();
-    return d === 0 ? "きょうは日曜市の日" : `次の日曜市まで あと${d}日`;
-  }, []);
+  const canEdit = hasShopPermission(user?.shopMembership, "store_edit");
+  const canPost = hasShopPermission(user?.shopMembership, "post");
+  const incompleteSteps = setupSteps?.filter((step) => !step.done && (step.href === "/vendor/posts" ? canPost : canEdit)) ?? [];
+  const quickLinks = [
+    ...(canEdit ? [
+      { href: "/vendor/store?edit=weekly-products", icon: ShoppingBasket, label: "今週の商品" },
+      { href: "/my-shop/schedule", icon: CalendarDays, label: "休みを登録" },
+    ] : []),
+    ...(canPost ? [{ href: "/vendor/posts", icon: Megaphone, label: "近況を出す" }] : []),
+  ];
 
   const shopName = summary?.shopName ?? "";
 
@@ -112,18 +113,16 @@ export default function MyShopPage() {
       </AnimatePresence>
 
       <div className="relative z-10 mx-auto w-full max-w-3xl px-4">
-        {/* 上部：ロゴ → 店の名前と次の日曜市までの日数 → お知らせ、の順で一列に読めるように */}
+        {/* 上部：ロゴ → 店の名前と開催日 → お知らせ → 今週の準備 */}
         <header className="space-y-5 pb-6 pt-[calc(var(--safe-top,0px)+1rem)] sm:pt-[calc(var(--safe-top,0px)+1.5rem)]">
           <NicchyoLogo />
           <div className="flex items-center gap-4">
             <ShopIcon imageUrl={summary?.shopImageUrl} />
             <div className="min-w-0 space-y-1.5">
               <h1 className="truncate font-display text-[28px] leading-tight text-nicchyo-ink sm:text-3xl">
-                {shopName}
+                {shopName || "お店のページ"}
               </h1>
-              <p className="inline-flex rounded-full bg-amber-100/80 px-3 py-1 text-sm font-bold text-amber-900">
-                {sundayLabel}
-              </p>
+              <NextSundayMarket />
             </div>
           </div>
         </header>
@@ -135,6 +134,28 @@ export default function MyShopPage() {
           </div>
         )}
 
+        {canEdit && vendorId && <MarketAttendanceCard key={`attendance:${vendorId}`} />}
+
+        {quickLinks.length > 0 && (
+          <section aria-labelledby="weekly-actions" className="mb-6">
+            <h2 id="weekly-actions" className="mb-2 font-display text-lg text-nicchyo-ink">今週の準備</h2>
+            <div className="flex flex-wrap gap-2">
+              {quickLinks.map(({ href, icon: Icon, label }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-card border border-amber-200 bg-white px-2 py-3 text-center text-sm font-bold leading-tight text-amber-900 shadow-card transition hover:bg-amber-50 active:bg-amber-100"
+                >
+                  <Icon size={21} aria-hidden="true" />
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {canEdit && <VendorSeasonInvitation key={vendorId} className="mb-6" />}
+
         {/* にちよさんの質問：出店者の情報入力はここで会話の形で聞く */}
         {vendorId && (
           <div className="mb-10">
@@ -143,7 +164,7 @@ export default function MyShopPage() {
         )}
 
         {/* 質問では聞かない項目（店舗名・出店予定日・店舗写真・最初の投稿）が未完了のときだけ */}
-        {incompleteSteps.length > 0 && (
+        {(canEdit || canPost) && incompleteSteps.length > 0 && (
           <Reveal reduceMotion={reduceMotion} className="mb-7">
             <section className="rounded-panel border border-amber-100 bg-white/85 p-5 shadow-card backdrop-blur-sm">
               <div className="mb-4 flex items-center justify-between gap-3">
@@ -174,56 +195,18 @@ export default function MyShopPage() {
           </Reveal>
         )}
 
-        {/* 主要アクション：いちばん使うのは「発信」 */}
-        <Reveal reduceMotion={reduceMotion} className="mb-8">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Link
-              href="/vendor/posts"
-              className="flex items-center justify-center gap-2.5 rounded-panel bg-amber-500 px-4 py-5 text-lg font-bold text-white shadow-brand-pop transition active:scale-[0.99] hover:bg-amber-400"
-            >
-              <Megaphone size={22} />
-              近況を出す
-            </Link>
-            <Link
-              href="/vendor/store"
-              className="flex items-center justify-center gap-2.5 rounded-panel border border-amber-200 bg-white/85 px-4 py-5 text-lg font-bold text-amber-800 shadow-card backdrop-blur-sm transition active:scale-[0.99] hover:bg-amber-50"
-            >
-              <Store size={22} />
-              店舗情報を更新
-            </Link>
-          </div>
-          {/* 来季の希望（出店意向調査）。店舗の編集権限がある人にだけ出す */}
-          {hasShopPermission(user?.shopMembership, "store_edit") && (
-            <Link
-              href="/vendor/intention"
-              className="mt-4 flex items-center justify-center gap-2.5 rounded-panel border border-amber-200 bg-white/85 px-4 py-4 text-base font-bold text-amber-800 shadow-card backdrop-blur-sm transition active:scale-[0.99] hover:bg-amber-50"
-            >
-              <CalendarClock size={20} />
-              来季の出店の希望を答える
-            </Link>
-          )}
-        </Reveal>
-
-        {/* 出店しない日（日曜帯・ホームでは簡易版） */}
-        {vendorId && (
-          <Reveal reduceMotion={reduceMotion} className="mb-8">
-            <div>
-              <ClosedDaysCalendar vendorId={vendorId} variant="strip" />
-              <div className="mt-3 text-right">
-                <Link
-                  href="/my-shop/schedule"
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white/80 px-3 py-1.5 text-xs font-bold text-amber-700 shadow-sm backdrop-blur-sm transition active:scale-95"
-                >
-                  カレンダーで編集
-                  <ChevronRight size={14} />
-                </Link>
-              </div>
-            </div>
-          </Reveal>
+        {canEdit && (
+          <Link
+            href="/vendor/store"
+            className="mb-8 flex min-h-12 items-center justify-center gap-2 rounded-card border border-amber-200 bg-white/85 px-4 py-3 text-base font-bold text-amber-900 shadow-card hover:bg-amber-50"
+          >
+            <Store size={20} aria-hidden="true" />
+            店舗情報を更新
+          </Link>
         )}
 
         {/* 最近の投稿 */}
-        {posts !== null && (
+        {posts !== null && (posts.length > 0 || canPost) && (
           <Reveal reduceMotion={reduceMotion} className="mb-8">
             <section>
               <div className="mb-4 flex items-end justify-between gap-3">
@@ -265,6 +248,7 @@ export default function MyShopPage() {
                           <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-amber-50">
                             <Image
                               src={post.image_url}
+                              unoptimized={post.image_url.startsWith("/api/stories/media/")}
                               alt=""
                               fill
                               sizes="64px"
@@ -287,7 +271,7 @@ export default function MyShopPage() {
                                   : "bg-slate-100 text-slate-400"
                               }`}
                             >
-                              {post.status === "active" ? "掲載中" : "掲載終了"}
+                              {post.status === "hidden" ? "非公開" : post.status === "active" ? "マップ掲載中" : "マップ掲載終了"}
                             </span>
                           </div>
                         </div>

@@ -2,11 +2,11 @@
 
 import { type FormEvent } from "react";
 import Image from "next/image";
-import { AlertCircle, Loader2, Send, X } from "lucide-react";
+import { AlertCircle, Send, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import { cn } from "@/lib/utils/cn";
-import type { ExpirationPreset } from "../../_types";
-import { EXPIRATION_OPTIONS, formatExpiresAt, localDateTimeInputValue } from "../expiration";
+import type { StoryOccurrence } from "@/lib/story/occurrences";
+
+import PostOccurrenceSelect from "./PostOccurrenceSelect";
 
 export const MAX_TEXT = 300;
 
@@ -16,12 +16,10 @@ type Props = {
   shopImageUrl: string | null;
   text: string;
   onTextChange: (text: string) => void;
-  preset: ExpirationPreset;
-  onPresetChange: (preset: ExpirationPreset) => void;
-  customDateTime: string;
-  onCustomDateTimeChange: (value: string) => void;
-  /** 選んだ期間で出しておける期限。決まっていなければ null */
-  expiresAt: Date | null;
+  occurrence?: StoryOccurrence;
+  onOccurrenceChange: (value?: StoryOccurrence) => void;
+  archiveOptedIn: boolean;
+  onArchiveOptedInChange: (value: boolean) => void;
   submitting: boolean;
   error: string | null;
   onDiscard: () => void;
@@ -38,11 +36,10 @@ export default function StoryComposer({
   shopImageUrl,
   text,
   onTextChange,
-  preset,
-  onPresetChange,
-  customDateTime,
-  onCustomDateTimeChange,
-  expiresAt,
+  occurrence,
+  onOccurrenceChange,
+  archiveOptedIn,
+  onArchiveOptedInChange,
   submitting,
   error,
   onDiscard,
@@ -50,7 +47,7 @@ export default function StoryComposer({
 }: Props) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    onSubmit();
+    if (archiveOptedIn) onSubmit();
   }
 
   const nearLimit = text.length > MAX_TEXT * 0.9;
@@ -65,7 +62,7 @@ export default function StoryComposer({
           sizes="(min-width: 640px) 32rem, 100vw"
           className="select-none object-contain"
           // 端末の中の写真（blob URL）は最適化を通せない
-          unoptimized={imageUrl.startsWith("blob:")}
+          unoptimized={imageUrl.startsWith("blob:") || imageUrl.startsWith("/api/stories/media/")}
         />
 
         <div className="absolute inset-x-0 top-0 flex items-center gap-2.5 bg-gradient-to-b from-black/60 to-transparent px-4 pb-8 pt-4">
@@ -92,14 +89,14 @@ export default function StoryComposer({
             type="button"
             onClick={onDiscard}
             disabled={submitting}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-chip bg-black/40 text-white transition hover:bg-black/60 disabled:opacity-45"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-chip bg-black/40 text-white transition hover:bg-black/60 disabled:opacity-45"
             aria-label="写真を選び直す"
           >
             <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-4 pt-16">
+        <div className="absolute inset-x-0 bottom-0 bg-black/75 px-4 pb-4 pt-3">
           <label htmlFor="post-text" className="sr-only">
             ひとこと（なくても出せます）
           </label>
@@ -110,7 +107,7 @@ export default function StoryComposer({
             placeholder="ひとこと添える（なくてもOK）"
             maxLength={MAX_TEXT}
             rows={3}
-            className="w-full resize-none bg-transparent text-base leading-relaxed text-white placeholder-white/70 outline-none [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]"
+            className="w-full resize-none bg-transparent text-base leading-relaxed text-white placeholder-white/85 focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]"
           />
           {nearLimit && (
             <p className="text-right text-xs text-white/80">
@@ -120,49 +117,23 @@ export default function StoryComposer({
         </div>
       </div>
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold text-nicchyo-ink/70">出しておく期間</legend>
-        <div className="flex flex-wrap gap-2">
-          {EXPIRATION_OPTIONS.map((option) => {
-            const selected = preset === option.preset;
-            return (
-              <button
-                key={option.preset}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onPresetChange(option.preset)}
-                className={cn(
-                  "h-11 rounded-chip px-4 text-sm font-semibold transition",
-                  selected
-                    ? "bg-nicchyo-ink text-white shadow-chip"
-                    : "bg-white text-nicchyo-ink/70 ring-1 ring-line hover:bg-nicchyo-base"
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-        {preset === "custom" && (
-          <label className="mt-3 block">
-            <span className="mb-1.5 block text-sm text-nicchyo-ink/70">いつまで出す？</span>
-            <input
-              type="datetime-local"
-              value={customDateTime}
-              onChange={(e) => onCustomDateTimeChange(e.target.value)}
-              min={localDateTimeInputValue(new Date())}
-              aria-describedby={expiresAt ? undefined : "post-expires-hint"}
-              className="w-full rounded-btn bg-white px-3 py-3 text-base text-nicchyo-ink outline-none ring-1 ring-line focus:ring-2 focus:ring-amber-400"
-            />
-            {/* 日時が無い・過ぎているあいだは出すボタンを押せないので、理由をここに出す */}
-            {!expiresAt && (
-              <span id="post-expires-hint" className="mt-1.5 block text-sm text-amber-800">
-                {customDateTime ? "これから先の日時を選んでください" : "日時を選ぶと出せます"}
-              </span>
-            )}
-          </label>
-        )}
-      </fieldset>
+      <PostOccurrenceSelect value={occurrence} onChange={onOccurrenceChange} disabled={submitting} />
+
+      <label className="flex cursor-pointer items-start gap-3 rounded-card border border-line bg-white p-4 text-sm leading-relaxed text-nicchyo-ink">
+        <input
+          type="checkbox"
+          checked={archiveOptedIn}
+          onChange={(event) => onArchiveOptedInChange(event.target.checked)}
+          disabled={submitting}
+          required
+          className="mt-0.5 h-5 w-5 shrink-0"
+        />
+        <span>
+          <span className="block font-bold">公開期間を確認しました</span>
+          <span className="mt-1 block">マップへの掲載が終わった後も、写真とひとことは開催日から1年間、近況の履歴で誰でも見られます。投稿一覧からいつでも非公開にできます。</span>
+          <span className="mt-1 block">来場者などが写っている写真は、掲載の許可を得るか、個人が分からないようにしてから投稿してください。</span>
+        </span>
+      </label>
 
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-btn bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -171,21 +142,16 @@ export default function StoryComposer({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="w-full" disabled={submitting || !expiresAt}>
-        {submitting ? (
-          <>
-            <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-            出しています…
-          </>
-        ) : (
-          <>
-            <Send size={18} aria-hidden="true" />
-            近況に出す
-            {expiresAt && (
-              <span className="text-sm font-normal opacity-80">（{formatExpiresAt(preset, expiresAt)}）</span>
-            )}
-          </>
-        )}
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        disabled={!occurrence || !archiveOptedIn}
+        loading={submitting}
+        loadingText="出しています…"
+        icon={<Send size={18} aria-hidden="true" />}
+      >
+        近況に出す
       </Button>
     </form>
   );

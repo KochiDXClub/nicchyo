@@ -2,13 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import AdminFieldPage from "./page";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/admin/field" }));
 vi.mock("@/lib/auth/AuthContext", () => ({ useAuth: () => ({ permissions: { isAdmin: true }, isLoading: false }) }));
-vi.mock("@/components/admin", () => ({
-  AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AdminPageHeader: () => null,
-  ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+// 画面は本物の共通部品（AdminPage など）で描く。サイドバーを含む外枠（AdminLayout）だけ外す
+vi.mock("@/components/admin/AdminLayout", () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("./components/NewShopForm", () => ({ NewShopForm: () => null }));
 
 afterEach(() => vi.unstubAllGlobals());

@@ -33,6 +33,7 @@ export default function MapFab({ afterId }: { afterId: string }) {
   return (
     <Link
       href="/map"
+      prefetch={false}
       aria-label={text("landing.fab.aria")}
       aria-hidden={!shown}
       tabIndex={shown ? 0 : -1}

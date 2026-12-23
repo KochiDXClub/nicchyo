@@ -1,3 +1,5 @@
+import { brandColors } from "@/lib/design/brandColors";
+
 /**
  * イラスト（components/ui/illustrations.tsx・symbols.tsx）で使う絵の色。
  * 絵の具の色そのもので、サイト全体の色トークン（tailwind.config.js）とは別に、
@@ -19,7 +21,7 @@ export const ill = {
   peachSoft: "#FFE3C2",
   creamYellow: "#FFF3C4",
   /** 輪郭の黒（ハート・地図の絵と同じ） */
-  ink: "#3A3A3A",
+  ink: brandColors.ink,
   /** 面の白（ハイライト・カード） */
   paper: "#FFFFFF",
 } as const;

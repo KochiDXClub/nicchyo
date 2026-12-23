@@ -5,6 +5,8 @@
  *
  * 高知市は差出人を「高知市から」に固定し（本文で別の値を送っても無視する）、
  * 高知市名義のお知らせだけを見て・取り下げられる（運営名義のお知らせは触れない）。
+ * 出した本人ではなく市名義で絞るのは意図的：担当者の異動があっても、市の中で取り下げられるようにする
+ * （サイトのお知らせ site_announcements は本人のものだけ。違いは高知市のページ「お知らせを出す」の説明に書いてある）。
  */
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";

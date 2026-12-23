@@ -7,9 +7,9 @@ import { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import GrandmaAvatar from "@/app/(public)/consult/components/GrandmaAvatar";
 import { DEFAULT_CONSULT_CHARACTER } from "@/app/(public)/consult/data/consultCharacters";
-import Link from "next/link";
-import { Button, CenteredLoading, PageContainer, Surface, buttonClass } from "@/components/ui";
+import { Button, CenteredLoading, PageContainer, Surface } from "@/components/ui";
 import VendorBackdrop from "@/components/vendor/VendorBackdrop";
+import VendorSeasonInvitation from "@/components/vendor/VendorSeasonInvitation";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { hasShopPermission } from "@/lib/vendor/shopPermissions";
 import AnswerRow from "./components/AnswerRow";
@@ -33,13 +33,17 @@ export default function VendorStorePage() {
   const studio = useStoreStudio(user?.vendorId ?? null);
   const { snapshot, groups, answeredCount, total, isComplete } = studio;
 
-  // /my-shop/ask から来た（?continue=1）ときは、答えを読み込んだあとに「続きを答える」を開く。一度だけ
-  const continueHandled = useRef(false);
+  const canEdit = hasShopPermission(user?.shopMembership, "store_edit");
+
+  // 店舗編集の既存の質問を開く。権限のないアカウントでは URL からも開かない。
+  const entryHandled = useRef(false);
   useEffect(() => {
-    if (continueHandled.current || !snapshot) return;
-    continueHandled.current = true;
-    if (new URLSearchParams(window.location.search).get("continue") === "1") studio.startQueue();
-  }, [snapshot, studio]);
+    if (entryHandled.current || !snapshot || !canEdit) return;
+    entryHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("edit") === "weekly-products") studio.open("weekly-products");
+    else if (params.get("continue") === "1") studio.startQueue();
+  }, [snapshot, canEdit, studio]);
 
   const progress = total > 0 ? answeredCount / total : 0;
 
@@ -68,12 +72,7 @@ export default function VendorStorePage() {
               onEditName={() => studio.open("shop-name")}
             />
 
-            {/* 来季の希望（出店意向調査）への入口。店舗の編集権限がある人にだけ出す */}
-            {user && hasShopPermission(user.shopMembership, "store_edit") && (
-              <Link href="/vendor/intention" className={buttonClass({ variant: "secondary", className: "w-full" })}>
-                来季の出店の希望を答える
-              </Link>
-            )}
+            {canEdit && <VendorSeasonInvitation key={user?.vendorId} />}
 
             {/* にちよさん：進み具合と、続きを聞いてもらう入口 */}
             <Surface elevation="lifted" padding="sm" className="flex flex-col gap-4">

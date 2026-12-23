@@ -84,7 +84,7 @@ export function getKeywordQuickResponse(text: string): string | null {
     normalized === "中止" ||
     normalized === "時間"
   ) {
-    return `日曜市の年間開催スケジュールや、雨天中止のアラートはこちらから確認できるきね！\n\n📅 日曜市カレンダーを見る：\n${APP_BASE_URL}/calendar`;
+    return `日曜市の開催日や中止・特別開催のお知らせは「近況」で確認できるきね！\n\n📅 開催日と近況を見る：\n${APP_BASE_URL}/story`;
   }
 
   if (

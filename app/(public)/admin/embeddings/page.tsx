@@ -1,8 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AdminLayout, AdminPageHeader, LoadingButton } from "@/components/admin";
-import { Badge, Button, buttonClass } from "@/components/ui";
+import { RefreshCw } from "lucide-react";
+import {
+  AdminButton,
+  AdminList,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  EmptyState,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
 import { showToast } from "@/lib/admin/toast";
 import type { EmbeddingSyncHistory, EmbeddingSyncRunRow } from "@/types/database.extensions";
 
@@ -15,9 +25,9 @@ const targets = {
 
 const statuses = {
   running: { label: "実行中", variant: "info" },
-  succeeded: { label: "完了", variant: "neutral" },
-  failed: { label: "失敗", variant: "caution" },
-  interrupted: { label: "完了を確認できず", variant: "caution" },
+  succeeded: { label: "完了", variant: "good" },
+  failed: { label: "失敗", variant: "critical" },
+  interrupted: { label: "完了を確認できず", variant: "warning" },
 } as const;
 
 const sources = { manual: "手動", scheduled: "定期", script: "スクリプト" } satisfies Record<EmbeddingSyncRunRow["source"], string>;
@@ -91,53 +101,71 @@ export default function EmbeddingsPage() {
   }
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="システム"
-        title="埋め込み管理"
-        description="にちよさんが検索に使うデータを更新し、実行結果を確認できます。"
-      />
-      <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(["vendors", "knowledge"] as const).map((target) => {
-            const running = runs?.some((run) => run.target === target && run.status === "running");
-            const isUpdating = pending === target || running === true;
-            return (
-              <section key={target} className="flex flex-col items-start gap-3 rounded-card border border-line bg-white p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-bold text-nicchyo-ink">{targets[target].label}</h2>
-                  {history && <Badge variant="info">使用中 · 第{history[target]}版</Badge>}
-                </div>
-                <p className="flex-1 text-sm text-nicchyo-ink/70">{targets[target].detail}</p>
-                <LoadingButton
-                  className={buttonClass({ variant: target === "vendors" ? "primary" : "secondary" })}
-                  isLoading={isUpdating}
+    <AdminPage title="埋め込み管理">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(["vendors", "knowledge"] as const).map((target) => {
+          const running = runs?.some((run) => run.target === target && run.status === "running");
+          const isUpdating = pending === target || running === true;
+          return (
+            <AdminPanel
+              key={target}
+              as="section"
+              // 説明の長さが違っても、更新ボタンの段を2枚でそろえる
+              className="flex flex-col [&>*:last-child]:mt-auto"
+              title={targets[target].label}
+              actions={history ? <Badge variant="info">使用中 · 第{history[target]}版</Badge> : undefined}
+              footer={
+                <AdminButton
+                  variant={target === "vendors" ? "primary" : "secondary"}
+                  loading={isUpdating}
                   loadingText="更新中"
-                  disabled={pending !== null}
+                  disabled={pending !== null && pending !== target}
                   onClick={() => void updateEmbeddings(target)}
                 >
                   {targets[target].label}を更新
-                </LoadingButton>
-              </section>
-            );
-          })}
-        </div>
+                </AdminButton>
+              }
+            >
+              <p className="text-sm text-nicchyo-ink/70">{targets[target].detail}</p>
+            </AdminPanel>
+          );
+        })}
+      </div>
 
-        <section aria-labelledby="embedding-history-heading" className="rounded-card border border-line bg-white p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 id="embedding-history-heading" className="font-bold text-nicchyo-ink">実行履歴</h2>
-              <p className="text-sm text-nicchyo-ink/70">直近30件 · 日本時間</p>
-            </div>
-            <Button variant="quiet" size="sm" onClick={() => void refreshHistory()}>履歴を再読み込み</Button>
-          </div>
-          {historyError && <p role="alert" className="text-sm text-status-critical-fg">実行履歴を取得できませんでした。再読み込みしてください。</p>}
-          {history === null && !historyError && <p role="status" className="text-sm text-nicchyo-ink/70">読み込み中…</p>}
-          {!historyError && runs?.length === 0 && <p className="text-sm text-nicchyo-ink/70">実行履歴はまだありません。</p>}
-          {runs && runs.length > 0 && (
-            <ul className="divide-y divide-line">
+      <AdminSection
+        title="実行履歴"
+        description="直近30件 · 日本時間"
+        actions={
+          <AdminButton
+            variant="ghost"
+            size="sm"
+            icon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => void refreshHistory()}
+          >
+            履歴を再読み込み
+          </AdminButton>
+        }
+      >
+        {historyError && (
+          <AdminNotice tone="critical" announce="assertive">
+            実行履歴を取得できませんでした。再読み込みしてください。
+          </AdminNotice>
+        )}
+        {history === null && !historyError && (
+          <AdminPanel padding="none">
+            <AdminLoadingState />
+          </AdminPanel>
+        )}
+        {!historyError && runs?.length === 0 && (
+          <AdminPanel padding="none">
+            <EmptyState title="実行履歴はまだありません" />
+          </AdminPanel>
+        )}
+        {runs && runs.length > 0 && (
+          <AdminPanel padding="none">
+            <AdminList label="実行履歴">
               {runs.map((run) => (
-                <li key={run.id} className="grid gap-1 py-3 text-sm sm:grid-cols-2 sm:items-center">
+                <li key={run.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-2 sm:items-center">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-semibold text-nicchyo-ink">{targets[run.target].label}</span>
                     <Badge variant={statuses[run.status].variant}>{statuses[run.status].label}</Badge>
@@ -155,10 +183,10 @@ export default function EmbeddingsPage() {
                   </div>
                 </li>
               ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </AdminLayout>
+            </AdminList>
+          </AdminPanel>
+        )}
+      </AdminSection>
+    </AdminPage>
   );
 }

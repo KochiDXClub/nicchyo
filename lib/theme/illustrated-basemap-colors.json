@@ -1,0 +1,22 @@
+{
+  "ground": "#f9f3e8",
+  "residential": "#eae2d5",
+  "park": "#d9e5cb",
+  "wood": "#c8ddc4",
+  "water": "#b9d8d6",
+  "waterway": "#b0cecb",
+  "road-minor": "#fdf9ef",
+  "road-major-edge": "#d8d1bf",
+  "road-major": "#fffcf1",
+  "path": "#d4c9b5",
+  "building-low": "#eae1d4",
+  "building-mid": "#e9dbcd",
+  "building-high": "#e2d8ca",
+  "building-outline": "#cabbad",
+  "building-shadow": "rgba(110,88,72,.17)",
+  "building-grain": "rgba(101,86,72,.13)",
+  "canopy-shadow": "rgba(69,103,82,.15)",
+  "canopy-leaves": "rgba(113,153,115,.30)",
+  "canopy-edge": "rgba(67,107,81,.35)",
+  "canopy-highlight": "rgba(251,250,224,.78)"
+}

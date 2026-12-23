@@ -389,7 +389,7 @@ export default function MapIntroPanel({
         type="button"
         onClick={onClose}
         aria-label={t('閉じる')}
-        className="sticker absolute right-3 top-3 z-20 flex h-tap w-tap items-center justify-center rounded-full bg-white text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep md:right-3 md:top-3"
+        className="absolute right-3 top-3 z-20 flex h-tap w-tap items-center justify-center rounded-full border border-nicchyo-ink/15 bg-white hover:bg-nicchyo-base text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep md:right-3 md:top-3"
       >
         <X className="h-5 w-5" strokeWidth={3} />
       </button>
@@ -432,11 +432,11 @@ export default function MapIntroPanel({
               いちばん上には日曜市の写真を回して見せ、どんな場所かを先に目で伝える */}
           <div data-intro-stop={0} className="snap-start snap-always">
             <div className="relative z-[1] px-4 pt-3 md:px-6 md:pt-0">
-              <div className="sticker overflow-hidden rounded-tile bg-sky">
+              <div className="overflow-hidden rounded-tile bg-white ring-1 ring-nicchyo-ink/10">
                 <IntroPhotoCarousel />
                 <h2
                   id="map-intro-title"
-                  className="border-t-3 border-nicchyo-ink bg-sun px-4 py-3 text-2xl font-black leading-tight text-nicchyo-ink"
+                  className="border-t border-nicchyo-ink/10 px-4 py-3 text-2xl font-bold leading-tight text-nicchyo-ink"
                 >
                   {siteText('mapIntro.title')}
                 </h2>
@@ -580,7 +580,7 @@ export default function MapIntroPanel({
           <button
             type="button"
             onClick={onClose}
-            className="sticker flex min-h-[3.5rem] flex-1 items-center justify-center gap-2 rounded-chip bg-leaf py-3 text-lg font-black text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep focus-visible:ring-offset-2 md:w-[240px] md:flex-none"
+            className="flex min-h-[3.5rem] flex-1 items-center justify-center gap-2 rounded-chip border border-leaf-deep/35 bg-leaf/65 py-3 text-lg font-bold hover:bg-leaf text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep focus-visible:ring-offset-2 md:w-[240px] md:flex-none"
           >
             {siteText('mapIntro.close')}
           </button>
@@ -694,7 +694,7 @@ export default function MapIntroPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="map-intro-title"
-            className="absolute inset-0 m-auto flex h-[min(92dvh,920px)] w-[min(760px,94vw)] flex-col overflow-hidden rounded-[28px] bg-nicchyo-base pt-6 shadow-[0_32px_80px_-24px_rgba(58,58,58,0.55)] ring-1 ring-nicchyo-ink/[0.08]"
+            className="absolute inset-0 m-auto flex h-[min(92dvh,920px)] w-[min(760px,94vw)] flex-col overflow-hidden rounded-[28px] bg-nicchyo-base pt-6 shadow-lg ring-1 ring-nicchyo-ink/[0.08]"
           >
             {content}
           </motion.div>
@@ -742,7 +742,7 @@ export default function MapIntroPanel({
                 borderTopLeftRadius: sheetRadius,
                 borderTopRightRadius: sheetRadius,
               }}
-              className="relative flex flex-col overflow-hidden bg-nicchyo-base shadow-[0_-16px_48px_-12px_rgba(58,58,58,0.3)] ring-1 ring-nicchyo-ink/[0.07] [-webkit-tap-highlight-color:transparent]"
+              className="relative flex flex-col overflow-hidden bg-nicchyo-base ring-1 ring-nicchyo-ink/[0.07] [-webkit-tap-highlight-color:transparent]"
             >
               {/*
                 つまみ。指で引くのが本来の作法だが、押しても段が切り替わる

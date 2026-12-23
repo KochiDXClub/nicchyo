@@ -103,6 +103,7 @@ export default function VendorNavBar() {
 
       {/* ── 下部バー ─────────────────────────────────────── */}
       <nav
+        aria-label="出店者のナビゲーション"
         className={`fixed bottom-0 left-0 right-0 z-[9997] border-t border-line bg-white/90 text-sm leading-none shadow-sm backdrop-blur-md ${
           inVendorConsole ? "lg:hidden" : ""
         }`}

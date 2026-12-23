@@ -427,7 +427,10 @@ export default function MapEditClientV3() {
         hasUnsavedChanges={hasUnsavedChanges}
         isSaving={data.isSaving}
         pendingCount={history.past.length}
-        onSave={() => void data.handleSave()}
+        onSave={() => {
+          const summary = history.past.map(op => op.label).join("\n");
+          if (window.confirm(`全開催共通の地図を変更します。出店予定は変わりません。\n${summary}\n保存しますか？`)) void data.handleSave();
+        }}
         saveBlocked={!data.schemaReady}
       />
 
@@ -546,7 +549,7 @@ export default function MapEditClientV3() {
                 />
               )}
               {!selection && !isFieldReviewOpen && (
-                <p style={{ margin: 0, padding: 16, fontSize: 12.5, color: "#9A8A6A" }}>
+                <p className="m-0 p-4 text-sm text-nicchyo-ink/80">
                   地図上の道・区画・建物をクリックすると、ここに詳細が出ます。
                 </p>
               )}

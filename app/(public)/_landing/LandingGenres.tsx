@@ -24,6 +24,7 @@ export default async function LandingGenres() {
             <li key={id}>
               <Link
                 href={`/map?category=${encodeURIComponent(id)}`}
+                prefetch={false}
                 className="sticker flex h-full min-h-[8rem] flex-col items-center justify-center gap-1 rounded-tile bg-white px-1 py-2 text-center text-sm font-black leading-tight text-nicchyo-ink"
                 // 下に落ちる影の色を、地図の屋台と同じカテゴリ色にして、絵と地図をつなぐ
                 style={{ borderBottomColor: color }}

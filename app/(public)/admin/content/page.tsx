@@ -5,11 +5,18 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader, EmptyState, ReviewCard, ReviewStats, ReviewToolbar } from "@/components/admin";
-import { Badge, Button, type BadgeProps } from "@/components/ui";
+import {
+  AdminButton,
+  AdminLoadingState,
+  AdminPage,
+  EmptyState,
+  ReviewCard,
+  ReviewStats,
+  ReviewToolbar,
+} from "@/components/admin";
+import { Badge, type BadgeProps } from "@/components/ui";
 import { showToast } from "@/lib/admin/toast";
-import { Loader2, Trash2, Clock, EyeOff, Eye } from "lucide-react";
-import { CenteredLoading } from "@/components/ui/loading-spinner";
+import { Trash2, Clock, EyeOff, Eye, FileText } from "lucide-react";
 import { computeDisplayStatus, type DbStatus, type DisplayStatus } from "./_helpers";
 
 // 表示用の状態。DB上の status (active/hidden/deleted) と有効期限を組み合わせて算出する
@@ -42,8 +49,8 @@ type DbRow = {
 };
 
 const STATUS_BADGE: Record<ContentStatus, { label: string; variant: NonNullable<BadgeProps["variant"]> }> = {
-  active: { label: "公開中", variant: "amber" },
-  hidden: { label: "非表示", variant: "caution" },
+  active: { label: "公開中", variant: "good" },
+  hidden: { label: "非表示", variant: "warning" },
   expired: { label: "期限切れ", variant: "neutral" },
 };
 
@@ -165,11 +172,8 @@ export default function AdminContentPage() {
   if (authLoading || !permissions.isAdmin) return null;
 
   return (
-    <AdminLayout>
-      <AdminPageHeader eyebrow="Content" title="コンテンツ管理" />
-
-      <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
-
+    <AdminPage title="投稿の確認">
+      <div>
         <ReviewStats
           items={[
             { label: "総投稿数", value: stats.total },
@@ -193,11 +197,11 @@ export default function AdminContentPage() {
 
         {/* コンテンツ一覧 */}
         {isLoading ? (
-          <CenteredLoading padding="py-16" className="text-nicchyo-ink/40" />
+          <AdminLoadingState />
         ) : filtered.length === 0 ? (
-          <EmptyState icon="📝" title="投稿が見つかりません" description="条件に一致する投稿はありません。" />
+          <EmptyState icon={FileText} title="投稿が見つかりません" description="条件に一致する投稿はありません。" />
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-3" aria-label="投稿の一覧">
             {filtered.map((c) => (
               <ReviewCard
                 key={c.id}
@@ -211,11 +215,11 @@ export default function AdminContentPage() {
                 meta={
                   <>
                     <span className="flex items-center gap-1">
-                      <Clock size={11} aria-hidden="true" />
+                      <Clock size={12} aria-hidden="true" />
                       投稿: {formatDate(c.created_at)}
                     </span>
                     <span className="flex items-center gap-1">
-                      <Clock size={11} aria-hidden="true" />
+                      <Clock size={12} aria-hidden="true" />
                       期限: {formatDate(c.expires_at)}
                     </span>
                   </>
@@ -223,33 +227,25 @@ export default function AdminContentPage() {
                 actions={
                   <>
                     {/* 非表示/再表示・削除ボタン */}
-                    <Button
-                      variant="quiet"
+                    <AdminButton
                       size="sm"
                       onClick={() => handleToggleHidden(c)}
-                      disabled={togglingId === c.id}
-                      aria-label={c.dbStatus === "hidden" ? "投稿を再表示" : "投稿を非表示"}
+                      loading={togglingId === c.id}
+                      icon={c.dbStatus === "hidden" ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                      aria-label={`${c.shop_name}の投稿を${c.dbStatus === "hidden" ? "再表示" : "非表示"}`}
                     >
-                      {togglingId === c.id ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : c.dbStatus === "hidden" ? (
-                        <Eye size={14} />
-                      ) : (
-                        <EyeOff size={14} />
-                      )}
                       {c.dbStatus === "hidden" ? "再表示" : "非表示"}
-                    </Button>
-                    <Button
-                      variant="quiet"
+                    </AdminButton>
+                    <AdminButton
                       size="sm"
-                      className="text-rose-700 hover:bg-rose-50"
+                      variant="dangerSecondary"
                       onClick={() => handleDelete(c.id, c.shop_name)}
-                      disabled={deletingId === c.id}
-                      aria-label="投稿を削除"
+                      loading={deletingId === c.id}
+                      icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                      aria-label={`${c.shop_name}の投稿を削除`}
                     >
-                      {deletingId === c.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                       削除
-                    </Button>
+                    </AdminButton>
                   </>
                 }
               >
@@ -259,6 +255,6 @@ export default function AdminContentPage() {
           </ul>
         )}
       </div>
-    </AdminLayout>
+    </AdminPage>
   );
 }

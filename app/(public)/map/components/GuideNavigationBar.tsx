@@ -17,6 +17,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, MapPin, Navigation, X as XIcon } from 'lucide-react';
 import type { RankedSpot } from '@/lib/guide';
 import { formatDistance } from '@/lib/facilities/nearest';
+import { useLocale, useT } from '@/lib/i18n/LocaleContext';
+import { describeRouteStep } from '@/lib/guide/routeText';
 import { cn } from '@/lib/utils/cn';
 
 type GuideNavigationBarProps = {
@@ -25,14 +27,18 @@ type GuideNavigationBarProps = {
   arrived: boolean;
   /** 0〜1。出発時の距離に対してどれだけ歩いたか */
   progress: number;
+  pauseReason?: string | null;
   onStop: () => void;
   /** 外枠に足すクラス（地図をパンしているあいだ隠す、など） */
   className?: string;
+  placement?: 'overlay' | 'stacked';
 };
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2';
 
-export default function GuideNavigationBar({ target, originLabel, arrived, progress, onStop, className }: GuideNavigationBarProps) {
+export default function GuideNavigationBar({ target, originLabel, arrived, progress, pauseReason, onStop, className, placement = 'overlay' }: GuideNavigationBarProps) {
+  const t = useT();
+  const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const spot = target.spot;
   const route = target.route;
@@ -47,7 +53,8 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
     <div
       // lg 以上は右上にナビのツールバーが浮かぶので、その下に潜らないよう左上の幅いっぱいにはしない
       className={cn(
-        'absolute left-3 right-3 top-3 z-[1001] overflow-hidden rounded-[22px] bg-white shadow-[0_8px_24px_rgba(58,58,58,0.18)] ring-1 ring-black/5 lg:left-4 lg:right-auto lg:top-4 lg:w-[22rem]',
+        'overflow-hidden rounded-card bg-white shadow-[0_8px_24px_rgba(58,58,58,0.18)] ring-1 ring-black/5',
+        placement === 'overlay' && 'absolute left-3 right-3 top-3 z-[1001] lg:left-4 lg:right-auto lg:top-4 lg:w-[22rem]',
         className
       )}
       onMouseDown={(e) => e.stopPropagation()}
@@ -69,22 +76,22 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs leading-none text-slate-500">{arrived ? '到着' : `${originLabel}から`}</p>
+          <p className="text-xs leading-none text-slate-500">{pauseReason ? t('案内を一時停止中') : arrived ? t('到着') : t('{origin}から').replace('{origin}', () => t(originLabel))}</p>
           <p className="mt-1 truncate text-sm font-black leading-tight tracking-tight text-nicchyo-ink">{spot.name}</p>
         </div>
         {route && !arrived && (
           <div className="shrink-0 text-right tabular-nums">
             <p className="text-[22px] font-black leading-none text-nicchyo-ink">
               {route.walkMinutes}
-              <span className="ml-0.5 text-xs font-bold">分</span>
+              <span className="ml-0.5 text-xs font-bold">{t('分')}</span>
             </p>
-            <p className="mt-1 text-xs leading-none text-slate-500">あと{formatDistance(route.distanceMeters)}</p>
+            <p className="mt-1 text-xs leading-none text-slate-500">{t('あと{distance}').replace('{distance}', formatDistance(route.distanceMeters, locale))}</p>
           </div>
         )}
         <button
           type="button"
           onClick={onStop}
-          aria-label="案内をやめる"
+          aria-label={t('案内をやめる')}
           className={`${FOCUS_RING} ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 active:bg-slate-200`}
         >
           <XIcon size={16} />
@@ -92,12 +99,14 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
       </div>
 
       <div className="px-4 pb-3 pt-2.5">
-        {arrived ? (
-          <p className="text-sm font-bold text-nicchyo-ink">{target.spot.name}に着きました</p>
+        {pauseReason ? (
+          <p className="text-sm leading-relaxed text-nicchyo-ink">{t(pauseReason)}</p>
+        ) : arrived ? (
+          <p className="text-sm font-bold text-nicchyo-ink">{t('{name}に着きました').replace('{name}', () => target.spot.name)}</p>
         ) : current ? (
           <>
-            <p className="text-sm font-bold leading-snug text-nicchyo-ink">{current.instruction}</p>
-            {next && <p className="mt-1 text-xs leading-snug text-slate-500">つぎに {next.instruction}</p>}
+            <p className="text-sm font-bold leading-snug text-nicchyo-ink">{describeRouteStep(current, locale)}</p>
+            {next && <p className="mt-1 text-xs leading-snug text-slate-500">{t('つぎに {step}').replace('{step}', () => describeRouteStep(next, locale))}</p>}
           </>
         ) : null}
         <div className="mt-2.5 flex items-center justify-between">
@@ -107,14 +116,14 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
             aria-expanded={expanded}
             className={`${FOCUS_RING} flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 active:bg-slate-200`}
           >
-            スポットをくわしく
+            {t('スポットをくわしく')}
             <ChevronDown
               size={13}
               className={`transition-transform duration-200 motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
               aria-hidden
             />
           </button>
-          {!arrived && <span className="text-xs tabular-nums text-slate-400">{percent}%</span>}
+          {!pauseReason && !arrived && <span className="text-xs tabular-nums text-slate-400">{percent}%</span>}
         </div>
 
         {/* くわしく：下に別のカードを重ねず、このカードが伸びて中を見せる */}
@@ -135,7 +144,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={spot.photoUrl}
-                      alt={`${spot.name}の写真`}
+                      alt={t('{name}の写真').replace('{name}', () => spot.name)}
                       className="aspect-[16/9] w-full object-cover"
                       loading="lazy"
                       draggable={false}
@@ -182,7 +191,7 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
                 {spot.verified === false && (
                   <p className="mt-2 flex items-start gap-1 text-xs leading-relaxed text-slate-400">
                     <MapPin size={12} className="mt-0.5 shrink-0" aria-hidden />
-                    場所はおおよその位置です。現地の案内表示もあわせてご確認ください。
+                    {t('場所はおおよその位置です。現地の案内表示もあわせてご確認ください。')}
                   </p>
                 )}
               </div>
@@ -192,9 +201,9 @@ export default function GuideNavigationBar({ target, originLabel, arrived, progr
       </div>
 
       {/* 進み具合 */}
-      <div className="h-1 w-full bg-slate-100" aria-hidden>
+      {!pauseReason && <div className="h-1 w-full bg-slate-100" aria-hidden>
         <div className="h-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${percent}%`, backgroundColor: accent }} />
-      </div>
+      </div>}
     </div>
   );
 }

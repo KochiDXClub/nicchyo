@@ -1,11 +1,13 @@
 import { ImageResponse } from "next/og";
 
+import { brandColors } from "@/lib/design/brandColors";
+
 const OG_SIZE = { width: 1200, height: 630 } as const;
 
 // ImageResponse は Tailwind のトークンを使えないため、ブランドパレット
 // （tailwind.config の nicchyo-ink / nicchyo-primary）と同じ値を持つ。
-const INK = "#3A3A3A";
-const PRIMARY = "#7ED957";
+const INK = brandColors.ink;
+const PRIMARY = brandColors.primary;
 
 /**
  * 共有カード（OGP / Twitter カード）用の 1200x630 画像を作る。

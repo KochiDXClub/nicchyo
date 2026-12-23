@@ -134,7 +134,6 @@ export default function StoryGridClient({ demo }: Props = {}) {
                 </div>
                 {!calendarLoading && nextMarketDate && <MarketStatusCalendar
                   date={nextMarketDate}
-                  showSummary={false}
                   className="relative z-10 min-w-0 max-w-full !gap-2 sm:max-w-[55%] sm:!gap-4 [&>div]:rounded-btn [&>div]:bg-nicchyo-base/95 [&>div]:px-2 [&>div]:py-1"
                 />}
               </div>

@@ -80,8 +80,9 @@ export default function AnalyticsOptOutToggle() {
         </button>
       </div>
 
-      <p className="mt-3 text-sm leading-[1.9] text-[#5C574F]">
-        お止めになると、ご覧になったページの記録・検索の記録も Google アナリティクスへの送信もいたしません。
+      <p className="mt-3 text-sm leading-[1.9] text-nicchyo-body">
+        お止めになると、ご覧になったページの記録・検索の記録・丁目ごとの混み具合の件数も、
+        Google アナリティクスへの送信もいたしません。
         サービスのご利用そのものには影響ございません。
       </p>
 

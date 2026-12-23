@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { ConsolePageFrame } from "@/components/admin/ConsolePageFrame";
 import { AdminTabs, type AdminTab } from "@/components/admin/AdminTabs";
 import { SiteAnnouncementSection } from "@/app/(public)/admin/outbox/components/SiteAnnouncementSection";
+import { OccurrenceNoticeSection } from "@/app/(public)/admin/outbox/components/OccurrenceNoticeSection";
 import { VendorNoticeSection } from "@/app/(public)/admin/outbox/components/VendorNoticeSection";
 
-type TabKey = "site" | "vendor";
+type TabKey = "occurrence" | "site" | "vendor";
 
 const TABS: readonly AdminTab<TabKey>[] = [
-  { key: "site", label: "サイト内のお知らせ" },
+  { key: "occurrence", label: "開催回のお知らせ" },
+  { key: "site", label: "サイト全体" },
   { key: "vendor", label: "出店者へのお知らせ" },
 ];
 
@@ -17,15 +20,19 @@ const TABS: readonly AdminTab<TabKey>[] = [
  * 高知市は、メール配信は使えない。出店者へのお知らせは、差出人が「高知市から」に固定される。
  */
 export function CityOutbox() {
-  const [tab, setTab] = useState<TabKey>("site");
+  const [tab, setTab] = useState<TabKey>("occurrence");
 
   return (
-    <>
-      <AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="お知らせの送り先" />
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        {tab === "site" && <SiteAnnouncementSection apiBase="/api/city" />}
-        {tab === "vendor" && <VendorNoticeSection apiBase="/api/city" fixedSender="city" />}
-      </div>
-    </>
+    <ConsolePageFrame
+      eyebrow="高知市"
+      title="お知らせを出す"
+      description="開催回へのお知らせと、開催日を指定しないお知らせを分けて投稿できます。"
+      width="form"
+      tabs={<AdminTabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="お知らせの送り先" />}
+    >
+      {tab === "occurrence" && <OccurrenceNoticeSection />}
+      {tab === "site" && <SiteAnnouncementSection apiBase="/api/city" />}
+      {tab === "vendor" && <VendorNoticeSection apiBase="/api/city" fixedSender="city" />}
+    </ConsolePageFrame>
   );
 }
