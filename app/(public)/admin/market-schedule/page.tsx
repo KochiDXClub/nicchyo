@@ -20,7 +20,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { ShopPreview } from "@/components/admin/ShopPreview";
 import { SchedulePointPicker } from "./components/SchedulePointPicker";
 import { Combobox } from "@/components/ui/combobox";
-import { formatMarketAddress } from "@/lib/market-schedule/address";
+import { comparePlaceNumbers, formatMarketAddress } from "@/lib/market-schedule/address";
 import { todayJstString, addDaysToDateString, nextSundayJstString } from "@/lib/time/jstDate";
 import { sundaysBetween } from "@/lib/market-schedule/calendar";
 import { resolveSchedule } from "@/lib/market-schedule/resolve";
@@ -106,7 +106,7 @@ export default function MarketSchedulePage() {
     setRuleStart(nextSundayJstString());
   }, [load, permissions.isAdmin]);
 
-  const locations = useMemo(() => [...(data?.places ?? [])].sort((a, b) => (a.official_number ?? a.store_number) - (b.official_number ?? b.store_number) || (a.branch_number ?? 0) - (b.branch_number ?? 0)), [data]);
+  const locations = useMemo(() => [...(data?.places ?? [])].sort(comparePlaceNumbers), [data]);
   const vendorOptions = useMemo(() => [...(data?.vendors ?? [])].sort((a, b) => (a.shop_name ?? "").localeCompare(b.shop_name ?? "", "ja")).map((item) => ({ value: item.id, label: item.shop_name || "名称未設定" })), [data]);
   const locationMembers = useMemo(() => (data?.memberships ?? []).filter((item) => item.location_id === location), [data, location]);
   const vendorName = useCallback((id: string) => data?.vendors.find((item) => item.id === id)?.shop_name || "名称未設定", [data]);

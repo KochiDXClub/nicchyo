@@ -1271,7 +1271,8 @@ export default function MapEditCanvasMapLibre({
       <div className="map-editor-zoom"
         style={{
           position: "absolute",
-          bottom: 12,
+          // 右下の著作権表示の上に置く。重なると、地図を動かすまで縮小ボタンが押せない
+          bottom: 44,
           right: 12,
           display: "flex",
           flexDirection: "column",
