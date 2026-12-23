@@ -77,7 +77,9 @@ function otherMarketLabel(shop: ShopProfile, market: { name: string; weekday: nu
   }
   // 市名は辞書にあれば訳す（無い市は日本語のまま）
   const weekday = locale === "ja" ? WEEKDAY_JA[market.weekday] : WEEKDAY_EN[market.weekday];
+  // 関数で渡す: 文字列で渡すと、市名に含まれる "$&" などが置換パターンとして解釈される
+  const marketName = translate(locale, market.name);
   return translate(locale, template)
-    .replace("{market}", translate(locale, market.name))
-    .replace("{weekday}", weekday ?? "");
+    .replace("{market}", () => marketName)
+    .replace("{weekday}", () => weekday ?? "");
 }
