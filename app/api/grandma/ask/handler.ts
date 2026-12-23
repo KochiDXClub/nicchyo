@@ -57,7 +57,7 @@ import {
   fetchCandidateVendorIds,
   fetchSeasonalProductContext,
   fetchShopsByVendorIds,
-  fetchShopByStoreNumber,
+  fetchShopByPublicId,
   fetchShopByName,
   fetchAreaShops,
 } from "@/lib/grandma/vendorSearch";
@@ -827,7 +827,7 @@ export async function handleConsultAsk(
     // 相談の対象のお店の取得と、質問の埋め込みは互いに待たないので並べて走らせる（#390）
     const targetShopPromise = (async (): Promise<Shop | null> => {
       let shop: Shop | null = null;
-      if (targetShopId) shop = await fetchShopByStoreNumber(supabase, targetShopId);
+      if (targetShopId) shop = await fetchShopByPublicId(supabase, targetShopId);
       if (!shop && targetShopName) shop = await fetchShopByName(supabase, targetShopName);
       return shop;
     })();
