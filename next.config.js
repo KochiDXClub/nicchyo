@@ -24,6 +24,10 @@ const nextConfig = {
     NEXT_PUBLIC_MEDIA_BASE_URL: process.env.R2_PUBLIC_BASE_URL?.trim() || '',
   },
 
+  // next dev が AGENTS.md に Next.js 用の案内ブロックを自動で書き足すのを止める。
+  // AGENTS.md はチームで管理しているため、dev を起動するたびに未コミットの差分が出ないようにする。
+  agentRules: false,
+
   experimental: {
     // 直前に見たページの内容を一定時間クライアントに残す（Next 15 以降の既定は 0 秒＝残さない）。
     // マップ→相談→マップのように戻ってきたときにサーバー往復ぶんを丸ごと省ける。
