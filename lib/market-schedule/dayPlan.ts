@@ -1,9 +1,10 @@
-import type { ScheduleAdminData, PlaceRow } from "@/lib/market-schedule/adminTypes";
+import type { ScheduleAdminData, ScheduleMarket, PlaceRow } from "@/lib/market-schedule/adminTypes";
 import { resolveSchedule } from "@/lib/market-schedule/resolve";
 import type { PlannedDay } from "@/lib/market-schedule/calendar";
 import { comparePlaceNumbers, formatMarketAddress } from "@/lib/market-schedule/address";
 
-export type Schedule = ScheduleAdminData & { enabled: boolean };
+/** 1つの市の予定。enabled は、保存した予定が公開地図に出るか。 */
+export type Schedule = ScheduleAdminData & { enabled: boolean; market: ScheduleMarket; markets: ScheduleMarket[] };
 
 export function placeName(place: PlaceRow) {
   const number = place.official_number == null ? place.store_number :
@@ -11,7 +12,7 @@ export function placeName(place: PlaceRow) {
   return [`区画 ${number}`, place.marker_code, place.place_name].filter(Boolean).join(" · ");
 }
 
-export function planFor(data: Schedule, date: string) {
+export function planFor(data: ScheduleAdminData, date: string) {
   const names = new Map(data.vendors.map(v => [v.id, v.shop_name || "店名未設定"]));
   const rows = resolveSchedule(data, date);
   const byId = new Map(rows.map(row => [row.locationId, row]));
@@ -51,10 +52,14 @@ export function planFor(data: Schedule, date: string) {
   return { byId, describe, edit };
 }
 
-export async function readPlan(): Promise<Schedule> {
-  const res = await fetch("/api/admin/market-schedule?map=1", { cache: "no-store" });
+/** 市の予定を読む。市も場所も指定しなければ既定の市。指定と違う市の応答は使わない。 */
+export async function readPlan({ market, location }: { market?: string | null; location?: string | null } = {}): Promise<Schedule> {
+  const params = new URLSearchParams({ map: "1" });
+  if (market) params.set("market", market);
+  else if (location) params.set("location", location);
+  const res = await fetch(`/api/admin/market-schedule?${params}`, { cache: "no-store" });
   if (!res.ok) throw new Error();
   const data = await res.json();
-  if (typeof data.enabled !== "boolean") throw new Error();
+  if (typeof data.enabled !== "boolean" || !data.market || (market && data.market.id !== market)) throw new Error();
   return { ...data, places: [...data.places].sort(comparePlaceNumbers) };
 }

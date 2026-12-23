@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readPublicScheduleData, readScheduleData, readScheduleRows } from "./read.server";
+import { readPublicScheduleData, readScheduleData, readScheduleRows, readVendorPlaces } from "./read.server";
 
 it("現場登録ではDBの取得条件に店舗IDを含める", async () => {
   const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn() };
@@ -63,4 +63,27 @@ it("管理用の予定は選んだ市だけを返し、休市・旧配置もほ�
   expect((await readScheduleData(client)).places.map((p) => p.id)).toEqual(["loc-sun"]);
   const unknown = await readScheduleData(client, { marketId: "m-none" });
   expect([unknown.market, unknown.places]).toEqual([undefined, []]);
+});
+
+it("1店舗の出店先は市をまたいで返し、ほかの店の期間や関係のない場所を含めない", async () => {
+  const rows: Record<string, Record<string, unknown>[]> = {
+    markets: [{ id: "m-sun" }, { id: "m-thu" }],
+    market_locations: [{ id: "loc-sun", market_id: "m-sun" }, { id: "loc-thu", market_id: "m-thu" }, { id: "loc-other", market_id: "m-thu" }],
+    vendors: [{ id: "v", market_place_id: null }],
+    market_place_memberships: [{ id: "mem-sun", location_id: "loc-sun", vendor_id: "v" }, { id: "mem-thu", location_id: "loc-thu", vendor_id: "v" }, { id: "mem-x", location_id: "loc-other", vendor_id: "x" }],
+    market_place_membership_periods: [{ id: "p-thu", membership_id: "mem-thu" }, { id: "p-x", membership_id: "mem-x" }],
+  };
+  const client = { from: (table: string) => {
+    let found = rows[table] ?? [];
+    const query = {
+      select: () => query, order: () => query,
+      eq: (field: string, value: string) => { found = found.filter((row) => row[field] === value); return query; },
+      range: async () => ({ data: found, error: null }), maybeSingle: async () => ({ data: found[0] ?? null, error: null }),
+    };
+    return query;
+  } } as unknown as SupabaseClient;
+  const data = await readVendorPlaces(client, "v");
+  expect(data.places.map((place) => place.market_id)).toEqual(["m-sun", "m-thu"]);
+  expect(data.memberships.map((item) => item.id)).toEqual(["mem-sun", "mem-thu"]);
+  expect(data.periods.map((item) => item.id)).toEqual(["p-thu"]);
 });

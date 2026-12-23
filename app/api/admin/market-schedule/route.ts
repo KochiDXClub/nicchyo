@@ -4,7 +4,7 @@ import { requireAdminApi } from "@/lib/auth/requireAdminApi";
 import { guardAdminWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
-import { readScheduleData } from "@/lib/market-schedule/read.server";
+import { readScheduleData, readVendorPlaces } from "@/lib/market-schedule/read.server";
 import { marketOfScheduleTarget, readScheduleVisibility } from "@/lib/market-schedule/markets.server";
 import { isMarketDate } from "@/lib/market-schedule/calendar";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
@@ -22,9 +22,10 @@ export async function GET(request: Request) {
     let marketId = params.get("market");
     if (vendorId !== null && !UUID_RE.test(vendorId)) return NextResponse.json({ error: "店舗IDを確認してください" }, { status: 400 });
     if ((marketId !== null && !UUID_RE.test(marketId)) || (location !== null && !UUID_RE.test(location))) return NextResponse.json({ error: "市・場所の指定を確認してください" }, { status: 400 });
+    if (vendorId) return NextResponse.json(await readVendorPlaces(db, vendorId), { headers: privateNoStoreHeaders() });
     // 場所を指すリンクは、その場所の市を開く。市の指定が無いときは日曜市
     if (!marketId && location) marketId = await marketOfScheduleTarget(db, { locationId: location });
-    const data = await readScheduleData(db, { marketId: marketId ?? undefined, vendorId: vendorId ?? undefined });
+    const data = await readScheduleData(db, { marketId: marketId ?? undefined });
     if (!data.market) return NextResponse.json({ error: "市が見つかりません" }, { status: 404 });
     if (params.get("map") === "1") {
       return NextResponse.json({ ...data, enabled: await readScheduleVisibility(data.market) }, { headers: privateNoStoreHeaders() });

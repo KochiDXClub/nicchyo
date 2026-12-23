@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { planFor, type Schedule } from "./dayPlan";
+import type { ScheduleAdminData } from "./adminTypes";
+import { planFor } from "./dayPlan";
 
 const date = "2026-12-27";
-const data: Schedule = {
-  enabled: false,
+const data: ScheduleAdminData = {
   places: ["a","b"].map((id, i) => ({ id, store_number: i+1, official_number: null, branch_number: null, district: null, place_name: null })),
   vendors: [{ id: "v", shop_name: "青空" }],
   memberships: ["a","b"].map(location_id => ({ id: location_id, location_id, vendor_id: "v", vendor_number: 1 })),

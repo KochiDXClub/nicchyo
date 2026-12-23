@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       const schedule = await readScheduleData(db,{marketId:body.marketId});
       if (!schedule.market) return fail(409);
       const enabled = await readScheduleVisibility(schedule.market);
-      const plan = planFor({...schedule,enabled},body.date);
+      const plan = planFor(schedule,body.date);
       const row = plan.byId.get(body.location);
       if (!row || enabled !== body.enabled || row.state === "market_closed") return fail(409);
       const choice = body.membershipId ?? (body.mode === "clear" ? "clear" : "closed");
