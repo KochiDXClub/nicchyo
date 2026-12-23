@@ -9,7 +9,7 @@ export type Schedule = ScheduleAdminData & { enabled: boolean; market: ScheduleM
 export function placeName(place: PlaceRow) {
   const number = place.official_number == null ? place.store_number :
     formatMarketAddress({ main: place.official_number, branch: place.branch_number });
-  return [`区画 ${number}`, place.marker_code, place.place_name].filter(Boolean).join(" · ");
+  return [`区画 ${number}`, place.marker_code].filter(Boolean).join(" · ");
 }
 
 export function planFor(data: ScheduleAdminData, date: string) {

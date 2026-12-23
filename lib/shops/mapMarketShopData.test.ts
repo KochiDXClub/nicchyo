@@ -22,7 +22,7 @@ const base: VendorShopBaseRows = {
 };
 const schedule: ScheduleAdminData = {
   vendors: [],
-  places: [{ ...thursdaySlot, official_number: null, branch_number: null, place_name: null }],
+  places: [{ ...thursdaySlot, official_number: null, branch_number: null }],
   memberships: [{ id: "m", vendor_id: vendor.id, location_id: "t", vendor_number: 1 }],
   periods: [{ id: "p", membership_id: "m", starts_on: "2026-11-12", ends_on: null }],
   rules: [{ id: "r", membership_id: "m", period_id: "p", cadence: "weekly", starts_on: "2026-11-12", ends_on: null, anchor_on: null, month_weeks: null }],

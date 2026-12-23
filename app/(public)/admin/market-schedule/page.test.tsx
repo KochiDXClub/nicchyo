@@ -12,7 +12,7 @@ beforeEach(() => { window.history.replaceState(null, "", "/admin/market-schedule
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const sunday = { id: "sun", slug: "nichiyo", name: "日曜市", weekday: 0, is_public: true };
 const thursday = { id: "thu", slug: "mokuyo", name: "木曜市", weekday: 4, is_public: false };
-const payload = { enabled: true, market: sunday, markets: [sunday, thursday], places: [{ id: "p", store_number: 1, official_number: 183, branch_number: 1, district: "三丁目", place_name: null }], vendors: [{ id: "v1", shop_name: "店A" }, { id: "v2", shop_name: "店B" }], memberships: [{ id: "m1", location_id: "p", vendor_id: "v1", vendor_number: 1 }], periods: [{ id: "period", membership_id: "m1", starts_on: "2020-01-01", ends_on: null }], rules: [{ id: "rule", membership_id: "m1", period_id: "period", cadence: "weekly", starts_on: "2020-01-05", ends_on: null, anchor_on: null, month_weeks: null }], overrides: [] };
+const payload = { enabled: true, market: sunday, markets: [sunday, thursday], places: [{ id: "p", store_number: 1, official_number: 183, branch_number: 1, district: "三丁目" }], vendors: [{ id: "v1", shop_name: "店A" }, { id: "v2", shop_name: "店B" }], memberships: [{ id: "m1", location_id: "p", vendor_id: "v1", vendor_number: 1 }], periods: [{ id: "period", membership_id: "m1", starts_on: "2020-01-01", ends_on: null }], rules: [{ id: "rule", membership_id: "m1", period_id: "period", cadence: "weekly", starts_on: "2020-01-05", ends_on: null, anchor_on: null, month_weeks: null }], overrides: [] };
 describe("出店予定管理", () => {
   it("場所別に直近の予定を表示し、店舗名からバナーを開ける", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 })));
@@ -24,7 +24,7 @@ describe("出店予定管理", () => {
     expect(screen.getByText("店舗バナー")).toBeTruthy();
   });
   it("地図と一覧の選択が連動し、別の場所の店舗を表示する", async () => {
-    const places = [...payload.places, { id: "p2", store_number: 2, official_number: 184, branch_number: null, district: "三丁目", place_name: null }];
+    const places = [...payload.places, { id: "p2", store_number: 2, official_number: 184, branch_number: null, district: "三丁目" }];
     const memberships = [...payload.memberships, { id: "m2", location_id: "p2", vendor_id: "v2", vendor_number: 1 }];
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...payload, places, memberships }), { status: 200 })));
     render(<MarketSchedulePage />);
@@ -41,7 +41,7 @@ describe("出店予定管理", () => {
     expect(screen.getByRole("button", { name: "店舗1：店A" })).toBeTruthy();
   });
   it("住所のない場所は、出店位置の番号（su001 形式）で区画を示す", async () => {
-    const places = [{ id: "p", store_number: 1, marker_code: "su001", official_number: null, branch_number: null, district: null, place_name: null }];
+    const places = [{ id: "p", store_number: 1, marker_code: "su001", official_number: null, branch_number: null, district: null }];
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...payload, places }), { status: 200 })));
     render(<MarketSchedulePage />);
     fireEvent.focus(await screen.findByLabelText("場所を選ぶ"));
@@ -87,7 +87,7 @@ describe("出店予定管理", () => {
   });
   const thursdayPayload = {
     ...payload, enabled: false, market: thursday,
-    places: [{ id: "tp", store_number: 1, marker_code: "mo001", official_number: null, branch_number: null, district: null, place_name: null }],
+    places: [{ id: "tp", store_number: 1, marker_code: "mo001", official_number: null, branch_number: null, district: null }],
     memberships: [{ id: "tm", location_id: "tp", vendor_id: "v2", vendor_number: 1 }],
     periods: [{ id: "tperiod", membership_id: "tm", starts_on: "2020-01-01", ends_on: null }],
     rules: [], marketDays: [],

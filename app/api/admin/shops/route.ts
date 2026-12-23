@@ -26,10 +26,8 @@ export type AdminShop = {
   listingStatus: ListingStatus;
   /** 店番。現場登録の記録があればそれ、無ければ地図上の区画の店番。無ければ null */
   storeNumber: number | null;
-  /** 名前付きの共通出店場所。未登録なら null */
-  placeName?: string | null;
   /** 登録済み・旧配置の場所。複数の場所を持つ店舗では一つに決めつけない。 */
-  places?: { storeNumber: number; name: string | null }[];
+  places?: { storeNumber: number }[];
   /** 位置が決まっているか（現場で位置を記録した、または地図上の区画に置かれている） */
   hasLocation: boolean;
   /** 店舗写真があるか */
@@ -78,11 +76,11 @@ export async function GET() {
     }
 
     const sharedPlaces = await loadSharedMarketPlaces(serviceClient as unknown as SupabaseClient);
-    const placesByVendor = new Map<string, { storeNumber: number; name: string | null }[]>();
+    const placesByVendor = new Map<string, { storeNumber: number }[]>();
     for (const place of sharedPlaces.values()) {
       for (const vendor of place.vendors) {
         const places = placesByVendor.get(vendor.id) ?? [];
-        places.push({ storeNumber: place.storeNumber, name: place.name });
+        places.push({ storeNumber: place.storeNumber });
         placesByVendor.set(vendor.id, places);
       }
     }
@@ -142,7 +140,6 @@ export async function GET() {
         status: isSuspended ? "suspended" : "active",
         listingStatus: vendor.listing_status as ListingStatus,
         storeNumber: places.length > 1 ? null : places[0]?.storeNumber ?? fieldRows.get(vendor.id)?.store_number ?? storeNumberByVendor.get(vendor.id) ?? null,
-        placeName: places.length === 1 ? places[0].name : null,
         places,
         hasLocation:
           places.length > 0 ||

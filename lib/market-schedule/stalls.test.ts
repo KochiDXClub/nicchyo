@@ -7,7 +7,7 @@ const site: RecordSize = { kind:"site",location_id:"a",vendor_id:null,market_dat
   bearing:90,latitude:33.56,longitude:133.53,clearance:"verified",assignment_revision:null };
 const data: ScheduleAdminData = {
   places:["a","b"].map((id,i)=>({id,store_number:i+1,latitude:site.latitude,longitude:site.longitude,official_number:null,
-    branch_number:null,place_name:null,district:null})),
+    branch_number:null,district:null})),
   vendors:[], memberships:[{id:"m",location_id:"a",vendor_id:"v",vendor_number:1}],
   periods:[{id:"p",membership_id:"m",starts_on:date,ends_on:null}],rules:[],
   overrides:[{location_id:"a",market_date:date,membership_id:"m",revision:2,is_cleared:false,updated_at:""}],
