@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminButton, AdminInput, AdminSelect, adminButtonClass } from "@/components/admin";
 import { FullscreenDialog } from "@/components/overlay/FullscreenDialog";
-import { nextSundayJstString } from "@/lib/time/jstDate";
+import { todayJstString } from "@/lib/time/jstDate";
 import { SchedulePointPicker } from "../market-schedule/components/SchedulePointPicker";
 import { placeName, planFor, readPlan, type Schedule } from "@/lib/market-schedule/dayPlan";
 
@@ -13,12 +13,12 @@ import { sizeOf, labelSize, validSize, unknownSize, stallPlan, type Measurements
 
 const endpoint = "/api/admin/stall-sizes";
 type Props = {
-  data: Schedule; date: string; scope: string; plan: ReturnType<typeof planFor>;
+  data: Schedule; date: string; dayLabel: string; scope: string; plan: ReturnType<typeof planFor>;
   update: (data: Schedule) => void; exit: () => void;
 };
 
-export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
-  const marketId = data.market!.id;
+export function DayEditor({ data, date, dayLabel, scope, plan, update, exit }: Props) {
+  const { id: marketId, name: marketName } = data.market;
   const picker = useRef<HTMLSelectElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const lock = useRef(false);
@@ -112,10 +112,10 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
     setError("");
     try {
       // 版番号だけでは、休市・繰り返し・他区画の変更を検出できない。
-      const fresh = await readPlan();
+      const fresh = await readPlan({ market: marketId });
       const target = fresh.places.find(p => p.id === selected);
-      if (!target || placeName(target) !== placeName(place) || nextSundayJstString() > date ||
-          fresh.enabled !== data.enabled ||
+      if (!target || placeName(target) !== placeName(place) || todayJstString() > date ||
+          fresh.enabled !== data.enabled || fresh.market.is_public !== data.market.is_public ||
           JSON.stringify(planFor(fresh, date).edit(selected, choice)) !== JSON.stringify(edit)) {
         setStale(true);
         return;
@@ -127,7 +127,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
       if (!response.ok || !(await response.json()).ok) throw new Error();
       select("", true);
       setNotice(placeName(place) + " の予定を保存しました");
-      try { update(await readPlan()); setMeasurements(undefined); setRefresh(r=>r+1); }
+      try { update(await readPlan({ market: marketId })); setMeasurements(undefined); setRefresh(r=>r+1); }
       catch { setStale(true); }
     } catch {
       setError("保存を確認できませんでした。接続を確認して再試行してください。");
@@ -144,9 +144,9 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
     else if (selected) select("");
     else history.back();
   }
-  return <FullscreenDialog title="日曜市の出店予定を編集" onCancel={cancel}>
+  return <FullscreenDialog title={`${marketName}の出店予定を編集`} onCancel={cancel}>
     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2">
-      <div><strong className="text-sm">{date} 日曜市</strong><p className="text-xs">点線は概略・実線は確定寸法</p></div>
+      <div><strong className="text-sm">{dayLabel} {marketName}</strong><p className="text-xs">点線は概略・実線は確定寸法</p></div>
       <AdminButton size="sm" disabled={busy} onClick={() => history.back()}>編集終了</AdminButton>
     </header>
     {failed && <p role="alert">寸法取得失敗・保存停止中<AdminButton onClick={()=>{setFailed(false);setRefresh(r=>r+1);}}>再取得</AdminButton></p>}
@@ -171,7 +171,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
         <p className="text-xs">割当　{labelSize(previous)}{previous.width && !sizes?.shapes.has(selected) && "　位置の変更後は未確認"}<br/>区画　{labelSize(sizeOf(sizes?.sites.get(selected)))}</p>
         {form && sizes && measurements ? <MeasurementForm
           endpoint={endpoint}
-          title={form==="site" ? placeName(place)+" の実測範囲（全開催）" : edit.action+" の希望（日曜市・"+(form==="normal"?"通常":date)+"）"}
+          title={form==="site" ? placeName(place)+" の実測範囲（全開催）" : edit.action+` の希望（${marketName}・`+(form==="normal"?"通常":date)+"）"}
           previous={form==="site" ? sizes.sites.get(selected) : sizes.request(vendor!,form==="normal"?null:date)}
           payload={{marketId,version:measurements.version,...(form==="site" ? {kind:"site",location:selected,latitude:place.latitude??null,longitude:place.longitude??null} :
             {kind:"request",vendor,date:form==="normal"?null:date})}}
@@ -179,7 +179,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
           saved={()=>{setForm(undefined);setMeasurements(undefined);setRefresh(r=>r+1);setNotice("寸法を保存しました。予定は変わりません。");}} />
           : review ? <>
           <h3 className="font-bold">この変更を保存しますか？</h3>
-          <p>{date} 日曜市のみ<br />{edit.action} → {edit.after}</p>
+          <p>{dayLabel} {marketName}のみ<br />{edit.action} → {edit.after}</p>
           <p>変更後の割当　{labelSize(actual)}</p>
           {vendor && <p>{fit}。{!actual.width && "寸法は未確定のまま予定を保存します。"}</p>}
           <p className="text-sm">他の日や区画の位置は変わりません。{scope}</p>

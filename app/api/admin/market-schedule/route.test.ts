@@ -6,7 +6,8 @@ const rollout = vi.hoisted(() => vi.fn());
 const target = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/market-schedule/markets.server", () => ({ readScheduleVisibility: rollout, marketOfScheduleTarget: target }));
 const readData = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/market-schedule/read.server", () => ({ readScheduleData: readData }));
+const readVendor = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/market-schedule/read.server", () => ({ readScheduleData: readData, readVendorPlaces: readVendor }));
 vi.mock("@/lib/auth/requireAdminApi", () => ({ requireAdminApi: auth }));
 vi.mock("@/lib/admin/shopApiGuard", () => ({ guardAdminWrite: guard, UUID_RE: /^[0-9a-f-]{36}$/i }));
 vi.mock("@/lib/audit/logAdminAudit", () => ({ logAdminAudit: vi.fn() }));
@@ -29,10 +30,11 @@ describe("出店予定API", () => {
     expect((await get()).status).toBe(500);
   });
   it("現場登録では対象店舗の配置履歴だけを要求する", async () => {
-    auth.mockResolvedValue({ adminClient: { marker: true } }); readData.mockResolvedValue(sunday);
+    auth.mockResolvedValue({ adminClient: { marker: true } }); readVendor.mockResolvedValue({ places: [] });
     const response = await GET(new Request(`https://example.test/?vendor=${vendor}`));
     expect(response.status).toBe(200);
-    expect(readData).toHaveBeenCalledWith(expect.anything(), { marketId: undefined, vendorId: vendor });
+    expect(readVendor).toHaveBeenCalledWith(expect.anything(), vendor);
+    expect(readData).not.toHaveBeenCalled();
   });
   it("不正な店舗IDでの絞り込みを拒否する", async () => {
     auth.mockResolvedValue({ adminClient: {} });
@@ -42,9 +44,9 @@ describe("出店予定API", () => {
   it("指定した市だけを読み、場所のリンクはその場所の市を開く。存在しない市は404", async () => {
     auth.mockResolvedValue({ adminClient: {} }); readData.mockResolvedValue(sunday);
     await GET(new Request(`https://example.test/?market=${vendor}`));
-    expect(readData).toHaveBeenLastCalledWith(expect.anything(), { marketId: vendor, vendorId: undefined });
+    expect(readData).toHaveBeenLastCalledWith(expect.anything(), { marketId: vendor });
     await GET(new Request(`https://example.test/?location=${loc}`));
-    expect(readData).toHaveBeenLastCalledWith(expect.anything(), { marketId: market, vendorId: undefined });
+    expect(readData).toHaveBeenLastCalledWith(expect.anything(), { marketId: market });
     expect((await GET(new Request("https://example.test/?market=mokuyo"))).status).toBe(400);
     readData.mockResolvedValue({ places: [] });
     expect((await GET(new Request(`https://example.test/?market=${loc}`))).status).toBe(404);

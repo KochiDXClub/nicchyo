@@ -98,6 +98,10 @@
 `label` と入力欄を手でつながない（`htmlFor` / `aria-describedby` / `aria-invalid` は `AdminField` が付ける）。
 `AdminCheckbox` と `AdminRadio` は自分でラベルを持つので `AdminField` の中に入れない（組にするときは `AdminFieldset`）。
 
+### 市の選択
+
+市ごとの出店予定を扱う画面は `MarketScope`（`@/components/admin/MarketScope`）で包む。選択欄・URL への保存・市を替えたときの作り直しを受け持つ。
+
 ### お知らせ
 
 `tone` は `neutral` / `info` / `success` / `warning` / `critical`。

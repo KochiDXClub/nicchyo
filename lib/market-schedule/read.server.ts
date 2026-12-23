@@ -46,7 +46,7 @@ const DEFAULT_MARKET_SLUG = "nichiyo";
  * 1つの市の予定。marketId を省いたときは日曜市（市を選ぶ前の既存の呼び出し）。
  * 市が見つからなければ market を付けずに返すので、呼び出し側で 404 にする。
  */
-export async function readScheduleData(db: SupabaseClient, { marketId, vendorId }: { marketId?: string; vendorId?: string } = {}): Promise<ScheduleAdminData> {
+export async function readScheduleData(db: SupabaseClient, { marketId }: { marketId?: string } = {}): Promise<ScheduleAdminData> {
   const [markets, places0, vendors, memberships0, periods0, rules0, overrides0, marketDays, legacyAssignments] = await Promise.all([
     readScheduleRows(db, "markets", "id,slug,name,weekday,is_public,marker_prefix", ["weekday", "id"]),
     readScheduleRows(db, "market_locations", "id,market_id,store_number,marker_no,official_number,branch_number,district,place_name,latitude,longitude", ["id"]),
@@ -56,7 +56,7 @@ export async function readScheduleData(db: SupabaseClient, { marketId, vendorId 
     readScheduleRows(db, "market_place_schedule_rules", "id,membership_id,period_id,cadence,starts_on,ends_on,anchor_on,month_weeks,voided_at", ["id"]),
     readScheduleRows(db, "market_place_schedule_overrides", "location_id,market_date,membership_id,updated_at,revision,is_cleared", ["location_id", "market_date"]),
     readScheduleRows(db, "market_days", "market_id,market_date,status", ["market_date", "market_id"]),
-    readScheduleRows(db, "location_assignments", "id,vendor_id,location_id,market_date", ["id"], vendorId),
+    readScheduleRows(db, "location_assignments", "id,vendor_id,location_id,market_date", ["id"]),
   ]);
   const list: ScheduleMarket[] = (markets as (ScheduleMarket & { marker_prefix?: string | null })[]).map(({ id, slug, name, weekday, is_public }) => ({ id, slug, name, weekday, is_public }));
   const market = list.find((item) => marketId ? item.id === marketId : item.slug === DEFAULT_MARKET_SLUG);
@@ -71,6 +71,27 @@ export async function readScheduleData(db: SupabaseClient, { marketId, vendorId 
     marketDays: marketDays.filter((day) => day.market_id === market?.id),
     legacyAssignments: legacyAssignments.filter((item) => placeIds.has(item.location_id as string)),
   } as unknown as ScheduleAdminData;
+}
+
+/** 1店舗の出店先を、市をまたいで返す（現場登録の表示用）。予定の計算はしない。 */
+export async function readVendorPlaces(db: SupabaseClient, vendorId: string): Promise<Pick<ScheduleAdminData, "markets" | "places" | "vendors" | "memberships" | "periods" | "legacyAssignments">> {
+  const [markets, places, vendor, memberships, periods, legacyAssignments] = await Promise.all([
+    readScheduleRows(db, "markets", "id,slug,name,weekday,is_public", ["weekday", "id"]),
+    readScheduleRows(db, "market_locations", "id,market_id,store_number,official_number,branch_number,district,place_name", ["id"]),
+    db.from("vendors").select("id,shop_name,market_place_id").eq("id", vendorId).maybeSingle(),
+    readScheduleRows(db, "market_place_memberships", "id,location_id,vendor_id,vendor_number", ["id"], vendorId),
+    readScheduleRows(db, "market_place_membership_periods", "id,membership_id,starts_on,ends_on", ["id"]),
+    readScheduleRows(db, "location_assignments", "id,vendor_id,location_id,market_date", ["id"], vendorId),
+  ]);
+  if (vendor.error) throw new Error("Failed to load vendors");
+  const owned = new Set(memberships.map((item) => item.id));
+  const used = new Set([...memberships, ...legacyAssignments].map((item) => item.location_id));
+  used.add(vendor.data?.market_place_id);
+  return {
+    markets, memberships, legacyAssignments, vendors: vendor.data ? [vendor.data] : [],
+    places: places.filter((item) => used.has(item.id)),
+    periods: periods.filter((item) => owned.has(item.membership_id)),
+  } as unknown as Awaited<ReturnType<typeof readVendorPlaces>>;
 }
 
 /** 公開判定に必要な予定だけ。店舗名・旧配置の全履歴は取得しない。 */
