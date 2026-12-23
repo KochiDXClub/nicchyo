@@ -51,7 +51,7 @@ function Overview() {
         </AdminSelect>
         <p className="text-sm">予定の概略位置（実寸ではありません）　■ 出店　□ 休み・未設定・競合</p>
         {editing ? <DayEditor {...{ data, date, plan, scope }} update={setData} exit={exit} />
-          : <SchedulePointPicker plan={plan.byId} selected="" onSelect={() => {}} className="flex h-[32dvh] overflow-hidden rounded-btn" />}
+          : <SchedulePointPicker plan={plan.byId} selected="" onSelect={() => {}} className="flex h-60 md:h-[32dvh] overflow-hidden rounded-btn" />}
         <AdminButton ref={start} block variant="primary" disabled={closed(date)} onClick={() => {
           window.history.pushState({ dayEditor: true }, "", location.href);
           setEditing(true);
