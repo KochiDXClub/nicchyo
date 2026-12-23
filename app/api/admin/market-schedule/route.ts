@@ -5,6 +5,7 @@ import { guardAdminWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
 import { readScheduleData } from "@/lib/market-schedule/read.server";
+import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { isMarketDate } from "@/lib/market-schedule/calendar";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
 
@@ -18,6 +19,9 @@ export async function GET(request: Request) {
     const vendorId = new URL(request.url).searchParams.get("vendor");
     if (vendorId !== null && !UUID_RE.test(vendorId)) return NextResponse.json({ error: "店舗IDを確認してください" }, { status: 400 });
     const data = await readScheduleData(db, vendorId ?? undefined);
+    if (new URL(request.url).searchParams.get("map") === "1") {
+      return NextResponse.json({ ...data, enabled: await readPublicScheduleRollout() }, { headers: privateNoStoreHeaders() });
+    }
     return NextResponse.json(data, { headers: privateNoStoreHeaders() });
   } catch { return NextResponse.json({ error: "出店予定を取得できませんでした" }, { status: 500 }); }
 }
