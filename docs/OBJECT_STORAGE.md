@@ -25,13 +25,13 @@ public-media
   avatars/{userId}/{版}.{ext}
   events/{年}/{uuid}.{ext}
 private-media
-  inquiries/{vendorId}/{uuid}.{ext}
+  inquiries/{vendorId}/{uuid}.webp
   stories/{vendorId}/{postId}
   pending/{uuid}            ← 1日で自動削除
 ```
 
 - 公開側は **同じキーへ上書きしない**。中身が変わったら新しい版のキーで保存し、DB の URL を更新してから古いキーを消す。キーが変わらない限り中身も変わらないので、`Cache-Control: public, max-age=31536000, immutable` で配信する（`?v=` は付けない）。
-- 非公開側にはドメインを付けない。読み出しはサーバー経由（例: `/api/stories/media/[id]`）で、レスポンスは `private, no-store`。
+- 非公開側にはドメインを付けない。読み出しはサーバー経由（例: `/api/stories/media/[id]`）で、レスポンスは `private, no-store`。問い合わせ画像は、閲覧を認めた API が5分間の署名 URL（`R2Storage.presignGet`、R2 のエンドポイントを指す）を返す（Supabase の署名 URL と同じ使い方）。
 
 ## 読み書き
 
@@ -50,11 +50,17 @@ private-media
 | 店舗写真（出店者本人の保存・全周写真の切り直し・削除） | `app/api/vendor/store-image`（運営と同じ `lib/objectStorage/shopImageWrite.server.ts`） | 対応済み |
 | 商品写真（出店者本人の保存・外した商品の片付け） | `app/api/vendor/product-image`（運営と同じ `lib/objectStorage/productImageWrite.server.ts`） | 対応済み |
 | アイコン（ログインした人のプロフィール写真） | `app/api/account/avatar` | 対応済み（※） |
-| 問い合わせ画像・近況写真 | ブラウザから Supabase へ直接 | 未 |
+| 問い合わせ画像（出店者の連絡の添付） | `app/api/vendor/inquiry-image` | 対応済み（※2） |
+| 近況写真（アーカイブ） | ブラウザから Supabase へ直接 | 未 |
 
 ※ アイコンの残り:
 - 上げたままプロフィールに保存されなかった R2 のアイコン（`avatars/{本人}/`）は、週1の掃除（`user_metadata.avatarUrl` と突き合わせて消す）で片付ける。掃除はまだ無い（既存ファイルのコピーと一緒に作る）
 - Supabase の `user-avatars` には、本人のフォルダへ直接置ける INSERT のポリシーが残っている（ブラウザから直接上げていた名残）。R2 に切り替えたあとに外す
+
+※2 問い合わせ画像:
+- DB（`vendor_inquiries.image_url`）には URL ではなく参照を保存する。Supabase は `inquiry-image:{店舗}/inquiries/{uuid}.webp`、R2 は `private-media:inquiries/{店舗}/{uuid}.webp`（`lib/vendorInquiries/imageStorage.ts`）。表示のときに、閲覧を認めた API（出店者・運営の連絡詳細）が5分間の署名 URL に変える。画面は、`R2_ACCOUNT_ID` から作った `NEXT_PUBLIC_R2_ENDPOINT_HOST`（`next.config.js`）と完全一致するホストの署名 URL だけを表示する
+- R2 が使えないあいだの Supabase への保存は、これまでどおり本人の権限（RLS）で行う。`vendor-inquiry-images` の本人用 INSERT・DELETE のポリシーは、R2 に切り替えて既存ファイルを移したあとに外す
+- 上げたまま送信しなかった画像（画面を閉じた場合）は残る。既存ファイルのコピーと一緒に作る掃除で片付ける
 
 公開の写真（店舗写真・商品写真・イベント画像）の保存は、運営・出店者のどちらからも R2 に対応した。**`R2_PUBLIC_BASE_URL` は、カスタムドメイン（`media.nicchyo.jp` など）を R2 につないでから設定する**（設定した時点から、新しく保存する写真とアイコンが R2 に置かれる）。ブラウザでの判定（アイコンの URL の許可など）は、ビルド時に `R2_PUBLIC_BASE_URL` から写した `NEXT_PUBLIC_MEDIA_BASE_URL`（`next.config.js`）を使うので、設定したあとは作り直し（再デプロイ）が要る。
 

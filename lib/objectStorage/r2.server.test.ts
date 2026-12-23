@@ -114,6 +114,16 @@ describe("R2Storage", () => {
     expect(second.searchParams.get("prefix")).toBe("shops/a/");
   });
 
+  it("署名付きの読み出し URL: 非公開バケットのキーに有効期間と署名を付ける（通信はしない）", async () => {
+    const fetchMock = mockFetch();
+    const url = new URL(await storage().presignGet("private", "inquiries/a/b.webp", 300));
+    expect(`${url.origin}${url.pathname}`).toBe("https://acct.r2.cloudflarestorage.com/private-media-dev/inquiries/a/b.webp");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
+    expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+    expect(url.searchParams.get("X-Amz-Credential")).toContain("key/");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("キーに空の区切りや .. があれば送らない", async () => {
     const fetchMock = mockFetch();
     const r2 = storage();
