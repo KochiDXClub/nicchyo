@@ -4,7 +4,7 @@ import { StallInputs, parseDraft, toDraft } from "./StallInputs";
 import { sizeOf, labelSize, validSize, type RecordSize } from "@/lib/market-schedule/stalls";
 
 export function MeasurementForm({title, endpoint, previous, payload, cancel, saved, pending}:{
-  title:string; endpoint:string; previous?:Pick<RecordSize,"width_mm"|"depth_mm">; payload:Record<string,unknown>; cancel:()=>void;
+  title:string; endpoint:string; previous?:Pick<RecordSize,"width_mm"|"depth_mm"> & Partial<Pick<RecordSize,"bearing"|"clearance">>; payload:Record<string,unknown>; cancel:()=>void;
   saved:()=>void; pending:(value:boolean)=>void;
 }) {
   const site = payload.kind === "site";
