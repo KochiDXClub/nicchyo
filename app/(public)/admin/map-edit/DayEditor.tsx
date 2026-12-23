@@ -140,7 +140,7 @@ export function DayEditor({ data, date, scope, plan, update, exit }: Props) {
           {query.trim() && !edit.options.some(o => o.label.includes(query.trim())) && <p role="status">該当する登録店舗がありません。</p>}
           {edit.conflict && <p role="alert">他の区画や出店予定と重複します。先に出店予定管理で確認してください。</p>}
           <AdminButton block variant="primary" disabled={!edit.valid || stale} onClick={() => setReview(true)}>変更を確認</AdminButton>
-          {!dirty && <a className={adminButtonClass({ variant: "ghost" })} href={`/admin/market-schedule?location=${selected}`}>出店予定管理で登録・確認</a>}
+          {!dirty && <a className={adminButtonClass({ variant: "ghost" })} href={`/admin/market-schedule?location=${encodeURIComponent(place.id)}`}>出店予定管理で登録・確認</a>}
         </>}
       </section>}
     </div>
