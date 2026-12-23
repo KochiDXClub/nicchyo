@@ -13,7 +13,6 @@ import {
   StoryProgressBars,
   StoryShopInfo,
 } from "./components/StoryChrome";
-import { getOrCreateConsultVisitorKey } from "@/lib/consultVisitorKey";
 import { useBodyScrollLock } from "@/lib/ui/bodyScrollLock";
 import { ChevronUp, Pause, Play } from "lucide-react";
 import StoryDetailSheet from "./components/StoryDetailSheet";
@@ -51,11 +50,7 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
   // 「詳しく」（店主の説明とマップへの導線）を開いているか。開いているあいだは自動送りを止める
   const [detailOpen, setDetailOpen] = useState(false);
   const stopped = paused || playbackPaused || detailOpen;
-  // 閲覧の記録だけに使う visitorKey（相談機能と共通の識別子）。閲覧も ID なしに移す PR で外す（#1069 判断 G）。
-  // ハートは ID を使わない（押したかどうかは端末だけが覚える）
-  const [visitorKey] = useState(() =>
-    typeof window !== "undefined" ? getOrCreateConsultVisitorKey() : ""
-  );
+  // ハートも閲覧も来訪者の ID を使わない（押した・見たかどうかは端末だけが覚える。#1069 判断 G）
   const [reaction, setReaction] = useState<ReactionState | null>(null);
 
   const story = stories[index];
@@ -129,10 +124,10 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
   // 見たことを記録する（出店者が「見た人」の数を知るため）。同じ画面で行き来しても1投稿1回だけ送る
   const recordedViewsRef = useRef(new Set<string>());
   useEffect(() => {
-    if (isDemo || !visitorKey || recordedViewsRef.current.has(story.id)) return;
+    if (isDemo || recordedViewsRef.current.has(story.id)) return;
     recordedViewsRef.current.add(story.id);
-    recordStoryView(story.id, visitorKey);
-  }, [isDemo, story.id, visitorKey]);
+    recordStoryView(story.id);
+  }, [isDemo, story.id]);
 
   // ハートのトグル（楽観更新→失敗時は元に戻す）
   const handleToggleReaction = useCallback(async () => {
