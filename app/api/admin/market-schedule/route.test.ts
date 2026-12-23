@@ -57,6 +57,19 @@ describe("出店予定API", () => {
     expect((await POST(request())).status).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });
+  it("市の判定には保存に使う対象だけを渡し、余分な場所IDを使わない", async () => {
+    const value = await guard();
+    for (const [body, used] of [
+      [{ action: "endMembership", membershipId: vendor, end: "2026-12-27", expectedStart: "2026-11-01" }, { membershipId: vendor }],
+      [{ action: "voidRule", ruleId: vendor, expectedEnd: null }, { ruleId: vendor }],
+    ] as const) {
+      guard.mockResolvedValue({ ...value, body: { ...body, marketId: market, locationId: loc } });
+      target.mockResolvedValue(null);
+      expect((await POST(request())).status).toBe(409);
+      expect(target.mock.lastCall?.[1]).toEqual(used);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
   it("認可エラーならDBへ書き込まない", async () => { guard.mockResolvedValue({ error: new Response(null, { status: 401 }) }); expect((await POST(request())).status).toBe(401); expect(rpc).not.toHaveBeenCalled(); });
   it("他店舗がいる場合は確認を求め、DBの件数を返す", async () => { rpc.mockResolvedValue({ data: { status: "confirmation_required", count: 2 }, error: null }); const res = await POST(request()); expect(res.status).toBe(409); expect(await res.json()).toMatchObject({ needsConfirmation: true, count: 2 }); });
   it("古い画面からの上書きを拒否する", async () => { rpc.mockResolvedValue({ data: { status: "stale" }, error: null }); const res = await POST(request()); expect(res.status).toBe(409); expect((await res.json()).error).toContain("別の画面"); });

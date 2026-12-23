@@ -61,14 +61,16 @@ export async function POST(request: Request) {
     } else if (body.action === "override" && uuid(body.locationId) && date(body.date) && (body.membershipId === null || uuid(body.membershipId)) && (body.mode === "set" || body.mode === "clear") && (body.expected === null || (Number.isSafeInteger(body.expected) && (body.expected as number) > 0))) {
       call = "set_market_place_override"; args = { p_location: body.locationId, p_date: body.date, p_membership: body.membershipId, p_action: body.mode, p_expected: body.expected };
     } else return NextResponse.json({ error: "入力内容を確認してください" }, { status: 400 });
-    // 画面で選んでいる市と、保存先の場所の市が食い違う保存は通さない
-    if (await marketOfScheduleTarget(db, body) !== marketId) return NextResponse.json({ error: "選んでいる市と場所が一致しません。再読み込みしてください。" }, { status: 409 });
+    // 画面で選んでいる市と、保存先の市が食い違う保存は通さない。
+    // 判定には body ではなく、実際に DB へ渡す値だけを使う（余分な ID で別の市の対象を通さない）
+    const target = { locationId: args.p_location, membershipId: args.p_membership, ruleId: args.p_rule };
+    if (await marketOfScheduleTarget(db, target) !== marketId) return NextResponse.json({ error: "選んでいる市と場所が一致しません。再読み込みしてください。" }, { status: 409 });
     const { data, error } = await db.rpc(call, args);
     if (error) return NextResponse.json({ error: "出店予定を保存できませんでした" }, { status: 500 });
     const result = data as { status: string; count?: number };
     if (result.status === "confirmation_required") return NextResponse.json({ error: "この場所には別の店舗も登録されています。同じ場所に登録しますか？", needsConfirmation: true, count: result.count }, { status: 409 });
     if (result.status !== "ok") return NextResponse.json({ error: result.status === "stale" || result.status === "stale_confirmation" ? "別の画面で更新されました。読み直してから操作してください。" : result.status === "period_overlap" ? "この店舗はその期間にすでに登録されています。" : result.status === "membership_inactive" ? "その日はこの場所に登録されていません。" : "入力内容または登録期間を確認してください。" }, { status: 409 });
-    await logAdminAudit(guard.ctx.adminClient, { id: guard.ctx.user.id, email: guard.ctx.user.email, role: guard.ctx.role }, { action: "market_schedule_edit", targetType: "market_schedule", targetId: typeof body.locationId === "string" ? body.locationId : typeof body.membershipId === "string" ? body.membershipId : null, details: JSON.stringify({ action: body.action, marketId, ...args }), ipAddress: guard.ctx.ip });
+    await logAdminAudit(guard.ctx.adminClient, { id: guard.ctx.user.id, email: guard.ctx.user.email, role: guard.ctx.role }, { action: "market_schedule_edit", targetType: "market_schedule", targetId: String(args.p_location ?? args.p_membership ?? args.p_rule), details: JSON.stringify({ action: body.action, marketId, ...args }), ipAddress: guard.ctx.ip });
     revalidatePublicShops();
     return NextResponse.json({ ok: true, ...result });
   } catch { return NextResponse.json({ error: "出店予定を保存できませんでした" }, { status: 500 }); }
