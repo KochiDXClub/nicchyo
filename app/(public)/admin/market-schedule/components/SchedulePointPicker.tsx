@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlannedDay } from "@/lib/market-schedule/calendar";
 import { useMemo, useState } from "react";
 import "../../../map-edit/v3/mapEditor.css";
 import MapEditCanvasMapLibre from "../../../map-edit/v3/components/MapEditCanvasMapLibre";
@@ -21,12 +22,21 @@ const NO_DRAFT: never[] = [];
 const ZOOM_MAX = 2;
 const noop = () => {};
 
-export function SchedulePointPicker({ selected, onSelect }: { selected: string; onSelect: (locationId: string) => void }) {
+export function SchedulePointPicker({ selected, onSelect, plan, className }: { plan?: ReadonlyMap<string, PlannedDay>; className?: string; selected: string; onSelect: (locationId: string) => void }) {
   const layout = useMapEditData({ changes: NO_CHANGES });
   const [zoomIdx, setZoomIdx] = useState(1);
   const [focus, setFocus] = useState({ x: 0, y: 0 });
   const [rotation, setRotation] = useState(0);
-  const shops = useMemo(() => resolveSlotPositions(layout.shops, layout.roads), [layout.shops, layout.roads]);
+  const shops = useMemo(() => {
+    const positions = resolveSlotPositions(layout.shops, layout.roads);
+    if (!plan) return positions;
+    // 旧配置は予定の代用にしない。別の市の区画も表示しない。
+    return positions.flatMap(shop => {
+      const row = plan.get(shop.locationId);
+      if (!row) return [];
+      return [{ ...shop, vendorId: row.state === "scheduled" ? row.vendorIds[0] : undefined }];
+    });
+  }, [layout.shops, layout.roads, plan]);
 
   const handlers: CanvasHandlers = {
     onSelectShop: onSelect,
@@ -45,10 +55,12 @@ export function SchedulePointPicker({ selected, onSelect }: { selected: string; 
     onMidpointInsert: noop,
   };
 
-  return <div className="flex h-56 w-full overflow-hidden rounded-btn md:mx-auto md:w-3/5">
+  if (layout.message) return <p role="alert">{layout.message}</p>;
+  return <div className={className ?? "flex h-56 w-full overflow-hidden rounded-btn md:mx-auto md:w-3/5"}>
     <MapEditCanvasMapLibre
       tool="select"
       editable={false}
+      slotSymbols={!!plan}
       selection={selected ? { kind: "slot", id: selected } : null}
       unsavedKeys={NO_KEYS}
       shops={shops}

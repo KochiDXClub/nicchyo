@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const guard = vi.hoisted(() => vi.fn());
 const rpc = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => vi.fn());
+const rollout = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/market-schedule/rollout.server", () => ({ readPublicScheduleRollout: rollout }));
 const readData = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/market-schedule/read.server", () => ({ readScheduleData: readData }));
 vi.mock("@/lib/auth/requireAdminApi", () => ({ requireAdminApi: auth }));
@@ -13,6 +15,17 @@ const loc = "11111111-1111-4111-8111-111111111111", vendor = "22222222-2222-4222
 const request = () => new Request("https://example.test", { method: "POST" });
 beforeEach(() => { vi.clearAllMocks(); guard.mockResolvedValue({ ctx: { adminClient: { rpc }, user: { id: "admin" }, role: "admin", ip: null }, body: { action: "addMembership", locationId: loc, vendorId: vendor, start: "2026-11-01", confirmed: false, seenCount: null } }); });
 describe("出店予定API", () => {
+  it("地図用の公開設定は認可後だけ返し、取得失敗を未公開と扱わない", async () => {
+    const get = () => GET(new Request("https://example.test/?map=1"));
+    auth.mockResolvedValueOnce({ error: new Response(null, { status: 403 }) });
+    expect((await get()).status).toBe(403);
+    expect(rollout).not.toHaveBeenCalled();
+    auth.mockResolvedValue({ adminClient: {} });
+    readData.mockResolvedValue({ places: [] });
+    rollout.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error());
+    expect(await (await get()).json()).toEqual({ places: [], enabled: false });
+    expect((await get()).status).toBe(500);
+  });
   it("現場登録では対象店舗の配置履歴だけを要求する", async () => {
     auth.mockResolvedValue({ adminClient: { marker: true } }); readData.mockResolvedValue({ places: [] });
     const response = await GET(new Request(`https://example.test/?vendor=${vendor}`));
