@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlannedDay } from "@/lib/market-schedule/calendar";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "../../../map-edit/v3/mapEditor.css";
 import MapEditCanvasMapLibre from "../../../map-edit/v3/components/MapEditCanvasMapLibre";
 import { useMapEditData } from "../../../map-edit/v3/useMapEditData";
@@ -38,8 +38,32 @@ export function SchedulePointPicker({ selected, onSelect, plan, className }: { p
     });
   }, [layout.shops, layout.roads, plan]);
 
+  // 予定の地図は、市の区画が並ぶ範囲の中央から始める（地図全体の原点は、別の市の道も含めた中心）。
+  // その後に動かすのは、選択欄で選んだときだけ。地図で押した区画は見えているので動かさない。
+  const { projection } = layout;
+  const centered = useRef(false);
+  const tapped = useRef("");
+  useEffect(() => {
+    if (!plan || centered.current || shops.length === 0) return;
+    centered.current = true;
+    const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+    setFocus(projection.toLocal(middle(shops.map((shop) => shop.lat)), middle(shops.map((shop) => shop.lng))));
+  }, [plan, shops, projection]);
+  const shopsRef = useRef(shops);
+  shopsRef.current = shops;
+  useEffect(() => {
+    if (!plan || !selected || tapped.current === selected) return;
+    const shop = shopsRef.current.find((item) => item.locationId === selected);
+    if (shop) setFocus(projection.toLocal(shop.lat, shop.lng));
+    // 予定の再取得では動かさない。選択が変わったときだけ動かす
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
   const handlers: CanvasHandlers = {
-    onSelectShop: onSelect,
+    onSelectShop: (id) => {
+      tapped.current = id;
+      onSelect(id);
+    },
     onDropVendor: noop,
     onSelectRoad: noop,
     onSelectLandmark: noop,

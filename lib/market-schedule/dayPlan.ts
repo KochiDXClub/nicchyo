@@ -1,7 +1,7 @@
 import type { ScheduleAdminData, PlaceRow } from "@/lib/market-schedule/adminTypes";
 import { resolveSchedule } from "@/lib/market-schedule/resolve";
 import type { PlannedDay } from "@/lib/market-schedule/calendar";
-import { formatMarketAddress } from "@/lib/market-schedule/address";
+import { comparePlaceNumbers, formatMarketAddress } from "@/lib/market-schedule/address";
 
 export type Schedule = ScheduleAdminData & { enabled: boolean };
 
@@ -56,5 +56,5 @@ export async function readPlan(): Promise<Schedule> {
   if (!res.ok) throw new Error();
   const data = await res.json();
   if (typeof data.enabled !== "boolean") throw new Error();
-  return data;
+  return { ...data, places: [...data.places].sort(comparePlaceNumbers) };
 }

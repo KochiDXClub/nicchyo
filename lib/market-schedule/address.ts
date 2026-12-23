@@ -18,3 +18,8 @@ export function formatPlaceVendorNumber(address: MarketAddress, vendorNumber: nu
   const place = formatMarketAddress(address);
   return vendorNumber === null ? `住所 ${place} ／ 店舗番号未設定` : `住所 ${place} ／ 店舗${vendorNumber}`;
 }
+type NumberedPlace = { store_number: number; official_number: number | null; branch_number: number | null };
+/** 選択欄に並べる順。市の住所番号（無ければ区画番号）、枝番の順。 */
+export function comparePlaceNumbers(a: NumberedPlace, b: NumberedPlace): number {
+  return (a.official_number ?? a.store_number) - (b.official_number ?? b.store_number) || (a.branch_number ?? 0) - (b.branch_number ?? 0);
+}
