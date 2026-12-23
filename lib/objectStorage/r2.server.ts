@@ -136,6 +136,17 @@ export class R2Storage {
     return { body, contentType: response.headers.get("Content-Type") ?? body.type };
   }
 
+  /**
+   * 署名付きの読み出し URL（有効期間つき）。非公開バケットの写真を、閲覧を認めた人のブラウザに直接渡すときに使う。
+   * URL は R2 のエンドポイント（{アカウント}.r2.cloudflarestorage.com）を指す
+   */
+  async presignGet(bucket: R2Bucket, key: string, expiresSeconds: number): Promise<string> {
+    const url = new URL(this.url(bucket, key));
+    url.searchParams.set("X-Amz-Expires", String(Math.floor(expiresSeconds)));
+    const signed = await this.client.sign(url.toString(), { method: "GET", aws: { signQuery: true } });
+    return signed.url;
+  }
+
   /** 消す。もともと無いファイルでもエラーにしない */
   async delete(bucket: R2Bucket, key: string): Promise<void> {
     const response = await this.client.fetch(this.url(bucket, key), { method: "DELETE" });

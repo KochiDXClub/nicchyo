@@ -114,7 +114,7 @@ export default function NewVendorInquiryPage() {
     // 別の画像になったので、前の画像は使わない。上げ済みなら消しておく
     const uploaded = uploadedImageRef.current;
     uploadedImageRef.current = null;
-    if (uploaded) void removeInquiryImage(uploaded.path);
+    if (uploaded && user?.vendorId) void removeInquiryImage(user.vendorId, uploaded.path);
     setImageFile(file);
     setImagePreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);

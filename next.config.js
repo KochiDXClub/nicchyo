@@ -20,8 +20,13 @@ const nextConfig = {
   reactStrictMode: false, // Leaflet が開発モードで二重初期化されるのを防ぐ
 
   // R2 の公開バケットの配信 URL を、ブラウザの判定（lib/objectStorage/publicUrl.ts）にも渡す。秘密ではない
+  // R2 のエンドポイントのホストは、非公開画像の署名 URL の判定（lib/vendorInquiries/constants.ts）に使う。
+  // アカウント ID は署名 URL にもそのまま入るので秘密ではない
   env: {
     NEXT_PUBLIC_MEDIA_BASE_URL: process.env.R2_PUBLIC_BASE_URL?.trim() || '',
+    NEXT_PUBLIC_R2_ENDPOINT_HOST: process.env.R2_ACCOUNT_ID?.trim()
+      ? `${process.env.R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com`
+      : '',
   },
 
   experimental: {
