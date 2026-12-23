@@ -38,12 +38,20 @@ import type { AdminShop } from "@/app/api/admin/shops/route";
 import { fetchShopClaims, issueClaims, type IssueResult } from "@/lib/admin/shopClaimsClient";
 import type { ShopClaimState } from "@/lib/vendor/shopClaim";
 import { ListingStatusBadge } from "./ListingStatusBadge";
+import { MapStatusBadge } from "./MapStatusBadge";
 import { ClaimStateBadge } from "./components/ClaimStateBadge";
 import { IssuedQrPanel } from "./components/IssuedQrPanel";
 import QrSheet from "./components/QrSheet";
 
 type ShopStatus = "active" | "suspended";
 type ClaimFilter = "all" | ShopClaimState;
+type MapFilter = "all" | "shown" | "hidden";
+
+const MAP_FILTERS: { key: MapFilter; label: string; match: (shop: AdminShop) => boolean }[] = [
+  { key: "all", label: "すべて", match: () => true },
+  { key: "shown", label: "表示中", match: (shop) => shop.mapStatus?.shown === true },
+  { key: "hidden", label: "表示なし", match: (shop) => shop.mapStatus?.shown === false },
+];
 
 const CLAIM_FILTERS: { key: ClaimFilter; label: string }[] = [
   { key: "all", label: "すべて" },
@@ -61,6 +69,7 @@ function AdminShopsContent() {
   // 店舗ごとの代表者の紐づけ状態（vendorId → 状態）。取れなくても一覧は出す
   const [claimStates, setClaimStates] = useState<Map<string, ShopClaimState>>(new Map());
   const [claimFilter, setClaimFilter] = useState<ClaimFilter>("all");
+  const [mapFilter, setMapFilter] = useState<MapFilter>("all");
   const [issuing, setIssuing] = useState(false);
   const [issueResults, setIssueResults] = useState<IssueResult[] | null>(null);
   const [fetchLoading, setFetchLoading] = useState(true);
@@ -115,6 +124,7 @@ function AdminShopsContent() {
     return shops.filter((shop) => {
       const matchesStatus = filter === "all" || shop.status === filter;
       const matchesClaim = claimFilter === "all" || claimStates.get(shop.id) === claimFilter;
+      const matchesMap = MAP_FILTERS.find((f) => f.key === mapFilter)!.match(shop);
       const matchesCategory = categoryFilter === "all" || shop.category === categoryFilter;
       const matchesSearch =
         q === "" ||
@@ -122,9 +132,9 @@ function AdminShopsContent() {
         shop.category.toLowerCase().includes(q) ||
         shop.owner.toLowerCase().includes(q) ||
         shop.email.toLowerCase().includes(q);
-      return matchesStatus && matchesClaim && matchesCategory && matchesSearch;
+      return matchesStatus && matchesClaim && matchesMap && matchesCategory && matchesSearch;
     });
-  }, [shops, filter, claimFilter, claimStates, categoryFilter, debouncedSearchQuery]);
+  }, [shops, filter, claimFilter, claimStates, mapFilter, categoryFilter, debouncedSearchQuery]);
 
   const { sortedData, sortKey, sortDirection, handleSort } = useSortableData(filteredShops, "name");
   const rowIds = useMemo(() => sortedData.map((s) => s.id), [sortedData]);
@@ -195,6 +205,8 @@ function AdminShopsContent() {
       店主: shop.owner,
       メール: shop.email,
       ステータス: shop.status === "active" ? "稼働中" : "停止中",
+      地図: shop.mapStatus ? (shop.mapStatus.shown ? "表示中" : "表示なし") : "確認できません",
+      地図に出ない理由: shop.mapStatus && !shop.mapStatus.shown ? shop.mapStatus.reason : "",
       登録日: excelText(shop.registeredDate),
     }),
   });
@@ -239,6 +251,7 @@ function AdminShopsContent() {
         </>
       ),
     },
+    { key: "map", header: "地図", className: "w-44", render: (shop) => <MapStatusBadge status={shop.mapStatus} /> },
     {
       key: "claim",
       header: "代表者・QR",
@@ -339,11 +352,19 @@ function AdminShopsContent() {
                 filtersOpen={filtersOpen}
                 onToggleFilters={() => setFiltersOpen((open) => !open)}
                 filtersId="admin-shop-filters"
-                activeFilterCount={(claimFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0)}
+                activeFilterCount={(claimFilter !== "all" ? 1 : 0) + (mapFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0)}
               />
 
-              {/* 代表者・QR と カテゴリーの絞り込み。スマホでは上の帯から開いたときだけ出す */}
+              {/* 地図・代表者・QR・カテゴリーの絞り込み。スマホでは上の帯から開いたときだけ出す */}
               <div id="admin-shop-filters" className={cn(filtersOpen ? "flex" : "hidden", "mb-3 shrink-0 flex-col gap-2 sm:flex")}>
+                <div role="group" aria-label="地図に表示中かで絞り込む" className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-nicchyo-ink/70">地図</span>
+                  {MAP_FILTERS.map((f) => (
+                    <FilterChip size="sm" key={f.key} active={mapFilter === f.key} onClick={() => setMapFilter(f.key)}>
+                      {`${f.label} (${shops.filter(f.match).length})`}
+                    </FilterChip>
+                  ))}
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-nicchyo-ink/70">代表者・QR</span>
                   {CLAIM_FILTERS.map((f) => (
@@ -434,6 +455,7 @@ function AdminShopsContent() {
                           <ListingStatusBadge status={shop.listingStatus} />
                           {claimStates.has(shop.id) && <ClaimStateBadge state={claimStates.get(shop.id)!} />}
                         </div>
+                        <div className="mt-2"><MapStatusBadge status={shop.mapStatus} /></div>
                         <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
                           <div><dt className="text-nicchyo-ink/70">オーナー</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{shop.owner}</dd></div>
                           <div><dt className="text-nicchyo-ink/70">登録日</dt><dd className="mt-0.5 break-words text-nicchyo-ink">{shop.registeredDate}</dd></div>
