@@ -275,9 +275,9 @@ export default function AboutData({ coverage }: { coverage: CoverageItem[] }) {
       >
         <dl className="space-y-3 text-sm">
           <div>
-            <dt className="text-xs font-bold text-amber-900">ライセンス（予定）</dt>
+            <dt className="text-xs font-bold text-amber-900">ライセンス</dt>
             <dd className="mt-1 text-amber-900/80">
-              クリエイティブ・コモンズ 表示 4.0 国際（CC BY 4.0）での公開を検討しています。
+              クリエイティブ・コモンズ 表示 4.0 国際（CC BY 4.0）で公開しています。出典を表示すれば、自由に使えます。
             </dd>
           </div>
           <div>

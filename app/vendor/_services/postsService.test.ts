@@ -24,21 +24,28 @@ describe("postTitle（管理画面などの見出しに使う title）", () => {
 const occurrence = { marketId: "thu", date: "2026-12-17" };
 const photo = new File(["x"], "photo.jpg", { type: "image/jpeg" });
 
-function mockStorage(error: { message: string } | null = null) {
-  const remove = vi.fn(async (_paths: string[]) => ({ error: null }));
-  const upload = vi.fn(async () => ({ error: null }));
-  const bucket = vi.fn(() => ({ upload, remove }));
+/** 写真の API（/api/vendor/story-image）と投稿の行の保存をまねる。photo は再投稿の元写真の取得 */
+function mockStorage(
+  error: { message: string } | null = null,
+  photo: (url: string, init?: RequestInit) => unknown = () => ({ ok: false }),
+) {
+  const upload = vi.fn((_form: FormData) => {});
+  const remove = vi.fn((_body: unknown) => {});
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url !== "/api/vendor/story-image") return photo(url, init);
+    if (init?.method === "POST") upload(init.body as FormData);
+    else remove(JSON.parse(String(init?.body)));
+    return Response.json({ ok: true });
+  });
+  vi.stubGlobal("fetch", fetchMock);
   const rows: Record<string, unknown>[] = [];
   const chain = {
     insert: vi.fn((row: Record<string, unknown>) => { rows.push(row); return chain; }),
     select: () => chain,
     single: async () => ({ data: error ? null : rows.at(-1), error }),
   };
-  vi.mocked(createClient).mockReturnValue({
-    storage: { from: bucket },
-    from: () => chain,
-  } as unknown as ReturnType<typeof createClient>);
-  return { upload, remove, bucket, rows };
+  vi.mocked(createClient).mockReturnValue({ from: () => chain } as unknown as ReturnType<typeof createClient>);
+  return { upload, remove, rows, fetchMock };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -51,24 +58,29 @@ describe("createPost", () => {
     expect(rows).toEqual([]);
   });
 
-  it("投稿のIDで非公開バケットへ保存し、DBには同意とプロキシURLを保存する", async () => {
-    const { upload, bucket, rows } = mockStorage();
+  it("投稿のIDで写真の API に送り、DBには同意とプロキシURLを保存する", async () => {
+    const { upload, rows } = mockStorage();
     const post = await createPost("v1", "文旦", occurrence, photo, undefined, true);
-    expect(bucket).toHaveBeenCalledExactlyOnceWith("story-archive-images");
-    expect(upload).toHaveBeenCalledWith(`v1/${post.id}`, expect.any(Blob), { contentType: "image/webp", upsert: false, cacheControl: "0" });
+    expect(upload).toHaveBeenCalledOnce();
+    const form = upload.mock.calls[0][0];
+    expect(form.get("vendorId")).toBe("v1");
+    expect(form.get("postId")).toBe(post.id);
+    expect(form.get("photo")).toBeInstanceOf(Blob);
     expect(rows[0]).toMatchObject({ id: post.id, archive_opted_in: true, image_url: `/api/stories/media/${post.id}` });
   });
 
   it("旧投稿と非公開バケットの投稿を再投稿するとき、新しい画像を作って元のURLを引き継がない", async () => {
-    const { upload, rows } = mockStorage();
-    const fetchPhoto = vi.fn(async () => ({ ok: true, blob: async () => new Blob(["x"], { type: "image/webp" }) }));
-    vi.stubGlobal("fetch", fetchPhoto);
+    const { upload, rows, fetchMock: fetchPhoto } = mockStorage(null, () => ({
+      ok: true,
+      blob: async () => new Blob(["x"], { type: "image/webp" }),
+    }));
     const legacy = "https://example.supabase.co/old.webp";
     const proxy = "/api/stories/media/old-id";
     const first = await createPost("v1", "文旦", occurrence, undefined, legacy, true);
     const second = await createPost("v1", "柚子", occurrence, undefined, proxy, true);
     expect(fetchPhoto).toHaveBeenNthCalledWith(1, legacy, expect.objectContaining({ credentials: "omit", cache: "no-store" }));
-    expect(fetchPhoto).toHaveBeenNthCalledWith(2, proxy, expect.objectContaining({ credentials: "same-origin", cache: "no-store" }));
+    // 1 回目の投稿の写真の保存（/api/vendor/story-image）をはさんで、2 回目の元写真を取りに行く
+    expect(fetchPhoto).toHaveBeenNthCalledWith(3, proxy, expect.objectContaining({ credentials: "same-origin", cache: "no-store" }));
     expect(upload.mock.calls).toHaveLength(2);
     expect(first.id).not.toBe(second.id);
     expect(rows.map((row) => row.image_url)).toEqual([`/api/stories/media/${first.id}`, `/api/stories/media/${second.id}`]);
@@ -76,7 +88,6 @@ describe("createPost", () => {
 
   it("前の画像を読めないときは写真の選び直しを案内し、元のURLで投稿しない", async () => {
     const { upload, rows } = mockStorage();
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
     await expect(createPost("v1", "文旦", occurrence, undefined, "https://example.supabase.co/old.webp", true)).rejects.toThrow(REPOST_IMAGE_UNAVAILABLE_MESSAGE);
     expect(upload).not.toHaveBeenCalled();
     expect(rows).toEqual([]);
@@ -85,7 +96,7 @@ describe("createPost", () => {
   it("投稿を保存できなかったら、今回上げた画像だけを消す", async () => {
     const { remove, rows } = mockStorage({ message: "insert failed" });
     await expect(createPost("v1", "文旦", occurrence, photo, undefined, true)).rejects.toBeTruthy();
-    expect(remove).toHaveBeenCalledExactlyOnceWith([`v1/${rows[0].id}`]);
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ vendorId: "v1", postId: rows[0].id });
   });
 });
 

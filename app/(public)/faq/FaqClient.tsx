@@ -5,11 +5,13 @@ import { Search, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FAQ_CATEGORIES } from "./data";
 import Link from "next/link";
+import { useT } from "@/lib/i18n/LocaleContext";
 import type { SiteCopy } from "@/lib/site-copy/content";
 import { cn } from "@/lib/utils/cn";
 import { Button, EmptyState, buttonClass } from "@/components/ui";
 
 export default function FaqClient({ faq }: { faq: SiteCopy["faq"] }) {
+  const t = useT();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
@@ -45,8 +47,8 @@ export default function FaqClient({ faq }: { faq: SiteCopy["faq"] }) {
           </div>
           <input
             type="search"
-            aria-label="よくある質問を検索"
-            placeholder="キーワードで検索（例：位置情報、機種変更）"
+            aria-label={t("よくある質問を検索")}
+            placeholder={t("キーワードで検索（例：位置情報、機種変更）")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full rounded-full border border-amber-200 bg-white/95 py-3 pl-12 pr-4 text-gray-900 shadow-md shadow-amber-100/50 backdrop-blur-sm transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200"
@@ -72,7 +74,7 @@ export default function FaqClient({ faq }: { faq: SiteCopy["faq"] }) {
                 )}
               >
                 {Icon && <Icon className="h-4 w-4" />}
-                {cat.label}
+                {t(cat.label)}
               </button>
             );
           })}
@@ -133,8 +135,8 @@ export default function FaqClient({ faq }: { faq: SiteCopy["faq"] }) {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <EmptyState
                 icon={Search}
-                title="条件に一致する質問が見つかりませんでした"
-                description="キーワードを変更するか、AIチャットボットにお気軽にご相談ください。"
+                title={t("条件に一致する質問が見つかりませんでした")}
+                description={t("キーワードを変更するか、AIチャットボットにお気軽にご相談ください。")}
                 action={
                   <Button
                     onClick={() => {
@@ -142,12 +144,12 @@ export default function FaqClient({ faq }: { faq: SiteCopy["faq"] }) {
                       setSelectedCategory("all");
                     }}
                   >
-                    すべての質問を表示
+                    {t("すべての質問を表示")}
                   </Button>
                 }
                 secondaryAction={
                   <Link href="/consult" className={buttonClass({ variant: "secondary" })}>
-                    AIチャットで相談する
+                    {t("AIチャットで相談する")}
                   </Link>
                 }
               />
@@ -161,17 +163,17 @@ export default function FaqClient({ faq }: { faq: SiteCopy["faq"] }) {
         <div className="mb-3 flex justify-center text-amber-600">
           <MessageCircle className="h-8 w-8" />
         </div>
-        <h3 className="mb-2 font-bold text-gray-900">解決しませんでしたか？</h3>
+        <h3 className="mb-2 font-bold text-gray-900">{t("解決しませんでしたか？")}</h3>
         <p className="mb-4 text-sm text-gray-700">
-          AIチャットボットがあなたのご質問にお答えします。
+          {t("AIチャットボットがあなたのご質問にお答えします。")}
           <br />
-          お気軽にご相談ください。
+          {t("お気軽にご相談ください。")}
         </p>
         <Link
           href="/consult"
           className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-amber-600 shadow-sm transition hover:bg-amber-50 hover:shadow-md"
         >
-          <span>チャットで相談する</span>
+          <span>{t("チャットで相談する")}</span>
         </Link>
       </div>
     </div>

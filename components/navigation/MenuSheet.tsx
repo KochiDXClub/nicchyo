@@ -387,7 +387,7 @@ export function MenuToggleButton({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={open ? t("メニューを閉じる") : t("メニューを開く")}
-        className={`flex min-h-tap min-w-tap flex-col items-center gap-0.5 ${inlineOnLg ? "lg:flex-row lg:gap-2" : ""}`}
+        className={`flex min-h-tap min-w-tap flex-col items-center gap-0.5 ${inlineOnLg ? "lg:flex-row lg:gap-1 lg:whitespace-nowrap xl:gap-2" : ""}`}
       >
         <motion.span
           animate={{ scale: open ? 1.06 : 1 }}
@@ -431,7 +431,7 @@ export function MenuToggleButton({
 export function bottomNavItemClass(isActive: boolean, inlineOnLg = false): string {
   return `group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 transition-colors duration-200 ${
     isActive ? "text-nicchyo-ink" : "text-nicchyo-body hover:text-nicchyo-ink"
-  } ${inlineOnLg ? "lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5" : ""}`;
+  } ${inlineOnLg ? "lg:flex-none lg:flex-row lg:gap-1 lg:whitespace-nowrap lg:rounded-full lg:px-2 xl:gap-2 xl:px-4 lg:hover:bg-nicchyo-ink/5" : ""}`;
 }
 
 /** 下部バー左右のタブの中身（アイコン＋短いラベル） */

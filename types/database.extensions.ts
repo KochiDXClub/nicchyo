@@ -6,6 +6,8 @@ import type {
   VendorInquiryUrgency,
 } from "@/lib/vendorInquiries/constants";
 import type { SnapshotFile, SnapshotSummary } from "@/lib/code-health/types";
+// market_weather_hourly / market_weather_targets（supabase/migrations/20261223090000_market_weather_hourly.sql）
+import type { MarketWeatherRow, MarketWeatherTarget } from "@/lib/market/weather";
 
 // ── Tables not included in Supabase auto-generated types ──────────────────────
 // These must be maintained manually until the next `supabase gen types` run.
@@ -200,6 +202,10 @@ type ExtendedPublicSchema = Omit<Database["public"], "Tables" | "Functions"> & {
       Args: Record<PropertyKey, never>;
       Returns: EmbeddingSyncHistory[];
     };
+    market_weather_targets: {
+      Args: { p_from: string; p_to: string };
+      Returns: MarketWeatherTarget[];
+    };
     match_knowledge_context: {
       Args: Database["public"]["Functions"]["match_knowledge_embeddings"]["Args"];
       Returns: { id: string; category: string | null; title: string | null; content: string | null; image_url: string | null; similarity: number }[];
@@ -231,6 +237,12 @@ type ExtendedPublicSchema = Omit<Database["public"], "Tables" | "Functions"> & {
       Insert: never;
       // 上下限はマイグレーションが正本。運営が変えるのは値だけ
       Update: Partial<Pick<AiConversationSettingRow, "value" | "updated_by">>;
+      Relationships: never[];
+    };
+    market_weather_hourly: {
+      Row: MarketWeatherRow & { fetched_at: string };
+      Insert: MarketWeatherRow & { fetched_at?: string };
+      Update: Partial<MarketWeatherRow & { fetched_at: string }>;
       Relationships: never[];
     };
     ai_prompts: {

@@ -66,6 +66,21 @@ describe("isAllowedVendorInquiryImageUrl", () => {
     expect(allowed(input)).toBe(false);
   });
 
+  it("このアカウントの R2 の署名 URL だけを許可する（署名なし・別アカウント・http・ユーザー情報付きは拒否）", () => {
+    const R2 = "acct.r2.cloudflarestorage.com";
+    const ok = (value: string) => isAllowedVendorInquiryImageUrl(value, HOST, R2);
+    const signed = `https://${R2}/private-media/inquiries/a.webp?X-Amz-Expires=300&X-Amz-Signature=abc`;
+    expect(ok(signed)).toBe(true);
+    // Supabase のホストが分からなくても、R2 の署名 URL は判定できる
+    expect(isAllowedVendorInquiryImageUrl(signed, null, R2)).toBe(true);
+    // R2 のホストが分からなければ許可しない
+    expect(isAllowedVendorInquiryImageUrl(signed, HOST, null)).toBe(false);
+    expect(ok(`https://${R2}/private-media/inquiries/a.webp`)).toBe(false);
+    expect(ok(signed.replace(R2, "other.r2.cloudflarestorage.com"))).toBe(false);
+    expect(ok(signed.replace("https:", "http:"))).toBe(false);
+    expect(ok(signed.replace("https://", "https://u:p@"))).toBe(false);
+  });
+
   it("長すぎるURLは拒否する", () => {
     expect(allowed(`/images/${"a".repeat(2048)}.png`)).toBe(false);
   });
