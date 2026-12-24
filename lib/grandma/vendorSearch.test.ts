@@ -55,7 +55,10 @@ function fakeSupabase(
   };
   return {
     from: (table: string) => query(tables[table] ?? [], table),
-    rpc: (name: string) => query(rpcs[name] ?? []),
+    rpc: (name: string, args: unknown) => {
+      calls?.push({ table: name, method: "rpc", args: [args] });
+      return query(rpcs[name] ?? []);
+    },
   } as unknown as SupabaseClient<Database>;
 }
 
@@ -156,7 +159,7 @@ describe("fetchCandidateVendorIds", () => {
       }
     );
 
-    const ids = await fetchCandidateVendorIds(supabase, [], null, [0.1], seasonalVendorIds);
+    const { vendorIds: ids } = await fetchCandidateVendorIds(supabase, [], null, [0.1], seasonalVendorIds);
 
     expect(ids.slice(0, 2)).toEqual(["vector-best", "vector-second"]);
     expect(ids).toHaveLength(12);
@@ -168,11 +171,72 @@ describe("fetchCandidateVendorIds", () => {
       { match_vendor_embeddings: [{ vendor_id: "vector-best", similarity: 0.8 }] }
     );
 
-    const ids = await fetchCandidateVendorIds(supabase, ["野菜"], null, [0.1], ["vector-best", "seasonal-1"]);
+    const { vendorIds: ids } = await fetchCandidateVendorIds(supabase, ["野菜"], null, [0.1], ["vector-best", "seasonal-1"]);
 
     expect(ids[0]).toBe("vector-best");
     expect(ids.filter((id) => id === "vector-best")).toHaveLength(1);
     expect(ids).toEqual(expect.arrayContaining(["seasonal-1", "keyword-1"]));
+  });
+
+  it("類似度が低くても、順位の高い店を候補に入れる（ただし、根拠のある店には数えない）", async () => {
+    const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
+    const supabase = fakeSupabase(
+      {},
+      { match_vendor_embeddings: [{ vendor_id: "close", similarity: 0.5 }, { vendor_id: "sweet", similarity: 0.32 }] },
+      calls
+    );
+
+    const result = await fetchCandidateVendorIds(supabase, [], null, [0.1]);
+
+    expect(result.vendorIds).toEqual(["close", "sweet"]);
+    expect([...result.confidentVendorIds]).toEqual(["close"]);
+    expect(calls.find((call) => call.method === "rpc")?.args[0]).toMatchObject({ match_threshold: 0 });
+  });
+
+  it("質問の語が商品名に出てくる店を、類似度だけの店より先に置く", async () => {
+    const supabase = fakeSupabase(
+      { products: [{ vendor_id: "sells-it" }] },
+      { match_vendor_embeddings: [{ vendor_id: "similar", similarity: 0.6 }, { vendor_id: "sells-it", similarity: 0.3 }] }
+    );
+
+    const result = await fetchCandidateVendorIds(supabase, ["包丁"], null, [0.1]);
+
+    expect(result.vendorIds).toEqual(["sells-it", "similar"]);
+    expect(result.hasNamedMatch).toBe(true);
+  });
+
+  it("ひらがなだけの語は、話し言葉の説明文（強み・スタイル）では探さない", async () => {
+    const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
+
+    await fetchCandidateVendorIds(fakeSupabase({}, {}, calls), ["かご", "包丁"], null, null);
+
+    const filters = calls.filter((call) => call.method === "or").map((call) => call.args[0]);
+    expect(filters).toEqual([
+      "shop_name.ilike.%かご%",
+      "shop_name.ilike.%包丁%,strength.ilike.%包丁%,style.ilike.%包丁%",
+    ]);
+  });
+
+  // プレビューで、上位の店がすべて「次の日曜の配置なし」で消え、どの質問でも候補が0件になっていた
+  it("公開切り替え後は、地図に出ていない店を外してから上位を選ぶ", async () => {
+    publicState.enabled = true;
+    publicState.placed = [{ id: 1001, vendorId: "placed", position: 7, lat: 33.6, lng: 133.6, chome: "1丁目" }];
+    try {
+      const unplaced = Array.from({ length: 30 }, (_, i) => ({ vendor_id: `unplaced-${i}`, similarity: 0.6 }));
+      const supabase = fakeSupabase(
+        { products: unplaced },
+        { match_vendor_embeddings: [...unplaced, { vendor_id: "placed", similarity: 0.3 }] }
+      );
+
+      const result = await fetchCandidateVendorIds(supabase, ["野菜"], null, [0.1], ["unplaced-1"]);
+
+      expect(result.vendorIds).toEqual(["placed"]);
+      expect(result.hasNamedMatch).toBe(false);
+      expect(result.stats).toEqual({ embedded: 31, placed: 1 });
+    } finally {
+      publicState.enabled = false;
+      publicState.placed = [];
+    }
   });
 });
 

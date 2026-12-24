@@ -67,19 +67,68 @@ export function classifyIntent(question: string): string {
   return "その他";
 }
 
+/**
+ * 問いかけの決まり文句。分かち書きすると「ください」→「くだ」「さい」、「ありますか」→「ありま」「すか」のように
+ * 切れて除外語に当たらなくなる（切れ方は実行環境の辞書でも変わる）ので、分ける前に外す
+ */
+const ASKING_PHRASES = new RegExp(
+  [
+    "(?:くだ|下)さ[いるり]",
+    "ちょうだい|頂戴|(?:いただ|頂)[けきく]",
+    // 「あります」「買えますか」「行きました」など、動詞の「ます」形の後ろ
+    "[ぁ-ん]?ま(?:す|せん|した)(?:か|が|けど)?",
+    "(?:で|ま)しょうか?|です(?:か|が|けど)?",
+    "[食た]べられ|見つか|みつか",
+    "どこか|なにか|何か|いくつか",
+    "日曜市|サンデーマーケット",
+  ].join("|"),
+  "g"
+);
+
+/**
+ * 店を絞る手がかりにならない語。
+ * 分かち書きで出る助詞・活用の切れ端、どの店にも当たる語（「店」は300店中238店に当たる）、
+ * 品物を表さないのに店名の一部に当たる語（「朝」→「朝どれレタス店」、「屋台」→「〇〇の屋台」）
+ */
+const KEYWORD_STOPWORDS = new Set(
+  [
+    // 助詞・活用の切れ端
+    "は が を に で と も の て だ な や か から まで より けど ので って ね よ し ている てる てい です ます ない ある いる する した して できる ください",
+    "なら でも たら ながら とか など だけ くらい ぐらい べき みたい たい ため ですが ますが よう という いう なる なり れる られる せる たち さん そう",
+    // 指示・疑問
+    "これ それ あれ どれ ここ そこ どこ この その あの どの どんな どう いつ だれ 誰 何 なに いくら いくつ もの こと ところ 物 所 人 方",
+    // 買う・食べるなど、どの店にも言えること
+    "教え 知り くれる 欲しい ほしい べた 食 食べ 食べる べる 売 売っ 売り 販売 買 買い 買う 買え 買える 探 探し 研 飲 飲み 飲む 見 見る 見せ 行 行き 行く 帰り 持ち帰り 向け",
+    // どの店にも当たる・店の種類を表さない語
+    "いい 良い よい おいしい 美味しい おすすめ オススメ お店 店 店舗 屋 屋台 露店 出店 市 市場 マーケット 日曜 高知 一番 最も 初めて はじめて 一緒 今 今日 今週 朝 昼 夜",
+  ].flatMap((line) => line.split(" "))
+);
+
+const HIRAGANA_ONLY = /^\p{Script=Hiragana}+$/u;
+
 export function extractKeywords(question: string): string[] {
   // このファイルは地図のクライアント部品からも読まれる。Intl.Segmenter の無い古いブラウザで
   // 読み込み時に落ちないよう、モジュールの外側ではなくここで作る（呼ぶのはサーバーだけ）
   const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-  // 分かち書きで出る助詞・活用の切れ端と、どの店にも当たる語（「店」は300店中238店に当たる）を除く
-  const stopwords =
-    /^(は|が|を|に|で|と|も|の|て|だ|な|や|か|から|まで|より|けど|ので|って|ね|よ|し|ている|てる|てい|です|ます|ない|ある|いる|する|した|して|できる|ください|教え|知り|たい|くれる|られる|べた|欲しい|ほしい|どこ|何|なに|もの|こと|ところ|いい|良い|おすすめ|オススメ|お店|店|食|食べ|売|売っ|買|買い|探|探し|研|飲|飲み|見|行)$/;
-  const tokens = [...segmenter.segment(question)]
+  const tokens = [...segmenter.segment(question.replace(ASKING_PHRASES, " "))]
     .filter((segment) => segment.isWordLike)
     .map((segment) => segment.segment.trim())
     // 2文字以上か、漢字1文字（鎌・苗・竹など品物そのものを表す）を残す
-    .filter((token) => (token.length >= 2 || /^\p{Script=Han}$/u.test(token)) && !stopwords.test(token));
-  return [...new Set(tokens)].slice(0, 6);
+    .filter(
+      (token) => (token.length >= 2 || /^\p{Script=Han}$/u.test(token)) && !KEYWORD_STOPWORDS.has(token)
+    );
+  // ひらがなだけの語は「かご」「みかん」のほかに活用の切れ端も混ざる。検索する語の数には上限があるので、後ろに回す
+  return [
+    ...new Set([
+      ...tokens.filter((token) => !HIRAGANA_ONLY.test(token)),
+      ...tokens.filter((token) => HIRAGANA_ONLY.test(token)),
+    ]),
+  ].slice(0, 6);
+}
+
+/** ひらがなだけの語か。話し言葉の説明文を検索すると、関係のない文に当たりやすい */
+export function isHiraganaOnly(word: string): boolean {
+  return HIRAGANA_ONLY.test(word);
 }
 
 /**
@@ -91,7 +140,7 @@ export function sanitizeLikeKeyword(value: string) {
 }
 
 export function isShopRelatedQuestion(normalized: string): boolean {
-  return /お店|おすすめ|人気|売って|買い|食べ|飲み|野菜|果物|惣菜|お土産|アクセサリー|雑貨|道具|工具|植物|苗|花|ハンドメイド|工芸|ランチ|朝ごはん|おやつ|スイーツ|食材|食べ物/.test(
+  return /お店|屋台|露店|おすすめ|人気|売って|買い|食べ|飲み|野菜|果物|惣菜|お土産|プレゼント|贈り物|アクセサリー|雑貨|道具|工具|植物|苗|花|ハンドメイド|工芸|ランチ|朝ごはん|おやつ|スイーツ|食材|食べ物/.test(
     normalized
   );
 }
