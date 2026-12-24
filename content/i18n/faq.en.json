@@ -1,0 +1,46 @@
+{
+  "map-free": {
+    "q": "Is the map free to use?",
+    "a": "Yes, every feature is free. We made it to help you enjoy the Sunday Market, so please feel free to use it."
+  },
+  "map-location": {
+    "q": "Do I have to turn on location services?",
+    "a": "No, but it helps: with location on, the map shows where you are, so it is easier to find your way around. To display the map, your location is used only on your own device. When you ask the AI for advice, your location is sent to our server. What is passed on to outside services is not your latitude and longitude, but only whether you are around the market area and roughly how long it takes to walk to nearby facilities. Also, if you have the map open while the Sunday Market is being held, it may automatically send our server only which block (chome) you are near, so we can tell how busy each area is. This is counted without your name or any device identifier, and your latitude and longitude are not sent. You can stop this count at any time under \"アクセス解析を止める\" (Turn off analytics) in the privacy policy. See the privacy policy for details."
+  },
+  "shop-search": {
+    "q": "Can I look for a specific stall?",
+    "a": "Yes. Use the search bar on the map to search by stall name or product name. You can also try keywords such as \"トマト\" (tomatoes) or \"刃物\" (knives)."
+  },
+  "favorites-save": {
+    "q": "Are the stalls I add to Favorites saved?",
+    "a": "Yes, they are saved automatically in your phone's browser. They will still be there the next time you open the map."
+  },
+  "favorites-how": {
+    "q": "How do I save stalls and products I'm interested in?",
+    "a": "Tap the heart next to a stall's photo or a product to add it to your Favorites. Stalls you add also get a heart on the map, so they are easier to spot when you are at the market."
+  },
+  "favorites-share": {
+    "q": "Can I share my Favorites with my family?",
+    "a": "Sorry, there is no sharing feature at the moment. Favorites are kept separately on each device. For now, you could send a screenshot instead."
+  },
+  "favorites-offline": {
+    "q": "Can I see my Favorites where the signal is weak?",
+    "a": "Yes. Your Favorites are saved on your device, so you can check them even where the signal is poor."
+  },
+  "account-transfer": {
+    "q": "Can I transfer my data when I switch phones?",
+    "a": "If you have not created an account, your data stays in your browser and cannot be transferred. If you have data you want to keep, we recommend creating an account from the settings menu."
+  },
+  "account-privacy": {
+    "q": "Is my personal information safe?",
+    "a": "Yes. We ask for only the minimum information needed to create an account, and we manage it strictly, putting your privacy first."
+  },
+  "general-sunday": {
+    "q": "What are the Sunday Market's opening hours?",
+    "a": "It generally runs from early morning until evening, but hours vary by stall. We recommend the morning, when there is a wide selection and the market is at its liveliest."
+  },
+  "general-inquiry": {
+    "q": "Who can I contact if I need help?",
+    "a": "If something isn't working or you have a question, please get in touch through \"Contact\" in the menu or the chat."
+  }
+}

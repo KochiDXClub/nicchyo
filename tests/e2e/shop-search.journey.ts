@@ -256,3 +256,57 @@ test("案内中に測位の精度が落ちても理由が見え、位置が戻�
   await stop.click();
   await expect(page.getByText(/現在地から徒歩 約/)).toBeVisible();
 });
+
+
+test("管理者の地図ナビはPC幅で全ボタンを枠内に収め、検索欄と重ならない", async ({ page, context }) => {
+  // ローカル fixture がこのトークンで管理者を返す。実環境の認証や権限変更は不要。
+  const expiry = Math.floor(Date.now() / 1000) + 3600;
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: "00000000-0000-4000-8000-000000000001", aud: "authenticated", exp: expiry,
+  })}.fixture-admin`;
+  await context.addCookies([{
+    name: "sb-127-auth-token",
+    value: "base64-" + encode({
+      access_token: token, refresh_token: "fixture-refresh", expires_at: expiry,
+      expires_in: 3600, token_type: "bearer",
+    }),
+    url: "http://127.0.0.1:3114",
+  }]);
+  await page.reload();
+  const nav = page.locator("nav.navigation-bar");
+  const search = page.getByRole("group", { name: "地図の検索と絞り込み" });
+  const admin = nav.getByRole("link", { name: "管理" });
+  await expect(admin).toHaveAttribute("href", "/admin/dashboard");
+  await expect(nav.getByRole("link", { name: "高知市" })).toHaveAttribute("href", "/city");
+
+  for (const width of [1024, 1280, 1920, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(nav).toBeVisible();
+    const frame = await nav.boundingBox();
+    const searchFrame = await search.boundingBox();
+    if (!frame || !searchFrame) throw new Error("ナビ・検索欄の位置を測定できません");
+    const actions = nav.locator("a, button");
+    await expect(actions).toHaveCount(5);
+    for (const action of await actions.all()) {
+      const box = await action.boundingBox();
+      if (!box) throw new Error("ナビボタンの位置を測定できません");
+      expect(box.x).toBeGreaterThanOrEqual(frame.x - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    if (width >= 1024) {
+      expect(frame.x).toBeGreaterThan(searchFrame.x + searchFrame.width);
+    } else {
+      expect(frame.y).toBeGreaterThan(searchFrame.y + searchFrame.height);
+    }
+  }
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const menu = nav.getByRole("button", { name: "メニューを開く" });
+  await menu.click();
+  await expect(page.getByRole("dialog", { name: "メニュー" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "メニュー" })).toHaveCount(0);
+});

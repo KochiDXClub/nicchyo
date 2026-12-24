@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { sanitizeLikeKeyword, getCurrentSeasonInfo, haversineKm } from "./consultUtils";
 import { toChomeLabel } from "@/lib/map/chomeLabel";
+import { MAX_PUBLIC_VENDOR_ID, MIN_PUBLIC_VENDOR_ID } from "@/lib/shops/identity";
 import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
@@ -341,11 +342,9 @@ export async function fetchShopsByVendorIds(
           : undefined;
       const activePost = activePosts?.[0];
 
-      const publicId = placed
-        ? placed.id
-        : publicRollout && Number.isSafeInteger(vendor.public_shop_id) && (vendor.public_shop_id ?? 0) >= 1000
-          ? (vendor.public_shop_id as number)
-          : storeNumber;
+      // 店の ID は地図と同じ店舗 ID（1000以上）。場所の番号を ID にすると、お気に入り・共有で別の店を指す
+      const publicId = placed?.id ?? vendor.public_shop_id;
+      if (publicId == null || publicId < MIN_PUBLIC_VENDOR_ID) return null;
       return {
         id: publicId,
         vendorId: vendor.id,
@@ -381,25 +380,14 @@ export async function fetchShopsByVendorIds(
     .sort((a, b) => vendorIds.indexOf(a.vendorId ?? "") - vendorIds.indexOf(b.vendorId ?? ""));
 }
 
-export async function fetchShopByStoreNumber(
+/** 店舗 ID（1000以上）で店を引く。場所の番号（旧番号）は店を指さないので null */
+export async function fetchShopByPublicId(
   supabase: SupabaseClient<Database>,
-  storeNumber: number
+  shopId: number
 ): Promise<Shop | null> {
-  const { data: locationsData } = await supabase
-    .from("market_locations")
-    .select("id")
-    .eq("store_number", storeNumber)
-    .limit(1);
-  const locationId = locationsData?.[0]?.id;
-  if (!locationId) return null;
-
-  const { data: assignmentsData } = await supabase
-    .from("location_assignments")
-    .select("vendor_id, market_date")
-    .eq("location_id", locationId)
-    .order("market_date", { ascending: false })
-    .limit(1);
-  const vendorId = assignmentsData?.[0]?.vendor_id;
+  if (!Number.isSafeInteger(shopId) || shopId < MIN_PUBLIC_VENDOR_ID || shopId > MAX_PUBLIC_VENDOR_ID) return null;
+  const { data } = await supabase.from("vendors").select("id").eq("public_shop_id", shopId).limit(1);
+  const vendorId = data?.[0]?.id;
   if (!vendorId) return null;
 
   const shops = await fetchShopsByVendorIds(supabase, [vendorId]);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
+import { readImageForm } from "@/lib/http/imageForm";
 import { getR2 } from "@/lib/objectStorage/r2.server";
 import {
   SHOP_IMAGE_MAX_REQUEST_BYTES,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/objectStorage/shopImageWrite.server";
 import { normalizeShopImageKind, type ShopImageKind } from "@/lib/shopImages";
 import { createAdminClient } from "@/lib/supabase/adminClient";
-import { guardVendorImageWrite, readVendorImageForm } from "@/lib/vendor/imageWriteGuard.server";
+import { guardVendorImageWrite } from "@/lib/vendor/imageWriteGuard.server";
 import type { VendorContext } from "@/lib/vendor/shopContext.server";
 
 export const runtime = "nodejs";
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     const guarded = await authorize(request);
     if (!guarded.ok) return guarded.response;
     const { auth } = guarded;
-    const read = await readVendorImageForm(request, SHOP_IMAGE_MAX_REQUEST_BYTES);
+    const read = await readImageForm(request, SHOP_IMAGE_MAX_REQUEST_BYTES);
     if (!read.ok) return read.response;
     const { form } = read;
     if (form.get("vendorId") !== auth.vendorId) return otherShop();

@@ -146,6 +146,11 @@ jobs:
       - name: Check road market membership
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/road_market_membership.sql
 
+      # 地図編集の保存は、読み込んだときの版が古ければ断り、保存のたびに版を進めることを確かめる（楽観ロック）。
+      # 詳しくは supabase/checks/map_layout_optimistic_lock.sql
+      - name: Check map layout optimistic lock
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/map_layout_optimistic_lock.sql
+
       # 運営向け通知テーブル（admin_notifications）が全適用後に存在し、運営だけが読めることを確かめる。
       # 詳しくは supabase/checks/admin_notifications_restored.sql
       - name: Check admin_notifications exists with expected columns and RLS
@@ -220,7 +225,7 @@ jobs:
 
       - name: Check market visibility and weekdays
         run: |
-          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql; do
+          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql supabase/tests/stall_measurements.sql supabase/tests/market_occurrence_editing.sql; do
             if [ -f "$file" ]; then
               psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$file"
             fi

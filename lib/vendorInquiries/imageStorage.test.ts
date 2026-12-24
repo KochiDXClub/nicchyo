@@ -1,10 +1,26 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { inquiryImagePath, inquiryImageReference, INQUIRY_IMAGE_BUCKET } from "./imageStorage";
+
+const r2 = vi.hoisted(() => ({ storage: null as null | { presignGet: ReturnType<typeof vi.fn> } }));
+vi.mock("@/lib/objectStorage/r2.server", () => ({ getR2: () => r2.storage }));
+
+import {
+  inquiryImageLocation,
+  inquiryImagePath,
+  inquiryImageReference,
+  inquiryR2ImageReference,
+  INQUIRY_IMAGE_BUCKET,
+} from "./imageStorage";
 import { withSignedInquiryImage } from "./imageStorage.server";
 const vendor = "11111111-1111-4111-8111-111111111111";
 const path = `${vendor}/inquiries/photo.webp`;
 const ref = inquiryImageReference(path);
+const key = `inquiries/${vendor}/33333333-3333-4333-8333-333333333333.webp`;
+const r2Ref = inquiryR2ImageReference(key);
+
+afterEach(() => {
+  r2.storage = null;
+});
 
 describe("非公開の連絡画像", () => {
   it("外部URL、旧公開URL、パストラバーサル、別店舗の参照を拒否する", () => {
@@ -34,6 +50,33 @@ describe("非公開の連絡画像", () => {
     expect((await withSignedInquiryImage(client, { vendor_id: vendor, image_url: ref })).image_url).toBeNull();
     expect(warning).toHaveBeenCalledWith("[inquiry-image] signing failed");
     expect(JSON.stringify(warning.mock.calls)).not.toContain("secret");
+    warning.mockRestore();
+  });
+  it("R2 の参照は、店舗が合うときだけ読める（形の違うキー・別店舗・拡張子違いは拒否）", () => {
+    expect(inquiryImageLocation(r2Ref, vendor)).toEqual({ store: "r2", key });
+    expect(inquiryImageLocation(ref, vendor)).toEqual({ store: "supabase", path });
+    expect(inquiryImageLocation(r2Ref, "22222222-2222-4222-8222-222222222222")).toBeNull();
+    expect(inquiryImageLocation(r2Ref, null)).toBeNull();
+    for (const bad of [
+      `private-media:inquiries/${vendor}/../x.webp`,
+      `private-media:inquiries/${vendor}/33333333-3333-4333-8333-333333333333.png`,
+      `private-media:stories/${vendor}/33333333-3333-4333-8333-333333333333`,
+      `private-media:${key}?x=1`,
+    ]) {
+      expect(inquiryImageLocation(bad, vendor)).toBeNull();
+    }
+    expect(() => inquiryR2ImageReference("inquiries/x/y.webp")).toThrow();
+  });
+  it("R2 の参照は、R2 の5分間の署名URLに変える。R2 が使えなければ画像を出さない", async () => {
+    const client = { storage: { from: vi.fn() } } as unknown as SupabaseClient;
+    const presignGet = vi.fn().mockResolvedValue("https://acct.r2.cloudflarestorage.com/private-media/x?X-Amz-Signature=s");
+    r2.storage = { presignGet };
+    expect((await withSignedInquiryImage(client, { vendor_id: vendor, image_url: r2Ref })).image_url).toContain("X-Amz-Signature");
+    expect(presignGet).toHaveBeenCalledWith("private", key, 300);
+
+    r2.storage = null;
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await withSignedInquiryImage(client, { vendor_id: vendor, image_url: r2Ref })).image_url).toBeNull();
     warning.mockRestore();
   });
 });

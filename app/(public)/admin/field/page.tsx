@@ -74,7 +74,7 @@ function FieldListContent() {
     const q = query.trim().toLowerCase();
     return shops
       .filter(active.match)
-      .filter((s) => q === "" || s.name.toLowerCase().includes(q) || (s.placeName?.toLowerCase().includes(q) ?? false) || (s.storeNumber !== null && String(s.storeNumber) === q) || (s.places?.some((place) => place.name?.toLowerCase().includes(q) || String(place.storeNumber) === q) ?? false))
+      .filter((s) => q === "" || s.name.toLowerCase().includes(q) || (s.storeNumber !== null && String(s.storeNumber) === q) || (s.places?.some((place) => String(place.storeNumber) === q) ?? false))
       // 店番の順（位置が未登録の店舗は後ろ）
       .sort((a, b) => (a.storeNumber ?? Infinity) - (b.storeNumber ?? Infinity) || a.name.localeCompare(b.name, "ja"));
   }, [shops, filter, query]);
@@ -144,8 +144,7 @@ function FieldListContent() {
                     title={<span className="block truncate text-base font-semibold">{shop.name}</span>}
                     meta={
                       <>
-                        {shop.placeName && <span className="block truncate">出店場所：{shop.placeName}</span>}
-                        {multiple && <span className="block">登録場所（旧配置を含む）：{shop.places?.map((place) => place.name || String(place.storeNumber)).join("、")}</span>}
+                        {multiple && <span className="block">登録場所（旧配置を含む）：{shop.places?.map((place) => place.storeNumber).join("、")}</span>}
                         <span className="mt-1 flex flex-wrap items-center gap-1.5">
                           <ListingStatusBadge status={shop.listingStatus} />
                           {!shop.hasPhoto ? <Badge>写真なし</Badge> : null}
