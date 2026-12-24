@@ -75,8 +75,11 @@ export class R2ObjectExistsError extends Error {
 
 export class R2Storage {
   private readonly client: AwsClient;
+  // 引数に readonly を付ける書き方は使わない（scripts/copy-media-to-r2.mjs が、型を取り除くだけの Node で直接読み込む）
+  readonly config: R2Config;
 
-  constructor(readonly config: R2Config) {
+  constructor(config: R2Config) {
+    this.config = config;
     this.client = new AwsClient({
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
