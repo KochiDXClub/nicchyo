@@ -28,7 +28,6 @@ export type IntentionChomeInput = z.infer<typeof IntentionChomeInputSchema>;
 export type IntentionPlace = {
   id: string;
   storeNumber: number;
-  name: string | null;
   /** 丁目（分からなければ null） */
   chome: ChomeId | null;
   lat: number | null;
@@ -38,28 +37,26 @@ export type IntentionPlace = {
 export type IntentionPlaceRow = {
   id: string;
   store_number: number;
-  place_name: string | null;
   district: string | null;
   latitude: number | null;
   longitude: number | null;
 };
 
-export const INTENTION_PLACE_COLUMNS = "id, store_number, place_name, district, latitude, longitude";
+export const INTENTION_PLACE_COLUMNS = "id, store_number, district, latitude, longitude";
 
 export function rowToIntentionPlace(row: IntentionPlaceRow): IntentionPlace {
   return {
     id: row.id,
     storeNumber: row.store_number,
-    name: row.place_name,
     chome: normalizeChomeId(row.district),
     lat: row.latitude === null ? null : Number(row.latitude),
     lng: row.longitude === null ? null : Number(row.longitude),
   };
 }
 
-/** 画面に出す名前（例: 「12番」「12番（追手筋側）」） */
+/** 画面に出す名前（例: 「12番」） */
 export function intentionPlaceLabel(place: IntentionPlace): string {
-  return place.name ? `${place.storeNumber}番（${place.name}）` : `${place.storeNumber}番`;
+  return `${place.storeNumber}番`;
 }
 
 export type IntentionSeason = {

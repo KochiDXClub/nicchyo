@@ -19,6 +19,20 @@ function r2RemotePatterns() {
 const nextConfig = {
   reactStrictMode: false, // Leaflet が開発モードで二重初期化されるのを防ぐ
 
+  // R2 の公開バケットの配信 URL を、ブラウザの判定（lib/objectStorage/publicUrl.ts）にも渡す。秘密ではない
+  // R2 のエンドポイントのホストは、非公開画像の署名 URL の判定（lib/vendorInquiries/constants.ts）に使う。
+  // アカウント ID は署名 URL にもそのまま入るので秘密ではない
+  env: {
+    NEXT_PUBLIC_MEDIA_BASE_URL: process.env.R2_PUBLIC_BASE_URL?.trim() || '',
+    NEXT_PUBLIC_R2_ENDPOINT_HOST: process.env.R2_ACCOUNT_ID?.trim()
+      ? `${process.env.R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com`
+      : '',
+  },
+
+  // next dev が AGENTS.md に Next.js 用の案内ブロックを自動で書き足すのを止める。
+  // AGENTS.md はチームで管理しているため、dev を起動するたびに未コミットの差分が出ないようにする。
+  agentRules: false,
+
   experimental: {
     // 直前に見たページの内容を一定時間クライアントに残す（Next 15 以降の既定は 0 秒＝残さない）。
     // マップ→相談→マップのように戻ってきたときにサーバー往復ぶんを丸ごと省ける。

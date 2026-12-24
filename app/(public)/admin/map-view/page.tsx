@@ -1,4 +1,4 @@
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import { AdminPage } from "@/components/admin";
 import MapViewRangeClient from "./MapViewRangeClient";
 
 export const dynamic = "force-dynamic";
@@ -11,15 +11,12 @@ export const dynamic = "force-dynamic";
  */
 export default function AdminMapViewPage() {
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="Map"
-        title="マップの表示範囲"
-        description="来訪者のマップをどこまで動かせるかを、地図の上で長方形を動かして決める"
-      />
-      <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
-        <MapViewRangeClient />
-      </div>
-    </AdminLayout>
+    <AdminPage
+      title="マップの表示範囲"
+      description="来訪者のマップをどこまで動かせるかを、地図の上で長方形を動かして決める"
+      width="wide"
+    >
+      <MapViewRangeClient />
+    </AdminPage>
   );
 }

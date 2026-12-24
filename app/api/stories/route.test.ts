@@ -1,9 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ profiles: vi.fn(), rollout: vi.fn(), limit: vi.fn(), range: vi.fn(), eq: vi.fn(), is: vi.fn(), gte: vi.fn(), occurrences: vi.fn() }));
+const mocks = vi.hoisted(() => ({ profiles: vi.fn(), limit: vi.fn(), range: vi.fn(), eq: vi.fn(), is: vi.fn(), gte: vi.fn(), occurrences: vi.fn() }));
 vi.mock("@/lib/story/occurrences.server", () => ({ loadStoryOccurrences: mocks.occurrences }));
 import { NextRequest } from "next/server";
-vi.mock("@/lib/market-schedule/rollout.server", () => ({ readPublicScheduleRollout: mocks.rollout }));
 vi.mock("@/app/(public)/map/services/shopCache", () => ({ fetchPublicShopProfiles: mocks.profiles }));
 vi.mock("@/lib/supabase/anonClient", () => ({ createAnonClient: () => {
   const query = {
@@ -21,37 +20,22 @@ import { GET } from "./route";
 const read = (query = "") => GET(new NextRequest(`https://fixture.invalid/api/stories${query}`));
 beforeEach(() => vi.clearAllMocks());
 
-it("公開切替の読み取りは投稿の取得を待たずに始める", async () => {
-  // 投稿の取得は、公開切替の読み取りが始まるまで結果を返さない（直列なら待ち続けて失敗する）
-  let markRolloutStarted!: () => void;
-  const rolloutStarted = new Promise<void>((resolve) => (markRolloutStarted = resolve));
-  mocks.rollout.mockImplementation(async () => {
-    markRolloutStarted();
-    return false;
-  });
-  mocks.limit.mockImplementation(async () => {
-    await rolloutStarted;
-    return { data: [], error: null };
-  });
-  const response = await Promise.race([
-    read(),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("直列に待っている")), 1000)),
-  ]);
-  expect(await response.json()).toEqual([]);
-});
-
 it("出店しない週も公開店舗の近況に固定店舗 ID を付ける", async () => {
-  mocks.rollout.mockResolvedValue(true);
   mocks.profiles.mockResolvedValue([{ id: 1001, vendorId: "v1", hasMapLocation: false }]);
   mocks.limit.mockResolvedValue({ data: [{ id: "post", vendor: { id: "v1", shop_name: "八百屋", shop_image_url: null } }], error: null });
   const response = await read();
   expect(await response.json()).toEqual([expect.objectContaining({ vendor: expect.objectContaining({ store_number: 1001 }) })]);
 });
 
+it("店舗 ID を取得できないときは、投稿を返して店舗へのリンクだけ外す", async () => {
+  mocks.profiles.mockRejectedValue(new Error("unavailable"));
+  mocks.limit.mockResolvedValue({ data: [{ id: "post", vendor: { id: "v1", shop_name: "八百屋", shop_image_url: null } }], error: null });
+  expect(await (await read()).json()).toEqual([expect.objectContaining({ vendor: expect.objectContaining({ store_number: null }) })]);
+});
+
 it("同じ回の20件を6件ずつ取得し、未公開の市の指定は404にする", async () => {
   const marketId = "1a96583a-795f-4ffa-88c7-de8d18e067a0";
   const date = "2026-12-17";
-  mocks.rollout.mockResolvedValue(true);
   mocks.occurrences.mockResolvedValue({ occurrences: [{ marketId, date }] });
   mocks.range.mockResolvedValue({ data: Array.from({ length: 6 }, (_, i) => ({ id: i, vendor: null })), count: 20 });
   const response = await read(`?market=${marketId}&date=${date}&offset=6`);
@@ -87,7 +71,6 @@ it("アーカイブは対象月の開催回から読み、通常一覧の31日�
     vendor: null,
   };
   mocks.occurrences.mockResolvedValue({ occurrences: [{ marketId, date }] });
-  mocks.rollout.mockResolvedValue(true);
   mocks.range.mockResolvedValue({ data: [post], count: 1, error: null });
   mocks.limit.mockResolvedValue({ data: [], error: null });
 
@@ -114,5 +97,5 @@ it("開催回の確認に失敗すると公開投稿へフォールバックせ�
   expect(await response.json()).toEqual({ error: "開催回を取得できませんでした" });
   expect(mocks.range).not.toHaveBeenCalled();
   expect(mocks.limit).not.toHaveBeenCalled();
-  expect(mocks.rollout).not.toHaveBeenCalled();
+  expect(mocks.profiles).not.toHaveBeenCalled();
 });

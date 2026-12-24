@@ -11,7 +11,7 @@ type SyncContext = {
 
 /** 認証と入力検証の後に呼ぶ。排他と完了処理は各ジョブのDBトランザクションに任せる。 */
 export async function runSyncJob(
-  job: "shop-translations" | "embeddings-vendors" | "embeddings-knowledge",
+  job: "shop-translations" | "embeddings-vendors" | "embeddings-knowledge" | "market-weather",
   source: "scheduled" | "manual" | "script",
   maxSeconds: number,
   execute: (context: SyncContext) => Promise<NextResponse>,

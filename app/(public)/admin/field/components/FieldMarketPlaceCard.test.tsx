@@ -4,8 +4,8 @@ import { FieldMarketPlaceCard } from "./FieldMarketPlaceCard";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it("店舗の複数の出店先と期間を表示し、予定管理画面に移動できる", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ places: [
-    { id: "p1", official_number: 183, branch_number: 1, store_number: 1, place_name: null },
-    { id: "p2", official_number: 183, branch_number: 2, store_number: 2, place_name: null },
+    { id: "p1", official_number: 183, branch_number: 1, store_number: 1 },
+    { id: "p2", official_number: 183, branch_number: 2, store_number: 2 },
   ], memberships: [
     { id: "m1", location_id: "p1", vendor_id: "v1", vendor_number: 1 },
     { id: "m2", location_id: "p2", vendor_id: "v1", vendor_number: 2 },

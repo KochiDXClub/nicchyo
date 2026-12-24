@@ -44,9 +44,8 @@ describe("IntentionChomeInputSchema（丁目が必須、場所は任意）", () 
 });
 
 describe("intentionPlaceLabel", () => {
-  it("区画番号を表示し、名前があれば添える", () => {
-    expect(intentionPlaceLabel({ id: "a", storeNumber: 12, name: null, chome: 1, lat: null, lng: null })).toBe("12番");
-    expect(intentionPlaceLabel({ id: "b", storeNumber: 3, name: "追手筋側", chome: 1, lat: null, lng: null })).toBe("3番（追手筋側）");
+  it("区画番号を表示する", () => {
+    expect(intentionPlaceLabel({ id: "a", storeNumber: 12, chome: 1, lat: null, lng: null })).toBe("12番");
   });
 });
 
@@ -68,11 +67,11 @@ describe("row mapping", () => {
 
   it("場所の行を、区画番号・丁目・地図の点の位置の形に変換する", () => {
     expect(
-      rowToIntentionPlace({ id: "p1", store_number: 7, place_name: null, district: "3", latitude: 33.56, longitude: 133.53 }),
-    ).toEqual({ id: "p1", storeNumber: 7, name: null, chome: 3, lat: 33.56, lng: 133.53 });
+      rowToIntentionPlace({ id: "p1", store_number: 7, district: "3", latitude: 33.56, longitude: 133.53 }),
+    ).toEqual({ id: "p1", storeNumber: 7, chome: 3, lat: 33.56, lng: 133.53 });
   });
 
   it("丁目が引けない場所は chome を null にする", () => {
-    expect(rowToIntentionPlace({ id: "p2", store_number: 8, place_name: null, district: null, latitude: null, longitude: null }).chome).toBeNull();
+    expect(rowToIntentionPlace({ id: "p2", store_number: 8, district: null, latitude: null, longitude: null }).chome).toBeNull();
   });
 });
