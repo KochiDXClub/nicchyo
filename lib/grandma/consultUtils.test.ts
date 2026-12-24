@@ -234,7 +234,7 @@ describe("buildErrorResponse", () => {
   const mockCharacters = CONSULT_CHARACTERS.slice(0, 2);
 
   it("system_errorは nichiyosan が話者", () => {
-    const response = buildErrorResponse("system_error", mockCharacters, "エラーです");
+    const response = buildErrorResponse("system_error", mockCharacters, "エラーです", { locale: "ja" });
     expect(response.turns![0].speakerId).toBe("nichiyosan");
     expect(response.errorCode).toBe("system_error");
     expect(response.retryable).toBe(false);
@@ -242,6 +242,7 @@ describe("buildErrorResponse", () => {
 
   it("retryable オプションが反映される", () => {
     const response = buildErrorResponse("system_error", mockCharacters, "エラーです", {
+      locale: "ja",
       retryable: true,
     });
     expect(response.retryable).toBe(true);
@@ -249,8 +250,47 @@ describe("buildErrorResponse", () => {
 
   it("no_resultは yosakochan が話者", () => {
     const allChars = CONSULT_CHARACTERS;
-    const response = buildErrorResponse("no_result", allChars, "見つかりませんでした");
+    const response = buildErrorResponse("no_result", allChars, "見つかりませんでした", { locale: "ja" });
     expect(response.turns![0].speakerId).toBe("yosakochan");
+  });
+
+  it("英語の画面では、知らせ・話した言葉・話者の名前・候補の質問を英語にする", () => {
+    const response = buildErrorResponse(
+      "no_result",
+      CONSULT_CHARACTERS,
+      "ぴったり当てはまるお店は見つからんかったけんど、言い方を少し変えると探しやすくなるかもしれんね。",
+      { locale: "en" }
+    );
+    const japanese = /[ぁ-んァ-ン一-龥]/;
+    expect(response.errorMessage).toMatch(/^I couldn't find a shop/);
+    expect(response.turns![0].text).toBe(response.errorMessage);
+    expect(response.turns![0].speakerName).toBe("Yosako-chan");
+    expect(response.reply).toBe(`Yosako-chan: ${response.errorMessage}`);
+    expect(response.helperQuestions!.length).toBeGreaterThan(0);
+    expect(response.helperQuestions!.filter((q) => japanese.test(q))).toEqual([]);
+  });
+
+  it("英語の画面では、別に渡した知らせ（errorMessage）も英語にする", () => {
+    const response = buildErrorResponse(
+      "system_error",
+      CONSULT_CHARACTERS,
+      "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
+      {
+        locale: "en",
+        retryable: true,
+        errorMessage: "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
+      }
+    );
+    expect(response.errorMessage).toBe("Couldn't send your question. Please check your connection and try again.");
+    expect(response.turns![0].text).toBe("It's a little busy right now. Please wait a moment and ask again.");
+  });
+
+  it("日本語の画面では原文のまま", () => {
+    const response = buildErrorResponse("system_error", CONSULT_CHARACTERS, "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。", {
+      locale: "ja",
+    });
+    expect(response.errorMessage).toBe("いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。");
+    expect(response.turns![0].speakerName).toBe("にちよさん");
   });
 });
 

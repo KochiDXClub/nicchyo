@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { translate } from "@/lib/i18n/translate";
 import { untrustedDataBlock } from "@/lib/grandma/prompts/dataBlock";
 import { todayJstString } from "@/lib/time/jstDate";
 import { getDefaultMapRoutePoints, projectPointOntoRoute } from "@/app/(public)/map/utils/mapRouteGeometry";
@@ -174,33 +175,45 @@ export function getHelperQuestions(errorCode: ConsultErrorCode): string[] {
   }
 }
 
+/**
+ * 相談がうまくいかなかったときの定型の返事。
+ *
+ * 文言は日本語の原文で渡し、ここで来訪者の言語に訳す（辞書は content/i18n/ui.en.json）。
+ * 画面の知らせ（errorMessage）も、話した言葉（turns・reply）も、話者の名前もここで訳すので、
+ * 英語の画面で日本語の知らせが出ないよう、locale は省略できないようにしている。
+ * 辞書に載っているかは lib/i18n/translate.test.ts が確かめる。
+ */
 export function buildErrorResponse(
   errorCode: ConsultErrorCode,
   characters: ConsultCharacter[],
   message: string,
-  options?: {
+  options: {
+    locale: Locale;
     retryable?: boolean;
     errorMessage?: string;
     memorySummary?: string;
   }
 ): ConsultAskResponse {
+  const t = (text: string) => translate(options.locale, text);
   const speaker = getErrorSpeaker(errorCode, characters);
+  const speakerName = t(speaker.name);
+  const text = t(message);
   const turns: ConsultTurn[] = [
     {
       speakerId: speaker.id,
-      speakerName: speaker.name,
-      text: message,
+      speakerName,
+      text,
     },
   ];
 
   return {
-    reply: `${speaker.name}: ${message}`,
+    reply: `${speakerName}: ${text}`,
     turns,
     errorCode,
-    helperQuestions: getHelperQuestions(errorCode),
-    memorySummary: options?.memorySummary,
-    retryable: options?.retryable ?? false,
-    errorMessage: options?.errorMessage ?? message,
+    helperQuestions: getHelperQuestions(errorCode).map(t),
+    memorySummary: options.memorySummary,
+    retryable: options.retryable ?? false,
+    errorMessage: options.errorMessage !== undefined ? t(options.errorMessage) : text,
   };
 }
 

@@ -93,3 +93,27 @@ describe("トップページ（サイト文言の landing.*）", () => {
     expect(SAMPLE_SHOP.category in enUi).toBe(true);
   });
 });
+
+describe("相談APIの定型の返事（お店が見つからない・混んでいる など）", () => {
+  test("サーバーが返す知らせ・返事・候補の質問がすべて英訳されている（変数で訳すので上の検査では拾えない）", async () => {
+    const source = readFileSync(join(process.cwd(), "app/api/grandma/ask/handler.ts"), "utf8");
+    const texts = new Set<string>();
+    // buildErrorResponse("code", characters, "知らせ", { errorMessage: "画面の知らせ" })
+    for (const match of source.matchAll(/buildErrorResponse\(\s*"[a-z_]+",\s*[^,]+,\s*"([^"]+)"/g)) texts.add(match[1]);
+    for (const match of source.matchAll(/errorMessage:\s*"([^"]+)"/g)) texts.add(match[1]);
+    for (const match of source.matchAll(/translate\(\s*locale,\s*"([^"]+)"/g)) texts.add(match[1]);
+    const { getHelperQuestions } = await import("@/lib/grandma/consultUtils");
+    for (const code of ["insufficient_context", "unsupported_request", "no_result", "system_error"] as const) {
+      for (const question of getHelperQuestions(code)) texts.add(question);
+    }
+    expect(texts.size).toBeGreaterThanOrEqual(10);
+    expect([...texts].filter((text) => !(text in enUi))).toEqual([]);
+  });
+
+  test("知らせを日本語の直書きで返していない（必ず buildErrorResponse か translate を通す）", () => {
+    const source = readFileSync(join(process.cwd(), "app/api/grandma/ask/handler.ts"), "utf8");
+    // 日本語の文を、訳さずにそのまま reply・text・speakerName へ入れている箇所が無いこと
+    const raw = [...source.matchAll(/\b(reply|text|speakerName):\s*"([^"]*[ぁ-んァ-ン一-龥][^"]*)"/g)].map((match) => match[2]);
+    expect(raw).toEqual([]);
+  });
+});
