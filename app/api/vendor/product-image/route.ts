@@ -13,7 +13,7 @@ import {
 import { PRUNE_GRACE_MS } from "@/lib/objectStorage/prune";
 import { getR2 } from "@/lib/objectStorage/r2.server";
 import { createAdminClient } from "@/lib/supabase/adminClient";
-import { guardVendorImageWrite, readVendorImageForm } from "@/lib/vendor/imageWriteGuard.server";
+import { guardVendorImageWrite, otherVendorShop, readVendorImageForm } from "@/lib/vendor/imageWriteGuard.server";
 import type { VendorContext } from "@/lib/vendor/shopContext.server";
 
 export const runtime = "nodejs";
@@ -40,9 +40,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const authorize = (request: Request) =>
   guardVendorImageWrite(request, { bucket: "vendor-product-image", limit: 120, windowMs: 10 * 60_000 });
 
-function otherShop() {
-  return NextResponse.json({ error: "この店舗の写真は変更できません" }, { status: 403, headers });
-}
 
 type ProductRow = { id: string; image_url: string | null };
 
@@ -54,13 +51,9 @@ async function readProducts(auth: VendorContext): Promise<ProductRow[] | null> {
 
 export async function POST(request: Request) {
   try {
-    const guarded = await authorize(request);
-    if (!guarded.ok) return guarded.response;
-    const { auth } = guarded;
-    const read = await readVendorImageForm(request, PRODUCT_IMAGE_MAX_REQUEST_BYTES);
+    const read = await readVendorImageForm(request, authorize, PRODUCT_IMAGE_MAX_REQUEST_BYTES);
     if (!read.ok) return read.response;
-    const { form } = read;
-    if (form.get("vendorId") !== auth.vendorId) return otherShop();
+    const { auth, form } = read;
     const productId = form.get("productId");
     const photo = form.get("photo");
     if (typeof productId !== "string" || !UUID.test(productId)) {
@@ -130,7 +123,7 @@ export async function DELETE(request: Request) {
     if (!guarded.ok) return guarded.response;
     const { auth } = guarded;
     const body = (await request.json().catch(() => null)) as { vendorId?: unknown; productId?: unknown } | null;
-    if (body?.vendorId !== auth.vendorId) return otherShop();
+    if (body?.vendorId !== auth.vendorId) return otherVendorShop();
     const productId = body.productId;
     if (typeof productId !== "string" || !UUID.test(productId)) {
       return NextResponse.json({ error: "商品が正しくありません" }, { status: 400, headers });

@@ -7,11 +7,32 @@ export type SiteCopyKey = keyof typeof texts;
  * 日本語の原文が後から変わったら source と合わなくなるので、来訪者には日本語を出す（古い英訳を出さないため）。
  */
 export type SiteEnglishEntry = { text: string; source: string };
-export type SiteEnglish = { texts: Partial<Record<SiteCopyKey, SiteEnglishEntry>> };
+export type FaqField = "q" | "a";
+/** 質問と回答の英訳のキー。ほかの文言の英訳と同じ表（en.texts）に入れるので、DB の変更は要らない */
+export type FaqEnglishKey = `faq-items.${string}.${FaqField}`;
+export type SiteEnglishKey = SiteCopyKey | FaqEnglishKey;
+export type SiteEnglish = { texts: Partial<Record<SiteEnglishKey, SiteEnglishEntry>> };
 export type SiteCopy = { texts: Record<SiteCopyKey, string>; faq: typeof faq; en?: SiteEnglish };
 export const DEFAULT_SITE_COPY: SiteCopy = { texts, faq };
 
 const MAX_TEXT_LENGTH = 2000;
+/** 回答の日本語は4000文字まで。英訳は日本語より長くなるので余裕を持たせる */
+const MAX_FAQ_ENGLISH_LENGTH = 12_000;
+const FAQ_ENGLISH_KEY = /^faq-items\.[a-z0-9-]{1,80}\.[qa]$/;
+
+export function faqEnglishKey(id: string, field: FaqField): FaqEnglishKey {
+  return `faq-items.${id}.${field}`;
+}
+
+/** 英訳を持てるキーか。無くなった質問の英訳が残っていても表示には使われないので、質問の有無までは見ない */
+export function isSiteEnglishKey(key: string): key is SiteEnglishKey {
+  return key in texts || FAQ_ENGLISH_KEY.test(key);
+}
+
+function isValidEnglish(key: SiteEnglishKey, entry: { text?: unknown; source?: unknown }): entry is SiteEnglishEntry {
+  const max = key in texts ? MAX_TEXT_LENGTH : MAX_FAQ_ENGLISH_LENGTH;
+  return isValidText(entry.text, max) && isValidText(entry.source, max);
+}
 
 /** 文言の検証。HTML・空欄・長すぎる文・** の対が崩れたものを拒否する */
 function isValidText(value: unknown, max: number): value is string {
@@ -25,10 +46,9 @@ function parseEnglish(value: unknown): SiteEnglish | null {
   if (!entries || typeof entries !== "object" || Array.isArray(entries)) return null;
   const out: SiteEnglish["texts"] = {};
   for (const [key, entry] of Object.entries(entries as Record<string, unknown>)) {
-    if (!(key in texts) || !entry || typeof entry !== "object") return null;
-    const { text, source } = entry as { text?: unknown; source?: unknown };
-    if (!isValidText(text, MAX_TEXT_LENGTH) || !isValidText(source, MAX_TEXT_LENGTH)) return null;
-    out[key as SiteCopyKey] = { text, source };
+    if (!isSiteEnglishKey(key) || !entry || typeof entry !== "object") return null;
+    if (!isValidEnglish(key, entry)) return null;
+    out[key] = { text: entry.text, source: entry.source };
   }
   return { texts: out };
 }
@@ -43,9 +63,8 @@ function keepValidEnglish(value: unknown): SiteEnglish | undefined {
   if (!entries || typeof entries !== "object" || Array.isArray(entries)) return undefined;
   const out: SiteEnglish["texts"] = {};
   for (const [key, entry] of Object.entries(entries as Record<string, unknown>)) {
-    if (!(key in texts) || !entry || typeof entry !== "object") continue;
-    const { text, source } = entry as { text?: unknown; source?: unknown };
-    if (isValidText(text, MAX_TEXT_LENGTH) && isValidText(source, MAX_TEXT_LENGTH)) out[key as SiteCopyKey] = { text, source };
+    if (!isSiteEnglishKey(key) || !entry || typeof entry !== "object") continue;
+    if (isValidEnglish(key, entry)) out[key] = { text: entry.text, source: entry.source };
   }
   return Object.keys(out).length > 0 ? { texts: out } : undefined;
 }

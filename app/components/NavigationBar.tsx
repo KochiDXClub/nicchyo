@@ -417,7 +417,7 @@ function NavigationBarInner({
       >
         {isHome ? (
           /* ── マップ：フルナビ ── */
-          <div className="mx-auto flex h-16 max-w-lg items-center lg:h-12 lg:gap-1 lg:px-2">
+          <div className="mx-auto flex h-16 max-w-lg items-center lg:h-12 lg:max-w-none lg:gap-1 lg:px-2">
             {/* 左：相談（ページ公開設定で非表示のときはレイアウト維持のため空枠にする） */}
             {!isConsultVisible ? (
               <div className="flex-1" aria-hidden />
@@ -425,7 +425,7 @@ function NavigationBarInner({
               <button
                 type="button"
                 onClick={onConsultClick}
-                className="group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 text-nicchyo-ink/80 transition-colors duration-200 hover:text-nicchyo-ink lg:flex-none lg:flex-row lg:gap-2 lg:rounded-full lg:px-4 lg:hover:bg-nicchyo-ink/5"
+                className="group flex h-full min-w-tap flex-1 flex-col items-center justify-center gap-0.5 text-nicchyo-ink/80 transition-colors duration-200 hover:text-nicchyo-ink lg:flex-none lg:flex-row lg:gap-1 lg:whitespace-nowrap lg:rounded-full lg:px-2 xl:gap-2 xl:px-4 lg:hover:bg-nicchyo-ink/5"
               >
                 <consultItem.icon
                   className="h-8 w-8 transition-transform duration-200 group-hover:scale-105 group-active:scale-95"

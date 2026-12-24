@@ -6,6 +6,8 @@
  * それがあれば優先する。
  * user_metadata は本人が書き換えられる値なので、表示にだけ使い、権限の判断には使わない。
  */
+import { isPublicMediaUrl } from "@/lib/objectStorage/publicUrl";
+
 export const DISPLAY_NAME_MAX_LENGTH = 40;
 
 type ProfileMetadata = {
@@ -43,13 +45,14 @@ const AVATAR_STORAGE_PATH = "/storage/v1/object/public/user-avatars/";
 /**
  * 表示してよい写真の URL か。user_metadata.avatarUrl は本人が自由な文字列に書き換えられるため、
  * 外部のサーバーの URL をそのまま他のメンバーや運営の画面に出すと、見た人の IP やブラウザの情報が相手に届いてしまう。
- * 許すのは、このサイトの Storage（user-avatars）と、Google の写真のホストだけ。
+ * 許すのは、このサイトの Storage（user-avatars）・R2 の公開バケットの avatars/ と、Google の写真のホストだけ。
  */
 export function isAllowedAvatarUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
     if (parsed.hostname === GOOGLE_AVATAR_HOST) return true;
+    if (isPublicMediaUrl(url, "avatars/")) return true;
     const storageHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : null;
     return !!storageHost && parsed.hostname === storageHost && parsed.pathname.startsWith(AVATAR_STORAGE_PATH);
   } catch {

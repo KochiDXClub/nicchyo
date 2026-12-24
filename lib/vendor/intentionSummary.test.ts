@@ -3,9 +3,9 @@ import { INTENTION_MIN_REPORTABLE, summariseIntentions, type IntentionSummaryRow
 import type { IntentionPlace } from "./intention";
 
 const places: IntentionPlace[] = [
-  { id: "p1", storeNumber: 1, name: null, chome: 1, lat: null, lng: null },
-  { id: "p2", storeNumber: 2, name: "追手筋側", chome: 1, lat: null, lng: null },
-  { id: "p3", storeNumber: 3, name: null, chome: 2, lat: null, lng: null },
+  { id: "p1", storeNumber: 1, chome: 1, lat: null, lng: null },
+  { id: "p2", storeNumber: 2, chome: 1, lat: null, lng: null },
+  { id: "p3", storeNumber: 3, chome: 2, lat: null, lng: null },
 ];
 
 /** 場所まで選んだ回答（丁目は場所から決まる） */
@@ -38,7 +38,7 @@ describe("summariseIntentions", () => {
     expect(countOf(summary, "p1")).toBe(5);
     expect(countOf(summary, "p2")).toBe(4);
     expect(countOf(summary, "p3")).toBe(0);
-    expect(summary.places[1]).toEqual({ placeId: "p2", storeNumber: 2, name: "追手筋側", chome: 1, lat: null, lng: null, count: 4 });
+    expect(summary.places[1]).toEqual({ placeId: "p2", storeNumber: 2, chome: 1, lat: null, lng: null, count: 4 });
     // 丁目は場所から決まった回答も合算する（1丁目 = p1 + p2）
     expect(chomeCount(summary, 1)).toBe(9);
     expect(chomeCount(summary, 2)).toBe(0);

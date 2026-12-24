@@ -84,7 +84,7 @@ export function CityVendorIntention() {
                 {state.summary.places.map((cell) => (
                   <li key={cell.placeId} className="flex items-center justify-between gap-3 py-2 text-sm">
                     <span className="text-nicchyo-ink">
-                      {cell.storeNumber}番{cell.name ? `（${cell.name}）` : ""}
+                      {cell.storeNumber}番
                     </span>
                     <span className="font-bold text-nicchyo-ink">{countText(cell.count)}</span>
                   </li>
