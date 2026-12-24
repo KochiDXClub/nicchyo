@@ -9,6 +9,7 @@ import { untrustedDataBlock } from "@/lib/grandma/prompts/dataBlock";
 import { buildLanguageInstruction } from "@/lib/grandma/prompts/languageRules";
 import { translateQuestionForSearch } from "@/lib/grandma/searchQuestion";
 import { DEFAULT_LOCALE, LOCALE_HEADER, toLocale, type Locale } from "@/lib/i18n/config";
+import { translate } from "@/lib/i18n/translate";
 import { fetchAiPrompts } from "@/lib/grandma/prompts/promptStore.server";
 import {
   readOpenAiError,
@@ -523,6 +524,7 @@ export async function createStreamingConsultResponse(options: {
           selectedCharacters,
           "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
           {
+            locale,
             retryable: true,
             errorMessage:
               "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
@@ -659,6 +661,7 @@ export async function createStreamingConsultResponse(options: {
             selectedCharacters,
             "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
             {
+              locale,
               retryable: true,
               errorMessage:
                 "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
@@ -736,7 +739,7 @@ export async function handleConsultAsk(
     const question = text || (imageDataUrl ? "画像について教えて" : "");
     if (!question) {
       return NextResponse.json(
-        { reply: "質問を入力してね。" },
+        { reply: translate(locale, "質問を入力してね。") },
         { status: 400 },
       );
     }
@@ -761,6 +764,7 @@ export async function handleConsultAsk(
             "unsupported_request",
             selectedCharacters,
             "申し訳ありませんが、このアクセスはご利用いただけません。",
+            { locale },
           ),
           { status: 403 },
         );
@@ -771,7 +775,10 @@ export async function handleConsultAsk(
       normalized.includes("おばあちゃん何者")
     ) {
       return NextResponse.json({
-        reply: "高知の日曜市を案内するにちよさんたちやきね。気軽に聞いてや。",
+        reply: translate(
+          locale,
+          "高知の日曜市を案内するにちよさんたちやきね。気軽に聞いてや。",
+        ),
       });
     }
     if (isUnsupportedQuestion(normalized)) {
@@ -780,6 +787,7 @@ export async function handleConsultAsk(
           "unsupported_request",
           selectedCharacters,
           "その相談には答えられんけんど、日曜市のお店や回り方なら一緒に考えられるよ。",
+          { locale },
         ),
       );
     }
@@ -793,6 +801,7 @@ export async function handleConsultAsk(
           selectedCharacters,
           "いま準備が整ってないみたい。少しおいて、もう一回試してみてね。",
           {
+            locale,
             retryable: true,
             errorMessage:
               "相談の準備がまだ整っていません。少し時間をおいて再試行してください。",
@@ -848,6 +857,7 @@ export async function handleConsultAsk(
             selectedCharacters,
             "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
             {
+              locale,
               retryable: true,
               errorMessage:
                 "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
@@ -871,6 +881,7 @@ export async function handleConsultAsk(
           selectedCharacters,
           "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
           {
+            locale,
             retryable: true,
             errorMessage:
               "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
@@ -941,6 +952,7 @@ export async function handleConsultAsk(
           "no_result",
           selectedCharacters,
           "ぴったり当てはまるお店は見つからんかったけんど、言い方を少し変えると探しやすくなるかもしれんね。",
+          { locale },
         ),
       );
     }
@@ -1113,6 +1125,7 @@ export async function handleConsultAsk(
             selectedCharacters,
             "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
             {
+              locale,
               retryable: true,
               errorMessage:
                 "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
@@ -1152,6 +1165,7 @@ export async function handleConsultAsk(
           selectedCharacters,
           "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
           {
+            locale,
             retryable: true,
             errorMessage:
               "相談の送信に失敗しました。通信状況を確認して、もう一度試してください。",
@@ -1197,21 +1211,17 @@ export async function handleConsultAsk(
     return NextResponse.json(response);
   } catch {
     return NextResponse.json(
-      {
-        reply:
-          "にちよさん: いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
-        turns: [
-          {
-            speakerId: "nichiyosan",
-            speakerName: "にちよさん",
-            text: "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
-          },
-        ],
-        errorCode: "system_error",
-        retryable: true,
-        errorMessage:
-          "接続に失敗しました。少し時間をおいて、もう一度試してください。",
-      },
+      buildErrorResponse(
+        "system_error",
+        pickConsultCharacters(),
+        "いま少し混みゆうみたい。少しおいて、もう一回聞いてみてね。",
+        {
+          locale,
+          retryable: true,
+          errorMessage:
+            "接続に失敗しました。少し時間をおいて、もう一度試してください。",
+        },
+      ),
       { status: 500 },
     );
   }
