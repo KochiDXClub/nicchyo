@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { AdminShopDetail } from "@/lib/admin/shopEdit";
 import { isSupabaseStorageUrl } from "@/lib/admin/productImages";
+import { isPublicMediaUrl } from "@/lib/objectStorage/publicUrl";
 import { getShopPreviewImage } from "@/lib/shopImages";
 import { ShopBannerHero, ShopInfoList, resolveBannerTheme } from "@/app/(public)/map/components/ShopBannerHero";
 import type { Shop } from "@/app/(public)/map/types/shopData";
@@ -10,6 +11,11 @@ function isProjectStorageUrl(value: string): boolean {
   if (!isSupabaseStorageUrl(value) || !process.env.NEXT_PUBLIC_SUPABASE_URL) return false;
   try { return new URL(value).origin === new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin; }
   catch { return false; }
+}
+
+/** 表示してよい店舗写真か（このプロジェクトの Supabase か、R2 の公開バケットのこの店舗の写真） */
+function isShopPhotoUrl(value: string, vendorId: string): boolean {
+  return isProjectStorageUrl(value) || isPublicMediaUrl(value, `shops/${vendorId}/store/`);
 }
 
 /** 公開マップと同じバナー部品を、管理者用に閲覧する。閲覧数やお気に入りは変更しない。 */
@@ -27,7 +33,7 @@ export function ShopPreview({ vendorId, position, onClose }: { vendorId: string;
     }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "店舗情報を取得できませんでした"); });
     return () => { active = false; };
   }, [vendorId]);
-  const image = detail?.photo_use_allowed && detail.shop_image_url && isProjectStorageUrl(detail.shop_image_url) ? detail.shop_image_url : undefined;
+  const image = detail?.photo_use_allowed && detail.shop_image_url && isShopPhotoUrl(detail.shop_image_url, vendorId) ? detail.shop_image_url : undefined;
   const shop: Shop | null = detail ? {
     id: position, position, lat: 0, lng: 0, vendorId, name: detail.shop_name,
     ownerName: detail.owner_name ?? "", category: detail.category_name ?? "", categoryId: detail.category_id ?? undefined,
