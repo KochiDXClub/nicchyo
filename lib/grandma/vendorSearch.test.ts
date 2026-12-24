@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import {
@@ -22,9 +22,12 @@ const publicState = vi.hoisted(() => ({
   profiles: [] as Array<{ id: number; vendorId: string }>,
 }));
 vi.mock("@/lib/market-schedule/rollout.server", () => ({ readPublicScheduleRollout: async () => publicState.enabled }));
-vi.mock("@/app/(public)/map/services/shopCache", () => ({
-  fetchPublicShopData: async () => ({ shops: publicState.placed, profiles: publicState.profiles }),
-}));
+const fetchPublicShopData = vi.hoisted(() => vi.fn());
+vi.mock("@/app/(public)/map/services/shopCache", () => ({ fetchPublicShopData }));
+beforeEach(() => {
+  fetchPublicShopData.mockReset();
+  fetchPublicShopData.mockImplementation(async () => ({ shops: publicState.placed, profiles: publicState.profiles }));
+});
 
 /**
  * テーブル名・RPC名ごとに決まった行を返す supabase の代役。絞り込み条件は見ない。
@@ -178,7 +181,7 @@ describe("fetchCandidateVendorIds", () => {
     expect(ids).toEqual(expect.arrayContaining(["seasonal-1", "keyword-1"]));
   });
 
-  it("類似度が低くても、順位の高い店を候補に入れる（ただし、根拠のある店には数えない）", async () => {
+  it("類似度が低くても、順位の高い店を候補に入れる。類似度だけの店は、代わりのおすすめには出さない", async () => {
     const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
     const supabase = fakeSupabase(
       {},
@@ -189,7 +192,7 @@ describe("fetchCandidateVendorIds", () => {
     const result = await fetchCandidateVendorIds(supabase, [], null, [0.1]);
 
     expect(result.vendorIds).toEqual(["close", "sweet"]);
-    expect([...result.confidentVendorIds]).toEqual(["close"]);
+    expect([...result.confidentVendorIds]).toEqual([]);
     expect(calls.find((call) => call.method === "rpc")?.args[0]).toMatchObject({ match_threshold: 0 });
   });
 
@@ -203,6 +206,24 @@ describe("fetchCandidateVendorIds", () => {
 
     expect(result.vendorIds).toEqual(["sells-it", "similar"]);
     expect(result.hasNamedMatch).toBe(true);
+  });
+
+  // 「使える」が「気負わず使えるのがえい」に当たり、充電器の質問にお箸の店がおすすめとして出ていた
+  it("説明文だけに語が出てくる店は候補に入れるが、代わりのおすすめには出さない", async () => {
+    const supabase = fakeSupabase({ vendors: [{ id: "mentions-it", shop_name: "お箸の店" }] });
+
+    const result = await fetchCandidateVendorIds(supabase, ["使える"], null, null, ["seasonal"]);
+
+    expect(result.vendorIds).toEqual(["seasonal", "mentions-it"]);
+    expect([...result.confidentVendorIds]).toEqual(["seasonal"]);
+    expect(result.hasNamedMatch).toBe(false);
+  });
+
+  it("相談の対象の店の名前が当たっただけでは、お店を探す質問とみなさない", async () => {
+    const supabase = fakeSupabase({ vendors: [{ id: "target", shop_name: "久保のお店" }] });
+
+    expect((await fetchCandidateVendorIds(supabase, ["支払い"], "久保のお店", null)).hasNamedMatch).toBe(false);
+    expect((await fetchCandidateVendorIds(supabase, ["久保"], "久保のお店", null)).hasNamedMatch).toBe(true);
   });
 
   it("ひらがなだけの語は、話し言葉の説明文（強み・スタイル）では探さない", async () => {
@@ -236,6 +257,23 @@ describe("fetchCandidateVendorIds", () => {
     } finally {
       publicState.enabled = false;
       publicState.placed = [];
+    }
+  });
+});
+
+describe("公開中の店舗データの使い回し", () => {
+  it("同じリクエスト（同じクライアント）では1回だけ組み立て、次のリクエストでは組み立て直す", async () => {
+    publicState.enabled = true;
+    try {
+      const first = fakeSupabase({});
+      await fetchCandidateVendorIds(first, [], null, [0.1]);
+      await fetchShopsByVendorIds(first, ["v-1"]);
+      expect(fetchPublicShopData).toHaveBeenCalledTimes(1);
+
+      await fetchCandidateVendorIds(fakeSupabase({}), [], null, [0.1]);
+      expect(fetchPublicShopData).toHaveBeenCalledTimes(2);
+    } finally {
+      publicState.enabled = false;
     }
   });
 });

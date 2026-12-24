@@ -56,15 +56,19 @@ const KEYWORD_MATCH_LIMIT = 300;
 const CANDIDATE_LIMIT = 12;
 /** 候補のうち、質問に近い順で埋める件数。残りは季節の商品がある店・説明文に語が出てくる店に空けておく */
 const RANKED_CANDIDATE_LIMIT = 8;
-/** この類似度を超える店は、AI がお店を選ばなかったときにも、おすすめとして出してよい */
-const CONFIDENT_SIMILARITY = 0.45;
 
 export type VendorCandidates = {
   /** AI に渡す候補。質問に合いそうな順 */
   vendorIds: string[];
-  /** 質問に合う根拠がある店（語が一致・類似度が高い・季節の商品がある）。順位だけで入った店は含まない */
+  /**
+   * AI がお店を選ばなかったときにも、おすすめに出してよい店（商品名・店名・カテゴリーに語が当たった店と、季節の商品がある店）。
+   * 類似度の高さと説明文だけの一致は数えない。関係のない店も当たるので、「見当たらん」という答えの下に並んでしまう
+   */
   confidentVendorIds: Set<string>;
-  /** 質問の語が、地図に出ている店の商品名・店名・カテゴリーに出てくるか。お店を探す質問かどうかの判定に使う */
+  /**
+   * 質問の語が、地図に出ている店の商品名・店名・カテゴリーに出てくるか。お店を探す質問かどうかの判定に使う。
+   * 相談の対象の店の名前（targetShopName）は数えない。数えると「支払い方法は？」のような質問でも必ず真になり、ほかの店が混ざる
+   */
   hasNamedMatch: boolean;
   /** 候補が出ないときの切り分け用。ベクトルが入っている店の数と、地図に出ている店の数（公開切り替え前は null） */
   stats: { embedded: number; placed: number | null };
@@ -189,17 +193,16 @@ export async function fetchCandidateVendorIds(
     .filter(isVisible)
     .sort((a, b) => (matchedWords.get(b) ?? 0) - (matchedWords.get(a) ?? 0));
   const others = [...seasonalVendorIds, ...matches.flatMap(({ mentioned }) => [...mentioned])].filter(isVisible);
+  const targetWord = targetShopName ? sanitizeLikeKeyword(targetShopName) : null;
 
   return {
     vendorIds: [
       ...new Set([...ranked.slice(0, RANKED_CANDIDATE_LIMIT), ...others, ...ranked]),
     ].slice(0, CANDIDATE_LIMIT),
-    confidentVendorIds: new Set([
-      ...matchedWords.keys(),
-      ...others,
-      ...ranking.filter((row) => row.similarity > CONFIDENT_SIMILARITY).map((row) => row.vendor_id),
-    ]),
-    hasNamedMatch: [...matchedWords.keys()].some(isVisible),
+    confidentVendorIds: new Set([...matchedWords.keys(), ...seasonalVendorIds]),
+    hasNamedMatch: matches.some(
+      ({ named }, index) => searchWords[index] !== targetWord && [...named].some(isVisible)
+    ),
     stats: { embedded, placed: placed?.size ?? null },
   };
 }

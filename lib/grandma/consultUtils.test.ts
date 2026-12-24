@@ -139,6 +139,23 @@ describe("extractKeywords", () => {
     expect(extractKeywords(question)).toEqual(expected);
   });
 
+  // 助詞の「で」と品名の頭が「でしょう」「です」に見える
+  it.each([
+    ["日曜市でしょうがはどこ？", ["しょうが"]],
+    ["日曜市でしょうゆを買いたい", ["しょうゆ"]],
+    ["どこですだちを売ってますか", ["すだち"]],
+    ["ごませんべいはありますか？", ["せんべい"]],
+  ])("「%s」の品名を、決まり文句と間違えて消さない", (question, expected) => {
+    expect(extractKeywords(question)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it.each(["おすすめはありますでしょうか？", "お店はどこですかね〜", "お店を教えてくださいませ", "お店はありますか😊"])(
+    "「%s」の文末の言い回しは検索語にしない",
+    (question) => {
+      expect(extractKeywords(question)).toEqual([]);
+    }
+  );
+
   it("ひらがなの品名は残し、漢字・カタカナの語の後ろに置く", () => {
     expect(extractKeywords("はさみや包丁が欲しい")).toEqual(["包丁", "はさみ"]);
     expect(extractKeywords("みかんをください")).toEqual(["みかん"]);

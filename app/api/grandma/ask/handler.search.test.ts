@@ -22,6 +22,7 @@ vi.mock("@/lib/grandma/vendorSearch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/grandma/vendorSearch")>()),
   fetchCandidateVendorIds: (...args: unknown[]) => fetchCandidateVendorIds(...args),
   fetchSeasonalProductContext: async () => [],
+  fetchShopByName: async (_supabase: unknown, name: string) => Object.values(shops).find((shop) => shop.name === name) ?? null,
   fetchShopsByVendorIds: async (_supabase: unknown, ids: string[]) => ids.map((id) => shops[id]),
 }));
 
@@ -63,14 +64,14 @@ function searchFinds(result: { vendorIds: string[]; confident: string[]; hasName
   });
 }
 
-async function ask(text: string) {
+async function ask(text: string, extra: Record<string, unknown> = {}) {
   // 管理画面の対話テストの経路。出どころ・レート制限・不正検知・相談ログを通らない
   const internal = { modelOverride: { def: { id: "test", provider: "openai" } } } as ConsultAskInternalOptions;
   const res = await handleConsultAsk(
     new Request("http://localhost/api/grandma/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, ...extra }),
     }),
     internal
   );
@@ -96,12 +97,20 @@ describe("handleConsultAsk のお店の候補", () => {
     expect(body.shopIds).toEqual([1001]);
   });
 
-  it("お店と関係のない質問には、順位だけで引けた店を渡さない", async () => {
+  // 「醤油はどこ？」は、売り物の名前が「しょうゆ」だと語が当たらない
+  it("お店の質問と言葉から分からなくても候補は渡し、探しているときだけ使うよう AI に伝える", async () => {
     searchFinds({ vendorIds: ["v-1002"], confident: [], hasNamedMatch: false });
+    aiPicks([1002]);
+    const { body, prompt } = await ask("ブレッドはどこ？");
+    expect(prompt).toContain("name:パンのたより");
+    expect(prompt).toContain("お店や品物を探している質問のときだけ使い");
+    expect(body.shopIds).toEqual([1002]);
+  });
+
+  it("お店と関係のない質問で AI が店を選ばなければ、おすすめに出さない", async () => {
+    searchFinds({ vendorIds: ["v-1002"], confident: ["v-1002"], hasNamedMatch: false });
     aiPicks([]);
-    const { body, prompt } = await ask("トイレはどこ？");
-    expect(prompt).not.toContain("name:パンのたより");
-    expect(body.shopIds).toEqual([]);
+    expect((await ask("トイレはどこ？")).body.shopIds).toEqual([]);
   });
 
   it("AI がどの店も選ばなかったら、根拠のある店だけをおすすめに出す", async () => {
@@ -114,6 +123,15 @@ describe("handleConsultAsk のお店の候補", () => {
     searchFinds({ vendorIds: ["v-1002"], confident: [], hasNamedMatch: false });
     aiPicks([]);
     expect((await ask("スマホの充電器を買いたい")).body.shopIds).toEqual([]);
+  });
+
+  it("お店を決めた相談には、質問に売り物の名前が無い限り、ほかの店を混ぜない", async () => {
+    searchFinds({ vendorIds: ["v-1001", "v-1002"], confident: ["v-1001"], hasNamedMatch: false });
+    aiPicks([]);
+    const { prompt } = await ask("支払い方法は？", { shopName: "鎌の工房" });
+    expect(prompt).toContain("name:鎌の工房");
+    expect(prompt).not.toContain("name:パンのたより");
+    expect(prompt).not.toContain("この店の話をせず");
   });
 
   it("お店と関係のない質問なら、お店の検索に失敗しても答える", async () => {
