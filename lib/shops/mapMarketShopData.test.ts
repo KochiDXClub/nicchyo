@@ -22,7 +22,7 @@ const base: VendorShopBaseRows = {
 };
 const schedule: ScheduleAdminData = {
   vendors: [],
-  places: [{ ...thursdaySlot, official_number: null, branch_number: null, place_name: null }],
+  places: [{ ...thursdaySlot, official_number: null, branch_number: null }],
   memberships: [{ id: "m", vendor_id: vendor.id, location_id: "t", vendor_number: 1 }],
   periods: [{ id: "p", membership_id: "m", starts_on: "2026-11-12", ends_on: null }],
   rules: [{ id: "r", membership_id: "m", period_id: "p", cadence: "weekly", starts_on: "2026-11-12", ends_on: null, anchor_on: null, month_weeks: null }],
@@ -31,11 +31,11 @@ const schedule: ScheduleAdminData = {
 const plans = new Map([[thursday.id, { date: "2026-11-19", data: schedule }]]);
 const ids = new Map([[vendor.id, 1001]]);
 
-it("木曜を選ぶと木曜の区画を優先し、日曜にも出る店は旧IDを維持する", async () => {
+it("木曜を選ぶと木曜の区画を優先し、店のIDは公開切替の前も店舗IDにする", async () => {
   const { shops } = await buildMarketShopData(base, [], { markets: [sunday, thursday], initial: thursday }, plans, ids, new Set(), false, "ja");
   expect(shops).toHaveLength(1);
   expect(shops[0]).toMatchObject({
-    id: 12, marketId: thursday.id, lat: thursdaySlot.latitude, lng: thursdaySlot.longitude, position: 80,
+    id: 1001, marketId: thursday.id, lat: thursdaySlot.latitude, lng: thursdaySlot.longitude, position: 80,
     otherMarketLocations: [{ marketId: sunday.id, lat: sundaySlot.latitude, position: 12 }],
   });
 });
@@ -43,7 +43,7 @@ it("木曜を選ぶと木曜の区画を優先し、日曜にも出る店は旧I
 it("木曜が非公開になったら、キャッシュに木曜の区画や予定が残っていても返さない", async () => {
   const { shops } = await buildMarketShopData(base, [], { markets: [sunday], initial: sunday }, plans, ids, new Set(), false, "ja");
   expect(shops).toHaveLength(1);
-  expect(shops[0]).toMatchObject({ id: 12, marketId: sunday.id, lat: sundaySlot.latitude, position: 12 });
+  expect(shops[0]).toMatchObject({ id: 1001, marketId: sunday.id, lat: sundaySlot.latitude, position: 12 });
   expect(shops[0].otherMarketLocations).toBeUndefined();
 });
 

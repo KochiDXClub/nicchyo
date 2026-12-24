@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { publicScheduleAssignments, resolveSchedule } from "./resolve";
 import type { ScheduleAdminData } from "./adminTypes";
 const data: ScheduleAdminData = {
-  places: [{ id: "a", store_number: 1, official_number: 183, branch_number: 1, district: null, place_name: null }, { id: "b", store_number: 2, official_number: 183, branch_number: 2, district: null, place_name: null }],
+  places: [{ id: "a", store_number: 1, official_number: 183, branch_number: 1, district: null }, { id: "b", store_number: 2, official_number: 183, branch_number: 2, district: null }],
   vendors: [{ id: "v", shop_name: "店" }, { id: "private", shop_name: "非公開" }],
   memberships: [{ id: "m1", location_id: "a", vendor_id: "v", vendor_number: 1 }, { id: "m2", location_id: "b", vendor_id: "private", vendor_number: 1 }],
   periods: [{ id: "p1", membership_id: "m1", starts_on: "2026-01-01", ends_on: null }, { id: "p2", membership_id: "m2", starts_on: "2026-01-01", ends_on: null }],

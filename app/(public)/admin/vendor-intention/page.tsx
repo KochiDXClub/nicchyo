@@ -219,7 +219,7 @@ export default function AdminVendorIntentionPage() {
               <IntentionPointMap
                 points={summary.summary.places.map((cell): IntentionMapPoint => ({
                   id: cell.placeId,
-                  label: `${cell.storeNumber}番${cell.name ? `（${cell.name}）` : ""}: ${cell.count ?? 0}店`,
+                  label: `${cell.storeNumber}番: ${cell.count ?? 0}店`,
                   chome: cell.chome,
                   lat: cell.lat,
                   lng: cell.lng,
@@ -232,7 +232,7 @@ export default function AdminVendorIntentionPage() {
               <ul className="divide-y divide-line text-sm text-nicchyo-ink">
                 {summary.summary.places.map((cell) => (
                   <li key={cell.placeId} className="flex justify-between gap-3 py-2">
-                    <span>{cell.storeNumber}番{cell.name ? `（${cell.name}）` : ""}</span>
+                    <span>{cell.storeNumber}番</span>
                     <span className="font-bold tabular-nums">{cell.count ?? 0}店</span>
                   </li>
                 ))}

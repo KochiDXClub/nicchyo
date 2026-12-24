@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { ChevronRight, LocateFixed, X } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { useLocale, useT } from '@/lib/i18n/LocaleContext';
+import { describeRouteStep } from '@/lib/guide/routeText';
 import { cn } from '@/lib/utils/cn';
 import type { MapSpot } from '@/lib/spots';
 import type { OdekakeGuide } from '../hooks/useOdekakeGuide';
@@ -28,6 +30,8 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
   onClose: () => void;
   closeButtonRef?: Ref<HTMLButtonElement>;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const firstCandidate = useRef<HTMLButtonElement>(null);
   const wasHidden = useRef(false);
@@ -72,11 +76,11 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
         <span className="shrink-0"><SpotKindIcon kind={entry.spot.kind} transitMode={entry.spot.transitMode} size={26} /></span>
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-bold">{entry.spot.name}</span>
-          {entry.isOpen === null && <span className="block text-xs text-nicchyo-ink/70">利用時間の情報なし</span>}
-          {entry.isOpen === false && <span className="block text-xs text-nicchyo-ink/70">時間外</span>}
+          {entry.isOpen === null && <span className="block text-xs text-nicchyo-ink/70">{t('利用時間の情報なし')}</span>}
+          {entry.isOpen === false && <span className="block text-xs text-nicchyo-ink/70">{t('時間外')}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold">
-          詳しい場所 <ChevronRight size={14} aria-hidden />
+          {t('詳しい場所')} <ChevronRight size={14} aria-hidden />
         </span>
       </button>
     </li>
@@ -84,7 +88,7 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
 
   return (
     <section
-      aria-label="お手洗いの候補"
+      aria-label={t('お手洗いの候補')}
       className="pointer-events-auto absolute inset-x-0 bottom-0 z-[1650] flex max-h-[53dvh] flex-col rounded-t-sheet bg-white shadow-float ring-1 ring-line lg:bottom-3 lg:left-4 lg:right-auto lg:max-h-[53dvh] lg:w-96 lg:rounded-card"
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
@@ -99,22 +103,22 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
       <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-nicchyo-ink/20 lg:hidden" />
       <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <h2 ref={heading} tabIndex={-1} className="text-base font-bold">
-          {route ? '近くのお手洗い' : '日曜市周辺のお手洗い'}
+          {route ? t('近くのお手洗い') : t('日曜市周辺のお手洗い')}
         </h2>
-        <Button ref={closeButtonRef} variant="ghost" size="icon" aria-label="お手洗いパネルを閉じる" onClick={onClose}>
+        <Button ref={closeButtonRef} variant="ghost" size="icon" aria-label={t('お手洗いパネルを閉じる')} onClick={onClose}>
           <X size={20} aria-hidden />
         </Button>
       </div>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]">
         {guide.outsideMarket && (
           <p role="status" className="mb-2 rounded-card bg-nicchyo-base px-3 py-2 text-xs leading-relaxed">
-            日曜市周辺で使う徒歩案内です。現在地は会場から離れているため、周辺の施設を地図でご確認ください。
+            {t('日曜市周辺で使う徒歩案内です。現在地は会場から離れているため、周辺の施設を地図でご確認ください。')}
           </p>
         )}
         {(!guide.origin || guide.inaccurateLocation) && !guide.outsideMarket && (
           <div className="mb-2 rounded-card bg-nicchyo-base px-3 py-2">
             <p ref={locationStatus} role="status" tabIndex={-1} className="rounded-btn text-xs leading-relaxed">
-              {guide.inaccurateLocation && guide.geoStatus !== 'requesting' ? '現在地の精度が足りないため、周辺施設を表示しています。' : locationMessages[guide.geoStatus]}
+              {guide.inaccurateLocation && guide.geoStatus !== 'requesting' ? t('現在地の精度が足りないため、周辺施設を表示しています。') : t(locationMessages[guide.geoStatus])}
             </p>
             {canRequest && guide.geoStatus !== 'requesting' && (
               <button type="button" onClick={() => {
@@ -123,40 +127,40 @@ export default function OdekakeGuidePanel({ guide, hidden, onOpenSpot, onNavigat
                 guide.requestLocation();
               }}
                 className={cn(FOCUS_RING, 'mt-1 inline-flex min-h-tap items-center gap-1 rounded-chip px-1 text-xs font-bold underline underline-offset-4')}>
-                <LocateFixed size={14} aria-hidden /> {guide.geoStatus === 'error' || guide.inaccurateLocation ? '現在地を取得し直す' : '現在地から探す'}
+                <LocateFixed size={14} aria-hidden /> {guide.geoStatus === 'error' || guide.inaccurateLocation ? t('現在地を取得し直す') : t('現在地から探す')}
               </button>
             )}
           </div>
         )}
         {guide.origin && !guide.outsideMarket && !guide.inaccurateLocation && !route && (
           <p role="status" className="mb-2 bg-nicchyo-base px-3 py-2 text-xs leading-relaxed">
-            {guide.loadingWalkNetwork ? '徒歩ルートを確認中' : '徒歩ルートを確認できません。お手洗いの位置を地図でご確認ください。'}
+            {guide.loadingWalkNetwork ? t('徒歩ルートを確認中') : t('徒歩ルートを確認できません。お手洗いの位置を地図でご確認ください。')}
           </p>
         )}
         {route && (
           <div aria-live="polite" className="mb-2 rounded-card bg-nicchyo-base px-3 py-2">
-            <p className="text-sm font-semibold">現在地から徒歩 約{route.walkMinutes}分（約{Math.round(route.distanceMeters / 10) * 10}m）</p>
-            {direction && <p className="text-xs leading-relaxed">まず {direction.instruction}</p>}
-            {route.approximate && <p className="text-xs text-nicchyo-ink/70">経路は目安です。現地の案内をご確認ください。</p>}
+            <p className="text-sm font-semibold">{t('現在地から徒歩 約{minutes}分（{distance}）').replace('{minutes}', String(route.walkMinutes)).replace('{distance}', t('約{meters}m').replace('{meters}', String(Math.round(route.distanceMeters / 10) * 10)))}</p>
+            {direction && <p className="text-xs leading-relaxed">{t('まず {step}').replace('{step}', () => describeRouteStep(direction, locale))}</p>}
+            {route.approximate && <p className="text-xs text-nicchyo-ink/70">{t('経路は目安です。現地の案内をご確認ください。')}</p>}
           </div>
         )}
         {selected ? (
           <ul className="grid gap-2">{candidate(selected, true)}</ul>
-        ) : <p className="py-2 text-sm">表示できるお手洗いはありません。</p>}
+        ) : <p className="py-2 text-sm">{t('表示できるお手洗いはありません。')}</p>}
         {selected && onNavigateSpot && route && (
           <button type="button" onClick={() => onNavigateSpot(selected.spot)}
             className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-btn bg-nicchyo-ink px-3 text-sm font-semibold text-white')}>
-            現在地を追いながら案内
+            {t('現在地を追いながら案内')}
           </button>
         )}
         {others.length > 0 && (
           <>
             <button type="button" aria-expanded={expanded} aria-controls={extraCandidatesId} onClick={() => setExpanded(!expanded)}
               className={cn(FOCUS_RING, 'mt-2 min-h-tap w-full rounded-chip border border-line px-2 text-sm font-bold')}>
-              {expanded ? '候補をたたむ' : 'ほかのお手洗いを見る'}
+              {expanded ? t('候補をたたむ') : t('ほかのお手洗いを見る')}
             </button>
             <ul id={extraCandidatesId} hidden={!expanded} className={cn(expanded && "mt-2 grid gap-2")}
-              aria-label="ほかのお手洗い">
+              aria-label={t('ほかのお手洗い')}>
               {expanded && others.map((entry) => candidate(entry, false))}
             </ul>
           </>

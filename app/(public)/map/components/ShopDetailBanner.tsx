@@ -19,7 +19,7 @@ import { formatShopIdToCode } from "@/lib/shops/route";
 import { nextMarketStatusLabel, upcomingClosedDayLabel } from "@/lib/shops/marketStatus";
 import type { PublicAttendance } from "@/lib/market/attendance";
 import { ShopAttendanceBadge } from "./ShopAttendanceBadge";
-import { useLocale } from "@/lib/i18n/LocaleContext";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
 import { getShopPreviewImage, getShopThumbnailImage } from "../../../../lib/shopImages";
 import {
   isProductFavorited,
@@ -109,6 +109,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
 }: ShopDetailBannerProps) {
   const shop = useCategorizedShop(sourceShop);
   const locale = useLocale();
+  const t = useT();
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const favoriteEntries = useFavoriteEntries();
@@ -287,16 +288,16 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const photos = useMemo<ShopPhoto[]>(() => [
     ...(heroImageError ? [] : shopPhotoSources).map((src) => ({
       src,
-      alt: `${shop.name}の写真`,
+      alt: t("{name}の写真").replace("{name}", shop.name),
       caption: shop.name,
       kind: src === mainImage ? shop.images?.mainKind : undefined,
     })),
     ...shop.products.flatMap((product) => {
       const src = productImageOf(product);
       const price = shop.productPrices?.[product];
-      return src ? [{ src, alt: `${product}の写真`, caption: price != null ? `${product}　${formatProductPrice(price)}` : product }] : [];
+      return src ? [{ src, alt: t("{name}の写真").replace("{name}", product), caption: price != null ? `${product}　${formatProductPrice(price)}` : product }] : [];
     }),
-  ], [heroImageError, mainImage, productImageOf, shop.images?.mainKind, shop.name, shop.productPrices, shop.products, shopPhotoSources]);
+  ], [heroImageError, mainImage, productImageOf, shop.images?.mainKind, shop.name, shop.productPrices, shop.products, shopPhotoSources, t]);
   const openPhoto = useCallback((src: string) => {
     const index = photos.findIndex((photo) => photo.src === src);
     if (index >= 0) setViewerIndex(index);
@@ -408,7 +409,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const handleShare = useCallback(async () => {
     if (typeof window === "undefined" || !shareCode) return;
     const url = `${window.location.origin}/shops/${shareCode}`;
-    const title = `${shop.name}｜高知・日曜市`;
+    const title = t("{name}｜高知・日曜市").replace("{name}", shop.name);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title, text: title, url });
@@ -427,7 +428,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
       "_blank",
       "noopener,noreferrer"
     );
-  }, [shareCode, shop.name]);
+  }, [shareCode, shop.name, t]);
 
   // ─── Theme ──────────────────────────────────────────────────────────────────
   const theme = resolveBannerTheme(shop.themeColor);
@@ -455,7 +456,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
         <button
           type="button"
           onClick={onClose}
-          aria-label="閉じる"
+          aria-label={t("閉じる")}
           tabIndex={-1}
           className="absolute inset-0 cursor-default"
         />
@@ -491,7 +492,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 : "absolute right-8 top-8 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white shadow backdrop-blur-sm transition hover:bg-black/50"
             }
             type="button"
-            aria-label="閉じる"
+            aria-label={t("閉じる")}
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -511,7 +512,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                   type="button"
                   onClick={handleDrawerHandleClick}
                   className="flex h-8 w-16 items-center justify-center"
-                  aria-label="ドロワーを展開"
+                  aria-label={t("ドロワーを展開")}
                 >
                   <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
                 </button>
@@ -520,7 +521,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 onClick={onClose}
                 className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
                 type="button"
-                aria-label="閉じる"
+                aria-label={t("閉じる")}
               >
                 <XIcon className="h-4 w-4" />
               </button>
@@ -543,7 +544,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 type="button"
                 onClick={handleDrawerHandleClick}
                 className="flex h-8 w-16 items-center justify-center"
-                aria-label="ドロワーをたたむ"
+                aria-label={t("ドロワーをたたむ")}
                 onTouchStart={handleDrawerTouchStart}
                 onTouchMove={handleDrawerTouchMove}
                 onTouchEnd={handleDrawerTouchEnd}
@@ -556,7 +557,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 type="button"
                 onClick={onClose}
                 className="absolute right-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
-                aria-label="閉じる"
+                aria-label={t("閉じる")}
               >
                 <XIcon className="h-4 w-4" />
               </button>
@@ -625,18 +626,18 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               className={buttonClass({ size: "sm", className: "flex-1" })}
             >
               <Navigation className="h-4 w-4" aria-hidden />
-              ここへ案内
+              {t("ここへ案内")}
             </motion.button>
           )}
           {shareCode && (
           <motion.button
             type="button"
             onClick={handleShare}
-            aria-label="このお店を共有する"
+            aria-label={t("このお店を共有する")}
             className={buttonClass({ variant: "quiet", size: "sm", className: onNavigate && shop.hasMapLocation !== false ? undefined : "flex-1" })}
           >
             <Share2 className="h-4 w-4" aria-hidden />
-            共有
+            {t("共有")}
           </motion.button>
           )}
         </div>
@@ -661,7 +662,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           {/* ── お店の紹介（出店者が書いた平文。空なら出さない） ── */}
           {shop.introduction && (
             <section>
-              <SectionTitle>お店の紹介</SectionTitle>
+              <SectionTitle>{t("お店の紹介")}</SectionTitle>
               <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-nicchyo-ink">{shop.introduction}</p>
             </section>
           )}
@@ -669,11 +670,11 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           {/* ── 商品（写真が主役） ──────────────────────────────────────── */}
           <section>
             <div className="mb-2.5 flex items-center justify-between gap-3">
-              <SectionTitle>商品</SectionTitle>
+              <SectionTitle>{t("商品")}</SectionTitle>
               {shop.products.length > 0 && (
                 <FavoriteHeartButton
-                  label="お気に入り"
-                  text="お気に入り"
+                  label={t("お気に入り")}
+                  text={t("お気に入り")}
                   pressed={false}
                   onClick={handleFavoritesClick}
                   className="min-h-0 py-0.5 text-xs"
@@ -703,8 +704,8 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               <Sparkles className="h-5 w-5 text-white" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold" style={{ color: theme.text }}>AIに相談する</p>
-              <p className="mt-0.5 text-xs text-nicchyo-ink/55">このお店について何でも聞いてみよう</p>
+              <p className="text-sm font-bold" style={{ color: theme.text }}>{t("AIに相談する")}</p>
+              <p className="mt-0.5 text-xs text-nicchyo-ink/55">{t("このお店について何でも聞いてみよう")}</p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-nicchyo-ink/40" aria-hidden />
           </button>

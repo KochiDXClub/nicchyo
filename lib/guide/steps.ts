@@ -147,6 +147,7 @@ export function buildRouteSteps(
       kind: 'straight',
       instruction: describeWalk(segment),
       distanceMeters: segment.distanceMeters,
+      bearing: segment.bearing,
       at: segment.start,
       pathName: segment.pathName,
     });

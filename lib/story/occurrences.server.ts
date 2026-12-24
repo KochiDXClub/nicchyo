@@ -35,7 +35,7 @@ export async function loadStoryNotices(occurrence?: StoryOccurrence, now = new D
   const db = client();
   const { p_from, p_to } = getStoryOccurrencePeriod(now);
   let query = db.from("market_events")
-    .select("id,market_id,title,description,event_date,end_date,highlight_dates,markets!inner(is_public)")
+    .select("id,market_id,title,description,event_date,end_date,highlight_dates,start_time,end_time,location,markets!inner(is_public)")
     .eq("is_published", true)
     .eq("markets.is_public", true)
     .order("event_date", { ascending: false }).order("id");

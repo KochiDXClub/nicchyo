@@ -18,6 +18,7 @@
  * center/zoom/bearingとの相互変換は mapEditCamera.ts に閉じ込めている。
  */
 
+import { addSlotSymbols, installSizes, type SizeLayers } from "../slotSymbols";
 import { useEditCurrentLocation } from "../useEditCurrentLocation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
@@ -42,6 +43,9 @@ type Props = {
   tool: Tool;
   /** false のとき（読み取り専用の地図）は、点をドラッグしても出店者も出店位置も動かさず、地図のパンを妨げない */
   editable?: boolean;
+  slotSymbols?: boolean;
+  shapes?: SizeLayers["shapes"];
+  candidates?: SizeLayers["candidates"];
   selection: Selection | null;
   /** 保存していない変更がある要素（"shops:<locationId>" / "roads:<id>" / "landmarks:<key>"） */
   unsavedKeys: ReadonlySet<string>;
@@ -189,6 +193,7 @@ function buildShopFeatureCollection(
     query: string;
     unsavedKeys: ReadonlySet<string>;
     slotMarketColors?: ReadonlyMap<string, string>;
+    shapes?: SizeLayers["shapes"];
   }
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = shops.map((shop) => {
@@ -211,6 +216,7 @@ function buildShopFeatureCollection(
         label: slotLabel(shop),
         opacity: match ? 1 : 0.15,
         hasVendor: !!shop.vendorId,
+        measured: !!opts.shapes?.has(shop.locationId),
         // 出店者のいる区画はオレンジのピン、空き区画は赤で、ひと目で空きと分かるようにする
         color: shop.vendorId
           ? isSelected
@@ -394,6 +400,7 @@ function RotationControl({
 export default function MapEditCanvasMapLibre({
   tool,
   editable = true,
+  slotSymbols = false, shapes, candidates,
   selection,
   unsavedKeys,
   shops,
@@ -484,6 +491,9 @@ export default function MapEditCanvasMapLibre({
       fadeDuration: 0,
     });
     mapRef.current = map;
+    // 全画面への切替・シートの開閉は window.resize を発火しない。
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(container);
 
     map.on("load", () => {
       map.addSource(SRC_ROAD_CASING, { type: "geojson", data: emptyFC() });
@@ -584,7 +594,8 @@ export default function MapEditCanvasMapLibre({
         },
       });
 
-      map.addLayer({
+      if (slotSymbols) addSlotSymbols(map, LAYER_SHOP_DOTS, SRC_SHOPS);
+      else map.addLayer({
         id: LAYER_SHOP_DOTS,
         type: "circle",
         source: SRC_SHOPS,
@@ -638,7 +649,7 @@ export default function MapEditCanvasMapLibre({
           "text-allow-overlap": true,
           "text-ignore-placement": true,
         },
-        paint: { "text-color": "#ffffff", "text-opacity": ["get", "opacity"] },
+        paint: { "text-color": slotSymbols ? ["case", ["get", "hasVendor"], EDITOR_COLORS.surface, EDITOR_COLORS.ink] : EDITOR_COLORS.surface, "text-opacity": ["get", "opacity"] },
       });
 
       // ドラッグ中のピン（カーソルについてくる）
@@ -841,6 +852,7 @@ export default function MapEditCanvasMapLibre({
         });
       }
 
+      if (slotSymbols) installSizes(map, LAYER_SHOP_NUMBERS);
       setReady(true);
     });
 
@@ -873,6 +885,7 @@ export default function MapEditCanvasMapLibre({
       vertexMarkers.clear();
       midpointMarkersRef.current.forEach((m) => m.remove());
       midpointMarkersRef.current = [];
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
       setReady(false);
@@ -934,9 +947,24 @@ export default function MapEditCanvasMapLibre({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const data = buildShopFeatureCollection(shops, { selectedLocationId, query, unsavedKeys, slotMarketColors });
+    const data = buildShopFeatureCollection(shops, { selectedLocationId, query, unsavedKeys, slotMarketColors, shapes });
     (map.getSource(SRC_SHOPS) as maplibregl.GeoJSONSource).setData(data);
-  }, [shops, selectedLocationId, query, unsavedKeys, slotMarketColors, ready]);
+  }, [shops, selectedLocationId, query, unsavedKeys, slotMarketColors, shapes, ready]);
+
+  useEffect(() => {
+    if (!ready || !slotSymbols) return;
+    const source = mapRef.current?.getSource<maplibregl.GeoJSONSource>("sizes");
+    if (!source) return;
+    const features: GeoJSON.Feature[] = [];
+    for (const shop of shops) {
+      const shape = shapes?.get(shop.locationId);
+      if (shape) features.push({type:"Feature",properties:{selected:shop.locationId===selectedLocationId},geometry:{type:"Polygon",coordinates:[shape]}});
+      const hint = candidates?.get(shop.locationId);
+      if (hint) features.push({type:"Feature",properties:{mark:hint.startsWith("候補")?"fit":hint.startsWith("不可")?"blocked":"unknown"},
+        geometry:{type:"Point",coordinates:[shop.lng,shop.lat]}});
+    }
+    source.setData({type:"FeatureCollection",features});
+  },[ready,shops,shapes,candidates,selectedLocationId,slotSymbols]);
 
   // ── 建物（Marker）。ドラッグ中も要素を作り直さないよう、key で使い回す ──────────
   useEffect(() => {
@@ -951,7 +979,7 @@ export default function MapEditCanvasMapLibre({
       const dim = !!query && !landmark.name.toLowerCase().includes(query);
       const opacity = dim ? 0.25 : 1;
       // 選択ツールのときだけ掴める。他の道具のときは地図へのクリックを奪わない
-      const draggable = tool === "select";
+      const draggable = editable && tool === "select";
       const unsaved = unsavedKeys.has(`landmarks:${landmark.key}`);
       // 名前を出すのは、選択中・未保存・検索でヒットしたものだけ（それ以外はアイコンのみ）
       const showName = isSelected || unsaved || (!!query && !dim);
@@ -990,7 +1018,7 @@ export default function MapEditCanvasMapLibre({
         existing.delete(key);
       }
     }
-  }, [landmarks, tool, selectedLandmarkKey, query, unsavedKeys, ready]);
+  }, [landmarks, editable, tool, selectedLandmarkKey, query, unsavedKeys, ready]);
 
   // ── 道の頂点・中点（Marker）。選択ツールで道を選んでいるときだけ出す ──────────
   useEffect(() => {
@@ -1243,7 +1271,8 @@ export default function MapEditCanvasMapLibre({
       <div className="map-editor-zoom"
         style={{
           position: "absolute",
-          bottom: 12,
+          // 右下の著作権表示の上に置く。重なると、地図を動かすまで縮小ボタンが押せない
+          bottom: 44,
           right: 12,
           display: "flex",
           flexDirection: "column",

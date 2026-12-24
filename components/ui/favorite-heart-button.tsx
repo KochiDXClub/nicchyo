@@ -17,7 +17,8 @@ export type FavoriteHeartButtonProps = Omit<
 
 /**
  * お気に入りのハート（マップの絞り込み・ショップバナー・お気に入りページで共通）。
- * シール風のチップに、ハートのイラストと（あれば）件数を出す。
+ * 細く薄い輪郭のチップに、ハートのイラストと（あれば）件数を出す。
+ * 主役はハートなので、輪郭は sticker の太い線にせず、控えめにする。
  * 押す前は白地に赤い輪郭のハート、押したあとは赤く塗りつぶしたハートとピンクの地。
  * 押したときの動作は呼び出し側の onClick に任せる。
  */
@@ -33,7 +34,7 @@ export function FavoriteHeartButton({
     <button
       type="button"
       aria-pressed={pressed}
-      className={`sticker flex min-h-[3rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip py-1 pl-1.5 pr-3.5 text-sm font-bold text-nicchyo-ink transition active:scale-[0.88] ${
+      className={`flex min-h-[3rem] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border border-nicchyo-ink/35 py-1 pl-1.5 pr-3.5 text-sm font-bold text-nicchyo-ink transition active:scale-[0.88] ${
         pressed ? "bg-tomato-soft" : "bg-white"
       } ${className}`}
       {...rest}

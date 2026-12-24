@@ -427,7 +427,10 @@ export default function MapEditClientV3() {
         hasUnsavedChanges={hasUnsavedChanges}
         isSaving={data.isSaving}
         pendingCount={history.past.length}
-        onSave={() => void data.handleSave()}
+        onSave={() => {
+          const summary = history.past.map(op => op.label).join("\n");
+          if (window.confirm(`全開催共通の地図を変更します。出店予定は変わりません。\n${summary}\n保存しますか？`)) void data.handleSave();
+        }}
         saveBlocked={!data.schemaReady}
       />
 

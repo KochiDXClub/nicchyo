@@ -3,6 +3,8 @@ import {
   createPanoramaThumbnailFromUrl,
   createStoreImages,
   imageUploadInfo,
+  resizeImageToBlob,
+  STORE_IMAGE_CONFIG,
 } from "@/lib/image/clientCompression";
 import type { ShopImageKind } from "@/lib/shopImages";
 import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
@@ -65,19 +67,53 @@ export async function fetchVendorStore(vendorId: string): Promise<Store | null> 
   };
 }
 
-/** 店舗写真の API（app/api/vendor/store-image）の失敗。message は画面にそのまま出せる文言 */
+/** 写真の API（app/api/vendor/store-image・product-image）の失敗。message は画面にそのまま出せる文言 */
 export class StoreImageRequestError extends Error {}
 
-async function storeImageRequest(init: RequestInit, fallback: string): Promise<{ url?: string; kind?: ShopImageKind }> {
+async function imageApiRequest(
+  path: "/api/vendor/store-image" | "/api/vendor/product-image",
+  init: RequestInit,
+  fallback: string,
+): Promise<{ url?: string; kind?: ShopImageKind }> {
   let response: Response;
   try {
-    response = await fetch("/api/vendor/store-image", { ...init, credentials: "same-origin" });
+    response = await fetch(path, { ...init, credentials: "same-origin" });
   } catch {
     throw new StoreImageRequestError(fallback);
   }
   const body = (await response.json().catch(() => null)) as { error?: string; url?: string; kind?: ShopImageKind } | null;
   if (!response.ok) throw new StoreImageRequestError(body?.error ?? fallback);
   return body ?? {};
+}
+
+const storeImageRequest = (init: RequestInit, fallback: string) =>
+  imageApiRequest("/api/vendor/store-image", init, fallback);
+
+/**
+ * 商品の行に写真を置く。ブラウザで 1200px の WebP に縮めてから送る。
+ * 置き場所（R2 か Supabase Storage か）と商品の行の URL の保存は、サーバーが行う。保存した URL を返す
+ */
+export async function saveProductImage(vendorId: string, productId: string, file: File): Promise<string> {
+  const blob = await resizeImageToBlob(file, STORE_IMAGE_CONFIG.main);
+  const form = new FormData();
+  form.append("vendorId", vendorId);
+  form.append("productId", productId);
+  form.append("photo", blob, `photo.${imageUploadInfo(blob).ext}`);
+  const { url } = await imageApiRequest("/api/vendor/product-image", { method: "POST", body: form }, "商品の写真を保存できませんでした。");
+  if (!url) throw new StoreImageRequestError("商品の写真を保存できませんでした。");
+  return url;
+}
+
+/**
+ * 外した商品（行を消した・写真の URL を空にした）の写真ファイルを消す。
+ * 消せなくても保存自体は成功させたいので、失敗は握りつぶす（どの行からも指されないファイルが残るだけ）
+ */
+export async function cleanupProductImage(vendorId: string, productId: string): Promise<void> {
+  await imageApiRequest(
+    "/api/vendor/product-image",
+    { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vendorId, productId }) },
+    "",
+  ).catch(() => undefined);
 }
 
 /**

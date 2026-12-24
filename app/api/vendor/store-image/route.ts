@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
+import { readImageForm } from "@/lib/http/imageForm";
 import { getR2 } from "@/lib/objectStorage/r2.server";
 import {
   SHOP_IMAGE_MAX_REQUEST_BYTES,
@@ -11,11 +12,10 @@ import {
   writeShopThumb,
   type WrittenShopImage,
 } from "@/lib/objectStorage/shopImageWrite.server";
-import { enforceRateLimit } from "@/lib/security/rateLimit";
-import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { normalizeShopImageKind, type ShopImageKind } from "@/lib/shopImages";
 import { createAdminClient } from "@/lib/supabase/adminClient";
-import { requireVendorContext, type VendorContext } from "@/lib/vendor/shopContext.server";
+import { guardVendorImageWrite } from "@/lib/vendor/imageWriteGuard.server";
+import type { VendorContext } from "@/lib/vendor/shopContext.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,23 +37,9 @@ const LOG = "[vendor/store-image]";
  * どれも、本文の vendorId がログイン中の店舗と同じときだけ受け付ける（別の店舗の画面を開いたままの保存を断る）。
  */
 
-type Guarded = { ok: true; auth: VendorContext } | { ok: false; response: NextResponse };
-
 /** 本文を読む前に、同じオリジン・ログイン・店舗の権限（store_edit）・回数を確かめる */
-async function authorize(request: Request): Promise<Guarded> {
-  const origin = requireSameOrigin(request);
-  if (!origin.ok) return { ok: false, response: origin.response };
-  const auth = await requireVendorContext({ permission: "store_edit" });
-  if (!auth.ok) return { ok: false, response: auth.response };
-  const limited = await enforceRateLimit(request, {
-    bucket: "vendor-store-image",
-    limit: 30,
-    windowMs: 10 * 60_000,
-    identity: auth.user.id,
-  });
-  if (limited) return { ok: false, response: limited };
-  return { ok: true, auth };
-}
+const authorize = (request: Request) =>
+  guardVendorImageWrite(request, { bucket: "vendor-store-image", limit: 30, windowMs: 10 * 60_000 });
 
 function otherShop() {
   return NextResponse.json({ error: "この店舗の写真は変更できません" }, { status: 403, headers });
@@ -82,21 +68,9 @@ export async function POST(request: Request) {
     const guarded = await authorize(request);
     if (!guarded.ok) return guarded.response;
     const { auth } = guarded;
-    // 本文を読む前に大きさを確かめる。長さの分からない本文は、読み切るまで大きさが分からないので受けない。
-    // 運営のルートは長さなしを通すが、ここは出店者の誰もが呼べるので厳しくしている（ブラウザの fetch は FormData に長さを付ける）
-    const declared = Number(request.headers.get("content-length"));
-    if (!Number.isFinite(declared) || declared <= 0) {
-      return NextResponse.json({ error: "写真の大きさが分かりません" }, { status: 411, headers });
-    }
-    if (declared > SHOP_IMAGE_MAX_REQUEST_BYTES) {
-      return NextResponse.json({ error: "写真が大きすぎます" }, { status: 413, headers });
-    }
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      return NextResponse.json({ error: "リクエストの形が正しくありません" }, { status: 400, headers });
-    }
+    const read = await readImageForm(request, SHOP_IMAGE_MAX_REQUEST_BYTES);
+    if (!read.ok) return read.response;
+    const { form } = read;
     if (form.get("vendorId") !== auth.vendorId) return otherShop();
     const db = createAdminClient();
     if (!db) return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 503, headers });

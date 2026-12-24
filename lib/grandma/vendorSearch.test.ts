@@ -10,10 +10,11 @@ import {
   fetchAreaShops,
   fetchSeasonalProductContext,
   fetchShopByName,
+  fetchShopByPublicId,
 } from "./vendorSearch";
 import type { Shop } from "@/app/(public)/map/data/shops";
 
-// 公開設定と地図の配置は、テストごとに切り替える。既定は旧番号（店番）の経路
+// 公開設定と地図の配置は、テストごとに切り替える。既定は公開切り替え前
 const publicState = vi.hoisted(() => ({
   enabled: false,
   placed: [] as Array<{ id: number; vendorId: string; position: number; lat: number; lng: number; chome: string | null }>,
@@ -179,8 +180,8 @@ describe("fetchShopsByVendorIds", () => {
   it("店番順に並べ替えず、渡された vendorIds の順（関連度順）で返す", async () => {
     const supabase = fakeSupabase({
       vendors: [
-        { id: "v-small", shop_name: "店番の小さい店" },
-        { id: "v-large", shop_name: "意味の近い店" },
+        { id: "v-small", shop_name: "店番の小さい店", public_shop_id: 1001 },
+        { id: "v-large", shop_name: "意味の近い店", public_shop_id: 1002 },
       ],
       location_assignments: [
         { vendor_id: "v-small", location_id: "loc-5", market_date: "2026-11-01" },
@@ -194,7 +195,22 @@ describe("fetchShopsByVendorIds", () => {
 
     const shops = await fetchShopsByVendorIds(supabase, ["v-large", "v-small"]);
 
-    expect(shops.map((shop) => shop.id)).toEqual([300, 5]);
+    expect(shops.map((shop) => shop.id)).toEqual([1002, 1001]);
+  });
+});
+
+describe("fetchShopByPublicId", () => {
+  it("公開切り替え前も店舗 ID で店を引き、場所の番号では引かない", async () => {
+    const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
+    const supabase = fakeSupabase({
+      vendors: [{ id: "v-1", shop_name: "店", public_shop_id: 1001 }],
+      location_assignments: [{ vendor_id: "v-1", location_id: "loc-5", market_date: "2026-11-01" }],
+      market_locations: [{ id: "loc-5", store_number: 5, latitude: 33.56, longitude: 133.53, district: "1丁目" }],
+    }, {}, calls);
+
+    expect(await fetchShopByPublicId(supabase, 1001)).toMatchObject({ id: 1001, vendorId: "v-1", position: 5 });
+    expect(calls).toContainEqual({ table: "vendors", method: "eq", args: ["public_shop_id", 1001] });
+    expect(await fetchShopByPublicId(supabase, 5)).toBeNull();
   });
 });
 

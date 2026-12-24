@@ -22,8 +22,7 @@ export function withVendorClosedDay<T extends Pick<ShopProfile, "closedDates" | 
 export function nextMarketStatusLabel(shop: ShopProfile, locale: Locale = "ja"): string | null {
   const other = shop.nextMarketLabel && shop.nextMarketLabel.weekday !== 0 ? shop.nextMarketLabel : null;
   if (other) {
-    const otherLabel = otherMarketLabel(shop, other);
-    return otherLabel ? translate(locale, otherLabel) : null;
+    return otherMarketLabel(shop, other, locale);
   }
   let label: string;
   switch (shop.nextMarketStatus) {
@@ -57,13 +56,30 @@ export function upcomingClosedDayLabel(shop: ShopProfile, locale: Locale = "ja",
   return translate(locale, label).replace("{date}", dateLabel);
 }
 
-function otherMarketLabel(shop: ShopProfile, market: { name: string; weekday: number }): string | null {
-  const name = `${market.name}（毎週${WEEKDAY_JA[market.weekday]}曜）`;
+/** 英語の曜日（WEEKDAY_JA と同じ並び。0 = 日曜） */
+const WEEKDAY_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+/**
+ * 日曜市以外の市の店の一言（例: 「木曜市（毎週木曜）に出店予定」）。
+ * 辞書は差し込み付きの決まった文をキーにし、市名と曜日はあとから入れる。
+ * 組み立て済みの文を訳そうとすると、辞書と一致せず英語ページでも日本語のまま出るため。
+ */
+function otherMarketLabel(shop: ShopProfile, market: { name: string; weekday: number }, locale: Locale): string | null {
+  let template: string;
   switch (shop.nextMarketStatus) {
-    case "scheduled": return shop.hasMapLocation === false ? `${name}に出店予定（場所を確認中）` : `${name}に出店予定`;
-    case "not_scheduled": return `${name}の出店予定なし`;
-    case "market_closed": return `${name}は中止・休み`;
-    case "unknown": return `${name}の出店予定を確認中`;
+    case "scheduled":
+      template = shop.hasMapLocation === false ? "{market}（毎週{weekday}曜）に出店予定（場所を確認中）" : "{market}（毎週{weekday}曜）に出店予定";
+      break;
+    case "not_scheduled": template = "{market}（毎週{weekday}曜）の出店予定なし"; break;
+    case "market_closed": template = "{market}（毎週{weekday}曜）は中止・休み"; break;
+    case "unknown": template = "{market}（毎週{weekday}曜）の出店予定を確認中"; break;
     default: return null;
   }
+  // 市名は辞書にあれば訳す（無い市は日本語のまま）
+  const weekday = locale === "ja" ? WEEKDAY_JA[market.weekday] : WEEKDAY_EN[market.weekday];
+  // 関数で渡す: 文字列で渡すと、市名に含まれる "$&" などが置換パターンとして解釈される
+  const marketName = translate(locale, market.name);
+  return translate(locale, template)
+    .replace("{market}", () => marketName)
+    .replace("{weekday}", () => weekday ?? "");
 }

@@ -3,7 +3,7 @@ import { guardAdminWrite } from "@/lib/admin/shopApiGuard";
 import { requestChatCompletion } from "@/lib/ai/openaiFetch";
 import { resolveAiModelFor } from "@/lib/ai/modelStore.server";
 import { parseFirstJsonObject } from "@/lib/ai/structuredOutput";
-import { DEFAULT_SITE_COPY } from "@/lib/site-copy/content";
+import { isSiteEnglishKey } from "@/lib/site-copy/content";
 import {
   SITE_COPY_TRANSLATE_MAX_CHARS,
   SITE_COPY_TRANSLATE_MAX_ITEMS,
@@ -19,7 +19,6 @@ export const maxDuration = 60;
 
 // 関数の上限（maxDuration = 60 秒）より前に、AI の待ちを切る
 const TRANSLATE_TIMEOUT_MS = 50_000;
-const KNOWN_KEYS = new Set(Object.keys(DEFAULT_SITE_COPY.texts));
 
 /**
  * 運営向け: サイト文言の日本語の原文を英語に訳して返す。保存はしない。
@@ -36,7 +35,7 @@ export async function POST(request: Request) {
     const items: { key: string; text: string }[] = [];
     for (const item of raw) {
       const { key, text } = (item ?? {}) as { key?: unknown; text?: unknown };
-      if (typeof key !== "string" || !KNOWN_KEYS.has(key) || typeof text !== "string" || !text.trim()) continue;
+      if (typeof key !== "string" || !isSiteEnglishKey(key) || typeof text !== "string" || !text.trim()) continue;
       items.push({ key, text: text.trim() });
     }
     const chars = items.reduce((sum, item) => sum + Array.from(item.text).length, 0);

@@ -160,3 +160,6 @@ blob-report/
 
 # Vercel CLI のリンク情報（vercel link で作られる。プロジェクト ID などを含む）
 .vercel
+
+# 画像の R2 へのコピーで書き換えた参照の記録（npm run media:copy-to-r2。店舗・利用者の ID を含む）
+/.r2-copy/

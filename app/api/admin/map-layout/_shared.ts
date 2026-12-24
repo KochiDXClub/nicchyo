@@ -362,6 +362,25 @@ const DEFAULT_MAP_SETTINGS_LIMITS: MapSettingsLimits = {
 };
 
 /**
+ * 地図の版（map_layout_version）を読む。保存・復元のたびに1つ進む。
+ * 画面は読み込んだときの版を保存時に送り返し、save_map_layout がトランザクションの中で照合する（楽観ロック）。
+ * 読めないときは例外にする（版なしで画面を開くと、保存の照合ができないため）。
+ */
+export async function loadMapLayoutVersion(client: SupabaseClient): Promise<number> {
+  const { data, error } = await client.from("map_layout_version").select("version").eq("id", true).maybeSingle();
+  if (error) throw error;
+  const version = Number(data?.version);
+  if (!data || !Number.isSafeInteger(version)) throw new Error("map_layout_version_missing");
+  return version;
+}
+
+/** 読み込んだあとに、ほかの人が地図を保存・復元していたときの応答（店舗編集の STALE と同じ形） */
+export const MAP_LAYOUT_STALE_RESPONSE = {
+  error: "ほかの人が先に地図を保存しました。ページを再読み込みして、最新の内容で直してください。",
+  code: "STALE",
+} as const;
+
+/**
  * map_route_configs の現在値（key="default"）を読む。行が無い・読めない場合は既定値を返す。
  * PUT でルート config だけ変更された保存でもスナップショットを残せるよう、
  * 保存前の値との比較（isRouteConfigChanged）に使う。
@@ -557,6 +576,25 @@ export async function createMapLayoutSnapshot(
   summary: SnapshotSummary,
   preloaded?: { shops: EditableShop[]; roads: EditableRoad[] }
 ): Promise<void> {
+  const row = await buildMapLayoutSnapshotRow(supabase, createdBy, summary, preloaded);
+  const { error } = await adminWriteClient.from("map_layout_snapshots").insert(row);
+
+  if (error) {
+    throw new Error("Failed to create map layout snapshot");
+  }
+}
+
+/**
+ * 現在のマップ状態から、map_layout_snapshots に入れる1行を作る（書き込みはしない）。
+ * 地図編集の保存は、この行を save_map_layout に渡し、版の照合と同じトランザクションで書く
+ * （照合で断られた保存のスナップショットを残さないため）。
+ */
+export async function buildMapLayoutSnapshotRow(
+  supabase: ReturnType<typeof createServerClient>,
+  createdBy: string,
+  summary: SnapshotSummary,
+  preloaded?: { shops: EditableShop[]; roads: EditableRoad[] }
+) {
   const [shops, landmarks, roads, routePoints] = await Promise.all([
     preloaded ? Promise.resolve(preloaded.shops) : loadEditableShops(supabase),
     fetchLandmarksFromDb(supabase),
@@ -567,7 +605,7 @@ export async function createMapLayoutSnapshot(
   ]);
   const mapRoute = await fetchMapRouteFromDb(supabase);
 
-  const { error } = await adminWriteClient.from("map_layout_snapshots").insert({
+  return {
     shops_json: shops,
     landmarks_json: landmarks,
     route_json: routePoints,
@@ -575,11 +613,7 @@ export async function createMapLayoutSnapshot(
     roads_json: roads.map(({ points: _points, ...road }) => road),
     created_by: createdBy,
     summary,
-  });
-
-  if (error) {
-    throw new Error("Failed to create map layout snapshot");
-  }
+  };
 }
 
 /**
