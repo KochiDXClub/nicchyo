@@ -10,24 +10,13 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// visitorKey の受理条件は stories/[id]/reactions と同じ（空でない・128文字以内）
-function normalizeVisitorKey(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const vk = raw.trim();
-  return vk.length > 0 && vk.length <= 128 ? vk : null;
-}
-
 /**
- * GET /api/reactions/counts?ids=<uuid,uuid,...>&visitorKey=<任意>
+ * GET /api/reactions/counts?ids=<uuid,uuid,...>
  *
  * 複数の投稿（vendor_contents）のハート数を一括取得する。
- * visitorKey を渡すと、その訪問者がハート済みの id 一覧も返す。
  * マップのショップバナー・出店者の投稿履歴・ストーリー一覧で共用する。
- *
- * ハート数自体は公開情報だが、visitorKey が URL に含まれるため
- * per-id GET（stories/[id]/reactions）と同様に same-origin を課す
- * （visitorKey が漏れた場合の「どの投稿にハートしたか」照会封じ）。
- * 書き込みは引き続き stories/[id]/reactions の POST のみ。
+ * どの投稿にハートしたかは端末だけが覚えている（#1069 判断 G）ので、ここでは数だけを返す。
+ * 書き込みは stories/[id]/reactions の POST のみ。
  */
 export async function GET(req: Request) {
   const originCheck = requireSameOrigin(req);
@@ -51,30 +40,17 @@ export async function GET(req: Request) {
       { status: 400 }
     );
   }
-  const visitorKey = normalizeVisitorKey(url.searchParams.get("visitorKey"));
 
-  // 読み取りはサービスロールで行う（content_reactions に匿名ポリシーは無い）。
-  // content_reactions は生成済み Database 型に未登録のため型は付けない。
+  // 件数は DB 側で集計する（get_reaction_counts は service_role だけが呼べる）。
+  // 関数は生成済み Database 型に未登録のため型は付けない。
   const supabase = createAdminClient() as unknown as SupabaseClient | null;
   if (!supabase) {
     return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
   }
 
-  // 件数は DB 側で GROUP BY 集計（id ごとの件数のみ返す）。
-  // 件数の集計と訪問者のハート済み一覧は互いに依存しないので、同時に問い合わせて往復を1回分減らす
-  const countsRequest = supabase.rpc("get_reaction_counts", { content_ids: ids });
-  const reactedRequest = visitorKey
-    ? supabase
-        .from("content_reactions")
-        .select("vendor_content_id")
-        .eq("visitor_key", visitorKey)
-        .in("vendor_content_id", ids)
-    : null;
-  const [{ data: countRows, error: countError }, reactedResult] = await Promise.all([
-    countsRequest,
-    reactedRequest,
-  ]);
-
+  const { data: countRows, error: countError } = await supabase.rpc("get_reaction_counts", {
+    content_ids: ids,
+  });
   if (countError) {
     return NextResponse.json(
       { error: "リアクションの取得に失敗しました" },
@@ -90,22 +66,5 @@ export async function GET(req: Request) {
     counts[row.vendor_content_id] = Number(row.cnt);
   }
 
-  // visitorKey が指定された場合のみ、その訪問者がハート済みの id を取得する。
-  // UNIQUE(vendor_content_id, visitor_key) により最大でも ids 件数（≤30）に収まる。
-  let reactedIds: string[] = [];
-  if (visitorKey && reactedResult) {
-    const { data: reactedRows, error: reactedError } = reactedResult;
-
-    if (reactedError) {
-      return NextResponse.json(
-        { error: "リアクションの取得に失敗しました" },
-        { status: 500 }
-      );
-    }
-    reactedIds = (reactedRows ?? []).map(
-      (r: { vendor_content_id: string }) => r.vendor_content_id
-    );
-  }
-
-  return NextResponse.json({ counts, reactedIds });
+  return NextResponse.json({ counts });
 }

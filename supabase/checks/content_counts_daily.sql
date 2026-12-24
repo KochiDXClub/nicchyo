@@ -4,6 +4,7 @@
 --   - どのクライアントのロール（service_role を含む）も表に直接は書けない。書き込みは関数だけ
 --   - ハート: +1・+1・−1 で合計 1。合計 0 で外しても 0 のまま（負にしない）。p_delta は 1 か −1 だけ。投稿 ID は必須
 --   - ハートを足せるのは公開中の投稿だけ（非表示・存在しない投稿は no_data_found）。外すのは非表示でも許す
+--   - get_reaction_counts は日ごとの件数の合計を返し、service_role だけが呼べる
 --   - 押した日より後に外すと、その日の行は負になり、全日の合計は合う
 --   - 日は日本時間: 土曜 23:30 UTC は日曜の day に入る
 --   - お店の分析の権限があるメンバー（と代表者）は、自店の投稿のハートの行だけを読める。権限の無いメンバー・別の店舗には 0 行
@@ -189,8 +190,32 @@ begin
   ) then
     raise exception 'default p_at should use the current JST day for views';
   end if;
+
+  -- 投稿ごとのハート数（get_reaction_counts）は日ごとの件数の合計を読む。ここまでで A も B も 1
+  if (select cnt from public.get_reaction_counts(array[a]) ) is distinct from 1::bigint
+     or (select cnt from public.get_reaction_counts(array[b]) ) is distinct from 1::bigint then
+    raise exception 'get_reaction_counts should sum content_reaction_daily per post';
+  end if;
+  if exists (select 1 from public.get_reaction_counts(array['ee200003-0000-4000-8000-00000000000c'::uuid])) then
+    raise exception 'a post without hearts should have no row';
+  end if;
 end $$;
 reset role;
+
+-- get_reaction_counts は service_role だけが呼べる
+do $$
+declare
+  r text;
+begin
+  foreach r in array array['anon', 'authenticated'] loop
+    execute format('set local role %I', r);
+    begin
+      perform public.get_reaction_counts(array['ee200003-0000-4000-8000-00000000000a'::uuid]);
+      raise exception '% could execute get_reaction_counts', r;
+    exception when insufficient_privilege then null; end;
+    reset role;
+  end loop;
+end $$;
 
 -- ── authenticated: 自店の投稿のハートだけ ────────────────────────────────
 -- お店の分析の権限があるメンバー（A）
