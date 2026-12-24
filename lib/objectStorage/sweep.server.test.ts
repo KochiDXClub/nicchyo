@@ -37,7 +37,7 @@ function setup(keys: { public?: string[]; private?: string[] }, tables: Rows = {
           return { data: { users: [{ user_metadata: { avatarUrl: options.avatarUrl } }] }, error: null };
         }, } },
   } as unknown as SupabaseClient;
-  return { remove, run: () => sweepOrphanMedia(db, r2, { now: NOW }) };
+  return { remove, run: (dryRun = false) => sweepOrphanMedia(db, r2, { now: NOW, dryRun }) };
 }
 
 describe("sweepOrphanMedia", () => {
@@ -95,6 +95,15 @@ describe("sweepOrphanMedia", () => {
     const { remove, run } = setup({ public: many });
     expect(await run()).toMatchObject({ deleted: 0, failed: 1, areas: { avatars: { orphans: 21, held: true } } });
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("確認だけなら何も消さず、7日経たないものも含めて件数とキーを返す", async () => {
+    const keys = [`avatars/${V}/ffffffffffffffff.webp`, `avatars/${V}/eeeeeeeeeeeeeeee.webp`];
+    const old = setup({ public: keys });
+    expect(await old.run(true)).toMatchObject({ deleted: 0, areas: { avatars: { objects: 2, orphans: 2, recent: 0, keys } } });
+    expect(old.remove).not.toHaveBeenCalled();
+    const recent = setup({ public: keys }, {}, { placedAt: new Date(NOW) });
+    expect(await recent.run(true)).toMatchObject({ areas: { avatars: { orphans: 0, recent: 2, keys } } });
   });
 
   it("配信ドメインが変わっても、前のドメインの URL が指す写真を残す", async () => {
