@@ -126,6 +126,41 @@ describe("extractKeywords", () => {
     expect(extractKeywords("お土産におすすめのお店は？")).toEqual(["土産"]);
   });
 
+  // 「ください」が「くだ」「さい」に切れて、本来の語の代わりに検索語になっていた
+  it.each([
+    ["おすすめのお店を教えてください", []],
+    ["甘いものはありますか？", ["甘い"]],
+    ["新鮮な果物はどこで買えますか？", ["新鮮", "果物"]],
+    ["鎌を売っている屋台はありますか？", ["鎌"]],
+    ["地元の料理はどこで食べられますか？", ["地元", "料理"]],
+    ["季節の商品を教えてください", ["季節"]],
+    ["日曜市は初めてです。朝に買えるパンを教えて下さい", ["パン"]],
+  ])("丁寧な聞き方「%s」でも、文末の切れ端を検索語にしない", (question, expected) => {
+    expect(extractKeywords(question)).toEqual(expected);
+  });
+
+  // 助詞の「で」と品名の頭が「でしょう」「です」に見える
+  it.each([
+    ["日曜市でしょうがはどこ？", ["しょうが"]],
+    ["日曜市でしょうゆを買いたい", ["しょうゆ"]],
+    ["どこですだちを売ってますか", ["すだち"]],
+    ["ごませんべいはありますか？", ["せんべい"]],
+  ])("「%s」の品名を、決まり文句と間違えて消さない", (question, expected) => {
+    expect(extractKeywords(question)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it.each(["おすすめはありますでしょうか？", "お店はどこですかね〜", "お店を教えてくださいませ", "お店はありますか😊"])(
+    "「%s」の文末の言い回しは検索語にしない",
+    (question) => {
+      expect(extractKeywords(question)).toEqual([]);
+    }
+  );
+
+  it("ひらがなの品名は残し、漢字・カタカナの語の後ろに置く", () => {
+    expect(extractKeywords("はさみや包丁が欲しい")).toEqual(["包丁", "はさみ"]);
+    expect(extractKeywords("みかんをください")).toEqual(["みかん"]);
+  });
+
   it("重複を除去する", () => {
     const keywords = extractKeywords("野菜 野菜 果物");
     const set = new Set(keywords);
@@ -151,6 +186,10 @@ describe("sanitizeLikeKeyword", () => {
 describe("isShopRelatedQuestion", () => {
   it("お店を含む質問はtrue", () => {
     expect(isShopRelatedQuestion("おすすめのお店は？")).toBe(true);
+  });
+
+  it.each(["子どもが楽しめる屋台はありますか", "祖母へのプレゼントを探しています"])("お店を探す言い回し「%s」はtrue", (question) => {
+    expect(isShopRelatedQuestion(question)).toBe(true);
   });
 
   it("無関係な質問はfalse", () => {
