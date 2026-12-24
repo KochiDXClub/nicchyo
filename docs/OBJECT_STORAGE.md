@@ -54,19 +54,19 @@ private-media
 | 近況写真（アーカイブ） | `app/api/vendor/story-image`（配信は `app/api/stories/media/[id]`） | 対応済み（※3） |
 
 ※ アイコンの残り:
-- 上げたままプロフィールに保存されなかった R2 のアイコン（`avatars/{本人}/`）は、週1の掃除（`user_metadata.avatarUrl` と突き合わせて消す）で片付ける。掃除はまだ無い（既存ファイルのコピーの次に作る）
+- 上げたままプロフィールに保存されなかった R2 のアイコン（`avatars/{本人}/`）は、週1の掃除（`user_metadata.avatarUrl` と突き合わせて消す）で片付ける
 - Supabase の `user-avatars` には、本人のフォルダへ直接置ける INSERT のポリシーが残っている（ブラウザから直接上げていた名残）。R2 に切り替えたあとに外す
 
 ※2 問い合わせ画像:
 - DB（`vendor_inquiries.image_url`）には URL ではなく参照を保存する。Supabase は `inquiry-image:{店舗}/inquiries/{uuid}.webp`、R2 は `private-media:inquiries/{店舗}/{uuid}.webp`（`lib/vendorInquiries/imageStorage.ts`）。表示のときに、閲覧を認めた API（出店者・運営の連絡詳細）が5分間の署名 URL に変える。画面は、`R2_ACCOUNT_ID` から作った `NEXT_PUBLIC_R2_ENDPOINT_HOST`（`next.config.js`）と完全一致するホストの署名 URL だけを表示する
 - R2 が使えないあいだの Supabase への保存は、これまでどおり本人の権限（RLS）で行う。`vendor-inquiry-images` の本人用 INSERT・DELETE のポリシーは、R2 に切り替えて既存ファイルを移したあとに外す
-- 上げたまま送信しなかった画像（画面を閉じた場合）は残る。次に作る掃除で片付ける
+- 上げたまま送信しなかった画像（画面を閉じた場合）は残る。週1の掃除で片付ける
 
 ※3 近況写真:
 - DB（`vendor_contents.image_url`）は、これまでどおり `/api/stories/media/{投稿}`。置き場所は投稿 ID から決まる（R2 は `stories/{店舗}/{投稿}`、Supabase は `story-archive-images` の `{店舗}/{投稿}`）
 - 配信は R2 を先に見て、無ければ Supabase を見る（R2 へ移す前の写真）。R2 が読めないときは 503
 - 写真を置けるのは、まだ行の無い投稿だけ（API で行を確かめ、R2 へは `If-None-Match: *` で、まだ無いときだけ置く）。消せるのも、行を作れなかった投稿の写真だけ
-- 行を作らずに置いただけの写真（`stories/` の下）は残る。次に作る掃除で片付ける
+- 行を作らずに置いただけの写真（`stories/` の下）は残る。週1の掃除で片付ける
 - `story-archive-images` の本人用 INSERT・DELETE のポリシーは、R2 に切り替えて既存ファイルを移したあとに外す
 
 公開の写真（店舗写真・商品写真・イベント画像）の保存は、運営・出店者のどちらからも R2 に対応した。**`R2_PUBLIC_BASE_URL` は、カスタムドメイン（`media.nicchyo.jp` など）を R2 につないでから設定する**（設定した時点から、新しく保存する写真とアイコンが R2 に置かれる）。ブラウザでの判定（アイコンの URL の許可など）は、ビルド時に `R2_PUBLIC_BASE_URL` から写した `NEXT_PUBLIC_MEDIA_BASE_URL`（`next.config.js`）を使うので、設定したあとは作り直し（再デプロイ）が要る。
@@ -105,6 +105,18 @@ private-media
 - 近況写真は DB を変えない（配信が R2 を先に見る）
 - アイコンの参照（`user_metadata.avatarUrl`）は、条件つきの更新ができない。書き換え・元に戻すのと同じ瞬間に本人が写真を変えると、前の写真に戻ることがある（本人が選び直せば直る）
 - 以前の公開投稿の写真（`vendor_contents` の Supabase の URL）と、`store-main.*` 以外の古い店舗写真は移さず、対象外として知らせる
+
+## 参照の無い画像の掃除
+
+毎週水曜 4:00（日本時間）に `/api/admin/media-sweep` が動き、どこからも参照されていない R2 のファイルを消す（`lib/objectStorage/sweep.server.ts`）。R2 が使えないあいだは何もしない。
+
+- 対象は `shops/`・`avatars/`・`events/`・`inquiries/`・`stories/`。置いてから7日経ったものだけ
+- 参照を1つでも読めなかったときは、何も消さずに失敗にする
+- 置き場ごとに、参照の無いものが20件を超え、かつ半分を超えるときは、参照の読み違いを疑って消さない（結果の `held`、ログの `sync.finished` の `failed`）
+- 消す前に参照を読み直し、1件ずつ、置き直されていないかを確かめる
+- 1回に消すのは、置き場ごとに200件まで
+- **写真の URL を保存する列を足したら、`PUBLIC_URL_COLUMNS` にも足す**。足し忘れると、使っている写真が消える
+- `--copy` だけして7日以上 `--rewrite` しなかったファイルも消えることがある（`--rewrite` がもう一度コピーする）。**掃除の時間帯（水曜 4:00〜4:05）に `--rewrite` を実行しない**
 
 ## バケットの設定（2026-12-21 時点）
 
