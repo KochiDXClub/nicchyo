@@ -171,8 +171,9 @@ export default function ConsultClient() {
       memorySummary: payload.memorySummary,
       errorCode: ok ? payload.errorCode : payload.errorCode ?? "system_error",
       helperQuestions: payload.helperQuestions,
+      // 知らせの文言はサーバーが来訪者の言語で返す。古いサーバーの日本語が残っても辞書にあれば訳す
       errorMessage:
-        payload.errorMessage ??
+        (payload.errorMessage ? t(payload.errorMessage) : undefined) ??
         (ok
           ? undefined
           : t("相談の送信に失敗しました。通信状況を確認して、もう一度試してください。")),

@@ -4,7 +4,7 @@ import type { Post } from "../_types";
 import { chunkArray } from "@/lib/story/reactionCounts";
 import { STORY_OCCURRENCE_CHANGED_MESSAGE } from "@/lib/story/occurrences";
 import { storyMapExpiry } from "../posts/expiration";
-import { isPrivateStoryImage, STORY_ARCHIVE_BUCKET, storyMediaPath } from "@/lib/story/privateMedia";
+import { isPrivateStoryImage, storyMediaPath } from "@/lib/story/privateMedia";
 import { POST_STATS_MAX_IDS, type PostStats } from "@/lib/story/postStats";
 
 const POST_FIELDS = "id, vendor_id, body, image_url, expires_at, created_at, status, archive_opted_in, market_id, market_date, market:markets!vendor_contents_market_id_fkey(name)";
@@ -101,6 +101,36 @@ async function fetchRepostPhoto(imageUrl: string): Promise<File> {
   }
 }
 
+/**
+ * 近況の写真を置く。保存はサーバー（/api/vendor/story-image）が行い、中身を確かめて WebP にし直す
+ * （R2 が使えるときは R2 の非公開バケット、使えなければ Supabase の story-archive-images）
+ */
+async function uploadStoryImage(vendorId: string, postId: string, image: Blob): Promise<void> {
+  const form = new FormData();
+  form.append("vendorId", vendorId);
+  form.append("postId", postId);
+  form.append("photo", image, "story");
+  const res = await fetch("/api/vendor/story-image", { method: "POST", body: form });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error ?? "写真を保存できませんでした");
+  }
+}
+
+/** 投稿の行を作れなかったときに、置いた写真を消す。消せなくても投稿の失敗の知らせを優先する */
+async function removeStoryImage(vendorId: string, postId: string): Promise<void> {
+  try {
+    const res = await fetch("/api/vendor/story-image", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vendorId, postId }),
+    });
+    if (!res.ok) console.warn("[createPost] 使われない画像の削除に失敗しました:", res.status);
+  } catch {
+    console.warn("[createPost] 使われない画像の削除に失敗しました");
+  }
+}
+
 export async function createPost(
   vendorId: string,
   text: string,
@@ -116,8 +146,6 @@ export async function createPost(
   const expiresAt = storyMapExpiry(occurrence.date);
   const supabase = createClient();
   const postId = crypto.randomUUID();
-  const path = `${vendorId}/${postId}`;
-  const bucket = supabase.storage.from(STORY_ARCHIVE_BUCKET);
   const sourceFile = imageFile ?? await fetchRepostPhoto(existingImageUrl!);
   let imageBlob: Blob;
   try {
@@ -130,8 +158,7 @@ export async function createPost(
   if (!["image/webp", "image/jpeg", "image/png"].includes(contentType) || imageBlob.size > STORY_IMAGE_MAX_BYTES) {
     throw new Error("写真を保存できる形式・大きさにできませんでした。別の写真を選んでください。");
   }
-  const { error: uploadError } = await bucket.upload(path, imageBlob, { contentType, upsert: false, cacheControl: "0" });
-  if (uploadError) throw uploadError;
+  await uploadStoryImage(vendorId, postId, imageBlob);
 
   const { data, error } = await supabase
     .from("vendor_contents")
@@ -150,8 +177,7 @@ export async function createPost(
     .single();
 
   if (error || !data) {
-    const { error: removeError } = await bucket.remove([path]);
-    if (removeError) console.warn("[createPost] 使われない画像の削除に失敗しました:", removeError.message);
+    await removeStoryImage(vendorId, postId);
     if (error?.code === "23514") throw new Error(STORY_OCCURRENCE_CHANGED_MESSAGE);
     throw error ?? new Error("投稿の保存に失敗しました");
   }

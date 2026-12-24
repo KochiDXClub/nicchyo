@@ -66,10 +66,20 @@ function decodeXml(value: string) {
     .replace(/&amp;/g, "&");
 }
 
+/** put の ifNoneMatch で、同じキーにすでにファイルがあったとき */
+export class R2ObjectExistsError extends Error {
+  constructor() {
+    super("R2 object already exists");
+  }
+}
+
 export class R2Storage {
   private readonly client: AwsClient;
+  // 引数に readonly を付ける書き方は使わない（scripts/copy-media-to-r2.mjs が、型を取り除くだけの Node で直接読み込む）
+  readonly config: R2Config;
 
-  constructor(readonly config: R2Config) {
+  constructor(config: R2Config) {
+    this.config = config;
     this.client = new AwsClient({
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
@@ -114,7 +124,7 @@ export class R2Storage {
     bucket: R2Bucket,
     key: string,
     body: Blob | ArrayBuffer | Uint8Array,
-    options: { contentType: string; cacheControl?: string },
+    options: { contentType: string; cacheControl?: string; ifNoneMatch?: boolean },
   ): Promise<void> {
     const response = await this.client.fetch(this.url(bucket, key), {
       method: "PUT",
@@ -122,8 +132,11 @@ export class R2Storage {
       headers: {
         "Content-Type": options.contentType,
         "Cache-Control": options.cacheControl ?? (bucket === "public" ? IMMUTABLE_CACHE_CONTROL : PRIVATE_CACHE_CONTROL),
+        // まだ無いときだけ置く（同じキーにすでにあれば 412）
+        ...(options.ifNoneMatch ? { "If-None-Match": "*" } : {}),
       },
     });
+    if (response.status === 412 && options.ifNoneMatch) throw new R2ObjectExistsError();
     if (!response.ok) throw new Error(`R2 put failed: ${response.status}`);
   }
 

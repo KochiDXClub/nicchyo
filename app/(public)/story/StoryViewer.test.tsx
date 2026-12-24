@@ -15,10 +15,6 @@ vi.mock("@/lib/story/views", () => ({
   recordStoryView: (...args: unknown[]) => recordStoryView(...args),
 }));
 
-vi.mock("@/lib/consultVisitorKey", () => ({
-  getOrCreateConsultVisitorKey: () => "visitor-test",
-}));
-
 function makeStory(overrides: Partial<StoryItem> = {}): StoryItem {
   return {
     id: "story-1",
@@ -385,7 +381,7 @@ describe("見た人の記録", () => {
     const { rerender } = render(<StoryViewer stories={[makeStory()]} initialIndex={0} onClose={() => {}} />);
     rerender(<StoryViewer stories={[makeStory()]} initialIndex={0} onClose={() => {}} />);
     expect(recordStoryView).toHaveBeenCalledTimes(1);
-    expect(recordStoryView).toHaveBeenCalledWith("story-1", "visitor-test");
+    expect(recordStoryView).toHaveBeenCalledWith("story-1");
 
     recordStoryView.mockClear();
     render(

@@ -4,7 +4,7 @@ import { planFor } from "./dayPlan";
 
 const date = "2026-12-27";
 const data: ScheduleAdminData = {
-  places: ["a","b"].map((id, i) => ({ id, store_number: i+1, official_number: null, branch_number: null, district: null, place_name: null })),
+  places: ["a","b"].map((id, i) => ({ id, store_number: i+1, official_number: null, branch_number: null, district: null })),
   vendors: [{ id: "v", shop_name: "青空" }],
   memberships: ["a","b"].map(location_id => ({ id: location_id, location_id, vendor_id: "v", vendor_number: 1 })),
   periods: ["a","b"].map(membership_id => ({ id: membership_id, membership_id, starts_on: date, ends_on: null })),

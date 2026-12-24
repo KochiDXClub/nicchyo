@@ -1,30 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeVisitorKey, isValidContentId } from "./_helpers";
-
-describe("normalizeVisitorKey", () => {
-  it("空でない文字列（128文字以内）はトリムして通す", () => {
-    expect(normalizeVisitorKey("abc")).toBe("abc");
-    expect(normalizeVisitorKey("  abc  ")).toBe("abc");
-    expect(normalizeVisitorKey("a".repeat(128))).toBe("a".repeat(128));
-  });
-
-  it("129文字以上は弾く", () => {
-    expect(normalizeVisitorKey("a".repeat(129))).toBeNull();
-  });
-
-  it("空文字・空白のみは弾く", () => {
-    expect(normalizeVisitorKey("")).toBeNull();
-    expect(normalizeVisitorKey("   ")).toBeNull();
-  });
-
-  it("文字列以外は弾く", () => {
-    expect(normalizeVisitorKey(undefined)).toBeNull();
-    expect(normalizeVisitorKey(null)).toBeNull();
-    expect(normalizeVisitorKey(123)).toBeNull();
-    expect(normalizeVisitorKey({})).toBeNull();
-    expect(normalizeVisitorKey(["a"])).toBeNull();
-  });
-});
+import { isValidContentId } from "./_helpers";
 
 describe("isValidContentId", () => {
   it("正しいUUID形式は通す", () => {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { getR2, IMMUTABLE_CACHE_CONTROL, PRIVATE_CACHE_CONTROL, R2Storage, readR2Config } from "./r2.server";
+import { getR2, IMMUTABLE_CACHE_CONTROL, PRIVATE_CACHE_CONTROL, R2ObjectExistsError, R2Storage, readR2Config } from "./r2.server";
 
 const ENV = {
   R2_ACCOUNT_ID: "acct",
@@ -75,6 +75,15 @@ describe("R2Storage", () => {
     await storage().put("private", "stories/a/b", new Uint8Array([1]), { contentType: "image/jpeg" });
     expect(requestOf(fetchMock).url).toContain("/private-media-dev/stories/a/b");
     expect(requestOf(fetchMock).headers.get("Cache-Control")).toBe(PRIVATE_CACHE_CONTROL);
+  });
+
+  it("ifNoneMatch では、まだ無いときだけ置く（412 なら R2ObjectExistsError）", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 200 }), new Response(null, { status: 412 }));
+    await storage().put("private", "stories/a/b", new Uint8Array([1]), { contentType: "image/webp", ifNoneMatch: true });
+    expect(requestOf(fetchMock).headers.get("If-None-Match")).toBe("*");
+    await expect(
+      storage().put("private", "stories/a/b", new Uint8Array([1]), { contentType: "image/webp", ifNoneMatch: true }),
+    ).rejects.toBeInstanceOf(R2ObjectExistsError);
   });
 
   it("保存に失敗したら例外にする", async () => {
