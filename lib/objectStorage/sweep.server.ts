@@ -21,6 +21,8 @@ export const SWEEP_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const SUSPICIOUS_COUNT = 20;
 /** 1回に、置き場ごとに消す上限。残りは次の週に消す */
 const MAX_DELETES_PER_AREA = 200;
+/** 確認だけのときに、置き場ごとに返すキーの数 */
+const DRY_RUN_KEYS = 20;
 /** URL のパスのうち、公開バケットのキーに当たる部分 */
 const PUBLIC_KEY = /(?:^|\/)((?:shops|avatars|events)\/.+)$/;
 
@@ -107,8 +109,14 @@ async function readReferencedKeys(db: SupabaseClient): Promise<Set<string>> {
 }
 
 export type SweepResult = {
-  /** 置き場ごとの、見た件数・参照の無い件数・消した件数。held は多すぎて消さなかったとき */
-  areas: Record<string, { objects: number; orphans: number; deleted: number; held: boolean }>;
+  /**
+   * 置き場ごとの、見た件数・消す対象（参照が無く7日経ったもの）・参照は無いがまだ7日経たないもの・消した件数。
+   * held は多すぎて消さなかったとき。keys は確認だけのときの、参照の無いファイルの例
+   */
+  areas: Record<
+    string,
+    { objects: number; orphans: number; recent: number; deleted: number; held: boolean; keys?: string[] }
+  >;
   deleted: number;
   /** 消せなかったファイルと、消すのを見送った置き場の数 */
   failed: number;
@@ -117,7 +125,7 @@ export type SweepResult = {
 export async function sweepOrphanMedia(
   db: SupabaseClient,
   r2: R2Storage,
-  { now = Date.now(), signal }: { now?: number; signal?: AbortSignal } = {},
+  { now = Date.now(), signal, dryRun = false }: { now?: number; signal?: AbortSignal; dryRun?: boolean } = {},
 ): Promise<SweepResult> {
   // 先にファイルの一覧、次に参照を読む。逆にすると、その間に保存された写真を「参照が無い」と見誤る
   const listed: { area: (typeof AREAS)[number]; objects: R2ObjectSummary[] }[] = [];
@@ -125,19 +133,29 @@ export async function sweepOrphanMedia(
   const referenced = await readReferencedKeys(db);
   const isExpired = ({ lastModified }: R2ObjectSummary) =>
     lastModified !== null && now - lastModified.getTime() >= SWEEP_GRACE_MS;
-  const candidates = listed.map(({ area, objects }) => ({
-    area,
-    objects,
-    orphans: objects.filter((object) => !referenced.has(`${area.bucket}:${object.key}`) && isExpired(object)),
-  }));
+  const candidates = listed.map(({ area, objects }) => {
+    const unreferenced = objects.filter((object) => !referenced.has(`${area.bucket}:${object.key}`));
+    return { area, objects, unreferenced, orphans: unreferenced.filter(isExpired) };
+  });
   // 参照を読み直し、両方に無いものだけを消す（読んでいる間に保存された写真と、ページの境目で読み落とした参照を拾う）
-  const latest = candidates.some(({ orphans }) => orphans.length > 0) ? await readReferencedKeys(db) : referenced;
+  const latest =
+    !dryRun && candidates.some(({ orphans }) => orphans.length > 0) ? await readReferencedKeys(db) : referenced;
 
   const result: SweepResult = { areas: {}, deleted: 0, failed: 0 };
-  for (const { area, objects, orphans } of candidates) {
+  for (const { area, objects, unreferenced, orphans } of candidates) {
     const held = orphans.length > SUSPICIOUS_COUNT && orphans.length > objects.length / 2;
-    const counts = { objects: objects.length, orphans: orphans.length, deleted: 0, held };
+    const counts = {
+      objects: objects.length,
+      orphans: orphans.length,
+      recent: unreferenced.length - orphans.length,
+      deleted: 0,
+      held,
+    };
     result.areas[area.name] = counts;
+    if (dryRun) {
+      result.areas[area.name] = { ...counts, keys: unreferenced.slice(0, DRY_RUN_KEYS).map(({ key }) => key) };
+      continue;
+    }
     if (held) {
       result.failed += 1;
       continue;

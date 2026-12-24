@@ -10,8 +10,8 @@ import { getR2, type R2Storage } from "@/lib/objectStorage/r2.server";
 import { sweepOrphanMedia } from "@/lib/objectStorage/sweep.server";
 import { GET } from "./route";
 
-const request = (authorization?: string) =>
-  new NextRequest("https://nicchyo.jp/api/admin/media-sweep", { headers: authorization ? { authorization } : {} });
+const request = (authorization?: string, query = "") =>
+  new NextRequest(`https://nicchyo.jp/api/admin/media-sweep${query}`, { headers: authorization ? { authorization } : {} });
 
 describe("画像の掃除の Cron", () => {
   beforeEach(() => {
@@ -29,6 +29,20 @@ describe("画像の掃除の Cron", () => {
   it("R2 を使っていないときは何もしない", async () => {
     vi.mocked(getR2).mockReturnValue(null);
     expect(await (await GET(request("Bearer secret"))).json()).toEqual({ ok: true, skipped: "r2_not_configured" });
+    expect(sweepOrphanMedia).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["", false],
+    ["?dryRun=1", true],
+  ])("確認だけの指定を伝える: %s", async (query, dryRun) => {
+    vi.mocked(sweepOrphanMedia).mockResolvedValueOnce({ areas: {}, deleted: 0, failed: 0 });
+    expect(await (await GET(request("Bearer secret", query))).json()).toMatchObject({ ok: true, dryRun });
+    expect(vi.mocked(sweepOrphanMedia).mock.calls[0][2]).toMatchObject({ dryRun });
+  });
+
+  it.each(["?dryrun=1", "?dryRun=0", "?dryRun=1&x=1"])("知らない指定なら動かない: %s", async (query) => {
+    expect((await GET(request("Bearer secret", query))).status).toBe(400);
     expect(sweepOrphanMedia).not.toHaveBeenCalled();
   });
 
