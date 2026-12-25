@@ -230,7 +230,7 @@ select
 - `production` に **Required reviewers が設定されている**こと。Environment が無い・保護ルールが空だと、ワークフローが Environment を自動作成して**承認なしで本番に適用される**。
 - `production` と `production-dry-run` の両方に、Secrets（`SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD`）と Variable（`SUPABASE_PROJECT_ID`）があり、プロジェクトIDが**本番**のものであること（§9）。
 
-**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）と、開催日の天気の記録（`market-weather`。毎朝5時台に前7日分の開催日の天気を Open-Meteo から取って `market_weather_hourly` に保存する。過去分は `?from=YYYY-MM-DD&to=YYYY-MM-DD` を付けて `CRON_SECRET` で1年ずつ呼ぶ）と、[参照の無い画像の掃除](OBJECT_STORAGE.md#参照の無い画像の掃除)（`media-sweep`、週1）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
+**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）と、開催日の天気の記録（`market-weather`。毎朝5時台に前7日分の開催日の天気を Open-Meteo から取って `market_weather_hourly` に保存する。過去分は `?from=YYYY-MM-DD&to=YYYY-MM-DD` を付けて `CRON_SECRET` で1年ずつ呼ぶ）と、開催日の出店の記録（`market-day-snapshots`。毎日19時台に、前7日分の開催日の店・位置・商品の写しを `market_day_snapshots` に保存する。取り直すときは `?recapture=YYYY-MM-DD` を付けて `CRON_SECRET` で呼ぶと、新しい版が足される。店を残したまま過去の記録だけ消す依頼が来たら、アプリの権限では消せないので、管理者が SQL で `market_day_snapshot_shops` の該当 `vendor_id` の行を消す）と、[参照の無い画像の掃除](OBJECT_STORAGE.md#参照の無い画像の掃除)（`media-sweep`、週1）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
 
 ### 4.4 リリース当日の手順
 
