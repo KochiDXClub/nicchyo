@@ -72,7 +72,14 @@ export async function PUT(req: Request) {
     const weekday = new Date(`${data.market_date}T00:00:00Z`).getUTCDay();
     // 特別開催は通常と異なる曜日にも登録できる。
     if (data.status !== "special" && weekday !== market.weekday) {
-      return NextResponse.json({ error: "市の開催曜日の日付を指定してください" }, { status: 400 });
+      const wrongWeekday = () => NextResponse.json({ error: "市の開催曜日の日付を指定してください" }, { status: 400 });
+      if (data.status !== "cancelled" && data.status !== "closed") return wrongWeekday();
+      // 登録済みの特別開催は、曜日外でも中止・休市に変えられる。
+      const { data: registered, error: dayError } = await dc
+        .from("market_days").select("status")
+        .eq("market_id", data.market_id).eq("market_date", data.market_date).maybeSingle();
+      if (dayError) return NextResponse.json({ error: "開催状況の取得に失敗しました" }, { status: 500 });
+      if (!registered) return wrongWeekday();
     }
   }
 
