@@ -133,6 +133,9 @@ npm run build                    # 通ること
 
 ### 4.2 不可逆なマイグレーションの事前確認
 
+- `20261223060000_market_occurrence_editing.sql` の REVOKE は、新設の判定関数2つに限る。既存の日別指定・寸法履歴は変更しない。日別指定を保存できる日に、その市の特別開催日（曜日外）を加える。`20261223030000` の後、画面より先に適用する。
+- `20261223030000_stall_measurements.sql` の REVOKE は新設の非公開履歴と関数に限る。既存の権限・履歴を削除しない。画面切替前に適用し、未適用時は寸法を取得できず全画面保存は停止する。
+
 `develop` には、`main` に無い約70本のマイグレーションがある。そのうち**データを消すもの・元に戻せないもの**は、
 2026-10-07 のレビュー時点で次のとおり（`develop` が進んでいれば増えているので、下のコマンドで取り直す）。
 
@@ -149,6 +152,7 @@ npm run build                    # 通ること
 | `20261208120000_cleanup_product_seasons_fk_and_unused_objects.sql` | `product_seasons` のうち存在しない商品を指す行を DELETE（本番は 2026-12-08 時点で全5874行）してから外部キーを付ける。`market_locations_backup_20261010` / `_20261010b` / `security_reports` を DROP、`match_store_notes` を DROP | 旬の行は指す商品が無いので画面では使われていない。退避用の2テーブル（本番で手作り）を残す必要がないか |
 | `20261208130000_drop_vendors_must_change_password.sql` | `vendors.must_change_password` を DROP（先にトリガー関数 `prevent_vendor_privilege_escalation` から参照を外す） | なし（アプリは develop / main とも読み書きしていない。本番は全行 true） |
 | `20261210100000_harden_market_weekday_functions.sql` | `market_weekday_for_location` / `market_day_matches_location` の EXECUTE を anon・authenticated から REVOKE、`notify_kotodute_reported()` を DROP | なし（2関数を呼ぶのは SECURITY DEFINER の関数だけ。適用後に管理画面の出店予定で、予定の追加・終了と臨時の出店・休みの設定ができることだけ確かめる） |
+| `20261214120000_map_layout_optimistic_lock.sql` | `save_map_layout` / `restore_map_layout_snapshot` を `*_core` に名前を変えて、版を照合する外側の関数をかぶせる。`*_core` の EXECUTE を service_role からも REVOKE（外側からだけ呼ぶ）。保存前のスナップショットと道と市の対応（`map_road_markets`）も、外側の `save_map_layout` の中で版の照合のあとに書く。新しい表 `map_layout_version` を作る | なし（データは消さない）。適用後に、マップ編集で保存と、スナップショットからの復元ができることだけ確かめる。適用前のコードは版を送らないが、その場合は照合せずに保存できる。逆に、新しいコードは適用までマップ編集を開けない（版の表が無いため） |
 | `20261222120000_ai_consult_logs_fk_and_retention.sql` | `ai_consult_logs.store_id` を uuid にして `vendors` への外部キー（`on delete set null`）を付ける。その前に、uuid として読めない値・もう無い店舗を指す値を UPDATE で null にする。ポリシー `vendors can read own store logs` を DROP して同じ内容で作り直す。`purge_expired_personal_data` に、`visitor_key` の 90 日での NULL 化と、行の 365 日削除を追加（適用後の最初の定期実行で、90 日より前の行の `visitor_key` が消え、365 日より前の相談ログが**行ごと消える**） | 下の事前確認 SQL で、手で作ったポリシーが無いこと（あると型の変更で止まる）と、null になる行・消える行の件数を見る。365 日より前の相談ログが要らないことの運営の合意（`visitor_key` はどこからも読まれていない）。要るなら適用前に管理画面の CSV 出力（AI相談ログ・最大 365 日）で取っておく |
 | ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
 
@@ -202,9 +206,11 @@ from public.ai_consult_logs;
 | `OPENAI_API_KEY` | 必須 | AI相談・埋め込み同期が動かない |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | 必須 | `/api/health` が 503。レート制限が in-memory になり実効性を失う |
 | `CRON_SECRET` | 必須 | `sync-embeddings` などの cron が常に拒否される |
+| `INVITE_SIGNING_SECRET` | 必須（32文字以上） | 出店者のメンバー管理で、招待リンクを「もう一度共有する」URL が出ない（招待の作成・受け入れはできる）。**初めて設定したデプロイの時点でも、値を入れ替えたときと同じく、それまでに配った再共有URLはすべて使えなくなる**（最初に発行した招待リンクは対象外。一覧から出し直せば新しい再共有URLが手に入る） |
 | `NEXT_PUBLIC_SITE_URL` | 設定するなら正しい値 | **値が入っていて不正（http/https 以外・解釈不能）だと本番ビルドが失敗する**。未設定なら `https://nicchyo.jp` |
 | `ANTHROPIC_API_KEY` | 任意 | 管理画面で Claude のモデルを選んでも、既定のモデルに切り替わる |
-| `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` / `ADMIN_NOTIFICATION_EMAIL` | 任意 | メール送信をスキップ（ログのみ） |
+| `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` | 任意 | テスト送信・一斉メールをスキップ（ログのみ）。通報・問い合わせはもともとメールでは送らない |
+| `ADMIN_NOTIFICATION_EMAIL` | 任意 | 管理画面「設定」のテスト送信が「送信先が未設定」で失敗する（テスト送信の送信先。通報・問い合わせの通知には使わない） |
 | `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` | 任意 | LINE webhook は何も処理しない |
 | `NEXT_PUBLIC_GOOGLE_ANALYTICS_ID` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | 任意 | 通知・計測・スパム対策が無効 |
 | `ADMIN_USER_EMAIL` / `ADMIN_USER_PASSWORD` | **本番には設定しない** | 開発専用（`scripts/create-admin-user.mjs`） |
@@ -218,7 +224,7 @@ from public.ai_consult_logs;
 - `production` に **Required reviewers が設定されている**こと。Environment が無い・保護ルールが空だと、ワークフローが Environment を自動作成して**承認なしで本番に適用される**。
 - `production` と `production-dry-run` の両方に、Secrets（`SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD`）と Variable（`SUPABASE_PROJECT_ID`）があり、プロジェクトIDが**本番**のものであること（§9）。
 
-**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
+**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）と、開催日の天気の記録（`market-weather`。毎朝5時台に前7日分の開催日の天気を Open-Meteo から取って `market_weather_hourly` に保存する。過去分は `?from=YYYY-MM-DD&to=YYYY-MM-DD` を付けて `CRON_SECRET` で1年ずつ呼ぶ）と、[参照の無い画像の掃除](OBJECT_STORAGE.md#参照の無い画像の掃除)（`media-sweep`、週1）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
 
 ### 4.4 リリース当日の手順
 

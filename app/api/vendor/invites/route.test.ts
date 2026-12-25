@@ -119,7 +119,7 @@ describe("POST /api/vendor/invites", () => {
 
 describe("作ったリンクの再共有", () => {
   it("付与できる権限の有効な招待だけにURLを返し、DBのハッシュは返さない", async () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-signing-key");
+    vi.stubEnv("INVITE_SIGNING_SECRET", "test-invite-signing-secret-0123456789");
     try {
       requireVendorContext.mockResolvedValue(ctx(deputy));
       const row = { id: "54a0257b-efac-4eaa-96d0-395ab9d0f704", token_hash: "a".repeat(64),
@@ -132,6 +132,23 @@ describe("作ったリンクの再共有", () => {
       expect(invites[0].url).toMatch(/^https:\/\/nicchyo.example\/join\/r1_/);
       expect(invites.slice(1).every((invite: { url?: string }) => !invite.url)).toBe(true);
       expect(JSON.stringify(invites)).not.toContain(row.token_hash);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("署名用の秘密が無ければ、有効な招待でもURLを付けずに一覧は返す", async () => {
+    vi.stubEnv("INVITE_SIGNING_SECRET", "");
+    try {
+      requireVendorContext.mockResolvedValue(ctx(deputy));
+      const row = { id: "54a0257b-efac-4eaa-96d0-395ab9d0f704", token_hash: "a".repeat(64),
+        permissions: ["post"], max_uses: 1, used_count: 0, expires_at: "2099-01-01", revoked_at: null };
+      listInvites.mockResolvedValue({ data: [row] });
+      const res = await GET(new Request("https://nicchyo.example/api/vendor/invites"));
+      const { invites } = await res.json();
+      expect(res.status).toBe(200);
+      expect(invites).toHaveLength(1);
+      expect(invites[0].url).toBeUndefined();
     } finally {
       vi.unstubAllEnvs();
     }

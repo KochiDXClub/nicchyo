@@ -1,13 +1,12 @@
 "use client";
 
 import { useT } from "@/lib/i18n/LocaleContext";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Megaphone } from "lucide-react";
 import type { BannerTheme, ActivePostItem } from "./ShopBannerHero";
 import { fetchReactionCounts, toggleReaction, type ReactionState } from "@/lib/story/reactions";
-import { getOrCreateConsultVisitorKey } from "@/lib/consultVisitorKey";
 
 /**
  * 投稿ごとのハートボタン（ストーリービューアと同じ匿名トグルを再利用）。
@@ -75,7 +74,6 @@ export function PostCarousel({
   const router = useRouter();
   // vendor_contents の id ごとのハート状態（id を持つ投稿のみ対象）
   const [reactions, setReactions] = useState<Record<string, ReactionState>>({});
-  const visitorKeyRef = useRef<string | null>(null);
 
   // ストーリー一覧は画像つき投稿のみ載るため、画像がある投稿だけ遷移できる
   const openStory = (post: ActivePostItem) => {
@@ -92,9 +90,7 @@ export function PostCarousel({
     const ids = postIdsKey ? postIdsKey.split(",") : [];
     if (ids.length === 0) return;
     let cancelled = false;
-    const visitorKey = getOrCreateConsultVisitorKey();
-    visitorKeyRef.current = visitorKey;
-    fetchReactionCounts(ids, visitorKey ?? undefined)
+    fetchReactionCounts(ids)
       .then(({ counts, reactedIds }) => {
         if (cancelled) return;
         const reactedSet = new Set(reactedIds);
@@ -113,8 +109,6 @@ export function PostCarousel({
   }, [postIdsKey]);
 
   const handleToggle = async (contentId: string) => {
-    const visitorKey = visitorKeyRef.current ?? getOrCreateConsultVisitorKey();
-    if (!visitorKey) return;
     const prev = reactions[contentId];
     if (!prev) return;
     // 楽観更新 → 失敗時は元に戻す（StoryViewer と同じ方針）
@@ -126,7 +120,7 @@ export function PostCarousel({
       },
     }));
     try {
-      const next = await toggleReaction(contentId, visitorKey);
+      const next = await toggleReaction(contentId, prev.reacted);
       setReactions((s) => ({ ...s, [contentId]: next }));
     } catch {
       setReactions((s) => ({ ...s, [contentId]: prev }));

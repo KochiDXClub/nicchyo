@@ -13,7 +13,6 @@ import {
   StoryProgressBars,
   StoryShopInfo,
 } from "./components/StoryChrome";
-import { getOrCreateConsultVisitorKey } from "@/lib/consultVisitorKey";
 import { useBodyScrollLock } from "@/lib/ui/bodyScrollLock";
 import { ChevronUp, Pause, Play } from "lucide-react";
 import StoryDetailSheet from "./components/StoryDetailSheet";
@@ -51,10 +50,7 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
   // 「詳しく」（店主の説明とマップへの導線）を開いているか。開いているあいだは自動送りを止める
   const [detailOpen, setDetailOpen] = useState(false);
   const stopped = paused || playbackPaused || detailOpen;
-  // 匿名ハート用の visitorKey（相談機能と共通の識別子を流用）
-  const [visitorKey] = useState(() =>
-    typeof window !== "undefined" ? getOrCreateConsultVisitorKey() : ""
-  );
+  // ハートも閲覧も来訪者の ID を使わない（押した・見たかどうかは端末だけが覚える。#1069 判断 G）
   const [reaction, setReaction] = useState<ReactionState | null>(null);
 
   const story = stories[index];
@@ -117,39 +113,38 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
       setReaction({ count: demoHeartCountsRef.current?.[story.id] ?? 0, reacted: false });
       return;
     }
-    if (!visitorKey) return;
     let cancelled = false;
     setReaction(null);
-    fetchReactionState(story.id, visitorKey)
+    fetchReactionState(story.id)
       .then((state) => { if (!cancelled) setReaction(state); })
       .catch(() => { if (!cancelled) setReaction({ count: 0, reacted: false }); });
     return () => { cancelled = true; };
-  }, [isDemo, story.id, visitorKey]);
+  }, [isDemo, story.id]);
 
   // 見たことを記録する（出店者が「見た人」の数を知るため）。同じ画面で行き来しても1投稿1回だけ送る
   const recordedViewsRef = useRef(new Set<string>());
   useEffect(() => {
-    if (isDemo || !visitorKey || recordedViewsRef.current.has(story.id)) return;
+    if (isDemo || recordedViewsRef.current.has(story.id)) return;
     recordedViewsRef.current.add(story.id);
-    recordStoryView(story.id, visitorKey);
-  }, [isDemo, story.id, visitorKey]);
+    recordStoryView(story.id);
+  }, [isDemo, story.id]);
 
   // ハートのトグル（楽観更新→失敗時は元に戻す）
   const handleToggleReaction = useCallback(async () => {
-    if (!reaction || (!isDemo && !visitorKey)) return;
+    if (!reaction) return;
     const previous = reaction;
     setReaction({
       reacted: !previous.reacted,
       count: previous.count + (previous.reacted ? -1 : 1),
     });
-    // デモはこの画面の中だけで数える（visitorKey の判定は型の絞り込みのため）
-    if (isDemo || !visitorKey) return;
+    // デモはこの画面の中だけで数える
+    if (isDemo) return;
     try {
-      setReaction(await toggleReaction(story.id, visitorKey));
+      setReaction(await toggleReaction(story.id, previous.reacted));
     } catch {
       setReaction(previous);
     }
-  }, [isDemo, reaction, story.id, visitorKey]);
+  }, [isDemo, reaction, story.id]);
 
   const handleDragEnd = (_: unknown, info: { offset: { x: number }; velocity: { x: number } }) => {
     const { x } = info.offset;

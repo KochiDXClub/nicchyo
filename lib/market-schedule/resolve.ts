@@ -13,7 +13,7 @@ function byLocation<T extends { locationId: string }>(rows: T[]) {
 }
 
 /** 管理画面と公開マップで同じ日時の解決規則を使う。 */
-export function resolveSchedule(data: ScheduleAdminData, date: string, weekday = 0) {
+export function resolveSchedule(data: ScheduleAdminData, date: string, weekday = data.market?.weekday ?? 0) {
   const marketDay = data.marketDays?.find((item) => item.market_date === date);
   if (marketDay?.status === "cancelled" || marketDay?.status === "closed") {
     return data.places.map((place) => ({ date, locationId: place.id, state: "market_closed" as const, vendorIds: [], source: null }));

@@ -1,4 +1,6 @@
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
+import { privateMediaKeys } from "@/lib/objectStorage/keys";
+import { getR2 } from "@/lib/objectStorage/r2.server";
 import { isStoryId } from "@/lib/story/occurrences";
 import { STORY_ARCHIVE_BUCKET, storyMediaPath } from "@/lib/story/privateMedia";
 import { createTypedAdminClient } from "@/lib/supabase/adminClient";
@@ -32,11 +34,39 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     vendorId = auth.vendorId;
   }
 
-  const admin = createTypedAdminClient();
-  if (!admin) return new Response(null, { status: 503, headers });
-  const file = await admin.storage.from(STORY_ARCHIVE_BUCKET).download(`${vendorId}/${id}`);
-  if (file.error || !file.data || !IMAGE_TYPES.has(file.data.type)) return missing();
-  return new Response(file.data, {
-    headers: { ...headers, "Content-Type": file.data.type, "X-Content-Type-Options": "nosniff" },
+  const file = await readArchivePhoto(vendorId, id);
+  if (file === "unavailable") return new Response(null, { status: 503, headers });
+  if (!file || !IMAGE_TYPES.has(file.type)) return missing();
+  return new Response(file.body, {
+    headers: { ...headers, "Content-Type": file.type, "X-Content-Type-Options": "nosniff" },
   });
+}
+
+/**
+ * 写真の中身を読む。R2 が使えるときは R2 の非公開バケット（stories/{店舗}/{投稿}）を先に見て、
+ * 無ければ Supabase の story-archive-images を見る（R2 へ移す前に置いた写真）
+ */
+async function readArchivePhoto(
+  vendorId: string,
+  id: string,
+): Promise<{ body: Blob; type: string } | null | "unavailable"> {
+  const r2 = getR2();
+  if (r2) {
+    let key: string;
+    try {
+      key = privateMediaKeys.storyImage(vendorId, id);
+    } catch {
+      return null;
+    }
+    try {
+      const object = await r2.get("private", key);
+      if (object) return { body: object.body, type: object.contentType };
+    } catch {
+      return "unavailable";
+    }
+  }
+  const admin = createTypedAdminClient();
+  if (!admin) return "unavailable";
+  const file = await admin.storage.from(STORY_ARCHIVE_BUCKET).download(`${vendorId}/${id}`);
+  return file.error || !file.data ? null : { body: file.data, type: file.data.type };
 }

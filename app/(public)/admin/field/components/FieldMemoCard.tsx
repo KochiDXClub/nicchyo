@@ -55,7 +55,7 @@ export function FieldMemoCard({ shopId }: { shopId: string }) {
         onChange={(e) => setMemo(e.target.value)}
         rows={4}
         maxLength={2000}
-        placeholder="例: 駐車場側の角。雨の日は休みが多い など"
+        placeholder="例: 雨の日は休みが多い など"
       />
       <AdminActions align="start">
         <AdminButton variant="primary" onClick={() => void save()} loading={busy} loadingText="保存中…" disabled={!loaded || !dirty}>

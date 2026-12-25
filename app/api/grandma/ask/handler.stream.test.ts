@@ -48,10 +48,9 @@ function startStream() {
     text: "いも天はどこ？",
     keywords: [],
     location: null,
-    visitorKey: null,
     targetShopName: null,
-    targetShop: null,
-    candidateShops: [],
+    shopPool: [],
+    fallbackShops: [],
     shopIntent: false,
     memorySummary: "",
     locale: "ja",
@@ -129,6 +128,32 @@ describe("createStreamingConsultResponse", () => {
       type: "final",
       response: { errorCode: "system_error", retryable: true },
     });
+  });
+
+  it("相談の集計（ai_consult_logs）には来訪者の ID を書かない（#1069）", async () => {
+    const inserted: unknown[] = [];
+    supabaseFrom.mockImplementation((table: string) => ({
+      insert: async (rows: unknown) => {
+        if (table === "ai_consult_logs") inserted.push(...(Array.isArray(rows) ? rows : [rows]));
+        return { error: null };
+      },
+    }));
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const content = "TURN|nichiyosan|にちよさん|いも天は三丁目にあるよ。\n";
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.close();
+      },
+    });
+    requestChatCompletion.mockResolvedValue(new Response(body, { status: 200 }));
+
+    const res = await startStream();
+    await new Response(res.body!).text();
+
+    expect(inserted.length).toBeGreaterThan(0);
+    for (const row of inserted) expect(row).not.toHaveProperty("visitor_key");
   });
 
   describe("1人目の発話の途中経過（first_turn_delta）", () => {

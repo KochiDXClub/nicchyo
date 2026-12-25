@@ -16,7 +16,7 @@ it("取得失敗は再試行でき、少数の件数はゼロと区別する", a
         minReportable: 3,
         respondents: null,
         chomes: [{ chome: 1, name: "一丁目", count: null }, { chome: 2, name: "二丁目", count: 0 }],
-        places: [{ placeId: "p1", storeNumber: 15, name: "東側", count: null }],
+        places: [{ placeId: "p1", storeNumber: 15, count: null }],
       },
     }));
   vi.stubGlobal("fetch", fetcher);

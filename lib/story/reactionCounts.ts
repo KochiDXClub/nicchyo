@@ -4,7 +4,7 @@
 export type ReactionCountsResult = {
   /** vendor_content_id → ハート数 */
   counts: Record<string, number>;
-  /** visitorKey がハート済みの vendor_content_id 一覧 */
+  /** この端末でハート済みの vendor_content_id 一覧（端末の覚えから作る。サーバーは返さない） */
   reactedIds: string[];
 };
 
@@ -29,24 +29,6 @@ export function parseContentIdsParam(raw: string | null | undefined): string[] {
   return Array.from(seen);
 }
 
-/**
- * content_reactions の行を counts / reactedIds に集約する
- */
-export function aggregateReactionRows(
-  rows: Array<{ vendor_content_id: string; visitor_key: string }>,
-  visitorKey?: string | null
-): ReactionCountsResult {
-  const counts: Record<string, number> = {};
-  const reacted = new Set<string>();
-  for (const row of rows) {
-    counts[row.vendor_content_id] = (counts[row.vendor_content_id] ?? 0) + 1;
-    if (visitorKey && row.visitor_key === visitorKey) {
-      reacted.add(row.vendor_content_id);
-    }
-  }
-  return { counts, reactedIds: Array.from(reacted) };
-}
-
 /** 配列を size ごとのチャンクに分割する */
 export function chunkArray<T>(items: T[], size: number): T[][] {
   if (size <= 0) return [items];
@@ -57,15 +39,13 @@ export function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-/** 複数リクエスト分の結果をマージする（チャンク間で id は重複しない前提） */
+/** 複数リクエスト分の件数をマージする（チャンク間で id は重複しない前提） */
 export function mergeReactionCounts(
-  parts: ReactionCountsResult[]
-): ReactionCountsResult {
+  parts: Array<{ counts: Record<string, number> }>
+): Record<string, number> {
   const counts: Record<string, number> = {};
-  const reacted = new Set<string>();
   for (const part of parts) {
     Object.assign(counts, part.counts);
-    part.reactedIds.forEach((id) => reacted.add(id));
   }
-  return { counts, reactedIds: Array.from(reacted) };
+  return counts;
 }

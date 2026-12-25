@@ -1,12 +1,12 @@
 /**
  * R2 の公開バケットの配信 URL（R2_PUBLIC_BASE_URL の下）かを判定する。
  * https で、配信 URL と同じオリジン・同じパスの下にあり、prefix（例: "shops/"）で始まるときだけ true。
- * R2_PUBLIC_BASE_URL はサーバーの環境変数なので、ブラウザでは常に false になる。
+ * ブラウザでは、ビルド時に R2_PUBLIC_BASE_URL から写した NEXT_PUBLIC_MEDIA_BASE_URL（next.config.js）を使う。
  */
 export function isPublicMediaUrl(
   value: string,
   prefix = "",
-  baseUrl: string | undefined = process.env.R2_PUBLIC_BASE_URL,
+  baseUrl: string | undefined = process.env.R2_PUBLIC_BASE_URL || process.env.NEXT_PUBLIC_MEDIA_BASE_URL,
 ): boolean {
   if (!baseUrl?.trim()) return false;
   try {
