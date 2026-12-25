@@ -75,7 +75,7 @@ private-media
 
 差し替えたあとの掃除は、置いてから15分経っていない版を残す（同じ店舗・商品へ同時に上げている別の人のファイルを消さないため。`lib/objectStorage/prune.ts`）。削除のときは猶予なしで消す。
 
-読み出し側は、店舗写真の URL として Supabase と R2 の両方を受け付ける（`lib/admin/shopEdit.ts` の `isVendorImageUrl`、`lib/shopImages.ts` のサムネイルの導出、`next.config.js` の `remotePatterns`）。運営の店舗編集で出す商品写真は、その店舗の `shops/{店舗}/products/` の下だけ、カレンダーの画像は `events/` の下だけを受け付ける。管理画面の店舗プレビュー（`components/admin/ShopPreview.tsx`）はブラウザで判定するため、R2 の店舗写真はまだ出さない（カテゴリの画像になる）。
+読み出し側は、店舗写真の URL として Supabase と R2 の両方を受け付ける（`lib/admin/shopEdit.ts` の `isVendorImageUrl`、`lib/shopImages.ts` のサムネイルの導出、`next.config.js` の `remotePatterns`）。運営の店舗編集で出す商品写真は、その店舗の `shops/{店舗}/products/` の下だけ、カレンダーの画像は `events/` の下だけを受け付ける。管理画面の店舗プレビュー（`components/admin/ShopPreview.tsx`）は、R2 ではその店舗の `shops/{店舗}/store/` の下だけを出す（ブラウザでは `NEXT_PUBLIC_MEDIA_BASE_URL` で判定する）。
 
 ## 既存ファイルのコピー
 
