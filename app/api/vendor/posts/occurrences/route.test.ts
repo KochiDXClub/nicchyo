@@ -59,3 +59,19 @@ it("投稿権限がないときはカレンダー・出店データを読まな�
   expect(mock.db).not.toHaveBeenCalled();
   expect(mock.days).not.toHaveBeenCalled();
 });
+
+it("曜日外の特別開催が先にあっても、開催回を返せる", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/market-schedule/publicAssignments")>("@/lib/market-schedule/publicAssignments");
+  mock.plan.mockImplementation(actual.publicAssignmentsForDate);
+  const special = { ...sunday, date: "2026-12-19", status: "special" };
+  mock.days.mockResolvedValue({ occurrences: [special, nextSunday] });
+  mock.schedules.mockResolvedValue([{ id: "sun", schedule: {
+    places: [{ id: "sun-place" }], vendors: [], legacyAssignments: [], marketDays: [], overrides: [],
+    memberships: [{ id: "m", location_id: "sun-place", vendor_id: "own", vendor_number: 1 }],
+    periods: [{ id: "p", membership_id: "m", starts_on: "2026-12-06", ends_on: null }],
+    rules: [{ id: "r", membership_id: "m", period_id: "p", cadence: "weekly", starts_on: "2026-12-06", ends_on: null, anchor_on: null, month_weeks: null, voided_at: null }],
+  } }]);
+  const result = await GET();
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({ occurrences: [special, nextSunday], defaultKey: "sun:2026-12-27" });
+});

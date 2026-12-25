@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { from, maybeSingle, saveMarketDay } = vi.hoisted(() => ({
+const { from, maybeSingle, registeredDay, saveMarketDay } = vi.hoisted(() => ({
   from: vi.fn(),
   maybeSingle: vi.fn(),
+  registeredDay: vi.fn(),
   saveMarketDay: vi.fn(),
 }));
 
@@ -30,7 +31,12 @@ describe("管理者の市別開催状況", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     maybeSingle.mockResolvedValue({ data: { weekday: 4 }, error: null });
-    from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle }) }) });
+    registeredDay.mockResolvedValue({ data: null, error: null });
+    from.mockImplementation((table: string) => ({
+      select: () => ({
+        eq: () => table === "market_days" ? { eq: () => ({ maybeSingle: registeredDay }) } : { maybeSingle },
+      }),
+    }));
     saveMarketDay.mockResolvedValue({ day: {} });
   });
 
@@ -55,5 +61,19 @@ describe("管理者の市別開催状況", () => {
     expect((await save("2026-11-19", "open")).status).toBe(200);
     expect((await save("2026-11-22", "special")).status).toBe(200);
     expect(saveMarketDay).toHaveBeenCalledTimes(2);
+  });
+
+  it("登録済みの曜日外の特別開催は、中止・休市に変えられる。通常開催には変えられない", async () => {
+    registeredDay.mockResolvedValue({ data: { status: "special" }, error: null });
+    expect((await save("2026-11-22", "cancelled")).status).toBe(200);
+    expect((await save("2026-11-22", "closed")).status).toBe(200);
+    expect((await save("2026-11-22", "open")).status).toBe(400);
+    expect(saveMarketDay).toHaveBeenCalledTimes(2);
+  });
+
+  it("登録済みかどうかを確かめられなければ保存しない", async () => {
+    registeredDay.mockResolvedValue({ data: null, error: { message: "down" } });
+    expect((await save("2026-11-22", "cancelled")).status).toBe(500);
+    expect(saveMarketDay).not.toHaveBeenCalled();
   });
 });

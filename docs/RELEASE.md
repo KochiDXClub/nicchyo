@@ -2,15 +2,9 @@
 
 nicchyo の本番リリース（`develop` → `main`）をいつ・どうやって行うかを定めた文書。
 
-> **この文書の数字と状態は古い可能性がある（2026-10-07 時点の記録）。** 適用には後述の「初回リリース（v1.4）への移行手順」の実施が必要で、
-> レビュー中のPRが片付いてから着手する。当時の記録のため、着手前に現在の本番・develop・未適用マイグレーションを取り直すこと（2026-11-27 の別レビュー記録では develop が main より 922 件先行、未適用は38本）。
->
-> **2026-10-07 時点の確認**: `origin/main` は依然 v1.3（`33c2b56`）で `v1.*` タグも無く、未適用のまま。
-> `develop` は `main` より 1903 コミット先行し、直接マージすると 57 件コンフリクトする。マイグレーションは
-> `main` に無いものが 74 本あり、DROP を含む不可逆なものが混じる。着手するときは **§4（特に §4.1〜§4.2）を先に読む**。
-> §7 の v1.4 / v1.5 分割の表は 2026-08-13 時点の見込みなので、そのまま使わず取り直すこと。
-> なお、この間に増えた仕組み: 本番デプロイ時のコード健康診断の保存（[CODE_HEALTH.md](./CODE_HEALTH.md)）、
-> スプレッドシート文言の取り込みPR（[SITE_COPY.md](./SITE_COPY.md)）。
+> **現在の状態（2026-12-25 確認）**: 本番（`main`）は v1.5 ＋ hotfix 2件。`main` は `develop` の祖先なので、コンフリクトは起きない。
+> 次のリリースは v1.6 で、`main` に無いマイグレーションは 82 本（§4.2）。数字は `develop` が進むと変わるので、着手時に取り直す。
+> §7 は v1.4 を出す前の記録。今のリリースでは使わない。
 
 ---
 
@@ -96,14 +90,15 @@ Projects「nicchyo タスク管理」で、完了しうる上流タスクが1つ
 
 ## 4. リリース手順
 
-> **前提知識（2026-10-07 時点のレビューで判明したこと）**
-> - `develop` → `main` を GitHub 上でそのままマージすると **57件のコンフリクト**になる
->   （`main` は develop の途中状態を squash した v1.3 の1コミットだけで、履歴が分岐しているため）。§4.1 の手順で先に解消する。
-> - このリリースには **DROP を含む不可逆なマイグレーション**が入る（§4.2）。DBは「バックアップからの復元」でしか戻せない。
-> - 本番の `main`（v1.3）のコードは、これから削除されるテーブル・カラム（`coupon_*`・`kotodutes`・`vendors.owner_name` など）をまだ使っている。
->   Vercel のデプロイと DB の適用はどちらが先でも旧／新どちらかのコードが壊れるため、**メンテナンスモードで来訪者を止めてから適用する**（§4.4）。
+> **前提知識（2026-12-25 時点）**
+> - リリースには **DROP を含む不可逆なマイグレーション**が入ることがある（§4.2）。DBは「バックアップからの復元」でしか戻せない。
+> - Vercel のデプロイと DB の適用は同時にならない。その間は新しいアプリ × 古い DB になるので、**メンテナンスモードで来訪者を止めてから適用する**（§4.4）。
+> - v1.6 では、DB 適用後に旧アプリへ戻すと、閲覧ログの保存とAI検索用データの更新が失敗する（`20261104110000`・`20261119054507`）。戻せるのは DB を適用する前まで。
 
 ### 4.1 `main` を `develop` に取り込んで、コンフリクトを先に解消する
+
+まず `git rev-list --count origin/develop..origin/main` を見る。**0 なら `main` は `develop` に含まれているので、この節は飛ばす**（v1.6 は 0）。
+0 でないとき（hotfix を戻していないなど）だけ、次の手順を行う。以下の件数や表は v1.4 のときの記録。
 
 リリースPR（`develop` → `main`）を作る**前に**、`develop` から作業用ブランチを切って `main` を取り込む。
 解消の方針は「main 側の変更は develop に全て含まれている」ことを検証済みなので、**全て develop 側を採用**する。
@@ -136,16 +131,17 @@ npm run build                    # 通ること
 - `20261223060000_market_occurrence_editing.sql` の REVOKE は、新設の判定関数2つに限る。既存の日別指定・寸法履歴は変更しない。日別指定を保存できる日に、その市の特別開催日（曜日外）を加える。`20261223030000` の後、画面より先に適用する。
 - `20261223030000_stall_measurements.sql` の REVOKE は新設の非公開履歴と関数に限る。既存の権限・履歴を削除しない。画面切替前に適用し、未適用時は寸法を取得できず全画面保存は停止する。
 
-`develop` には、`main` に無い約70本のマイグレーションがある。そのうち**データを消すもの・元に戻せないもの**は、
-2026-10-07 のレビュー時点で次のとおり（`develop` が進んでいれば増えているので、下のコマンドで取り直す）。
+v1.6 で本番に流れるマイグレーションは 82 本（`20261103000000`〜`20261223130000`）。そのうち**データを消すもの・元に戻せないもの**と、
+適用後に確かめることがあるものは次のとおり（`develop` が進んでいれば増えているので、下のコマンドで取り直す）。
 
 | ファイル | 内容 | 事前に確認すること |
 |---|---|---|
-| `20260613000000_drop_coupon_feature.sql` | `coupon_*` 6テーブルと `redeem_coupon` を DROP、`system_settings` の `coupon` 行を DELETE | 旧クーポンのデータを残す必要がないか（運営の合意） |
-| `20260817211500_drop_kotodutes.sql` | `kotodutes` テーブルを DROP | 同上 |
-| `20260817210600_drop_vendors_owner_name.sql` | `vendors.owner_name` を DROP | マイグレーション内で `vendor_owner_profiles`（非公開）へコピーされる。コピー後の件数が `vendors` と合うか |
-| `20260817215000_minimize_web_page_analytics.sql` | `web_page_analytics.user_id` を DROP し、同一トランザクションで大量 DELETE（**テーブルに ACCESS EXCLUSIVE ロック**。実行中はページ閲覧の INSERT が止まる） | 実行時間の見込み。必ずメンテナンスモード中に流す |
-| `20260911220000_drop_ai_consult_log_question_and_ip.sql` | `ai_consult_logs.question_text` / `ip_address` を DROP | 過去の相談文・IP が不要になることの合意 |
+| `20261104110000_close_web_analytics_direct_insert.sql` | `web_page_analytics` へのブラウザからの直接 INSERT のポリシーと権限を外す | なし（新しいアプリはサーバー経由で書く）。旧アプリに戻すと閲覧ログが保存できない |
+| `20261106130000_public_vendor_identity.sql` | `vendors` に `public_shop_id`（1000 からの店舗ID）を足し、既存の店舗へ自動で振る。**この番号が店舗ページの URL と QR になるので、適用後に振り直さない** | 店舗数。旧URL（`/shops/001`）は 404 になるので、配布済みの QR が無いか |
+| `20261118150000_market_schedule_follows_market_weekday.sql` | `market_days` の主キーを `(market_date)` から `(market_id, market_date)` に付け替える | なし（既存の行はすべて日曜市になる） |
+| `20261119054507_version_embeddings.sql` | `vendor_embeddings` / `knowledge_embeddings` を版つきの表に変え、元の名前は読み取り専用の view にする | なし（行は引き継ぐ）。旧アプリに戻すと AI 検索用データの更新が失敗する |
+| `20261124120000_drop_legacy_shop_identity.sql` | 旧店舗番号の対応表 `legacy_shop_identity_*` を DROP | 本番では同じリリースの中で作られた表だけなので、消えるデータは無い |
+| `20261124110000_narrow_vendor_intention_to_place.sql` | `vendor_intention_responses` を全行 DELETE し、4列を DROP | 同上（表が同じリリースで作られるので空振り） |
 | `20261113100000_close_product_search_logs_select.sql` | `product_search_logs` の SELECT ポリシーを DROP、anon/authenticated から SELECT を REVOKE | 本番の `main` に #926（検索トレンドの集計API）が入っていること（v1.5 で済み） |
 | `20261117100000_purge_product_search_logs.sql` | `purge_expired_personal_data` に `product_search_logs` の 90 日削除を追加（適用後の最初の定期実行で、90 日より前の検索ログが**行ごと消える**） | 90 日より前の検索語が要らないことの運営の合意。要るなら適用前に管理画面の CSV 出力（検索ログ・最大 365 日）で取っておく。生の検索語は個人情報を含みうるので、できるだけ集計（summary）で取り、生データ（raw）を取ったら使い終わりしだい消す |
 | `20261204120000_harden_operator_role_helpers.sql` | `current_user_role()` / `is_operator()` の EXECUTE を anon から REVOKE、`search_path` を `''` に | なし（この2関数を使うポリシーはすべて `to authenticated`。適用後にログアウト状態で地図・近況・カレンダーが開けることだけ確かめる） |
@@ -155,7 +151,7 @@ npm run build                    # 通ること
 | `20261214120000_map_layout_optimistic_lock.sql` | `save_map_layout` / `restore_map_layout_snapshot` を `*_core` に名前を変えて、版を照合する外側の関数をかぶせる。`*_core` の EXECUTE を service_role からも REVOKE（外側からだけ呼ぶ）。保存前のスナップショットと道と市の対応（`map_road_markets`）も、外側の `save_map_layout` の中で版の照合のあとに書く。新しい表 `map_layout_version` を作る | なし（データは消さない）。適用後に、マップ編集で保存と、スナップショットからの復元ができることだけ確かめる。適用前のコードは版を送らないが、その場合は照合せずに保存できる。逆に、新しいコードは適用までマップ編集を開けない（版の表が無いため） |
 | `20261217100000_close_vendor_images_public_listing.sql` | `vendor-images` の SELECT ポリシー `public can view vendor images`（誰でも一覧できる）を DROP し、店舗メンバー用の `vendors can view own images` に置き換える | なし（写真の表示は公開 URL なので RLS を通らない）。適用後に、地図の店舗写真が出ることと、出店者の店舗情報の編集で店舗写真を差し替えられることを確かめる |
 | `20261222120000_ai_consult_logs_fk_and_retention.sql` | `ai_consult_logs.store_id` を uuid にして `vendors` への外部キー（`on delete set null`）を付ける。その前に、uuid として読めない値・もう無い店舗を指す値を UPDATE で null にする。ポリシー `vendors can read own store logs` を DROP して同じ内容で作り直す。`purge_expired_personal_data` に、`visitor_key` の 90 日での NULL 化と、行の 365 日削除を追加（適用後の最初の定期実行で、90 日より前の行の `visitor_key` が消え、365 日より前の相談ログが**行ごと消える**） | 下の事前確認 SQL で、手で作ったポリシーが無いこと（あると型の変更で止まる）と、null になる行・消える行の件数を見る。365 日より前の相談ログが要らないことの運営の合意（`visitor_key` はどこからも読まれていない）。要るなら適用前に管理画面の CSV 出力（AI相談ログ・最大 365 日）で取っておく |
-| ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
+| ほか | 関数の中の `DELETE FROM`（地図の保存・定期削除）、ポリシー・トリガーの作り直し、`REVOKE` | 下のコマンドで全件を確認 |
 
 ```bash
 # main に無い（= このリリースで初めて本番に流れる）マイグレーションのうち、破壊的な文を含むものを列挙する
@@ -166,34 +162,43 @@ git diff --name-only --diff-filter=A origin/main...origin/develop -- supabase/mi
 
 `Migrations Deploy` の dry-run ジョブも、同じ観点で「破壊的・不可逆になりうる文」を Step Summary に出す。**承認はその一覧を読んでから**押す（§4.4）。
 
-**本番データの事前確認**（Supabase SQL Editor で読み取りのみ。結果を記録する）:
+**本番データの事前確認**（Supabase SQL Editor で読み取りのみ。結果をリリースPRに記録する。v1.6 用）:
 
 ```sql
--- 20261003100000: id が auth.users にある既存 vendors 行は全て「店舗オーナー」として登録される。
--- 0件でなければ、QR 招待（issue_shop_claim_token）が既存分で already_claimed になる。件数と対象を把握しておく
-select count(*) from public.vendors v join auth.users u on u.id = v.id;
+-- ① 履歴: 最新が 20261117160000 であること。20261103000000〜20261113100000 が既にあれば、手で適用した履歴なので調べる
+select max(version) as latest, count(*) as applied from supabase_migrations.schema_migrations;
 
--- 20261001160000: store_knowledge に title 60文字・content 5000文字の上限制約が付く。超過行が1つでもあるとマイグレーションが失敗する
-select id, length(title), length(content) from public.store_knowledge
-where length(title) > 60 or length(content) > 5000;
+-- ② 書き換える先のポリシー: 8 行出ること。足りないと ALTER POLICY が失敗して途中で止まる
+select tablename, policyname from pg_policies
+where schemaname = 'public' and (tablename, policyname) in (
+  ('map_roads', 'public read map_roads'), ('map_route_points', 'public read map_route_points'),
+  ('market_locations', 'public read market locations'), ('location_assignments', 'public read listed assignments'),
+  ('market_days', 'market_days_select_public'), ('market_events', 'market_events_select_public'),
+  ('market_events', 'market_events_select_admin'), ('vendor_contents', 'public can read active contents'));
 
--- 20260906123248: 本番に手で作った public ポリシーに user_metadata を使うものがあると、そのマイグレーションが途中で止まる
-select schemaname, tablename, policyname from pg_policies
-where schemaname = 'public' and (qual ilike '%user_metadata%' or with_check ilike '%user_metadata%');
+-- ③ 付け替える主キー: 3 行出ること
+select conrelid::regclass, conname from pg_constraint
+where conname in ('market_days_pkey', 'vendor_embeddings_pkey', 'knowledge_embeddings_pkey');
 
--- 20261222120000: ai_consult_logs のポリシーが "vendors can read own store logs" の1つだけか（ほかに store_id を使うものがあると型の変更で止まる）
+-- ④ ai_consult_logs のポリシーが "vendors can read own store logs" の1つだけか（ほかに store_id を使うものがあると型の変更で止まる）
 select policyname from pg_policies where schemaname = 'public' and tablename = 'ai_consult_logs';
--- 同: store_id が null になる行（uuid として読めない値・もう無い店舗を指す値）の件数と、visitor_key が null になる行・365 日削除で消える行の件数
+
+-- ⑤ 消える・空になる行の件数
 select
-  count(*) filter (where store_id is not null and store_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') as not_uuid,
-  count(*) filter (where store_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                     and not exists (select 1 from public.vendors v where v.id::text = lower(store_id))) as missing_vendor,
-  count(*) filter (where visitor_key is not null and consulted_at < now() - interval '90 days') as visitor_key_older_than_90_days,
-  count(*) filter (where consulted_at < now() - interval '365 days') as older_than_365_days
-from public.ai_consult_logs;
+  (select count(*) from public.vendors) as vendors_get_new_id,
+  (select count(*) from public.product_seasons ps where not exists (select 1 from public.products p where p.id = ps.product_id)) as product_seasons_deleted,
+  (select count(*) from public.product_search_logs where searched_at < now() - interval '90 days') as search_logs_deleted,
+  (select count(*) from public.ai_consult_logs where consulted_at < now() - interval '365 days') as consult_logs_deleted,
+  (select count(*) from public.ai_consult_logs where visitor_key is not null and consulted_at < now() - interval '90 days') as consult_visitor_key_cleared,
+  (select count(*) from public.ai_consult_logs where store_id is not null and store_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') as consult_store_id_not_uuid,
+  (select count(*) from public.ai_consult_logs l where store_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and not exists (select 1 from public.vendors v where v.id::text = lower(l.store_id))) as consult_store_missing;
 ```
 
-あわせて `npx supabase migration list --linked` で、**70本のうち本番に手で適用済みのもの**を確認し、履歴を揃える（§9「初回セットアップ」手順3）。
+**リハーサルの記録（2026-12-25、ローカル）**: `main` の 146 本を適用した DB に架空の店舗 20 件・商品 109 件と、消える側の行（存在しない商品を指す旬 5874 行・壊れた `store_id` など）を入れ、
+82 本を `db push --include-all` で適用した。エラー無し・約 2 秒で、`supabase/checks/*.sql` 20 本もすべて通った。
+**本番データの写しではない**ので、手で作ったポリシーや想定外の値の有無は上の SQL で確かめる。
+
+あわせて `npx supabase migration list --linked` で、**未適用のはずのもののうち、本番に手で適用済みのもの**が無いか確認し、履歴を揃える（§9「初回セットアップ」手順3）。
 手で適用済みなのに Remote に記録が無いまま流すと、`CREATE POLICY` の重複などで途中停止する（各ファイルは別トランザクションなので、止まった時点で**本番は中途半端な状態**になる）。
 
 ### 4.3 本番環境の事前確認
@@ -234,12 +239,12 @@ from public.ai_consult_logs;
 3. **`develop` の CI 通過を確認** — lint / tsc / test / build（`.github/workflows/ci.yml`）。§4.1 の取り込みが `develop` に入っていること。
 4. **本番DBのバックアップを取り、時刻を記録する（必須）** — Supabase ダッシュボード → Database → Backups で、
    PITR が有効ならその**復元可能な時刻を控える**。PITR が無ければ手動バックアップ（または `pg_dump`）を取る。
-   特に `coupon_*` / `kotodutes` / `web_page_analytics` / `ai_consult_logs` / `vendors.owner_name`（§4.2）。
+   特に `ai_consult_logs` / `product_search_logs` / `product_seasons` / `vendors`（§4.2）。
    **リリースPRに「バックアップ取得時刻: YYYY-MM-DD HH:MM JST」を書く**。書けていなければ承認しない。
 5. **`app/about/versions.ts` を更新** — `versionHistory` の先頭に新エントリを追加。来訪者から見て何が変わったかを3〜5件で書く（開発の詳細はコミットに残るので書かない）。
    元になる `docs/changelog-unreleased/` は **`npm run changelog:pack` の前にスクリプトを読む**こと（§6）。引数なしで実行すると集約したフラグメントファイルを**実際に削除する**。
    `--help` で使い方、`--dry-run` で集約される行の確認ができる（どちらもファイルを変更しない）。
-6. **リリースPRを作成** — `develop` → `main`。タイトルは `verX.Y: <概要> / Develop (#PR番号)`。本文に §4.2 の破壊的マイグレーション一覧とバックアップ時刻を書く。
+6. **リリースPRを作成** — `develop` → `main`。タイトルは `verX.Y: <概要> / Develop (#PR番号)`。本文に §4.2 の破壊的マイグレーション一覧とバックアップ時刻を書く。 なお `lib/` → `app/` の依存の検査（`scripts/architecture/check.mjs`）は、`develop` に入る時点で済んでいるため、リリースPRだけ対象外にしている（`ci.yml`）。
 7. **Preview で通し確認** — リリースPRの Preview URL で以下を実機確認する。ビルドが通ることは動作の保証にならない。
    - マップ（`/map`）: 店舗マーカー表示・ズーム・道の描画・店舗詳細バナー。既定の描画が Leaflet → MapLibre（WebGL）に変わっているので、iOS Safari / Android Chrome で確認し、`public/maplibre/maplibre-gl-worker.mjs` が 200 で配信されること
    - 検索（`/map` の検索パネル）
@@ -255,7 +260,6 @@ from public.ai_consult_logs;
     - 「破壊的・不可逆になりうる文」の一覧に、想定外のものが無いか
     - `Validate migration sync status` が通っているか（Remote にだけある履歴が無いか）
 11. **新アプリが Ready になるのを待ち、メンテナンスモードを有効にする** — Vercel の Production デプロイが Ready になってから行う。
-    **v1.3 の本番コードにはメンテナンスモードが無い**ため、デプロイ前に有効にしても来訪者は止まらない。
     - 管理画面 `/admin/settings` で「メンテナンスモード」をオンにする。
       管理画面が新アプリ×旧DBで開けない場合は、SQL Editor で直接立てる:
       `update public.system_settings set value = jsonb_set(value, '{maintenanceMode}', 'true') where key = 'public';`
@@ -282,7 +286,7 @@ from public.ai_consult_logs;
 |---|---|
 | アプリ（コード） | Vercel の **Instant Rollback**（Deployments → 過去の Production デプロイ → Promote / Rollback）で戻せる。**戻るのはアプリだけ。DBは変わらない** |
 | DB | **自動では戻せない**。戻すには手順4で取った**バックアップ（PITR）からの復元**のみ。復元すると、バックアップ以降に来訪者・出店者が書いたデータ（お気に入り・近況・問い合わせ等）も失われる |
-| 「DB適用後にアプリだけ戻す」 | **旧コード（v1.3）は削除済みのテーブルを参照して 500 になる**。Instant Rollback は DB 適用前の失敗にだけ有効 |
+| 「DB適用後にアプリだけ戻す」 | **旧コードは新しいDBで一部が動かない**（v1.5 では閲覧ログとAI検索用データの更新）。Instant Rollback は DB 適用前の失敗にだけ有効 |
 
 判断の目安:
 

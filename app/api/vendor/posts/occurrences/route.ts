@@ -42,7 +42,9 @@ export async function GET() {
       const places = new Set(schedule.places.map(({ id }) => id));
       const legacy = assignments.data.filter(({ location_id, market_date }) =>
         market_date === option.date && location_id && places.has(location_id));
-      return publicAssignmentsForDate(schedule, option.date, legacy.length === 1 ? legacy : [], own, weekday).length === 1;
+      // 曜日外の特別開催だと分かるように、その日の開催状況を添える（無いと曜日の検査で例外になる）
+      const daySchedule = { ...schedule, marketDays: [{ market_date: option.date, status: option.status }] };
+      return publicAssignmentsForDate(daySchedule, option.date, legacy.length === 1 ? legacy : [], own, weekday).length === 1;
     });
 
     return NextResponse.json({
