@@ -154,6 +154,7 @@ npm run build                    # 通ること
 | `20261210100000_harden_market_weekday_functions.sql` | `market_weekday_for_location` / `market_day_matches_location` の EXECUTE を anon・authenticated から REVOKE、`notify_kotodute_reported()` を DROP | なし（2関数を呼ぶのは SECURITY DEFINER の関数だけ。適用後に管理画面の出店予定で、予定の追加・終了と臨時の出店・休みの設定ができることだけ確かめる） |
 | `20261214120000_map_layout_optimistic_lock.sql` | `save_map_layout` / `restore_map_layout_snapshot` を `*_core` に名前を変えて、版を照合する外側の関数をかぶせる。`*_core` の EXECUTE を service_role からも REVOKE（外側からだけ呼ぶ）。保存前のスナップショットと道と市の対応（`map_road_markets`）も、外側の `save_map_layout` の中で版の照合のあとに書く。新しい表 `map_layout_version` を作る | なし（データは消さない）。適用後に、マップ編集で保存と、スナップショットからの復元ができることだけ確かめる。適用前のコードは版を送らないが、その場合は照合せずに保存できる。逆に、新しいコードは適用までマップ編集を開けない（版の表が無いため） |
 | `20261217100000_close_vendor_images_public_listing.sql` | `vendor-images` の SELECT ポリシー `public can view vendor images`（誰でも一覧できる）を DROP し、店舗メンバー用の `vendors can view own images` に置き換える | なし（写真の表示は公開 URL なので RLS を通らない）。適用後に、地図の店舗写真が出ることと、出店者の店舗情報の編集で店舗写真を差し替えられることを確かめる |
+| `20261222120000_ai_consult_logs_fk_and_retention.sql` | `ai_consult_logs.store_id` を uuid にして `vendors` への外部キー（`on delete set null`）を付ける。その前に、uuid として読めない値・もう無い店舗を指す値を UPDATE で null にする。ポリシー `vendors can read own store logs` を DROP して同じ内容で作り直す。`purge_expired_personal_data` に、`visitor_key` の 90 日での NULL 化と、行の 365 日削除を追加（適用後の最初の定期実行で、90 日より前の行の `visitor_key` が消え、365 日より前の相談ログが**行ごと消える**） | 下の事前確認 SQL で、手で作ったポリシーが無いこと（あると型の変更で止まる）と、null になる行・消える行の件数を見る。365 日より前の相談ログが要らないことの運営の合意（`visitor_key` はどこからも読まれていない）。要るなら適用前に管理画面の CSV 出力（AI相談ログ・最大 365 日）で取っておく |
 | ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
 
 ```bash
@@ -179,6 +180,17 @@ where length(title) > 60 or length(content) > 5000;
 -- 20260906123248: 本番に手で作った public ポリシーに user_metadata を使うものがあると、そのマイグレーションが途中で止まる
 select schemaname, tablename, policyname from pg_policies
 where schemaname = 'public' and (qual ilike '%user_metadata%' or with_check ilike '%user_metadata%');
+
+-- 20261222120000: ai_consult_logs のポリシーが "vendors can read own store logs" の1つだけか（ほかに store_id を使うものがあると型の変更で止まる）
+select policyname from pg_policies where schemaname = 'public' and tablename = 'ai_consult_logs';
+-- 同: store_id が null になる行（uuid として読めない値・もう無い店舗を指す値）の件数と、visitor_key が null になる行・365 日削除で消える行の件数
+select
+  count(*) filter (where store_id is not null and store_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') as not_uuid,
+  count(*) filter (where store_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                     and not exists (select 1 from public.vendors v where v.id::text = lower(store_id))) as missing_vendor,
+  count(*) filter (where visitor_key is not null and consulted_at < now() - interval '90 days') as visitor_key_older_than_90_days,
+  count(*) filter (where consulted_at < now() - interval '365 days') as older_than_365_days
+from public.ai_consult_logs;
 ```
 
 あわせて `npx supabase migration list --linked` で、**70本のうち本番に手で適用済みのもの**を確認し、履歴を揃える（§9「初回セットアップ」手順3）。

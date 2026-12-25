@@ -96,3 +96,27 @@ describe("20261117100000_purge_product_search_logs.sql", () => {
     }
   });
 });
+
+describe("20261222120000_ai_consult_logs_fk_and_retention.sql", () => {
+  const sql = readFileSync(join(MIGRATIONS, "20261222120000_ai_consult_logs_fk_and_retention.sql"), "utf-8");
+  const previousSql = readFileSync(join(MIGRATIONS, "20261117100000_purge_product_search_logs.sql"), "utf-8");
+  const VISITOR_KEY_PURGE =
+    "update public.ai_consult_logs set visitor_key = null where visitor_key is not null and consulted_at < now() - interval '90 days';";
+  const CONSULT_LOG_PURGE = "delete from public.ai_consult_logs where consulted_at < now() - interval '365 days';";
+
+  it("前の版（20261117100000）の処理を1つも落とさず、AI相談ログの識別子 90 日・行 365 日の2つだけを足している（#1503）", () => {
+    const latest = purgeStatements(sql);
+    const previous = purgeStatements(previousSql);
+    for (const statement of previous) expect(latest).toContain(statement);
+    expect(latest).toContain(VISITOR_KEY_PURGE);
+    expect(latest).toContain(CONSULT_LOG_PURGE);
+    expect(latest).toHaveLength(previous.length + 2);
+  });
+
+  it("security definer のまま、anon / authenticated から直接実行できない", () => {
+    expect(sql).toMatch(/security definer\s+set search_path = public/);
+    for (const role of ["public", "anon", "authenticated"]) {
+      expect(sql).toContain(`revoke execute on function public.purge_expired_personal_data() from ${role};`);
+    }
+  });
+});

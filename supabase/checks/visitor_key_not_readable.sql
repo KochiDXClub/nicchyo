@@ -133,9 +133,9 @@ end $$;
 -- 出店者の画面と同じ形のクエリ（RLS で行は 0 件でも、権限エラーにならないこと）
 select count(id) from public.content_reactions;
 select count(id) from public.content_reactions where created_at >= now() - interval '7 days';
-select intent_category, keywords, is_recommendation from public.ai_consult_logs where store_id = 'x' and consulted_at >= now() - interval '7 days';
-select keywords from public.ai_consult_logs where store_id = 'x' order by consulted_at desc limit 1000;
-select count(id) from public.ai_consult_logs where store_id = 'x' and is_recommendation = true;
+select intent_category, keywords, is_recommendation from public.ai_consult_logs where store_id = '00000000-0000-0000-0000-000000000000' and consulted_at >= now() - interval '7 days';
+select keywords from public.ai_consult_logs where store_id = '00000000-0000-0000-0000-000000000000' order by consulted_at desc limit 1000;
+select count(id) from public.ai_consult_logs where store_id = '00000000-0000-0000-0000-000000000000' and is_recommendation = true;
 reset role;
 
 -- service_role: visitor_key を読める
