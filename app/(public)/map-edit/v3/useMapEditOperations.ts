@@ -407,14 +407,6 @@ export function useMapEditOperations(params: Params) {
     [shops, commit]
   );
 
-  /** CSV 取り込みの結果（storeCsvImport.ts の planStoreImport）を1件の操作として当てはめる */
-  const applyStoreImport = useCallback(
-    (next: { shops: EditableShop[]; vendors: EditableVendor[] }, text: string) => {
-      commit({ shops: next.shops, vendors: next.vendors }, "CSV", text);
-    },
-    [commit]
-  );
-
   /**
    * 出店位置を地図上の点へ置いたときの、道の上の位置。
    * 出店位置が今乗っている道の市の道の中で、いちばん近い道の上に置く。道に乗っていない区画（空きの点）は
@@ -527,7 +519,6 @@ export function useMapEditOperations(params: Params) {
     addSlot,
     addShopAt,
     deleteSlot,
-    applyStoreImport,
     ...roadOperations,
     ...landmarkOperations,
     moveShopLive,

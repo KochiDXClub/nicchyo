@@ -1,4 +1,3 @@
-import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { Shop } from "@/app/(public)/map/data/shops";
@@ -10,124 +9,202 @@ import type {
   ActiveContentRow,
   SeasonalProductRow,
 } from "./types";
-import { sanitizeLikeKeyword, getCurrentSeasonInfo, haversineKm } from "./consultUtils";
+import { sanitizeLikeKeyword, getCurrentSeasonInfo, haversineKm, isHiraganaOnly } from "./consultUtils";
 import { toChomeLabel } from "@/lib/map/chomeLabel";
 import { MAX_PUBLIC_VENDOR_ID, MIN_PUBLIC_VENDOR_ID } from "@/lib/shops/identity";
 import { groupRowsByVendor, listedProducts } from "@/lib/shops/productList";
 import { readPublicScheduleRollout } from "@/lib/market-schedule/rollout.server";
 import { fetchPublicShopData } from "@/app/(public)/map/services/shopCache";
 
-// 1回の相談の中で、季節の候補と店の情報の両方が公開中の店舗データを使う。組み立てを2回しないよう共有する
-const loadPublicShopData = cache(() => fetchPublicShopData());
+// 1回の相談の中で、候補の絞り込み・季節の候補・店の情報が同じ公開中の店舗データを使う。組み立てを繰り返さないよう共有する。
+// React の cache は Route Handler では効かないので、リクエストごとに作る supabase クライアントを鍵にする
+const publicShopDataByClient = new WeakMap<object, ReturnType<typeof fetchPublicShopData>>();
+function loadPublicShopData(supabase: SupabaseClient<Database>) {
+  let data = publicShopDataByClient.get(supabase);
+  if (!data) {
+    data = fetchPublicShopData();
+    publicShopDataByClient.set(supabase, data);
+  }
+  return data;
+}
 
 /**
  * 公開切り替え後に、来訪者へ出してよい店（地図・店舗ページと同じ基準）の vendor_id。
  * 非公開の市にだけ登録した店は fetchPublicShopData の profiles に入らないので、ここに入らない（#1336）。
  * 公開切り替え前は市が日曜市だけなので絞らない（null）。
  */
-async function readPublicVendorIds(): Promise<Set<string> | null> {
+async function readPublicVendorIds(supabase: SupabaseClient<Database>): Promise<Set<string> | null> {
   if (!(await readPublicScheduleRollout())) return null;
-  const { profiles } = await loadPublicShopData();
+  const { profiles } = await loadPublicShopData(supabase);
   return new Set(profiles.flatMap((profile) => (profile.vendorId ? [profile.vendorId] : [])));
 }
 
+/**
+ * 公開切り替え後に、次の日曜の地図に出ている店の vendor_id。fetchShopsByVendorIds が候補にする店と同じ。
+ * 公開切り替え前は絞らない（null）。
+ */
+async function readPlacedVendorIds(supabase: SupabaseClient<Database>): Promise<Set<string> | null> {
+  if (!(await readPublicScheduleRollout())) return null;
+  const { shops } = await loadPublicShopData(supabase);
+  return new Set(shops.flatMap((shop) => (shop.vendorId ? [shop.vendorId] : [])));
+}
+
+/** 類似度の順位を取る店の数。地図に出ている店に絞るのは取ったあとなので、全店ぶん取る（API が1回で返せる上限） */
+const VENDOR_RANKING_LIMIT = 1000;
+/** 1語で引く行数。取ったあとに絞るので、ここで切りすぎない */
+const KEYWORD_MATCH_LIMIT = 300;
+const CANDIDATE_LIMIT = 12;
+/** 候補のうち、質問に近い順で埋める件数。残りは季節の商品がある店・説明文に語が出てくる店に空けておく */
+const RANKED_CANDIDATE_LIMIT = 8;
+
+export type VendorCandidates = {
+  /** AI に渡す候補。質問に合いそうな順 */
+  vendorIds: string[];
+  /**
+   * AI がお店を選ばなかったときにも、おすすめに出してよい店（商品名・店名・カテゴリーに語が当たった店と、季節の商品がある店）。
+   * 類似度の高さと説明文だけの一致は数えない。関係のない店も当たるので、「見当たらん」という答えの下に並んでしまう
+   */
+  confidentVendorIds: Set<string>;
+  /**
+   * 質問の語が、地図に出ている店の商品名・店名・カテゴリーに出てくるか。お店を探す質問かどうかの判定に使う。
+   * 相談の対象の店の名前（targetShopName）は数えない。数えると「支払い方法は？」のような質問でも必ず真になり、ほかの店が混ざる
+   */
+  hasNamedMatch: boolean;
+  /** 候補が出ないときの切り分け用。ベクトルが入っている店の数と、地図に出ている店の数（公開切り替え前は null） */
+  stats: { embedded: number; placed: number | null };
+};
+
+/**
+ * 地図に出ている店を、質問に近い順に並べる（相談と回り方プランで共通）。
+ *
+ * 地図に出ていない店は、上位を選ぶ前に外す。選んだあとに外すと、次の日曜の配置が少ない週は
+ * 上位がほとんど消えて、合う店があっても候補が0件になる。
+ */
+export async function fetchVendorRanking(supabase: SupabaseClient<Database>, embedding: number[] | null) {
+  const [placed, { data, error }] = await Promise.all([
+    readPlacedVendorIds(supabase),
+    embedding
+      ? supabase
+          .rpc("match_vendor_embeddings", {
+            query_embedding: embedding as unknown as string,
+            match_count: VENDOR_RANKING_LIMIT,
+            // 基準値では切らず、順位で選ぶ。類似度の高さは質問の言い回しで変わり（「お店」を含むと全店が上がり、
+            // 「甘いものが食べたい」は合う店でも 0.35 前後）、1つの値では合う店と合わない店を分けられない
+            match_threshold: 0,
+          })
+          .returns<{ vendor_id: string; similarity: number }[]>()
+      : { data: [], error: null },
+  ]);
+  // 失敗しても季節・キーワードの候補で続けるが、黙っておすすめの質が落ちないようログに残す
+  if (error) console.error("[vendorSearch] match_vendor_embeddings failed:", error.message);
+  const rows = Array.isArray(data) ? data : [];
+  return {
+    ranking: rows.filter((row) => !placed || placed.has(row.vendor_id)),
+    embedded: rows.length,
+    placed,
+  };
+}
+
+/** 語が店名・商品名・カテゴリー・公開中の出店者名に出てくる店（named）と、説明文にだけ出てくる店（mentioned） */
+async function fetchVendorsByWord(supabase: SupabaseClient<Database>, word: string) {
+  const pattern = `%${word}%`;
+  const searchesDescription = !isHiraganaOnly(word);
+  const [vendorResult, ownerResult, productResult, categoryResult] = await Promise.all([
+    supabase
+      .from("vendors")
+      .select("id, shop_name")
+      .or(
+        ["shop_name", ...(searchesDescription ? ["strength", "style"] : [])]
+          .map((column) => `${column}.ilike.${pattern}`)
+          .join(",")
+      )
+      .limit(KEYWORD_MATCH_LIMIT),
+    // 「〇〇さんのお店」のような聞き方に応えるため氏名でも候補を引くが、
+    // 公開設定された氏名だけを対象にする。
+    // このクライアントは service_role で RLS をバイパスするため is_public を明示する。
+    supabase
+      .from("vendor_owner_profiles")
+      .select("vendor_id")
+      .eq("is_public", true)
+      .ilike("owner_name", pattern)
+      .limit(KEYWORD_MATCH_LIMIT),
+    supabase.from("products").select("vendor_id").ilike("name", pattern).limit(KEYWORD_MATCH_LIMIT),
+    supabase.from("categories").select("id").ilike("name", pattern).limit(5),
+  ]);
+
+  const named = new Set<string>();
+  const mentioned = new Set<string>();
+  (vendorResult.data ?? []).forEach((row) => {
+    if (!row.id) return;
+    const inName = (row.shop_name ?? "").toLowerCase().includes(word.toLowerCase());
+    (inName ? named : mentioned).add(row.id);
+  });
+  [...(ownerResult.data ?? []), ...(productResult.data ?? [])].forEach((row) => {
+    if (row.vendor_id) named.add(row.vendor_id);
+  });
+
+  const categoryIds = (categoryResult.data ?? []).map((row) => row.id).filter(Boolean);
+  if (categoryIds.length > 0) {
+    const { data: categoryVendors } = await supabase
+      .from("vendors")
+      .select("id")
+      .in("category_id", categoryIds)
+      .limit(KEYWORD_MATCH_LIMIT);
+    (categoryVendors ?? []).forEach((row) => {
+      if (row.id) named.add(row.id);
+    });
+  }
+  return { named, mentioned };
+}
+
+/**
+ * 質問に合いそうな店を、AI に渡す順に並べて返す。
+ *
+ * 1. 質問の語が商品名・店名・カテゴリーに出てくる店（当たった語が多い順、同じなら類似度の順）
+ * 2. 類似度の順
+ * 3. 季節の商品がある店、説明文に語が出てくる店（残りの枠）
+ *
+ * どの段でも、地図に出ていない店は入れない（理由は fetchVendorRanking）。
+ */
 export async function fetchCandidateVendorIds(
   supabase: SupabaseClient<Database>,
   keywords: string[],
   targetShopName: string | null,
   embedding: number[] | null,
   seasonalVendorIds: string[] = []
-): Promise<string[]> {
-  const vendorIds = new Set<string>();
-  seasonalVendorIds.forEach((vendorId) => {
-    if (vendorId) vendorIds.add(vendorId);
-  });
+): Promise<VendorCandidates> {
   const searchWords = [...new Set([...(targetShopName ? [targetShopName] : []), ...keywords])]
     .map(sanitizeLikeKeyword)
     .filter(Boolean)
     .slice(0, 5);
 
-  // Run all keyword searches in parallel to avoid N+1 sequential queries
-  await Promise.all(
-    searchWords.map(async (word) => {
-      const [vendorResult, ownerResult, productResult, categoryResult] = await Promise.all([
-        supabase
-          .from("vendors")
-          .select("id")
-          .or(
-            [
-              `shop_name.ilike.%${word}%`,
-              `strength.ilike.%${word}%`,
-              `style.ilike.%${word}%`,
-            ].join(",")
-          )
-          .limit(8),
-        // 「〇〇さんのお店」のような聞き方に応えるため氏名でも候補を引くが、
-        // 公開設定された氏名だけを対象にする。
-        // このクライアントは service_role で RLS をバイパスするため is_public を明示する。
-        supabase
-          .from("vendor_owner_profiles")
-          .select("vendor_id")
-          .eq("is_public", true)
-          .ilike("owner_name", `%${word}%`)
-          .limit(8),
-        supabase
-          .from("products")
-          .select("vendor_id")
-          .ilike("name", `%${word}%`)
-          .limit(10),
-        supabase
-          .from("categories")
-          .select("id")
-          .ilike("name", `%${word}%`)
-          .limit(5),
-      ]);
+  const [{ ranking, embedded, placed }, matches] = await Promise.all([
+    fetchVendorRanking(supabase, embedding),
+    Promise.all(searchWords.map((word) => fetchVendorsByWord(supabase, word))),
+  ]);
+  const isVisible = (vendorId: string) => !placed || placed.has(vendorId);
 
-      (vendorResult.data ?? []).forEach((row) => {
-        if (row.id) vendorIds.add(row.id);
-      });
-      (ownerResult.data ?? []).forEach((row) => {
-        if (row.vendor_id) vendorIds.add(row.vendor_id);
-      });
-      (productResult.data ?? []).forEach((row) => {
-        if (row.vendor_id) vendorIds.add(row.vendor_id);
-      });
-
-      const categoryIds = (categoryResult.data ?? []).map((row) => row.id).filter(Boolean);
-      if (categoryIds.length > 0) {
-        const { data: categoryVendors } = await supabase
-          .from("vendors")
-          .select("id")
-          .in("category_id", categoryIds)
-          .limit(8);
-        (categoryVendors ?? []).forEach((row) => {
-          if (row.id) vendorIds.add(row.id);
-        });
-      }
-    })
+  const matchedWords = new Map<string, number>();
+  matches.forEach(({ named }) =>
+    named.forEach((vendorId) => matchedWords.set(vendorId, (matchedWords.get(vendorId) ?? 0) + 1))
   );
+  // 類似度の順に並べた全店（ベクトルがまだ無い店は後ろ）を、当たった語の数で並べ直す。sort は同順位の並びを保つ
+  const ranked = [...new Set([...ranking.map((row) => row.vendor_id), ...matchedWords.keys()])]
+    .filter(isVisible)
+    .sort((a, b) => (matchedWords.get(b) ?? 0) - (matchedWords.get(a) ?? 0));
+  const others = [...seasonalVendorIds, ...matches.flatMap(({ mentioned }) => [...mentioned])].filter(isVisible);
+  const targetWord = targetShopName ? sanitizeLikeKeyword(targetShopName) : null;
 
-  // ベクトル一致（類似度の高い順）を先頭に置く。季節・キーワードの一致を先に積むと、
-  // 季節の質問では上限12件がそれで埋まり、意味の近い店が丸ごと切られる（#862）
-  const embeddingVendorIds: string[] = [];
-  if (embedding) {
-    const { data: embeddingMatches, error: embeddingError } = await supabase
-      .rpc("match_vendor_embeddings", {
-        query_embedding: embedding as unknown as string,
-        match_count: 8,
-        match_threshold: 0.45,
-      })
-      .returns<{ vendor_id: string; similarity: number }[]>();
-    // 失敗しても季節・キーワードの候補で続けるが、黙っておすすめの質が落ちないようログに残す
-    if (embeddingError) console.error("[vendorSearch] match_vendor_embeddings failed:", embeddingError.message);
-    if (Array.isArray(embeddingMatches)) {
-      embeddingMatches.forEach((row) => {
-        if (row.vendor_id) embeddingVendorIds.push(row.vendor_id);
-      });
-    }
-  }
-
-  return Array.from(new Set([...embeddingVendorIds, ...vendorIds])).slice(0, 12);
+  return {
+    vendorIds: [
+      ...new Set([...ranked.slice(0, RANKED_CANDIDATE_LIMIT), ...others, ...ranked]),
+    ].slice(0, CANDIDATE_LIMIT),
+    confidentVendorIds: new Set([...matchedWords.keys(), ...seasonalVendorIds]),
+    hasNamedMatch: matches.some(
+      ({ named }, index) => searchWords[index] !== targetWord && [...named].some(isVisible)
+    ),
+    stats: { embedded, placed: placed?.size ?? null },
+  };
 }
 
 export async function fetchSeasonalProductContext(
@@ -151,7 +228,7 @@ export async function fetchSeasonalProductContext(
     .in("id", productIds);
   // 非公開の市にだけ登録した店の名前・商品を、にちよさんの回答の材料に入れない（#1336）。
   // この一覧は店舗候補（fetchShopsByVendorIds）を通らずに、店名と商品名がそのままプロンプトに載る
-  const publicVendorIds = await readPublicVendorIds();
+  const publicVendorIds = await readPublicVendorIds(supabase);
   const products = (Array.isArray(productsData) ? productsData : []).filter(
     (row) => !publicVendorIds || (!!row.vendor_id && publicVendorIds.has(row.vendor_id))
   );
@@ -208,7 +285,7 @@ export async function fetchShopsByVendorIds(
   const publicRollout = await readPublicScheduleRollout();
   // 公開切り替え後は、地図に次の日曜の配置として出ている店舗だけを使う（地図と同じ解決）。旧配置は見ない。
   const placedByVendor = publicRollout
-    ? new Map((await loadPublicShopData()).shops.flatMap((shop) => (shop.vendorId ? [[shop.vendorId, shop] as const] : [])))
+    ? new Map((await loadPublicShopData(supabase)).shops.flatMap((shop) => (shop.vendorId ? [[shop.vendorId, shop] as const] : [])))
     : null;
 
   const [

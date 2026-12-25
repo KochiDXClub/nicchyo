@@ -16,7 +16,7 @@
 
 - `MapPageClient.tsx` のルートは `h-[100dvh]`。メイン領域の下余白は `calc(3.5rem + var(--safe-bottom, 0px))`（`NavigationBar` と Safe Area の分）
 - `NavigationBar`（`app/components/NavigationBar.tsx`）は `fixed bottom-0`、`z-[9997]`、半透明（`bg-white/90 backdrop-blur-md`）。下側の Safe Area はこの要素が避ける
-- メニューは `MenuContext`（`lib/ui/MenuContext.tsx`）が開閉を持ち、`HamburgerMenu`（`app/components/HamburgerMenu.tsx`）が右からスライドする。高さは `h-[100dvh]` に `--vh` のフォールバック。`AppHeader` は現在は何も描画しない（`null` を返すだけ）
+- メニューは `MenuContext`（`lib/ui/MenuContext.tsx`）が開閉を持ち、`NavigationBar` が表示する。`AppHeader` は現在は何も描画しない（`null` を返すだけ）
 
 ## z-index（グローバルUI）
 
