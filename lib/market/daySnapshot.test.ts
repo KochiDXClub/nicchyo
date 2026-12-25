@@ -62,6 +62,11 @@ describe("開催日の出店の写し", () => {
     expect(buildDaySnapshot(input({}, { legacyAssignments })).map((shop) => [shop.vendor_id, shop.placement])).toEqual([["a", "dated"]]);
   });
 
+  it("あとの日付の旧配置が入っていても、その日の配置を残す", () => {
+    const legacyAssignments = [dated("a", "p1", DATE), dated("a", "p2", "2027-01-03")];
+    expect(buildDaySnapshot(input({}, { legacyAssignments })).map((shop) => [shop.vendor_id, shop.location_id, shop.placement])).toEqual([["a", "p1", "dated"]]);
+  });
+
   it("予定の公開前の日曜市は、地図に出ていた常設の配置を map として残す", () => {
     const legacyAssignments = [dated("a", "p2", "2026-11-01"), dated("a", "p1", DATE), dated("b", "p2", "2026-12-20"), dated("b", "p1", "2027-01-03")];
     const shops = buildDaySnapshot(input({ scheduleEnabled: false }, { legacyAssignments }));

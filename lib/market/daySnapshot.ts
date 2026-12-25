@@ -58,7 +58,8 @@ export function isHeld(market: Pick<ScheduleMarket, "weekday">, date: string, st
 /** 店 → 場所と、その根拠 */
 function resolvePlacements({ market, date, schedule, scheduleEnabled, vendors }: SnapshotInput) {
   const visible = new Set(vendors.map((vendor) => vendor.id));
-  const legacy = schedule.legacyAssignments ?? [];
+  // 公開地図は店ごとに最新の旧配置を見るので、あとの日付が残っていると、その日の配置が隠れてしまう
+  const legacy = (schedule.legacyAssignments ?? []).filter((row) => row.market_date <= date);
   const placements = new Map<string, { locationId: string; placement: SnapshotPlacement }>();
 
   if (scheduleEnabled || market.slug !== "nichiyo") {
@@ -76,7 +77,7 @@ function resolvePlacements({ market, date, schedule, scheduleEnabled, vendors }:
   const offWeekday = weekdayOf(date) !== market.weekday;
   const latest = new Map<string, (typeof legacy)[number]>();
   for (const row of legacy) {
-    if (!visible.has(row.vendor_id) || row.market_date > date || (offWeekday && row.market_date !== date)) continue;
+    if (!visible.has(row.vendor_id) || (offWeekday && row.market_date !== date)) continue;
     const previous = latest.get(row.vendor_id);
     if (!previous || row.market_date > previous.market_date) latest.set(row.vendor_id, row);
   }
