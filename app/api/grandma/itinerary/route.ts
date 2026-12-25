@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { handleAbuseDetection } from "@/lib/grandma/abuseDetection";
-import { fetchShopsByVendorIds, summarizeShops } from "@/lib/grandma/vendorSearch";
+import { fetchShopsByVendorIds, fetchVendorRanking, summarizeShops } from "@/lib/grandma/vendorSearch";
 import {
   buildItineraryTemplate,
   parseItineraryTemplateOutput,
@@ -44,11 +44,6 @@ const BodySchema = z.object({
   memorySummary: z.string().max(800).optional(),
   visitorKey: z.string().max(128).nullable().optional(),
 });
-
-type VectorMatch = {
-  vendor_id: string;
-  similarity: number;
-};
 
 export async function POST(request: Request) {
   try {
@@ -152,17 +147,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "embedding not found" }, { status: 500 });
     }
 
-    const { data: vectorMatches, error: vectorError } = await supabase
-      .rpc("match_vendor_embeddings", {
-        query_embedding: embedding as unknown as string,
-        match_count: 10,
-        match_threshold: 0.35,
-      })
-      .returns<VectorMatch[]>();
-    // 失敗しても「一致なし」として続けるが、黙っておすすめの質が落ちないようログに残す
-    if (vectorError) console.error("[grandma/itinerary] match_vendor_embeddings failed:", vectorError.message);
-    const safeMatches = Array.isArray(vectorMatches) ? vectorMatches : [];
-    const vendorIds = safeMatches.map((m) => m.vendor_id).filter(Boolean);
+    const { ranking } = await fetchVendorRanking(supabase, embedding);
+    const safeMatches = ranking.slice(0, 10);
+    const vendorIds = safeMatches.map((m) => m.vendor_id);
     const shops = await fetchShopsByVendorIds(supabase, vendorIds);
     const matchByVendor = new Map(safeMatches.map((m) => [m.vendor_id, m.similarity]));
     // fetchShopsByVendorIds は渡した vendorIds の順で返すが、ここで先頭N件を候補にする以上、

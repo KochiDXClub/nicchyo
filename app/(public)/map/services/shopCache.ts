@@ -153,7 +153,7 @@ async function loadMarketShopData(
   if (selection.markets.length === 0) return { shops: [], profiles: [] };
   const scheduledMarkets = selection.markets.filter((market) => scheduleEnabled || market.slug !== "nichiyo");
   if (scheduledMarkets.length === 0) {
-    return buildMarketShopData(base, posts, selection, new Map(), new Map(), new Set(), false, locale);
+    return buildMarketShopData(base, posts, selection, new Map(), await readCachedPublicShopIds(), new Set(), false, locale);
   }
 
   const admin = createAdminClient();

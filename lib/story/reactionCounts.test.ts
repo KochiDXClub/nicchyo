@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  aggregateReactionRows,
   chunkArray,
   mergeReactionCounts,
   parseContentIdsParam,
@@ -33,32 +32,6 @@ describe("parseContentIdsParam", () => {
   });
 });
 
-describe("aggregateReactionRows", () => {
-  const rows = [
-    { vendor_content_id: ID_A, visitor_key: "v1" },
-    { vendor_content_id: ID_A, visitor_key: "v2" },
-    { vendor_content_id: ID_B, visitor_key: "v1" },
-  ];
-
-  it("idごとの件数を集計する", () => {
-    const result = aggregateReactionRows(rows);
-    expect(result.counts).toEqual({ [ID_A]: 2, [ID_B]: 1 });
-    expect(result.reactedIds).toEqual([]);
-  });
-
-  it("visitorKey を渡すとハート済みidも返す", () => {
-    const result = aggregateReactionRows(rows, "v1");
-    expect(result.reactedIds.sort()).toEqual([ID_A, ID_B].sort());
-  });
-
-  it("行が空なら空の結果", () => {
-    expect(aggregateReactionRows([], "v1")).toEqual({
-      counts: {},
-      reactedIds: [],
-    });
-  });
-});
-
 describe("chunkArray", () => {
   it("指定サイズで分割する", () => {
     expect(chunkArray([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
@@ -71,11 +44,7 @@ describe("chunkArray", () => {
 
 describe("mergeReactionCounts", () => {
   it("複数チャンクの結果をマージする", () => {
-    const merged = mergeReactionCounts([
-      { counts: { [ID_A]: 2 }, reactedIds: [ID_A] },
-      { counts: { [ID_B]: 5 }, reactedIds: [] },
-    ]);
-    expect(merged.counts).toEqual({ [ID_A]: 2, [ID_B]: 5 });
-    expect(merged.reactedIds).toEqual([ID_A]);
+    const merged = mergeReactionCounts([{ counts: { [ID_A]: 2 } }, { counts: { [ID_B]: 5 } }]);
+    expect(merged).toEqual({ [ID_A]: 2, [ID_B]: 5 });
   });
 });

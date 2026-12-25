@@ -127,7 +127,7 @@ function EmailNotificationSection() {
           {!status.configured && (
             <p className="rounded-card bg-amber-50 p-3 text-xs text-amber-800">
               メール送信を有効にするには <code className="rounded bg-amber-100 px-1">RESEND_API_KEY</code> を .env に設定してください。
-              未設定の場合、通報・問い合わせ受信時の通知はコンソールログのみ出力されます。
+              未設定の場合、テスト送信と一斉メールは送られず、コンソールにログだけを出します。
             </p>
           )}
 
@@ -156,7 +156,7 @@ function EmailNotificationSection() {
               </p>
             )}
             <p className="mt-1 text-xs text-nicchyo-ink/55">
-              ADMIN_NOTIFICATION_EMAIL 環境変数を設定すると通報・問い合わせ受信時に自動でメールを送ります。
+              テスト送信は環境変数 ADMIN_NOTIFICATION_EMAIL に設定したアドレスにだけ送れます。通報・問い合わせはメールでは届きません。管理画面のダッシュボードの通知で確認してください。
             </p>
           </div>
         </div>

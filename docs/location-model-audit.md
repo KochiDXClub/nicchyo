@@ -27,7 +27,6 @@
 | マップ編集（読み込み） | 読む | `app/api/admin/map-layout/_shared.ts:130`（select）、`:212`（`chome: normalizeChome(row.district)`）、`:214`（officialNumber） | 同上 | `normalizeChome` は CHOME_VALUES に**完全一致**したものだけ残す（`_shared.ts:35-38`） **[直接]** |
 | マップ編集（丁目の操作） | 書く（画面上） | `app/(public)/map-edit/v3/useMapEditOperations.ts:394-402`（`setSlotChome`）、`:398` で `chomeLocked: true` も立つ | state の `chome` `chomeLocked` → 保存で DB へ | 保存まで DB には入らない **[直接]** |
 | マップ編集（丁目の候補） | 読む | `app/(public)/map-edit/v3/MapEditClientV3.tsx:500`（`chomeLabels` = `market_areas.label`） | `market_areas.label` | 候補は DB の自由入力ラベル。ただし保存の検証は固定の CHOME_ORDER **[直接]** |
-| マップ編集（CSV 取り込み） | 読む・変換 | `app/(public)/map-edit/v3/storeCsvImport.ts:43-50`（`normalizeChome`）、`:98`（CSV 列「丁目」） | CSV の「丁目」→ 内部の「一丁目」形式 | 「1」「１」「1丁目」「一丁目」を許容 **[直接]** |
 | マップ編集（住所） | 書く（画面上） | `app/(public)/map-edit/v3/useMapEditOperations.ts:385-389`（`officialNumber` / `branchNumber`） | `market_locations.official_number`, `branch_number` | 保存 API で DB へ **[直接]** |
 | 公開マップ（表示） | 読む | `app/(public)/map/services/shopDb.ts:478`（`chome: normalizeChome(location.district)`）、`:94-99` | `market_locations.district` | CHOME_VALUES（`:84`）に完全一致のみ **[直接]** |
 | 公開マップ（座標） | 読む | `app/(public)/map/services/shopDb.ts:474-476` | `market_locations.latitude/longitude` | 0,0 や範囲外を弾く（stableIds 時） **[直接]** |
@@ -59,7 +58,6 @@
 |---|---|---|---|
 | `app/api/admin/map-layout/_shared.ts:37` | `normalizeChome` | 「一丁目」のみ（完全一致） | 「一丁目」 |
 | `app/(public)/map/services/shopDb.ts:94` | `normalizeChome` | 「一丁目」のみ（完全一致） | 「一丁目」 |
-| `app/(public)/map-edit/v3/storeCsvImport.ts:43` | `normalizeChome` | 「1」「１」「1丁目」「一丁目」など | 「一丁目」 |
 | `lib/map/chomes.ts:43` | `normalizeChomeId` | 「3」「３」「3丁目」「三丁目」「日曜市3丁目」など | 数値 3 |
 | `supabase/migrations/20261005100000_create_chomes.sql:54`（`normalize_chome_number`） | SQL | 上と同じ規則 | smallint |
 

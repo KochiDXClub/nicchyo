@@ -10,7 +10,7 @@ export function MapEditHeader({ search, onSearchChange, occupiedCount, vacantCou
   hasUnsavedChanges: boolean; isSaving: boolean; pendingCount: number; onSave: () => void; saveBlocked?: boolean;
 }) {
   return <header className="map-editor-header">
-    <div className="map-editor-brand"><span className="map-editor-brand-icon"><MapPinned size={20} /></span><div><span className="map-editor-eyebrow">NICCHYO / ADMIN</span><h1>マップ編集</h1></div></div>
+    <div className="map-editor-brand"><span className="map-editor-brand-icon"><MapPinned size={20} /></span><div><span className="map-editor-eyebrow">NICCHYO / ADMIN</span><h1>区画・道（全開催共通）</h1></div></div>
     <div className="map-editor-search"><Search size={17} aria-hidden="true" /><input aria-label="地図を検索" value={search} onChange={(e) => onSearchChange(e.target.value)} placeholder="店番・店名・道・建物を検索" /></div>
     <div className="map-editor-header-actions">
       <button type="button" aria-label="保存履歴" onClick={onToggleHistory}><History size={16} aria-hidden="true" /><span>保存履歴</span></button>

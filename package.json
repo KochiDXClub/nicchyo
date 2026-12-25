@@ -22,6 +22,7 @@
     "code-health:diff": "node scripts/code-health/cli.mjs --base origin/develop --strict",
     "code-health:save": "node scripts/code-health/cli.mjs --save",
     "migrate:vendor-images": "node scripts/migrate-vendor-images.mjs",
+    "media:copy-to-r2": "node --conditions=react-server scripts/copy-media-to-r2.mjs",
     "admin-ui:audit": "node scripts/admin-ui-audit.mjs",
     "code-health:a11y": "playwright test --config=scripts/code-health/browser/playwright.config.mjs"
   },
@@ -80,7 +81,7 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.2.1",
     "sharp": "^0.35.5",
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.8"
