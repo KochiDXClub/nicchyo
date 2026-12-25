@@ -25,6 +25,11 @@ do $$ begin
   if (select public from storage.buckets where id = 'vendor-inquiry-images') is distinct from false then
     raise exception 'Inquiry bucket must be private';
   end if;
+  -- 店舗写真の表示は公開バケットの公開 URL（/storage/v1/object/public/…）で行い、RLS を通らない。
+  -- 一覧（storage.objects の SELECT）を閉じても表示できるのは、このバケットが公開だから。
+  if (select public from storage.buckets where id = 'vendor-images') is distinct from true then
+    raise exception 'Shop photo bucket must stay public so photos display by public URL';
+  end if;
 end $$;
 
 set local role anon;
@@ -35,8 +40,9 @@ do $$ begin
   if exists (select 1 from storage.objects where name = 'ee000002-0000-4000-8000-000000000001/inquiries/legacy.webp') then
     raise exception 'anon can enumerate legacy attachments';
   end if;
-  if not exists (select 1 from storage.objects where name = 'ee000002-0000-4000-8000-000000000001/store-main.webp') then
-    raise exception 'Public shop photos must remain readable';
+  -- 匿名でのファイル一覧は閉じている（20261217100000）。表示は上の公開バケットの確認で担保する
+  if exists (select 1 from storage.objects where name = 'ee000002-0000-4000-8000-000000000001/store-main.webp') then
+    raise exception 'anon can enumerate shop photos';
   end if;
 end $$;
 reset role;
