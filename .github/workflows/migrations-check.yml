@@ -123,6 +123,9 @@ jobs:
       - name: Check vendor listing visibility and member edits under RLS
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/vendor_listing_rls.sql
 
+      - name: Check vendor-images listing, overwrite and delete are limited to shop members
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/vendor_images_storage_rls.sql
+
       - name: Check story occurrences and publication under RLS
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/story_market_occurrences.sql
 
