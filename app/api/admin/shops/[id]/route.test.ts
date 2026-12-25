@@ -5,8 +5,9 @@ const logAdminAudit = vi.fn();
 const revalidate = vi.fn();
 const updateCalls: { values: Record<string, unknown>; filters: [string, unknown][] }[] = [];
 const upsertOwner = vi.fn();
+const rpc = vi.fn();
 let current: Record<string, unknown>;
-let updateRows: { id: string }[];
+let updateRows: { id: string; updated_at?: string }[];
 
 vi.mock("@/lib/admin/shopApiGuard", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/admin/shopApiGuard")>()),
@@ -15,6 +16,7 @@ vi.mock("@/lib/admin/shopApiGuard", async (importOriginal) => ({
 vi.mock("@/lib/auth/requireAdminApi", () => ({ requireAdminApi: vi.fn() }));
 vi.mock("@/lib/audit/logAdminAudit", () => ({ logAdminAudit: (...args: unknown[]) => logAdminAudit(...args) }));
 const purge = vi.fn();
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/admin/productImages", () => ({ purgeRemovedProducts: (...args: unknown[]) => purge(...args) }));
 vi.mock("@/app/(public)/map/services/shopCache", () => ({ revalidatePublicShops: () => revalidate() }));
 
@@ -39,9 +41,11 @@ beforeEach(() => {
   current = { shop_name: "山田農園", listing_status: "pending", listing_consented_on: null, business_hours_start: null, business_hours_end: null, updated_at: LOADED_AT };
   updateRows = [{ id: ID }];
   upsertOwner.mockResolvedValue({ error: null });
+  rpc.mockResolvedValue({ data: { status: "ok", updated_at: "2026-10-10T21:00:00Z" }, error: null });
   logAdminAudit.mockResolvedValue(undefined);
 
   const adminClient = {
+    rpc,
     from: (table: string) => {
       if (table === "vendor_owner_profiles") return { upsert: (...args: unknown[]) => upsertOwner(...args) };
       return {
@@ -69,6 +73,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("PATCH /api/admin/shops/[id]", () => {
+  it("共通場所との競合時は店舗名と丁目の両方を保存しない", async () => {
+    rpc.mockResolvedValue({ data: { status: "shared_place" }, error: null });
+    const res = await patch({ shop_name: "新しい名前", chome: 3, updated_at: LOADED_AT });
+    expect(res.status).toBe(409);
+    expect(updateCalls).toHaveLength(0);
+    expect(upsertOwner).not.toHaveBeenCalled();
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+  it("丁目を含む変更は店舗情報・店主名と一緒にDBへ渡す", async () => {
+    const res = await patch({ shop_name: "新しい名前", owner_name: "山田", chome: 3, updated_at: LOADED_AT });
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("admin_edit_shop_with_chome", expect.objectContaining({ p_vendor_id: ID, p_patch: { shop_name: "新しい名前" }, p_owner_set: true, p_owner_name: "山田", p_chome: 3 }));
+    expect(updateCalls).toHaveLength(0);
+    expect((await res.json()).updated_at).toBe("2026-10-10T21:00:00Z");
+  });
   it("updated_at が送られていなければ 400（同時編集の確認を飛ばさせない）", async () => {
     const res = await patch({ shop_name: "新しい名前" });
     expect(res.status).toBe(400);
@@ -90,6 +109,12 @@ describe("PATCH /api/admin/shops/[id]", () => {
     expect(updateCalls[0].filters).toContainEqual(["updated_at", LOADED_AT]);
     expect(updateCalls[0].values.shop_name).toBe("新しい名前");
     expect(revalidate).toHaveBeenCalled();
+  });
+
+  it("保存後の updated_at は、DBに実際に保存された値を返す（トリガーが付け替えても合う）", async () => {
+    updateRows = [{ id: ID, updated_at: "2026-10-10T21:00:00.123456+00:00" }];
+    const res = await patch({ shop_name: "新しい名前", updated_at: "2026-10-04T01:00:00Z" });
+    expect((await res.json()).updated_at).toBe("2026-10-10T21:00:00.123456+00:00");
   });
 
   it("確認のあと更新までの間に別の人が書いたら（0 行）409", async () => {
@@ -145,7 +170,7 @@ describe("PATCH /api/admin/shops/[id]", () => {
     current = { ...current, main_products: ["トマト", "なす"] };
     const res = await patch({ main_products: ["トマト"], updated_at: LOADED_AT });
     expect(res.status).toBe(200);
-    expect(purge).toHaveBeenCalledWith(expect.anything(), ID, ["トマト", "なす"], ["トマト"]);
+    expect(purge).toHaveBeenCalledWith(expect.anything(), ID, ["トマト", "なす"], ["トマト"], null);
   });
 
   it("主な商品を送っていない保存では、商品の掃除をしない", async () => {

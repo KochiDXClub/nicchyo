@@ -1,12 +1,12 @@
 import React from "react";
 import { fetchWeeklyVisitors } from "@/lib/analytics/visitorStats.server";
-import { siteText } from "@/lib/siteCopy";
+import { getSiteText } from "@/lib/i18n/server";
 import AboutStory from "./AboutStory";
 
-export const metadata = {
-  title: siteText("about.meta.title"),
-  description: siteText("about.meta.description"),
-};
+export async function generateMetadata() {
+  const s = await getSiteText();
+  return { title: s("about.meta.title"), description: s("about.meta.description") };
+}
 
 export default async function AboutPage() {
   const weeklyVisitors = await fetchWeeklyVisitors();

@@ -27,7 +27,8 @@ import {
 
 const catalog = CODE_AI_CATALOG;
 
-const legacy = resolveAiModelChoice(catalog, { modelId: "gpt-4o-mini" }, "consult");
+const nonReasoning = resolveAiModelChoice(catalog, { modelId: "claude-haiku-5-5" }, "consult");
+const luna = resolveAiModelChoice(catalog, DEFAULT_AI_MODEL_SETTINGS.consult, "consult");
 const reasoning = resolveAiModelChoice(
   catalog,
   { modelId: "gpt-5.4-nano", reasoningEffort: "medium" },
@@ -171,7 +172,7 @@ describe("isAiUseCase / isAiModelId", () => {
     expect(isAiUseCase("consult")).toBe(true);
     expect(isAiUseCase("unknown")).toBe(false);
     expect(isAiUseCase(null)).toBe(false);
-    expect(isAiModelId(catalog, "gpt-4o-mini")).toBe(true);
+    expect(isAiModelId(catalog, "gpt-6-luna")).toBe(true);
     expect(isAiModelId(catalog, "gpt-4")).toBe(false);
     expect(isAiModelId(catalog, 123)).toBe(false);
   });
@@ -320,20 +321,20 @@ describe("validateAiModelChoice", () => {
   });
 
   it("推論の深さを省略できる", () => {
-    expect(validateAiModelChoice(catalog, "shopChat", "gpt-4o-mini")).toEqual({
+    expect(validateAiModelChoice(catalog, "shopChat", "gpt-6-luna")).toEqual({
       ok: true,
       useCase: "shopChat",
-      choice: { modelId: "gpt-4o-mini" },
+      choice: { modelId: "gpt-6-luna" },
     });
-    expect(validateAiModelChoice(catalog, "shopChat", "gpt-4o-mini", "")).toEqual({
+    expect(validateAiModelChoice(catalog, "shopChat", "gpt-6-luna", "")).toEqual({
       ok: true,
       useCase: "shopChat",
-      choice: { modelId: "gpt-4o-mini" },
+      choice: { modelId: "gpt-6-luna" },
     });
   });
 
   it("弾いた理由を返す（管理画面で運営に見せるため）", () => {
-    expect(validateAiModelChoice(catalog, "unknown", "gpt-4o-mini")).toEqual({
+    expect(validateAiModelChoice(catalog, "unknown", "gpt-6-luna")).toEqual({
       ok: false,
       reason: "unknown_use_case",
     });
@@ -344,7 +345,7 @@ describe("validateAiModelChoice", () => {
   });
 
   it("推論を受け付けないモデルに深さを指定させない", () => {
-    expect(validateAiModelChoice(catalog, "consult", "gpt-4o-mini", "high")).toEqual({
+    expect(validateAiModelChoice(catalog, "consult", "claude-haiku-5-5", "high")).toEqual({
       ok: false,
       reason: "unsupported_reasoning_effort",
     });
@@ -407,6 +408,37 @@ describe("normalizeAiModelSettings", () => {
   });
 });
 
+describe("GPT-4o mini の提供終了", () => {
+  it.each(["gpt-4o-mini", "gpt-4o-mini-2024-07-18"])(
+    "%s がDBに残っていても選択できず、既存の新しい設定は維持する",
+    (id) => {
+      const dbCatalog = buildAiCatalog(
+        [modelRow({ id, token_param: "max_tokens", reasoning_efforts: [] }), modelRow()],
+        null
+      );
+      expect(dbCatalog.models.map((model) => model.id)).not.toContain(id);
+      expect(validateAiModelChoice(dbCatalog, "consult", id)).toEqual({
+        ok: false,
+        reason: "unknown_model",
+      });
+      const settings = normalizeAiModelSettings(dbCatalog, [
+        { key: "consult", model_id: id },
+        { key: "itinerary", model_id: "gpt-test", reasoning_effort: "high" },
+        { key: "translation", model_id: null },
+      ]);
+      expect(settings.consult.modelId).toBe("gpt-6-luna");
+      expect(settings.translation.modelId).toBe("gpt-6-luna");
+      expect(settings.itinerary).toEqual({ modelId: "gpt-test", reasoningEffort: "high" });
+    }
+  );
+
+  it.each(AI_USE_CASES)("台帳を読めないとき %s の既定は Luna / none", (useCase) => {
+    const resolved = resolveAiModelChoice(catalog, DEFAULT_AI_MODEL_SETTINGS[useCase], useCase);
+    expect(resolved.def.id).toBe("gpt-6-luna");
+    expect(resolved.reasoningEffort).toBe("none");
+  });
+});
+
 describe("resolveAiModelChoice", () => {
   it("台帳に無いモデルIDが保存されていても既定値に落ちる", () => {
     const resolved = resolveAiModelChoice(catalog, { modelId: "gpt-4-turbo" }, "consult");
@@ -419,17 +451,17 @@ describe("resolveAiModelChoice", () => {
   });
 
   it("推論しないモデルには深さが付かない", () => {
-    expect(legacy.reasoningEffort).toBeUndefined();
+    expect(nonReasoning.reasoningEffort).toBeUndefined();
   });
 
   it("既定モデルが台帳から消えていてもコード側の定義で動き続ける", () => {
     // 提供終了で is_selectable = false にした直後など
     const withoutDefault: AiCatalog = {
-      models: catalog.models.filter((m) => m.id !== "gpt-4o-mini"),
+      models: catalog.models.filter((m) => m.id !== "gpt-6-luna"),
       useCases: catalog.useCases,
     };
-    const resolved = resolveAiModelChoice(withoutDefault, { modelId: "gpt-4o-mini" }, "consult");
-    expect(resolved.def.id).toBe("gpt-4o-mini");
+    const resolved = resolveAiModelChoice(withoutDefault, { modelId: "gpt-6-luna" }, "consult");
+    expect(resolved.def.id).toBe("gpt-6-luna");
   });
 
   it("既定以外のモデルには逃げ先として既定モデルが付く", () => {
@@ -437,16 +469,16 @@ describe("resolveAiModelChoice", () => {
   });
 
   it("既定モデルそのものを選んでいるときは逃げ先が付かない", () => {
-    expect(legacy.fallbackDef).toBeUndefined();
+    expect(luna.fallbackDef).toBeUndefined();
   });
 
   it("逃げ先は台帳の状態によらずコード側の定義から引く", () => {
     const withoutDefault: AiCatalog = {
-      models: catalog.models.filter((m) => m.id !== "gpt-4o-mini"),
+      models: catalog.models.filter((m) => m.id !== "gpt-6-luna"),
       useCases: catalog.useCases,
     };
     const resolved = resolveAiModelChoice(withoutDefault, { modelId: "gpt-5.4-nano" }, "consult");
-    expect(resolved.fallbackDef?.id).toBe("gpt-4o-mini");
+    expect(resolved.fallbackDef?.id).toBe("gpt-6-luna");
   });
 });
 
@@ -459,7 +491,7 @@ describe("findAiModel", () => {
 
 describe("resolveMaxOutputTokens", () => {
   it("推論しないモデルは指定値をそのまま使う", () => {
-    expect(resolveMaxOutputTokens(legacy, 280)).toBe(280);
+    expect(resolveMaxOutputTokens(nonReasoning, 280)).toBe(280);
   });
 
   it("none / minimal は推論トークンを使わないので上乗せしない", () => {
@@ -481,10 +513,10 @@ describe("resolveMaxOutputTokens", () => {
 describe("buildChatCompletionBody", () => {
   const messages = [{ role: "system", content: "テスト" }];
 
-  it("現行モデルには従来どおりのボディを組む", () => {
+  it("Luna の既定では推論なしを明示し、未対応の temperature は送らない", () => {
     expect(
-      buildChatCompletionBody(legacy, { messages, maxOutputTokens: 500, temperature: 0.7 })
-    ).toEqual({ model: "gpt-4o-mini", messages, max_tokens: 500, temperature: 0.7 });
+      buildChatCompletionBody(luna, { messages, maxOutputTokens: 500, temperature: 0.7 })
+    ).toEqual({ model: "gpt-6-luna", messages, max_completion_tokens: 500, reasoning_effort: "none" });
   });
 
   it("推論モデルには max_completion_tokens を使う", () => {
@@ -542,7 +574,7 @@ describe("buildChatCompletionBody", () => {
   });
 
   it("推論しないモデルには reasoning_effort を送らない", () => {
-    const body = buildChatCompletionBody(legacy, { messages, maxOutputTokens: 500 });
+    const body = buildChatCompletionBody(nonReasoning, { messages, maxOutputTokens: 500 });
     expect(body.reasoning_effort).toBeUndefined();
   });
 
@@ -559,11 +591,11 @@ describe("buildChatCompletionBody", () => {
   });
 
   it("stream と response_format は指定したときだけ入れる", () => {
-    const plain = buildChatCompletionBody(legacy, { messages, maxOutputTokens: 500 });
+    const plain = buildChatCompletionBody(luna, { messages, maxOutputTokens: 500 });
     expect(plain.stream).toBeUndefined();
     expect("response_format" in plain).toBe(false);
 
-    const streamed = buildChatCompletionBody(legacy, {
+    const streamed = buildChatCompletionBody(luna, {
       messages,
       maxOutputTokens: 500,
       stream: true,

@@ -1,4 +1,4 @@
-import type { Database } from "./database.types";
+import type { Database, Json } from "./database.types";
 import type {
   VendorInquiryCategory,
   VendorInquiryReplySenderRole,
@@ -6,6 +6,8 @@ import type {
   VendorInquiryUrgency,
 } from "@/lib/vendorInquiries/constants";
 import type { SnapshotFile, SnapshotSummary } from "@/lib/code-health/types";
+// market_weather_hourly / market_weather_targets（supabase/migrations/20261223090000_market_weather_hourly.sql）
+import type { MarketWeatherRow, MarketWeatherTarget } from "@/lib/market/weather";
 
 // ── Tables not included in Supabase auto-generated types ──────────────────────
 // These must be maintained manually until the next `supabase gen types` run.
@@ -18,14 +20,6 @@ export type AdminNotificationRow = {
   title: string | null;
   body: string | null;
   link: string | null;
-};
-
-export type ShopInteractionInsert = {
-  visitor_key?: string | null;
-  shop_id: string;
-  event_type: string;
-  meta?: Record<string, unknown> | null;
-  ip_address?: string | null;
 };
 
 // vendor_inquiries / vendor_inquiry_replies
@@ -77,6 +71,8 @@ export type AiModelRow = {
   price_output_per_mtok: number;
   is_selectable: boolean;
   sort_order: number;
+  /** 手で能力の列を変えたときの記録。通常はマイグレーションが入れるので null */
+  updated_by: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -162,18 +158,64 @@ export type ShopTranslationRow = {
   updated_at: string;
 };
 
-type ExtendedPublicSchema = Omit<Database["public"], "Tables"> & {
+export type EmbeddingSyncRunRow = {
+  id: string;
+  target: "vendors" | "knowledge";
+  source: "manual" | "scheduled" | "script";
+  actor_id: string | null;
+  status: "running" | "succeeded" | "failed" | "interrupted";
+  processed_count: number | null;
+  started_at: string;
+  finished_at: string | null;
+  version_number: number | null;
+};
+
+export type EmbeddingSyncHistory = {
+  runs: Omit<EmbeddingSyncRunRow, "actor_id">[];
+  vendors: number;
+  knowledge: number;
+};
+
+type ExtendedPublicSchema = Omit<Database["public"], "Tables" | "Functions"> & {
+  Functions: Database["public"]["Functions"] & {
+    begin_shop_translation: {
+      Args: { p_source: "scheduled" | "manual" };
+      Returns: string | null;
+    };
+    finish_shop_translation: {
+      Args: { p_run_id: string; p_status: "succeeded" | "partial" | "failed" | "interrupted"; p_translated: number; p_failed: number };
+      Returns: undefined;
+    };
+    begin_embedding_sync: {
+      Args: { p_target: EmbeddingSyncRunRow["target"]; p_source: EmbeddingSyncRunRow["source"]; p_actor_id: string | null };
+      Returns: Pick<EmbeddingSyncRunRow, "id" | "started_at">[];
+    };
+    stage_embedding_batch: {
+      Args: { p_run_id: string; p_rows: Json };
+      Returns: undefined;
+    };
+    finish_embedding_sync: {
+      Args: { p_run_id: string; p_succeeded: boolean; p_processed_count: number };
+      Returns: { finished_at: string; version_number: number | null }[];
+    };
+    read_embedding_sync_history: {
+      Args: Record<PropertyKey, never>;
+      Returns: EmbeddingSyncHistory[];
+    };
+    market_weather_targets: {
+      Args: { p_from: string; p_to: string };
+      Returns: MarketWeatherTarget[];
+    };
+    match_knowledge_context: {
+      Args: Database["public"]["Functions"]["match_knowledge_embeddings"]["Args"];
+      Returns: { id: string; category: string | null; title: string | null; content: string | null; image_url: string | null; similarity: number }[];
+    };
+  };
   Tables: Database["public"]["Tables"] & {
     admin_notifications: {
       Row: AdminNotificationRow;
       Insert: Omit<AdminNotificationRow, "id" | "created_at" | "is_read"> & { is_read?: boolean };
       Update: Partial<Omit<AdminNotificationRow, "id" | "created_at">>;
-      Relationships: never[];
-    };
-    shop_interactions: {
-      Row: ShopInteractionInsert & { id: string; created_at: string };
-      Insert: ShopInteractionInsert;
-      Update: Partial<ShopInteractionInsert>;
       Relationships: never[];
     };
     vendor_inquiries: {
@@ -195,6 +237,12 @@ type ExtendedPublicSchema = Omit<Database["public"], "Tables"> & {
       Insert: never;
       // 上下限はマイグレーションが正本。運営が変えるのは値だけ
       Update: Partial<Pick<AiConversationSettingRow, "value" | "updated_by">>;
+      Relationships: never[];
+    };
+    market_weather_hourly: {
+      Row: MarketWeatherRow & { fetched_at: string };
+      Insert: MarketWeatherRow & { fetched_at?: string };
+      Update: Partial<MarketWeatherRow & { fetched_at: string }>;
       Relationships: never[];
     };
     ai_prompts: {

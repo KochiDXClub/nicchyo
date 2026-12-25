@@ -15,6 +15,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { VENDOR_FAQ } from "@/lib/vendor/helpFaq";
 import { loadVendorHelpMarketStats, loadVendorHelpShopStats, toDataWord } from "@/lib/vendor/helpChatStats.server";
 import { PAYMENT_OPTIONS } from "@/lib/vendor/storeOptions";
+import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import { HELP_PROPOSAL_TOOLS, proposalFromToolCalls, serializeProposal } from "@/lib/vendor/helpProposals";
 import {
   buildVendorHelpSystemPrompt,
@@ -32,6 +33,11 @@ const HISTORY_TEXT_MAX = 2000;
 const HISTORY_TOTAL_MAX = 6000;
 /** 保存する答えの長さの上限（vendor_help_logs.answer の制約と揃える） */
 const ANSWER_SAVE_MAX = 4000;
+/**
+ * OpenAI を待つ上限（店舗ページのチャットと同じ）。画面には待ちの上限が無いので、ここで打ち切って
+ * 失敗（502）を返す。signal は本文の受信にも効くので、流している途中で詰まったら途中で切れた答えになる
+ */
+const VENDOR_HELP_UPSTREAM_TIMEOUT_MS = 25_000;
 
 const HelpChatSchema = z.object({
   text: z.string().trim().min(1).max(VENDOR_HELP_QUESTION_MAX),
@@ -59,7 +65,7 @@ async function loadShopContext(supabase: SupabaseLike, vendorId: string): Promis
   const { data: vendor } = await supabase
     .from("vendors")
     .select(
-      "shop_name, shop_image_url, category_id, style, main_products, schedule, business_hours_start, business_hours_end, payment_methods, sns_instagram, sns_x, sns_hp"
+      "shop_name, shop_image_url, category_id, style, schedule, business_hours_start, business_hours_end, payment_methods, sns_instagram, sns_x, sns_hp"
     )
     .eq("id", vendorId)
     .maybeSingle();
@@ -68,6 +74,8 @@ async function loadShopContext(supabase: SupabaseLike, vendorId: string): Promis
   // にちよさんがもう覚えていること。同じことを「覚えてよいか」と聞き直さないためだけに、トピックタイトルだけを渡す
   // （届け先の設定に関係なく。本文は渡さない）。読めなくても相談は続ける
   const { data: notes } = await supabase.from("store_knowledge").select("title").eq("store_id", vendorId).limit(50);
+  // 主な商品は products の sort_order のある行（読めなければ空のまま相談を続ける）
+  const { data: productRows } = await supabase.from("products").select("name, sort_order, price").eq("vendor_id", vendorId);
 
   const row = vendor as Record<string, unknown>;
   let category: string | null = null;
@@ -84,7 +92,7 @@ async function loadShopContext(supabase: SupabaseLike, vendorId: string): Promis
     shopName: row.shop_name as string | null,
     category,
     style: row.style as string | null,
-    mainProducts: (row.main_products as string[] | null) ?? [],
+    mainProducts: listedProducts((productRows ?? []) as ListedProductRow[]).names,
     schedule: (row.schedule as string[] | null) ?? [],
     businessHours: start && end ? `${start}〜${end}` : null,
     paymentMethods: paymentKeys.map((key) => PAYMENT_OPTIONS.find((option) => option.key === key)?.label ?? key),
@@ -180,7 +188,7 @@ export async function POST(request: Request) {
     stream: true,
     // お店の情報の変更案。AI は案を出すだけで、保存は出店者が画面で確かめてから行う
     tools: HELP_PROPOSAL_TOOLS,
-  }).catch(() => null);
+  }, AbortSignal.timeout(VENDOR_HELP_UPSTREAM_TIMEOUT_MS)).catch(() => null);
   if (!upstream || !upstream.ok || !upstream.body) {
     return NextResponse.json({ error: "Upstream error" }, { status: 502 });
   }

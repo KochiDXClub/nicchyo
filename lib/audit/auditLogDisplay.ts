@@ -19,9 +19,12 @@ export type AuditTone = "caution" | "good" | "info" | "neutral";
 
 /** 操作の名前 → 札に出す短い名前と色。消す・止める＝注意、作る・承認＝良い、変える＝情報 */
 export const AUDIT_ACTIONS = {
+  analytics_export: { label: "解析データを書き出し", tone: "info" },
+  analytics_collection_updated: { label: "解析の取得設定を変更", tone: "info" },
   // 店舗（現場登録・代理編集）
   shop_create: { label: "店舗を登録", tone: "good" },
   shop_edit: { label: "店舗情報を編集", tone: "info" },
+  shop_translation_save: { label: "店舗の英語版を保存", tone: "info" },
   shop_location_edit: { label: "店舗の位置を記録", tone: "info" },
   shop_image_upload: { label: "店舗写真を登録", tone: "info" },
   product_image_upload: { label: "商品写真を登録", tone: "info" },
@@ -33,20 +36,37 @@ export const AUDIT_ACTIONS = {
   shop_claim_unlink: { label: "店舗との紐づけを解除", tone: "caution" },
   shop_invite_create: { label: "店舗への招待を作成", tone: "good" },
   shop_invite_revoke: { label: "店舗への招待を取り消し", tone: "caution" },
+  public_schedule_rollout: { label: "出店予定の公開設定を変更", tone: "caution" },
+  legacy_shop_identity_revoke: { label: "旧店舗番号の対応を取消", tone: "caution" },
+  legacy_shop_identity_confirm: { label: "旧店舗番号の対応を確定", tone: "caution" },
+  market_schedule_edit: { label: "出店予定を編集", tone: "info" },
+  vendor_intention_season_create: { label: "出店意向調査の受付期間を作成", tone: "good" },
+  vendor_intention_season_edit: { label: "出店意向調査の受付を開閉", tone: "caution" },
   // マップ編集
   map_edit_save_vendors: { label: "マップ編集で出店者を保存", tone: "info" },
   map_edit_delete_vendors_attempt: { label: "マップ編集で出店者の削除を開始", tone: "caution" },
   map_edit_delete_vendors: { label: "マップ編集で出店者を削除", tone: "caution" },
   map_view_settings_updated: { label: "地図の表示設定を変更", tone: "info" },
+  map_people_illustration_created: { label: "人のイラストを追加", tone: "good" },
+  map_people_illustration_updated: { label: "人のイラストを更新", tone: "info" },
+  map_people_illustration_deleted: { label: "人のイラストを削除", tone: "caution" },
   spot_created: { label: "地図の目印を追加", tone: "good" },
   spot_updated: { label: "地図の目印を編集", tone: "info" },
   spot_deleted: { label: "地図の目印を削除", tone: "caution" },
   // カテゴリー
   category_created: { label: "カテゴリーを作成", tone: "good" },
+  site_copy_draft_save: { label: "サイト文言の下書きを保存", tone: "info" },
+  site_copy_publish: { label: "サイト文言を公開", tone: "good" },
   category_updated: { label: "カテゴリーを変更", tone: "info" },
   category_deleted: { label: "カテゴリーを削除", tone: "caution" },
   // 日曜市カレンダー
   market_day_updated: { label: "開催日の状態を変更", tone: "info" },
+  market_created: { label: "市を登録", tone: "info" },
+  market_updated: { label: "市を変更", tone: "info" },
+  market_area_created: { label: "丁目を登録", tone: "info" },
+  market_area_renamed: { label: "丁目の名前を変更", tone: "info" },
+  market_areas_reordered: { label: "丁目の並び順を変更", tone: "info" },
+  market_area_deleted: { label: "丁目を削除", tone: "info" },
   event_created: { label: "イベントを作成", tone: "good" },
   event_updated: { label: "イベントを編集", tone: "info" },
   event_deleted: { label: "イベントを削除", tone: "caution" },
@@ -114,6 +134,7 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   market_event_image: "イベント画像",
   market_day: "開催日",
   map_landmark: "地図の目印",
+  map_people_illustrations: "人のイラスト",
   map_view_settings: "地図の表示設定",
   inquiry: "問い合わせ",
   vendor_inquiry: "出店者からの相談",
@@ -130,6 +151,7 @@ export const ROLE_LABELS: Record<string, string> = {
   super_admin: "最高管理者",
   admin: "管理者",
   moderator: "モデレーター",
+  city_official: "高知市",
   vendor: "出店者",
   general_user: "一般ユーザー",
   user: "一般ユーザー",
@@ -341,6 +363,8 @@ function describeByAction(log: AuditLogRecord, json: Json | null): Described | n
       return { summary: `店舗${quote(name)}を現場で新しく登録しました`, facts: text ? [{ label: "メモ", value: text }] : [] };
     case "shop_edit":
       return { summary: `店舗${quote(name)}の情報を代わりに編集しました`, facts: shopEditFacts(log.details) };
+    case "shop_translation_save":
+      return { summary: `店舗${quote(name)}の英語版を確認して保存しました`, facts: text ? [{ label: "内容", value: text }] : [] };
     case "shop_location_edit":
       return { summary: `店舗${quote(name)}の位置を記録しました`, facts: text ? [{ label: "内容", value: text }] : [] };
     case "shop_image_upload":
@@ -374,10 +398,14 @@ function describeByAction(log: AuditLogRecord, json: Json | null): Described | n
         facts: vendors.length > 0 ? [{ label: "対象の出店者", value: listNames(vendors) }] : [],
       };
     }
+    case "site_copy_draft_save":
+      return { summary: "サイト文言の下書きを保存しました", facts: [] };
+    case "site_copy_publish":
+      return { summary: "サイト文言を公開しました", facts: [] };
     case "category_created":
-      return { summary: `カテゴリー${quote(str(json?.name))}を作りました`, facts: [] };
+      return { summary: `カテゴリー${quote(str(json?.name))}を作りました${json?.nameEn ? `（英語名: ${quote(str(json?.nameEn))}）` : ""}`, facts: [] };
     case "category_updated":
-      return { summary: `カテゴリーの名前を${quote(str(json?.name))}に変えました`, facts: [] };
+      return { summary: `カテゴリーの名前を${quote(str(json?.name))}に変えました${json?.nameEn ? `（英語名: ${quote(str(json?.nameEn))}）` : ""}`, facts: [] };
     case "category_deleted":
       return { summary: `カテゴリー${quote(str(json?.name))}を削除しました`, facts: [] };
     case "market_day_updated": {

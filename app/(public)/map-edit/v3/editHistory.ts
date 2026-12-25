@@ -61,6 +61,16 @@ export const EMPTY_HISTORY: EditHistory = { past: [], future: [] };
 /** 同じ coalesceKey の操作をまとめる時間（ミリ秒） */
 export const COALESCE_WINDOW_MS = 1500;
 
+/**
+ * 取り消せる操作の上限。上限を超えたら古い操作から捨てる（長い編集で履歴と差分の計算が重くなるのを防ぐ）。
+ * 捨てた操作は取り消せなくなるが、保存すると履歴は空になるので、保存前の変更を失うことはない。
+ */
+export const MAX_HISTORY_OPERATIONS = 300;
+
+function capPast(past: EditOperation[]): EditOperation[] {
+  return past.length > MAX_HISTORY_OPERATIONS ? past.slice(past.length - MAX_HISTORY_OPERATIONS) : past;
+}
+
 const ENTITY_KINDS: EntityKind[] = ["shops", "roads", "landmarks", "vendors"];
 
 export function entityId(kind: EntityKind, entity: EntityOf<EntityKind>): string {
@@ -154,14 +164,14 @@ export function recordOperation(
     const past = history.past.slice(0, -1);
     if (merged.length === 0) return { past, future: [] };
     return {
-      past: [...past, { ...last, ...rest, id: last.id, changes: merged }],
+      past: capPast([...past, { ...last, ...rest, id: last.id, changes: merged }]),
       future: [],
     };
   }
 
   const changes = diffStates(before, after);
   if (changes.length === 0) return history;
-  return { past: [...history.past, { ...rest, changes }], future: [] };
+  return { past: capPast([...history.past, { ...rest, changes }]), future: [] };
 }
 
 export function undoOperation(history: EditHistory, state: EditState): { history: EditHistory; state: EditState } | null {

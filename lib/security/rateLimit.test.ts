@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { enforceRateLimit, getClientIp, isUpstashConfigured } from './rateLimit';
+import { enforceRateLimit, getClientIp, isUpstashConfigured, setUpstashRatelimitForTests } from './rateLimit';
 
 describe('rateLimit', () => {
   beforeEach(() => {
@@ -50,6 +50,17 @@ describe('rateLimit', () => {
     });
   });
 
+  describe('identity（#664）', () => {
+    it('IP が変わっても同じ identity ならカウントが続き、上限を超えると 429', async () => {
+      const opts = { bucket: 'identity-test', limit: 2, windowMs: 60_000, identity: 'user-1' };
+      const reqFrom = (ip: string) => new Request('http://localhost', { headers: { 'x-real-ip': ip } });
+      expect(await enforceRateLimit(reqFrom('1.1.1.1'), opts)).toBeNull();
+      expect(await enforceRateLimit(reqFrom('2.2.2.2'), opts)).toBeNull();
+      const limited = await enforceRateLimit(reqFrom('3.3.3.3'), opts);
+      expect(limited?.status).toBe(429);
+    });
+  });
+
   describe('getClientIp', () => {
     it('returns x-real-ip if present', () => {
       const req = new Request('http://localhost', {
@@ -58,11 +69,11 @@ describe('rateLimit', () => {
       expect(getClientIp(req)).toBe('1.2.3.4');
     });
 
-    it('returns x-forwarded-for if x-real-ip is absent', () => {
+    it('x-real-ip が無ければ、x-forwarded-for の末尾（エッジが追記した値。先頭はクライアントが偽装できる）を使う', () => {
       const req = new Request('http://localhost', {
         headers: { 'x-forwarded-for': '5.6.7.8, 9.10.11.12' }
       });
-      expect(getClientIp(req)).toBe('5.6.7.8');
+      expect(getClientIp(req)).toBe('9.10.11.12');
     });
 
     it('returns unknown if neither header is present', () => {
@@ -159,5 +170,37 @@ describe('rateLimit', () => {
         await enforceRateLimit(lastReq, defaultOptions);
       }).not.toThrow();
     });
+  });
+});
+
+describe('enforceRateLimit（Upstash の障害時）', () => {
+  const options = { bucket: 'upstash-failure', limit: 1, windowMs: 60_000 };
+  const req = () => new Request('http://localhost', { headers: { 'x-real-ip': '7.7.7.7' } });
+
+  afterEach(() => setUpstashRatelimitForTests(null));
+
+  it('Upstash が例外を投げても 500 にせず、インスタンス内の数え方で制限する', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setUpstashRatelimitForTests(async () => {
+      throw new Error('connection refused');
+    });
+
+    expect(await enforceRateLimit(req(), options)).toBeNull();
+    expect((await enforceRateLimit(req(), options))?.status).toBe(429);
+  });
+
+  it('Upstash が時間切れのときも、素通しにせずインスタンス内の数え方で制限する', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setUpstashRatelimitForTests(async () => ({ success: true, reset: 0, timedOut: true }));
+    const timeoutOptions = { ...options, bucket: 'upstash-timeout' };
+
+    expect(await enforceRateLimit(req(), timeoutOptions)).toBeNull();
+    expect((await enforceRateLimit(req(), timeoutOptions))?.status).toBe(429);
+  });
+
+  it('Upstash が応答したら、その結果に従う', async () => {
+    setUpstashRatelimitForTests(async () => ({ success: false, reset: Date.now() + 5000 }));
+    const res = await enforceRateLimit(req(), { ...options, bucket: 'upstash-ok' });
+    expect(res?.status).toBe(429);
   });
 });

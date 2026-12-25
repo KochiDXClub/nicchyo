@@ -1,10 +1,10 @@
+import { brandColors } from "@/lib/design/brandColors";
+
 /**
  * 道の見た目（色・線幅）の唯一の定義元。
  *
- * Leaflet 版（components/RoadOverlay.tsx）と MapLibre 版
- * （components/maplibre/MapViewMapLibre.tsx）は同じ道を別々のライブラリで描く。
- * 以前は色も線幅も両方に直書きしていたため、片方だけ直すと見た目がズレた。
- * 見た目に関わる値はすべてここに集約し、両方がここを参照する。
+ * 道の描画（components/maplibre/MapViewMapLibre.tsx）が参照する。
+ * 見た目に関わる値はすべてここに集約し、直書きしない。
  *
  * 【塗り分けの考え方】
  * 道を1色のベタで塗るのをやめ、「グレー＝地面が見えている＝通り抜ける場所」
@@ -26,8 +26,14 @@ export const ROAD_STYLE = {
   laneColor: '#ffffff',
   laneOpacity: 0.75,
   /** 俯瞰時に道全体へかぶせる色 */
-  overviewTintColor: '#7ED957',
+  overviewTintColor: brandColors.primary,
   overviewTintOpacity: 0.34,
+  /** 縮小時の日曜市ハイライト（中心線）の縁取り。道の白い縁と同じ白 */
+  highlightCasingColor: '#ffffff',
+  /** 縮小時の「日曜市」ラベルの文字色。通りの緑に合わせた濃い緑 */
+  highlightLabelColor: '#2f6b1c',
+  /** 縮小時の「日曜市」ラベルのふち取り */
+  highlightLabelHaloColor: 'rgba(255,255,255,0.95)',
 } as const;
 
 /**

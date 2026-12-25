@@ -30,10 +30,22 @@ vi.mock("@/utils/supabase/server", () => {
         eq: () => ({
           maybeSingle: async () =>
             table === "vendors"
-              ? { data: { shop_name: "山田農園", main_products: ["トマト"], payment_methods: ["cash"] } }
+              ? { data: { shop_name: "山田農園", payment_methods: ["cash"] } }
               : { data: null },
           // にちよさんがもう覚えていること
           limit: async () => (table === "store_knowledge" ? { data: [{ title: "混む時間" }] } : { data: [] }),
+          // 主な商品は products の sort_order のある行（一覧に出さない行は渡さない）
+          then: (resolve: (value: { data: unknown[] }) => void) =>
+            resolve(
+              table === "products"
+                ? {
+                    data: [
+                      { name: "トマト", sort_order: 1, price: 300 },
+                      { name: "今週だけの写真", sort_order: null, price: null },
+                    ],
+                  }
+                : { data: [] }
+            ),
         }),
       }),
     }),
@@ -145,6 +157,8 @@ describe("POST /api/vendor/help-chat", () => {
     expect(system).toContain("・店名: 山田農園");
     expect(system).toContain("【にちよさんがもう覚えていること（トピックタイトル）】\n混む時間");
     expect(system).toContain("・支払い方法: 現金");
+    expect(system).toContain("・主な商品: トマト");
+    expect(system).not.toContain("今週だけの写真");
     expect(system).toContain("近況はどうやって出しますか？");
     expect(system).toContain("話題になった回数: 4回（そのうち、おすすめされた回数: 2回）");
     expect(system).toContain("nicchyo の来訪者数: 今週（月曜から今日まで） 1,200人 / 今月 5,000人");
@@ -216,6 +230,17 @@ describe("POST /api/vendor/help-chat", () => {
 
     const res = await post({ text: "投稿のやり方は？" });
 
+    expect(res.status).toBe(502);
+    expect(insertLog).not.toHaveBeenCalled();
+  });
+
+  it("OpenAI を待つ上限として signal を渡し、打ち切られたら失敗と同じ 502 を返す", async () => {
+    getUser.mockResolvedValue({ data: { user: VENDOR } });
+    requestChatCompletion.mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+
+    const res = await post({ text: "投稿のやり方は？" });
+
+    expect(requestChatCompletion.mock.calls[0][3]).toBeInstanceOf(AbortSignal);
     expect(res.status).toBe(502);
     expect(insertLog).not.toHaveBeenCalled();
   });

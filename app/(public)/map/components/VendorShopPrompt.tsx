@@ -22,7 +22,7 @@ export function VendorShopPrompt({
       <div className="rounded-2xl border border-amber-200 bg-white/95 p-4 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">
               出店者向け
             </p>
             <p className="mt-2 text-sm font-semibold text-slate-900">

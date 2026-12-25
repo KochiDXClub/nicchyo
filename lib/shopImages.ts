@@ -62,18 +62,19 @@ export function normalizeShopImageKind(value: unknown): ShopImageKind {
  *   - お気に入り    main → thumbnail → additional[0] / 種は position ?? id
  *   - 検索シート    images.main だけ / 種は position ?? id
  *
- * id（1〜300）と position（0〜149）は別物なので、カテゴリ既定画像を使う店では
+ * 旧 ID と position は別物なので、カテゴリ既定画像を使う店では
  * 同じ店なのに画面ごとに違う写真が出る。また main が空で thumbnail がある店は、
  * 検索では実際の写真が出るのに相談では既定画像になる。
  *
- * 拾う順番は広いほう（実際の写真があるなら必ず使う）、種は position を先にする。
- * position は運営が管理する不変の値で、id より安定しているため。
+ * 固定店舗 ID（1000 以上）は出店場所が変わっても同じなので、写真の種に使う。
+ * 旧 ID は従来どおり position を先に使う。
  */
 export type ShopPreviewSource = {
   id?: number | null;
-  /** 道路上の位置。運営管理で変わらないので、既定画像の種にはこちらを優先する */
+  /** 道路上の位置。旧 ID の店では既定画像の種に使う */
   position?: number | null;
   category?: string | null;
+  categoryKey?: string | null;
   images?: {
     main?: string | null;
     thumbnail?: string | null;
@@ -89,24 +90,43 @@ export function getShopPreviewImage(shop: ShopPreviewSource): string {
     images?.main || images?.thumbnail || images?.additional?.find(Boolean) || null;
   if (uploaded) return uploaded;
 
-  return getShopBannerImage(shop.category, shop.position ?? shop.id ?? undefined);
+  const seed = typeof shop.id === "number" && shop.id >= 1000 ? shop.id : shop.position ?? shop.id ?? undefined;
+  return getShopBannerImage(shop.categoryKey ?? shop.category, seed);
 }
 
 /** その店を表す写真（後方互換エイリアス）。 */
 export const resolveShopImage = getShopPreviewImage;
 
+/** Supabase Storage の店舗メイン画像（{店舗}/store-main.{ext}） */
+const SUPABASE_STORE_MAIN = /(^|\/)store-main\.[a-zA-Z0-9]+/;
+/** R2 の店舗メイン画像（shops/{店舗}/store/main-{版}.{ext}。キーは lib/objectStorage/keys.ts） */
+const R2_STORE_MAIN = /(\/store\/)main-([0-9a-f]{8,64})\.[a-zA-Z0-9]+/;
+
 /**
- * URL が店舗メイン画像（store-main.*）かどうかを判定する
+ * URL が Supabase Storage の店舗メイン画像（store-main.*）かどうか。
+ * 出店者がブラウザから直接書き換えられるのはこちらだけ（R2 の写真は運営の API を通す）
  */
-export function isStoreMainImage(url: string): boolean {
+export function isSupabaseStoreMainImage(url: string): boolean {
   return /(^|\/)store-main\.[a-zA-Z0-9]+(\?.*)?$/.test(url);
 }
 
 /**
- * store-main.* の画像 URL から対応するサムネイル URL（store-thumb.webp）を導出する
+ * URL が店舗メイン画像（Supabase の store-main.* か、R2 の store/main-{版}.*）かどうかを判定する
+ */
+export function isStoreMainImage(url: string): boolean {
+  return (
+    isSupabaseStoreMainImage(url) ||
+    /\/store\/main-[0-9a-f]{8,64}\.[a-zA-Z0-9]+(\?.*)?$/.test(url)
+  );
+}
+
+/**
+ * 店舗メイン画像の URL（またはキー）から、対応するサムネイル（常に WebP）を導出する。
+ * Supabase は store-main.* → store-thumb.webp、R2 は store/main-{版}.* → store/thumb-{版}.webp（同じ版）
  */
 export function toStoreThumbUrl(url: string): string {
-  return url.replace(/(^|\/)store-main\.[a-zA-Z0-9]+/, "$1store-thumb.webp");
+  if (R2_STORE_MAIN.test(url)) return url.replace(R2_STORE_MAIN, "$1thumb-$2.webp");
+  return url.replace(SUPABASE_STORE_MAIN, "$1store-thumb.webp");
 }
 
 /**
@@ -127,4 +147,20 @@ export function getShopThumbnailImage(shop: ShopPreviewSource): string {
   }
 
   return getShopPreviewImage(shop);
+}
+
+/**
+ * 地図の写真入り屋台に使う写真 URL。
+ *
+ * 通常は軽いサムネイルを使う。最大ズームより先まで寄ったとき（highRes）は、屋台が 2 倍に大きくなり
+ * サムネイル（store-thumb.webp）の画素数では足りないので、元の main 画像（長辺 1200px）を使う。
+ * 全周写真の main は横長の全景で、サムネイルが中央を切り出したものなので、main には替えない。
+ * main が読めないときの控えは呼び出し側が getShopThumbnailImage を渡す。
+ */
+export function getShopMapPhotoImage(shop: ShopPreviewSource, highRes: boolean): string {
+  const mainUrl = shop.images?.main;
+  if (highRes && mainUrl && isStoreMainImage(mainUrl) && shop.images?.mainKind !== "panorama") {
+    return mainUrl;
+  }
+  return getShopThumbnailImage(shop);
 }

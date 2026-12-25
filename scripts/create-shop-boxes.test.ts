@@ -15,7 +15,6 @@ describe("toVendorRow（店舗の箱：アカウントなしの店舗の行）",
       style: "昼まで",
       category_id: "cat-1",
       role: "vendor",
-      must_change_password: false,
     });
   });
 

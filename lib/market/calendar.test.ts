@@ -159,7 +159,6 @@ describe("getCategoryPresentation", () => {
     for (const category of ["vendor", "event", "season", "notice"] as const) {
       const presentation = getCategoryPresentation(category);
       expect(presentation.label).toBeTruthy();
-      expect(presentation.emoji).toBeTruthy();
     }
   });
 });
@@ -252,7 +251,7 @@ describe("groupEventsBySunday", () => {
 
   it("開催ステータスを該当する日曜に結びつける", () => {
     const days = [
-      { market_date: "2026-08-23", status: "cancelled" as const, note: "台風のため" },
+      { market_date: "2026-08-23", status: "cancelled" as const, note: "台風のため", image_url: null },
     ];
     const sundays = groupEventsBySunday([], days, 2, now);
     expect(sundays[0].day).toBeNull();
@@ -395,6 +394,20 @@ describe("listSundaysInRange", () => {
 
   it("end_date が開始日より前の壊れたデータは1件だけにする", () => {
     expect(listSundaysInRange("2026-08-16", "2026-08-01")).toEqual(["2026-08-16"]);
+  });
+
+  it("日曜以外で始まる単発は、寄せ先の日曜を1件返す", () => {
+    // 2026-08-15 は土曜。カードは 8/16 に載るので、選択肢も 8/16 になる
+    expect(listSundaysInRange("2026-08-15", null)).toEqual(["2026-08-16"]);
+  });
+
+  it("終了日が日曜以外なら、終了日の寄せ先の日曜まで含める", () => {
+    // 8/16（日）〜8/21（金）。終了日を寄せた 8/23 も見どころにできる必要がある
+    expect(listSundaysInRange("2026-08-16", "2026-08-21")).toEqual(["2026-08-16", "2026-08-23"]);
+  });
+
+  it("期間内に日曜が無い連続開催（月〜木）も、寄せ先の日曜を1件返す", () => {
+    expect(listSundaysInRange("2026-08-17", "2026-08-20")).toEqual(["2026-08-23"]);
   });
 });
 

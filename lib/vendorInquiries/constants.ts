@@ -26,6 +26,17 @@ export const VENDOR_INQUIRY_STATUS_BY_TOPIC: Record<VendorInquiryTopic, readonly
   question: ["ai_pending", "ai_resolved", "escalated", "human_answered"],
 };
 
+// 運営がまだ対応していない（受信トレイのバッジ・ダッシュボードの「未対応」に数える）status。
+// 出店者から連絡が来て、運営が確認・回答するまでの状態をtopicをまたいで集めたもの。
+// report: 未確認 / consultation: 未対応・検討中 / question: 確認待ち・担当者に取次ぎ中
+export const VENDOR_INQUIRY_OPEN_STATUSES = [
+  "unconfirmed",
+  "unhandled",
+  "in_progress",
+  "ai_pending",
+  "escalated",
+] as const;
+
 export const VENDOR_INQUIRY_BODY_MAX_LENGTH = 4000;
 export const VENDOR_INQUIRY_REPLY_BODY_MAX_LENGTH = 4000;
 export const VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH = 2048;
@@ -39,6 +50,11 @@ function supabaseStorageHost(): string | null {
   } catch {
     return null;
   }
+}
+
+/** R2 のエンドポイントのホスト（next.config.js が R2_ACCOUNT_ID から作る）。無ければ R2 の署名 URL は許可しない */
+function r2EndpointHost(): string | null {
+  return process.env.NEXT_PUBLIC_R2_ENDPOINT_HOST?.trim() || null;
 }
 
 /**
@@ -62,7 +78,8 @@ function supabaseStorageHost(): string | null {
 export function isAllowedVendorInquiryImageUrl(
   value: string,
   // 既定はこのプロジェクトのSupabaseホスト。テストからは明示的に渡す
-  allowedStorageHost: string | null = supabaseStorageHost()
+  allowedStorageHost: string | null = supabaseStorageHost(),
+  allowedR2Host: string | null = r2EndpointHost(),
 ): boolean {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH) return false;
@@ -72,12 +89,17 @@ export function isAllowedVendorInquiryImageUrl(
 
   if (/^\/(?![/\\])/.test(trimmed)) return true;
 
-  // ホストは前方一致ではなく完全一致で見る。`*.supabase.co` をまるごと許すと
-  // 他人のSupabaseプロジェクトの画像も指定できてしまう
-  if (!allowedStorageHost) return false;
   try {
     const url = new URL(trimmed);
-    return url.protocol === "https:" && url.host === allowedStorageHost;
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    // R2 の非公開バケットの署名 URL（サーバーが閲覧を認めたときだけ作る）。このアカウントのホストと完全一致で見る
+    if (allowedR2Host && url.host === allowedR2Host && url.searchParams.has("X-Amz-Signature")) return true;
+    // ホストは前方一致ではなく完全一致で見る。`*.supabase.co` をまるごと許すと
+    // 他人のSupabaseプロジェクトの画像も指定できてしまう
+    if (!allowedStorageHost) return false;
+    // ホストが合っていても、Storage 以外のパス（/auth/v1/... など）や、ユーザー情報付きの URL は通さない。
+    // 公開 URL（/object/public/）と署名 URL（/object/sign/）のどちらも /storage/v1/object/ の下にある
+    return url.host === allowedStorageHost && url.pathname.startsWith("/storage/v1/object/");
   } catch {
     return false;
   }

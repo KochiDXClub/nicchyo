@@ -21,7 +21,7 @@ vendor_activity_logs  操作ログ（追記専用）
 - **`vendors.id` は店舗のキー**（アカウントの ID ではない）。コードで「自分の店舗の ID」が要るときは、`user.id` を使わず、`user.vendorId`（画面）／`requireVendorContext()` の `vendorId`（API）を使う。
 - **権限キー**（`lib/vendor/shopPermissions.ts` が単一の情報源。DB の check 制約と対応）: `store_edit` 店舗情報・商品・写真・出店日 / `post` 近況 / `ai_notes` にちよさんの覚えごと / `inquiries` 運営・市役所との連絡 / `analytics` お店の分析 / `audit_view` 操作ログ / `members_manage` メンバーの管理（副代表）。**代表者は常に全権限**。
 - 判定は 2 重に守る: **DB**（RLS。`has_shop_permission(店舗, 権限)`）と **API**（`requireVendorContext({ permission })`）。
-- Storage（`vendor-images`）は、ファイル名の形で権限を決める（`vendor_image_permission()`）: `<店舗ID>/inquiries/…` → `inquiries`、`store-main.*`・`store-thumb.*`・`product-*` → `store_edit`、それ以外（近況の写真）→ `post`。
+- Storage（`vendor-images`）は、ファイル名の形で権限を決める（`vendor_image_permission()`）: `<店舗ID>/inquiries/…` → `inquiries`、`store-main.*`・`store-thumb.*`・`product-*` → `store_edit`、旧来の近況写真 → `post`。新規の近況写真は下記の専用の非公開バケットを使う。
 
 ## 2. マイグレーションの適用
 
@@ -45,12 +45,11 @@ vendor_activity_logs  操作ログ（追記専用）
 
 > **デプロイ前チェック（必ず）**
 > 1. 表のマイグレーションを、日付の順にすべて適用する。
-> 2. 下の Redirect URLs に `/join/**` と `/claim/**` を足す（なければ、ログイン後に Site URL へ戻され、参加が続かない）。
+> 2. 下の Redirect URLs に `/auth/callback` を足す（なければ、ログイン後に Site URL へ戻され、参加が続かない）。
 > 3. **`/claim/*` と `/join/*` の URL は秘密**（QR は期限なし。最初に使った人が代表者になる）。解析（`web_page_analytics`）と GA には送らない作りになっている（`lib/analytics/secretPaths.ts`）。この除外が入ったコードをデプロイしてから QR・招待を発行すること。GA の「拡張計測」の履歴変更イベントは GA 側で切っておく。
 
-- **Authentication → URL Configuration → Redirect URLs** に、招待リンクとQRの参加ページが戻れるよう、次を許可する（Google ログイン後に、いま開いているページへ戻すため）:
-  - `https://<本番ドメイン>/join/**`
-  - `https://<本番ドメイン>/claim/**`
+- **Authentication → URL Configuration → Redirect URLs** に、Google ログインのコールバックを許可する（参加ページには認証後に戻る）:
+  - `https://<本番ドメイン>/auth/callback`
   - プレビュー環境でも試すなら、そのドメインも。許可がないと、ログイン後に Site URL へ戻され、参加の続きができない。
 - Google プロバイダが有効で、メール/パスワードのログインを使わない運用でも、この仕組みは動く（参加は Google アカウントのログインだけで完結する）。
 
@@ -105,7 +104,7 @@ node scripts/create-shop-boxes.mjs             # 作る（向き先の URL を�
 4. QR をなくした・乗っ取られた・担当が変わった → **「紐づけを解除」**（メンバー全員が外れ、招待リンクと QR が無効になる。店舗の掲載情報は残る）→ QR を出し直す。
 
 ### 家族・スタッフを増やす（出店者）
-代表者（と、メンバー管理の権限がある副代表）が、メンバー管理（`/vendor/members`）の「家族やスタッフを招待する」で、人数（1〜5 人）と権限を決めて招待リンクを作り、LINE などで送る（スマホでは端末の共有から直接送れる）。リンクは 7 日間使える。
+代表者（と、メンバー管理の権限がある副代表）が、メンバー管理（`/vendor/members`）の「家族やスタッフを招待する」で、人数（1〜5 人）と権限を決めて招待リンクを作り、LINE などで送る（スマホでは端末の共有から直接送れる）。リンクは 7 日間使える。「作ったリンク」では、自分が付与できる権限の有効な招待をコピーし直せる。再共有URLは同じ招待の期限・参加人数・取り消し状態を引き継ぐ。
 
 ### 代表者を変える・退会する
 - 代表者の変更は、メンバー管理で相手の「設定を変える」→「代表者を引き継ぐ」（もとの代表者は全権限の副代表として残る）。
@@ -121,3 +120,12 @@ node scripts/create-shop-boxes.mjs             # 作る（向き先の URL を�
 - **運営アカウントの扱い**: 運営向けの旧い RLS（`vendors.id = auth.uid() and vendors.role = 'admin'`）は、そのまま残している（店舗のメンバー制とは別件。`is_operator()` への置き換えは別のタスク）。
 - **プライバシーポリシー・利用規約**の改訂（出店者の情報・操作ログの扱い・退会時の削除範囲）。
 - **複数店舗を持つ人**: 1 アカウントが入れる店舗は 1 つ（`shop_members_one_shop_per_user`）。必要になったら、この索引を外して店舗の切り替え画面を足す。
+
+## 近況の投稿データと公開
+
+- 投稿（再投稿を含む）では今日から4週間の公開開催回を選ぶ。休市と中止は選べない。自店の次の出店を確認できれば初期選択し、確認できなければ自分で選ぶ。
+- 地図への掲載期限は選んだ開催日の翌日午前0時（日本時間）で、投稿時には選ばない。従来の投稿は投稿日から31日が公開の上限。明示的に同意して出した新規投稿は、開催日の翌年同日午前0時（JST、うるう日の翌年は2月28日）まで、来訪者が開催回ごとに読める。店の掲載許可・市の公開状態・投稿の公開状態も必要。公開終了後も自店の履歴に残り、本文や画像を期限到達で自動削除しない。
+
+- 投稿権限のあるメンバーは、自店の同意済みの投稿を履歴から取り下げられる。出店者が非公開を解除することはできない。旧投稿はアーカイブへ遡及移行しない。現状は旧投稿にも取り下げボタンが表示されることがあるが、出店者権限での保存は DB が拒否する。
+- 新規投稿の写真は非公開の `story-archive-images` に保存し、[写真API](../app/api/stories/media/[id]/route.ts) が公開条件を満たす投稿、または投稿権限のある自店メンバーにだけキャッシュ禁止で返す。マップ掲載終了だけでは写真は非公開にならない。旧バケットの画像URLや外部に保存されたコピーは、この配信制御の対象外。
+- 根拠: [投稿処理](../app/vendor/_services/postsService.ts)、[開催回の選択肢](../app/api/vendor/posts/occurrences/route.ts)、[公開期間・取り下げ・画像権限](../supabase/migrations/20261217065729_story_public_archive.sql)、[SQL回帰テスト](../supabase/tests/story_public_archive.sql)。

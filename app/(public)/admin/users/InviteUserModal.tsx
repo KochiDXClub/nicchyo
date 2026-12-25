@@ -1,6 +1,5 @@
 import type { UserRole } from "@/lib/auth/types";
-import { LoadingButton, Modal } from "@/components/admin";
-import { Button } from "@/components/ui";
+import { AdminButton, Modal } from "@/components/admin";
 
 const FIELD = "w-full rounded-btn border border-line bg-white px-4 py-2 text-sm text-nicchyo-ink focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30";
 
@@ -50,6 +49,7 @@ export function InviteUserModal({
           <select id="invite-role" value={role} onChange={(e) => onRoleChange(e.target.value as UserRole)} className={FIELD}>
             <option value="general_user">一般ユーザー</option>
             <option value="vendor">出店者</option>
+            <option value="city_official">高知市</option>
             <option value="moderator">モデレーター</option>
           </select>
         </div>
@@ -58,19 +58,20 @@ export function InviteUserModal({
         </p>
       </div>
       <div className="mt-6 flex gap-2">
-        <LoadingButton
+        <AdminButton
+          variant="primary"
           onClick={onSubmit}
-          isLoading={isLoading}
+          loading={isLoading}
           loadingText="送信中..."
           disabled={!email}
-          className="flex-1 rounded-chip bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+          className="flex-1"
           aria-label="招待メールを送信"
         >
           招待メールを送信
-        </LoadingButton>
-        <Button variant="quiet" className="flex-1" onClick={onClose} aria-label="キャンセル">
+        </AdminButton>
+        <AdminButton variant="secondary" className="flex-1" onClick={onClose} aria-label="キャンセル">
           キャンセル
-        </Button>
+        </AdminButton>
       </div>
     </Modal>
   );

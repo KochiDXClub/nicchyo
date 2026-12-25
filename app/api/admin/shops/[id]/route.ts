@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdminApi } from "@/lib/auth/requireAdminApi";
 import { guardAdminShopWrite, UUID_RE } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { consentDateOnAllow, parseShopEdit } from "@/lib/admin/shopEdit";
 import { isSupabaseStorageUrl, purgeRemovedProducts } from "@/lib/admin/productImages";
-import { normalizeChomeId } from "@/lib/map/chomes";
+import { isPublicMediaUrl } from "@/lib/objectStorage/publicUrl";
+import { getR2 } from "@/lib/objectStorage/r2.server";
 import { isMissingTableError } from "@/lib/admin/fieldShopLocation";
 import { isEndAfterStart } from "@/lib/vendor/businessHours";
+import { listedProducts } from "@/lib/shops/productList";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
 
 export const runtime = "nodejs";
@@ -14,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 // select の列は文字列リテラルで渡す（連結すると、Supabase の型推論が効かなくなる）
 const DETAIL_COLUMNS =
-  "id, shop_name, category_id, categories(name), style, strength, main_products, main_product_prices, payment_methods, rain_policy, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, shop_image_url, shop_image_kind, listing_status, photo_use_allowed, listing_consented_on, listing_consent_note, updated_at" as const;
+  "id, public_shop_id, shop_name, category_id, categories(name), style, strength, payment_methods, rain_policy, sns_instagram, sns_x, sns_hp, business_hours_start, business_hours_end, shop_image_url, shop_image_kind, listing_status, photo_use_allowed, listing_consented_on, listing_consent_note, updated_at" as const;
 
 /**
  * 運営が現地で店舗を代理編集するための、店舗 1 件の取得。
@@ -36,40 +39,35 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (error) return NextResponse.json({ error: "店舗を取得できませんでした" }, { status: 500 });
   if (!vendor) return NextResponse.json({ error: "店舗が見つかりません" }, { status: 404 });
 
-  const [{ data: owner }, { data: assignment }, productRows] = await Promise.all([
+  const [{ data: owner }, productRows] = await Promise.all([
     adminClient.from("vendor_owner_profiles").select("owner_name").eq("vendor_id", id).maybeSingle(),
-    adminClient
-      .from("location_assignments")
-      .select("location_id, market_locations(store_number)")
-      .eq("vendor_id", id)
-      .maybeSingle(),
-    // 商品の写真（products の同じ名前の商品の行）。読めなくても店舗の取得は止めない
-    adminClient.from("products").select("name, image_url").eq("vendor_id", id).not("image_url", "is", null),
+    // 主な商品（sort_order のある行）と商品の写真（同じ名前の商品の行）
+    adminClient.from("products").select("name, image_url, sort_order, price").eq("vendor_id", id),
   ]);
+  // 読めなかったときに空の一覧で編集させると、保存で商品が全部消えるので、取得ごと失敗にする
+  if (productRows.error) return NextResponse.json({ error: "店舗を取得できませんでした" }, { status: 500 });
+  const listed = listedProducts(productRows.data ?? []);
   const productImages: Record<string, string> = {};
   // image_url は店舗側の権限でも書き換えられる列。管理画面の <img> に外部の URL を出さない（開いた管理者の IP などが漏れる）
-  for (const row of productRows.data ?? []) if (row.image_url && isSupabaseStorageUrl(row.image_url)) productImages[row.name] = row.image_url;
+  // R2 の写真は、この店舗の products/ の下のものだけ
+  const ownR2Products = `shops/${id}/products/`;
+  for (const row of productRows.data ?? []) {
+    if (row.image_url && (isSupabaseStorageUrl(row.image_url) || isPublicMediaUrl(row.image_url, ownR2Products))) {
+      productImages[row.name] = row.image_url;
+    }
+  }
 
-  const location = assignment?.market_locations as { store_number: number } | { store_number: number }[] | null | undefined;
-  const storeNumber = Array.isArray(location) ? location[0]?.store_number : location?.store_number;
-
-  // 現場登録の記録（地図には反映していない）。あればそれを優先し、無ければ地図上の区画を見せる。
+  // 現場登録の記録（地図には反映していない）。複数の出店先から一つを推測しない。
   // 記録のテーブルが無い DB（マイグレーション前）でも、店舗の取得は止めない
-  let fieldRecord: { store_number: number | null; chome_id: number | null; latitude: number | null } | null = null;
+  let fieldRecord: { store_number: number | null; chome_id: number | null; latitude: number | null; marker_id: string | null } | null = null;
   const fieldResult = await adminClient
     .from("field_shop_locations")
-    .select("store_number, chome_id, latitude")
+    .select("store_number, chome_id, latitude, marker_id")
     .eq("vendor_id", id)
     .maybeSingle();
   if (!fieldResult.error) fieldRecord = fieldResult.data;
   else if (!isMissingTableError(fieldResult.error)) {
     return NextResponse.json({ error: "店舗を取得できませんでした" }, { status: 500 });
-  }
-
-  let mapChome: number | null = null;
-  if (assignment?.location_id) {
-    const mapLocation = await adminClient.from("market_locations").select("district").eq("id", assignment.location_id).maybeSingle();
-    mapChome = normalizeChomeId(mapLocation.data?.district);
   }
 
   const { categories, ...fields } = vendor;
@@ -78,12 +76,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   return NextResponse.json({
     shop: {
       ...fields,
+      // 画面は今までどおりの名前で受け取る（正本は products）
+      main_products: listed.names,
+      main_product_prices: listed.prices,
       category_name: (category as { name: string | null } | null | undefined)?.name ?? null,
       owner_name: owner?.owner_name ?? null,
-      store_number: fieldRecord?.store_number ?? storeNumber ?? null,
-      // 現場で位置（座標）を記録済みか。店番が無い新しい店舗でも、記録したかが分かるように
-      location_recorded: fieldRecord?.latitude != null,
-      chome: fieldRecord?.chome_id ?? mapChome,
+      store_number: fieldRecord?.store_number ?? null,
+      // 現場で位置を記録済みか（座標の記録、または出店位置への紐づけ）。店番が無い新しい店舗でも分かるように
+      location_recorded: fieldRecord?.latitude != null || fieldRecord?.marker_id != null,
+      chome: fieldRecord?.chome_id ?? null,
       product_images: productImages,
     },
   });
@@ -146,35 +147,39 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       a === b || (a !== null && b !== null && new Date(a).getTime() === new Date(b).getTime());
     if (!sameInstant(current.updated_at, expectedUpdatedAt as string | null)) return conflict;
 
-    // 項目の更新がなく店主名だけのときも、updated_at を進めて同じ確認を通す
-    let query = adminClient
-      .from("vendors")
-      .update({ ...update, updated_at: new Date().toISOString() })
-      .eq("id", id);
-    query = current.updated_at ? query.eq("updated_at", current.updated_at) : query.is("updated_at", null);
-    const { data: updated, error: updateError } = await query.select("id");
-    if (updateError) return NextResponse.json({ error: "保存できませんでした" }, { status: 500 });
-    if (!updated || updated.length === 0) return conflict;
-
-    // 主な商品の一覧から外した商品は、写真ごと消す（残すと、全部外したあとに商品名だけ復活する）
-    if (update.main_products !== undefined) {
-      await purgeRemovedProducts(adminClient, id, current.main_products ?? [], update.main_products);
-    }
-
-    if (ownerName !== undefined) {
-      // 店主名の公開可否（is_public）は出店者本人が決める。ここでは触らず、行がなければ非公開で作る
-      const { error } = await adminClient
-        .from("vendor_owner_profiles")
-        .upsert({ vendor_id: id, owner_name: ownerName }, { onConflict: "vendor_id" });
-      if (error) return NextResponse.json({ error: "店主名を保存できませんでした" }, { status: 500 });
-    }
-
+    const writtenAt = new Date().toISOString();
+    let updatedAt: string;
     if (chome !== undefined) {
-      // 現場で聞いた丁目は記録として残すだけで、地図の区画（market_locations）は変えない
-      const { error } = await adminClient
-        .from("field_shop_locations")
-        .upsert({ vendor_id: id, chome_id: chome, updated_by: user.id, updated_at: new Date().toISOString() }, { onConflict: "vendor_id" });
-      if (error) return NextResponse.json({ error: "丁目を保存できませんでした" }, { status: 500 });
+      // 場所の登録と同時に丁目を保存した場合も、店舗情報との部分保存を防ぐ。
+      const db = adminClient as unknown as SupabaseClient;
+      const { data, error } = await db.rpc("admin_edit_shop_with_chome", {
+        p_vendor_id: id, p_expected_updated_at: current.updated_at, p_patch: update,
+        p_owner_set: ownerName !== undefined, p_owner_name: ownerName ?? null,
+        p_chome: chome, p_actor: user.id,
+      });
+      if (error) return NextResponse.json({ error: "保存できませんでした" }, { status: 500 });
+      const result = data as { status?: string; updated_at?: string } | null;
+      if (result?.status === "stale") return conflict;
+      if (result?.status === "missing") return NextResponse.json({ error: "店舗が見つかりません" }, { status: 404 });
+      if (result?.status === "shared_place") return NextResponse.json({ error: "この店舗は共通の出店場所に登録されています。再読み込みして場所を確認してください。", code: "SHARED_PLACE" }, { status: 409 });
+      if (result?.status !== "ok" || !result.updated_at) return NextResponse.json({ error: "保存できませんでした" }, { status: 500 });
+      updatedAt = result.updated_at;
+    } else {
+      // 項目の更新がなく店主名だけのときも、updated_at を進めて同じ確認を通す。
+      let query = adminClient.from("vendors").update({ ...update, updated_at: writtenAt }).eq("id", id);
+      query = current.updated_at ? query.eq("updated_at", current.updated_at) : query.is("updated_at", null);
+      const { data: updated, error: updateError } = await query.select("id, updated_at");
+      if (updateError) return NextResponse.json({ error: "保存できませんでした" }, { status: 500 });
+      if (!updated || updated.length === 0) return conflict;
+      updatedAt = updated[0]?.updated_at ?? writtenAt;
+      if (ownerName !== undefined) {
+        const { error } = await adminClient.from("vendor_owner_profiles").upsert({ vendor_id: id, owner_name: ownerName }, { onConflict: "vendor_id" });
+        if (error) return NextResponse.json({ error: "店主名を保存できませんでした" }, { status: 500 });
+      }
+    }
+    // 主な商品の一覧から外した商品は、写真ごと消す。
+    if (update.main_products !== undefined) {
+      await purgeRemovedProducts(adminClient, id, current.main_products ?? [], update.main_products, getR2());
     }
 
     const changed = [
@@ -203,7 +208,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 来訪者のマップ・検索のキャッシュに反映する
     revalidatePublicShops();
 
-    return NextResponse.json({ ok: true });
+    // DBのトリガーが updated_at を付け替えることがあるので、実際に保存された値を返す
+    return NextResponse.json({ ok: true, updated_at: updatedAt });
   } catch {
     return NextResponse.json({ error: "保存できませんでした" }, { status: 500 });
   }

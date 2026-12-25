@@ -66,6 +66,8 @@ export interface MapFeatureFlags {
    * - vector-openfreemap: OpenFreeMap のベクタータイル（回転してもラベルが正立する）
    */
   basemap: BasemapMode;
+  /** ベクター背景の建物・緑地・水面をイラスト調にする。ラスター背景には影響しない。 */
+  illustratedBasemap: boolean;
   /**
    * 道の上のお客さん（人影）。
    * - off: 出さない（既定）
@@ -89,6 +91,7 @@ export const DEFAULT_MAP_FEATURE_FLAGS: MapFeatureFlags = {
   tileOpacityByZoom: true,
   shopLayerHiding: true,
   basemap: "raster-carto",
+  illustratedBasemap: true,
   crowd: "off",
 };
 
@@ -118,6 +121,12 @@ export const MAP_FEATURE_FLAG_DEFS: readonly MapFeatureFlagDef[] = [
     label: "背景地図",
     description: "raster-carto: 今と同じ CARTO の画像タイル / vector-openfreemap: OpenFreeMap のベクタータイル",
     options: BASEMAP_MODES,
+  },
+  {
+    key: "illustratedBasemap",
+    label: "イラスト調のベクター背景",
+    description: "ベクター背景の建物に線と影、緑地に樹冠風の模様を描く。ラスター背景は変えない。",
+    options: "boolean",
   },
   {
     key: "crowd",

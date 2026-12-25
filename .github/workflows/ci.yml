@@ -3,9 +3,10 @@ name: CI
 on:
   push:
     branches: [develop, main]
+  # スタックPR（親の機能ブランチ宛て）でも必須チェックを実行する。
   pull_request:
-    types: [opened, synchronize, reopened, edited]
-    branches: [develop, main]
+    # labeled / unlabeled: `code-health-ok` ラベルの付け外しで判定をやり直す
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   merge_group:
   workflow_dispatch:
 
@@ -27,32 +28,122 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
+      # リリースPR（このリポジトリの develop → main）だけは外す。中身は develop に入る時点で検査済みで、
+      # 検査を始める前からある依存まで「新規」と数えてしまうため。hotfix など他の PR は main 宛てでも検査する
+      - name: Check library dependencies
+        if: >-
+          github.event_name == 'merge_group' ||
+          (github.event_name == 'pull_request' &&
+          !(github.base_ref == 'main' && github.head_ref == 'develop' &&
+          github.event.pull_request.head.repo.full_name == github.repository))
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: node scripts/architecture/check.mjs "$BASE_SHA"
+
+      # 警告もためない（コミット時の lint-staged と同じ --max-warnings 0）
       - name: Lint
-        run: npm run lint
+        id: lint
+        run: npm run lint -- --max-warnings 0
+
+      # 本番で使う依存（devDependencies を除く）に、重さが high 以上の既知の脆弱性があれば落とす。
+      # 開発用の道具だけの脆弱性は、GitHub の Dependabot の通知で扱う（ここで落とすと関係ない PR まで止まる）
+      - name: Audit production dependencies
+        id: audit
+        run: npm audit --omit=dev --audit-level=high
+
+      # docs/ に書かれたファイルパスが実在するか（#511）
+      - name: Check doc paths
+        id: docs
+        run: npm run docs:check-paths
 
       - name: Type check
+        id: types
         run: npx tsc --noEmit
 
       - name: Test
+        id: test
         run: npm test
 
-      # 共通化・デザインルールのビフォーアフターをジョブのサマリーに出す（docs/CODE_HEALTH.md）。
-      # 運用に慣れるまでは失敗扱いにしない（--strict を付けない）
-      - name: Code health
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: node scripts/code-health/cli.mjs --base "origin/$BASE_REF" --summary-file "$GITHUB_STEP_SUMMARY"
-
       - name: Build
+        id: build
         run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+      - name: Inspect public page accessibility
+        id: accessibility
+        run: CHROMIUM_PATH="$(command -v google-chrome)" npm run code-health:a11y
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY }}
+
+      - name: Save UI diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-reports
+          path: .code-health/accessibility/**/result.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+      # 共通化・デザインルールのビフォーアフターをジョブのサマリーに出し、悪化があれば失敗にする（docs/CODE_HEALTH.md）。
+      # ビルドの結果を先に確かめられるよう最後に置く。
+      # 悪化を残す理由がある PR は `code-health-ok` ラベルを付けると、表は出したまま失敗にしない。
+      - name: Code health
+        id: health
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          STRICT_FLAG: ${{ !contains(github.event.pull_request.labels.*.name, 'code-health-ok') && '--strict' || '' }}
+        run: |
+          # 比較相手（PR の基点ブランチ）を、必ず取得してから比べる。取得できていないと、比較が「見つからない」で止まる
+          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          node scripts/code-health/cli.mjs --base "origin/$BASE_REF" --summary-file "$GITHUB_STEP_SUMMARY" $STRICT_FLAG
+
+      # 各検査が返した結果だけを記録する。詳細は同じ実行のログ・既存の診断表を参照する。
+      - name: Summarize quality checks
+        if: always()
+        continue-on-error: true
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'REPORT'
+          ## 品質レポート
+
+          検査したコミット `${{ github.sha }}` · [実行 #${{ github.run_number }}（試行 ${{ github.run_attempt }}）](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }})
+
+          変更元コミット `${{ github.event.pull_request.head.sha || github.sha }}`
+
+          | 検査 | ステップの実行結果 |
+          |---|---|
+          | Lint | ${{ steps.lint.outcome }} |
+          | 本番の依存の脆弱性 | ${{ steps.audit.outcome }} |
+          | ドキュメントのパス | ${{ steps.docs.outcome }} |
+          | 型チェック | ${{ steps.types.outcome }} |
+          | 単体テスト | ${{ steps.test.outcome }} |
+          | ビルド | ${{ steps.build.outcome }} |
+          | 公開ページのアクセシビリティ診断 | ${{ steps.accessibility.outcome }} |
+          | コード健康診断（PRのみ） | ${{ steps.health.outcome }} |
+
+          `skipped` は未実行。健康診断の指標と増減は同じサマリーの比較表、アクセシビリティの詳細はこの実行の `accessibility-reports` を参照。
+          REPORT
+
+  shop-search-e2e:
+    name: Public map shop search (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: npm
+      - run: npm ci
+      - name: Search the public map and open shop details
+        run: CHROMIUM_PATH="$(command -v google-chrome)" npx playwright test --config playwright.shop.config.ts

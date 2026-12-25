@@ -10,6 +10,7 @@ import { isEndAfterStart, parseTime } from "@/lib/vendor/businessHours";
 import { PAYMENT_OPTIONS, RAIN_OPTIONS } from "@/lib/vendor/storeOptions";
 import type { ChomeId } from "@/lib/map/chomes";
 import type { ShopImageKind } from "@/lib/shopImages";
+import { isPublicMediaUrl } from "@/lib/objectStorage/publicUrl";
 
 export const LISTING_STATUSES = ["pending", "allowed", "declined"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
@@ -65,6 +66,8 @@ type Nullable<T> = { [K in keyof T]: T[K] | null };
 export type AdminShopDetail = Pick<ShopEditFields, "shop_name" | "listing_status" | "photo_use_allowed"> &
   Nullable<Omit<ShopEditFields, "shop_name" | "listing_status" | "photo_use_allowed">> & {
     id: string;
+    /** 店番（店を識別する四桁。お店の登録で決まり、変えられない） */
+    public_shop_id: number | null;
     category_name: string | null;
     owner_name: string | null;
     store_number: number | null;
@@ -114,18 +117,25 @@ function isHttpUrl(value: string): boolean {
 }
 
 /**
- * vendor-images バケットの公開 URL か。
- * https で、ホストがこのアプリの Supabase（NEXT_PUBLIC_SUPABASE_URL）と同じで、パスが vendor-images の公開パスのとき。
+ * 店舗写真の置き場所の公開 URL か。次のどちらかのとき。
+ * - Supabase の vendor-images: https で、ホストがこのアプリの Supabase（NEXT_PUBLIC_SUPABASE_URL）と同じで、パスが vendor-images の公開パス
+ * - R2 の公開バケット: https で、R2_PUBLIC_BASE_URL の下の shops/ （docs/OBJECT_STORAGE.md）
  * パスだけを見ると、別のホストの同じパスの URL が通ってしまい、来訪者の通信が外へ出る
  */
-export function isVendorImageUrl(value: string): boolean {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!supabaseUrl) return false;
+export function isVendorImageUrl(
+  value: string,
+  env: { supabaseUrl?: string; r2PublicBaseUrl?: string } = {
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    r2PublicBaseUrl: process.env.R2_PUBLIC_BASE_URL,
+  },
+): boolean {
+  if (isPublicMediaUrl(value, "shops/", env.r2PublicBaseUrl)) return true;
+  if (!env.supabaseUrl) return false;
   try {
     const url = new URL(value);
     return (
       url.protocol === "https:" &&
-      url.host === new URL(supabaseUrl).host &&
+      url.host === new URL(env.supabaseUrl).host &&
       url.pathname.startsWith("/storage/v1/object/public/vendor-images/")
     );
   } catch {

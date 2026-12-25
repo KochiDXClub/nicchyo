@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 
 interface MenuContextType {
   isMenuOpen: boolean;
@@ -27,6 +28,8 @@ const MenuContext = createContext<MenuContextType | undefined>(undefined);
 
 export function MenuProvider({ children }: { children: ReactNode }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const lastPathnameRef = useRef(pathname);
 
   useEffect(() => {
     try {
@@ -38,6 +41,14 @@ export function MenuProvider({ children }: { children: ReactNode }) {
       // sessionStorage が使えない環境では何もしない
     }
   }, []);
+
+  // 画面が移ったらメニューを閉じる（メニュー外の相談・近況ボタンなども含めて、どの経路でも閉じる）。
+  // 初回マウントでは閉じない（言語切り替え後の開き直しを壊さないため）
+  useEffect(() => {
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
+    setIsMenuOpen(false);
+  }, [pathname]);
 
   const openMenu = useCallback(() => setIsMenuOpen(true), []);
   const closeMenu = useCallback(() => setIsMenuOpen(false), []);

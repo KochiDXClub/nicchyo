@@ -28,6 +28,7 @@
  * 出す条件は useMapIntro が持つ。ここは見た目と開き方だけを受け持つ。
  */
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
@@ -39,14 +40,13 @@ import type { Landmark } from '../types/landmark';
 import type { MapRoute } from '../types/mapRoute';
 import type { MapSpot } from '@/lib/spots';
 import SpotCard from './SpotCard';
-import { SHOP_CATEGORY_NAMES } from '../config/shopCategories';
+import { useCategories } from '@/lib/categories/CategoryContext';
 import IntroMapDemo from './intro/IntroMapDemo';
 import IntroSearchDemo from './intro/IntroSearchDemo';
 import IntroConsultDemo from './intro/IntroConsultDemo';
 import IntroOdekakeDemo from './intro/IntroOdekakeDemo';
 import { useIntroOdekakeGuide } from './intro/useIntroOdekakeGuide';
 import IntroShopSheet from './intro/IntroShopSheet';
-import IntroPhotoCarousel from './intro/IntroPhotoCarousel';
 import IntroGrandmaRail, {
   RAIL_STOP_HEIGHT,
   RAIL_STOP_HEIGHT_DESKTOP,
@@ -60,6 +60,7 @@ import {
 import { useIsDesktop, useViewportHeight } from './intro/useIntroViewport';
 import { useIntroSheetGestures } from './intro/useIntroSheetGestures';
 import IntroProgress from './intro/IntroProgress';
+import IntroPhotoCarousel from './intro/IntroPhotoCarousel';
 import IntroSection from './intro/IntroSection';
 
 type MapIntroPanelProps = {
@@ -96,7 +97,7 @@ const PEEK_RATIO = 0.67;
 const ACTIVATE_LINE_RATIO = 0.55;
 
 /** ナビゲーションバー（h-14）の分。下の操作列が隠れないようにする */
-const NAV_SPACE = 'calc(3.5rem + var(--safe-bottom, 0px))';
+const NAV_SPACE = 'calc(var(--nav-bar-height) + 3px + var(--safe-bottom, 0px))';
 
 
 type IntroStopKey = 'welcome' | 'map' | 'search' | 'consult' | 'odekake' | 'end';
@@ -130,6 +131,8 @@ export default function MapIntroPanel({
   showOdekake = true,
   onClose,
 }: MapIntroPanelProps) {
+  const categories = useCategories();
+  const categoryNames = useMemo(() => categories.map(c => c.name), [categories]);
   const isDesktop = useIsDesktop();
   const viewportHeight = useViewportHeight();
   const reduceMotion = useReducedMotion() ?? false;
@@ -156,10 +159,10 @@ export default function MapIntroPanel({
       const key = shop.category || '';
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    const usable = SHOP_CATEGORY_NAMES.filter((name) => (counts.get(name) ?? 0) >= 2);
+    const usable = categoryNames.filter((name) => (counts.get(name) ?? 0) >= 2);
     // 店舗が読めていないときは、控えのデモ店舗が持つカテゴリで見せる
-    return (usable.length >= 3 ? usable : SHOP_CATEGORY_NAMES).slice(0, 3);
-  }, [shops]);
+    return (usable.length >= 3 ? usable : categoryNames).slice(0, 3);
+  }, [shops, categoryNames]);
   const searchDemoShops = useMemo(
     () => pickIntroSearchShops(shops, searchCategories),
     [shops, searchCategories]
@@ -386,11 +389,9 @@ export default function MapIntroPanel({
         type="button"
         onClick={onClose}
         aria-label={t('閉じる')}
-        className="absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full text-nicchyo-ink/45 transition hover:bg-nicchyo-ink/5 hover:text-nicchyo-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-primary md:right-3 md:top-3"
+        className="absolute right-3 top-3 z-20 flex h-tap w-tap items-center justify-center rounded-full border border-nicchyo-ink/15 bg-white hover:bg-nicchyo-base text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep md:right-3 md:top-3"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-nicchyo-base/80 backdrop-blur-sm">
-          <X className="h-4 w-4" />
-        </span>
+        <X className="h-5 w-5" strokeWidth={3} />
       </button>
 
       {/*
@@ -402,7 +403,7 @@ export default function MapIntroPanel({
       */}
       <div
         ref={scrollRef}
-        className="flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain"
+        className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain [container-type:size]"
         onWheel={isDesktop ? undefined : onSheetWheel}
         onScroll={handleScroll}
       >
@@ -431,14 +432,15 @@ export default function MapIntroPanel({
               いちばん上には日曜市の写真を回して見せ、どんな場所かを先に目で伝える */}
           <div data-intro-stop={0} className="snap-start snap-always">
             <div className="relative z-[1] px-4 pt-3 md:px-6 md:pt-0">
-              <IntroPhotoCarousel>
+              <div className="overflow-hidden rounded-tile bg-white ring-1 ring-nicchyo-ink/10">
+                <IntroPhotoCarousel />
                 <h2
                   id="map-intro-title"
-                  className="text-[26px] font-extrabold leading-[1.15] tracking-tight text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.55)] md:text-[32px]"
+                  className="border-t border-nicchyo-ink/10 px-4 py-3 text-2xl font-bold leading-tight text-nicchyo-ink"
                 >
                   {siteText('mapIntro.title')}
                 </h2>
-              </IntroPhotoCarousel>
+              </div>
             </div>
 
             {/* にちよさんの最初の停留点 */}
@@ -452,7 +454,7 @@ export default function MapIntroPanel({
 
             <div className="relative z-[1] pl-[var(--intro-rail)] pr-5 md:pr-8">
               {/* 日曜市の大きさは文章のまま、数字だけ少し立てる。札や枠に切り出さない */}
-              <p className="text-[15px] leading-[1.9] text-nicchyo-ink/75 md:text-[16px]">
+              <p className="text-base font-medium leading-[1.8] text-nicchyo-ink">
                 {siteTextWithEmphasis('mapIntro.lead', 'font-bold text-nicchyo-ink')}
               </p>
 
@@ -473,7 +475,7 @@ export default function MapIntroPanel({
           >
             <IntroMapDemo
               shops={mapDemoShops}
-              frameHeight={isDesktop ? 500 : undefined}
+              frameHeight={isDesktop ? 320 : 280}
               favoriteIds={favoriteIds}
               selectedShopId={openShop?.source === 'map' ? openShop.shop.id : null}
               onSelectShop={openShopFrom('map')}
@@ -493,7 +495,7 @@ export default function MapIntroPanel({
             <IntroSearchDemo
               shops={searchDemoShops}
               categories={searchCategories}
-              frameHeight={isDesktop ? 380 : undefined}
+              frameHeight={isDesktop ? 340 : 280}
               favoriteIds={favoriteIds}
               selectedShopId={openShop?.source === 'search' ? openShop.shop.id : null}
               onSelectShop={openShopFrom('search')}
@@ -526,7 +528,7 @@ export default function MapIntroPanel({
             >
               <IntroOdekakeDemo
                 guide={odekake}
-                frameHeight={isDesktop ? 500 : undefined}
+                frameHeight={isDesktop ? 360 : 320}
                 onOpenSpot={openSpotCard}
               />
             </IntroSection>
@@ -543,7 +545,7 @@ export default function MapIntroPanel({
           >
             <div className="my-auto">
               <div className="pl-[var(--intro-rail)] pr-5 md:pr-8">
-                <h3 className="text-[24px] font-extrabold leading-tight tracking-tight text-nicchyo-ink md:text-[28px]">
+                <h3 className="text-2xl font-black leading-tight text-nicchyo-ink">
                   {siteText('mapIntro.endTitle')}
                 </h3>
               </div>
@@ -557,7 +559,7 @@ export default function MapIntroPanel({
               <div className="pl-[var(--intro-rail)] pr-5 md:pr-8">
                 <Link
                   href="/about"
-                  className="mt-5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-nicchyo-ink/50 underline-offset-4 transition hover:text-nicchyo-ink/80 hover:underline"
+                  className="mt-5 inline-flex min-h-tap items-center gap-1 text-sm font-bold text-nicchyo-ink underline underline-offset-4"
                 >
                   {siteText('mapIntro.aboutLink')}
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
@@ -578,7 +580,7 @@ export default function MapIntroPanel({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-2xl bg-nicchyo-primary py-3.5 text-[15px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(126,217,87,0.9)] transition active:scale-[0.98] hover:brightness-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nicchyo-primary focus-visible:ring-offset-2 md:w-[240px] md:flex-none"
+            className="flex min-h-[3.5rem] flex-1 items-center justify-center gap-2 rounded-chip border border-leaf-deep/35 bg-leaf/65 py-3 text-lg font-bold hover:bg-leaf text-nicchyo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep focus-visible:ring-offset-2 md:w-[240px] md:flex-none"
           >
             {siteText('mapIntro.close')}
           </button>
@@ -670,15 +672,13 @@ export default function MapIntroPanel({
   return (
     <AnimatePresence>
       {open && isDesktop && (
-        <motion.div
+        <FadeOverlay
           key="map-intro-pc"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.18 } }}
           transition={{ duration: 0.2 }}
           // ナビゲーションバー（z-[9997]）より手前。暗幕の上にナビだけ明るく残ると、
           // 案内の外に別の操作があるように見える
-          className="fixed inset-0 z-[9998]"
+          className="z-[9998]"
         >
           {/* 暗幕。地図は薄く見えたままにして、どこに戻るのかを残す */}
           <button
@@ -694,21 +694,19 @@ export default function MapIntroPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="map-intro-title"
-            className="absolute inset-0 m-auto flex h-[88vh] w-[min(620px,94vw)] flex-col overflow-hidden rounded-[28px] bg-nicchyo-base pt-6 shadow-[0_32px_80px_-24px_rgba(58,58,58,0.55)] ring-1 ring-nicchyo-ink/[0.08]"
+            className="absolute inset-0 m-auto flex h-[min(92dvh,920px)] w-[min(760px,94vw)] flex-col overflow-hidden rounded-[28px] bg-nicchyo-base pt-6 shadow-lg ring-1 ring-nicchyo-ink/[0.08]"
           >
             {content}
           </motion.div>
-        </motion.div>
+        </FadeOverlay>
       )}
 
       {open && !isDesktop && (
-        <motion.div
+        <FadeOverlay
           key="map-intro-sp"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.25 } }}
           transition={{ duration: 0.2 }}
-          className="pointer-events-none fixed inset-0 z-[9988]"
+          className="pointer-events-none z-[9988]"
         >
           {/* 上に見えている地図。暗くして案内に目が行くようにし、タップで閉じられるようにする。
               外側の opacity で一緒に出入りするので、暗幕だけ残ることはない */}
@@ -744,7 +742,7 @@ export default function MapIntroPanel({
                 borderTopLeftRadius: sheetRadius,
                 borderTopRightRadius: sheetRadius,
               }}
-              className="relative flex flex-col overflow-hidden bg-nicchyo-base shadow-[0_-16px_48px_-12px_rgba(58,58,58,0.3)] ring-1 ring-nicchyo-ink/[0.07] [-webkit-tap-highlight-color:transparent]"
+              className="relative flex flex-col overflow-hidden bg-nicchyo-base ring-1 ring-nicchyo-ink/[0.07] [-webkit-tap-highlight-color:transparent]"
             >
               {/*
                 つまみ。指で引くのが本来の作法だが、押しても段が切り替わる
@@ -761,7 +759,7 @@ export default function MapIntroPanel({
               {content}
             </motion.div>
           </motion.div>
-        </motion.div>
+        </FadeOverlay>
       )}
     </AnimatePresence>
   );

@@ -1,6 +1,14 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
+import { GrandmaPortrait, SymbolMap, SymbolPin, SymbolSearch } from '@/components/ui';
+
+const STEP_ART: Record<string, React.ReactNode> = {
+  "01": <SymbolMap className="h-8 w-8" />,
+  "02": <SymbolSearch className="h-8 w-8" />,
+  "03": <GrandmaPortrait className="h-9 w-9" />,
+  "04": <SymbolPin className="h-8 w-8" />,
+};
 
 /**
  * デモを1つ抱えた区画。縦に積んで、上から順に読めるようにする。
@@ -35,24 +43,25 @@ export default function IntroSection({
        snap-start / snap-always で、この節の先頭がスクロールの止まる位置になる */
     <section
       data-intro-stop={index}
-      className="relative z-[1] snap-start snap-always border-t border-nicchyo-ink/[0.07] pb-9 pt-8 md:py-11"
+      className="relative z-[1] snap-start snap-always border-t border-nicchyo-ink/[0.07] py-4 md:py-5"
     >
       <div className="flex items-center gap-2.5 pl-[var(--intro-rail)] pr-5 md:pr-8">
-        <span className="inline-flex h-7 min-w-[1.75rem] shrink-0 items-center justify-center rounded-full bg-nicchyo-primary px-1 text-[11.5px] font-extrabold tracking-wider text-white shadow-[0_4px_10px_-4px_rgba(126,217,87,0.9)]">
-          {step}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sun/25 ring-1 ring-nicchyo-ink/10">
+          {STEP_ART[step] ?? <SymbolMap className="h-8 w-8" />}
+          <span className="sr-only">{step}</span>
         </span>
-        <h3 className="text-[20px] font-extrabold leading-tight tracking-tight text-nicchyo-ink md:text-[22px]">
+        <h3 className="text-xl font-bold leading-tight text-nicchyo-ink">
           {title}
         </h3>
       </div>
       {/* にちよさんの停留点。高さだけ確保しておく */}
-      <div ref={stopRef} className="mt-3" style={{ height: stopHeight }} />
+      <div ref={stopRef} className="mt-2" style={{ height: stopHeight }} />
       {/*
         スマホはデモを端まで使う（地図は広いほうがよい）。
         PC は見出しと左端を揃え、右端はダイアログの余白に揃える。
       */}
       <motion.div
-        className="mt-3 px-5 md:pl-[var(--intro-rail)] md:pr-8"
+        className="mt-2 px-4 md:pl-[var(--intro-rail)] md:pr-8"
         initial={reduceMotion ? false : { opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ root: viewportRoot, once: true, amount: 0.2 }}

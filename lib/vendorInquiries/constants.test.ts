@@ -37,6 +37,7 @@ describe("isAllowedVendorInquiryImageUrl", () => {
 
   it("このプロジェクトのSupabase Storage の https URL を許可する", () => {
     expect(allowed(`https://${HOST}/storage/v1/object/public/a.png`)).toBe(true);
+    expect(allowed(`https://${HOST}/storage/v1/object/sign/b/a.png?token=t`)).toBe(true);
   });
 
   it.each([
@@ -55,10 +56,29 @@ describe("isAllowedVendorInquiryImageUrl", () => {
     "https://other-project.supabase.co/storage/v1/object/public/a.png",
     // ユーザー情報でホストを偽装する形
     "https://evil.com\\@xyz.supabase.co/a.png",
+    // ホストは合っていても Storage 以外のパス・ユーザー情報付き
+    "https://xyz.supabase.co/auth/v1/verify",
+    "https://xyz.supabase.co/a.png",
+    "https://user:pw@xyz.supabase.co/storage/v1/object/public/a.png",
     "",
     "   ",
   ])("許可外の %s は拒否する", (input) => {
     expect(allowed(input)).toBe(false);
+  });
+
+  it("このアカウントの R2 の署名 URL だけを許可する（署名なし・別アカウント・http・ユーザー情報付きは拒否）", () => {
+    const R2 = "acct.r2.cloudflarestorage.com";
+    const ok = (value: string) => isAllowedVendorInquiryImageUrl(value, HOST, R2);
+    const signed = `https://${R2}/private-media/inquiries/a.webp?X-Amz-Expires=300&X-Amz-Signature=abc`;
+    expect(ok(signed)).toBe(true);
+    // Supabase のホストが分からなくても、R2 の署名 URL は判定できる
+    expect(isAllowedVendorInquiryImageUrl(signed, null, R2)).toBe(true);
+    // R2 のホストが分からなければ許可しない
+    expect(isAllowedVendorInquiryImageUrl(signed, HOST, null)).toBe(false);
+    expect(ok(`https://${R2}/private-media/inquiries/a.webp`)).toBe(false);
+    expect(ok(signed.replace(R2, "other.r2.cloudflarestorage.com"))).toBe(false);
+    expect(ok(signed.replace("https:", "http:"))).toBe(false);
+    expect(ok(signed.replace("https://", "https://u:p@"))).toBe(false);
   });
 
   it("長すぎるURLは拒否する", () => {

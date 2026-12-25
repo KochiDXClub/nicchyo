@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 
 import { SmoothGeolocateControl } from "./smoothGeolocateControl";
+import { createLocationChoiceReporter } from "@/lib/analytics/locationPermissionCount";
 import { useLocationPermissionGate } from "../../hooks/useLocationPermissionGate";
 import type { MapRouteConfig, MapRoutePoint } from "../../types/mapRoute";
 import {
@@ -62,9 +63,11 @@ interface UseMapLibreUserLocationOptions {
   map: maplibregl.Map | null;
   /** MapLibre のズームは Leaflet より 1 小さいので、Leaflet 換算の値に足す量 */
   zoomOffset: number;
-  onLocationUpdate?: (isInMarket: boolean, position: [number, number]) => void;
+  /** accuracyMeters は実際に測位できたときだけ渡す。拒否・失敗のときの仮の位置（MARKET_CENTER）には付けない */
+  onLocationUpdate?: (isInMarket: boolean, position: [number, number], accuracyMeters?: number) => void;
   /** true なら最初の位置取得で現在地に寄らない（施設に合わせた画角を崩さないため）。点は出す */
   suppressInitialFocus?: boolean;
+  suppressAutomaticLocation?: boolean;
   routePoints?: MapRoutePoint[];
   routeConfig?: MapRouteConfig;
 }
@@ -74,12 +77,15 @@ export function useMapLibreUserLocation({
   zoomOffset,
   onLocationUpdate,
   suppressInitialFocus = false,
+  suppressAutomaticLocation = false,
   routePoints,
   routeConfig,
 }: UseMapLibreUserLocationOptions) {
   const controlRef = useRef<SmoothGeolocateControl | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const autoTriggeredRef = useRef(false);
+  const suppressAutomaticLocationRef = useRef(suppressAutomaticLocation);
+  suppressAutomaticLocationRef.current = suppressAutomaticLocation;
   const inMarketRef = useRef(false);
   const isTrackingRef = useRef(false);
   // 次の位置取得が来たら追従を外す（最初の寄せを抑える・位置が来る前に追従を切られた）
@@ -93,6 +99,12 @@ export function useMapLibreUserLocation({
   // 追従ボタンを押されたのは「ご自分から現在地を求められた」ということなので待たせない
   const [requested, setRequested] = useState(false);
   const canAskLocation = useLocationPermissionGate(requested);
+  // 位置情報の許可・拒否を匿名で数える（送れなくても地図は止めない）
+  const [choiceReporter] = useState(createLocationChoiceReporter);
+
+  useEffect(() => {
+    void choiceReporter.readPriorState();
+  }, [choiceReporter]);
 
   useEffect(() => {
     onLocationUpdateRef.current = onLocationUpdate;
@@ -127,7 +139,7 @@ export function useMapLibreUserLocation({
       const inMarket =
         distance <= route.snapDistanceMeters || (inMarketRef.current && distance <= route.visibleDistanceMeters);
       inMarketRef.current = inMarket;
-      onLocationUpdateRef.current?.(inMarket, [coords.latitude, coords.longitude]);
+      onLocationUpdateRef.current?.(inMarket, [coords.latitude, coords.longitude], coords.accuracy);
     };
     // 追従（ACTIVE_LOCK）から背景（BACKGROUND）へ。control はユーザー起点の movestart でだけ背景に移るので、
     // 進行中のアニメーションを止めてから、その場で長さゼロの移動を起こす（見た目は動かない）
@@ -137,6 +149,7 @@ export function useMapLibreUserLocation({
     };
     const handleGeolocate = (event: { coords: GeolocationCoordinates }) => {
       hasFixRef.current = true;
+      choiceReporter.onAllowed();
       if (releaseOnNextFixRef.current) {
         releaseOnNextFixRef.current = false;
         // control が始めた寄せ（fitBounds）を最初のフレームが出る前に止める
@@ -145,12 +158,15 @@ export function useMapLibreUserLocation({
       reportInMarket(event.coords);
     };
     const handleOutOfBounds = (event: { coords: GeolocationCoordinates }) => {
+      // 可動範囲の外でも位置は取れている（許可済み）。geolocate の代わりにこちらへ来るので数える
+      choiceReporter.onAllowed();
       inMarketRef.current = false;
-      onLocationUpdateRef.current?.(false, [event.coords.latitude, event.coords.longitude]);
+      onLocationUpdateRef.current?.(false, [event.coords.latitude, event.coords.longitude], event.coords.accuracy);
     };
     const handleError = (event: { code: number; message: string }) => {
       console.warn("Failed to get geolocation", event.code, event.message);
       if (event.code === 1) {
+        choiceReporter.onDenied();
         permissionDeniedRef.current = true;
         releaseOnNextFixRef.current = false;
         isTrackingRef.current = false;
@@ -204,10 +220,10 @@ export function useMapLibreUserLocation({
       permissionDeniedRef.current = false;
       setIsTracking(false);
     };
-  }, [map, zoomOffset]);
+  }, [map, zoomOffset, choiceReporter]);
 
   // control の準備が終わってから trigger する。Geolocation API が無い端末では準備が終わらないので諦める
-  const trigger = useCallback(() => {
+  const trigger = useCallback((automatic = false) => {
     const control = controlRef.current;
     if (!control || !map) return;
     if (retryTimerRef.current !== null) {
@@ -224,6 +240,11 @@ export function useMapLibreUserLocation({
     const attempt = () => {
       retryTimerRef.current = null;
       if (controlRef.current !== control) return;
+      // 地図側が準備待ちの間にガイドを開いた場合も、遅れて許可を求めない。
+      if (automatic && suppressAutomaticLocationRef.current) {
+        autoTriggeredRef.current = false;
+        return;
+      }
       const button = map.getContainer().querySelector<HTMLButtonElement>(".maplibregl-ctrl-geolocate");
       if (button && !button.disabled) {
         control.trigger();
@@ -242,11 +263,11 @@ export function useMapLibreUserLocation({
   // ローディングが畳まれてから、こちらから測位を始める（Leaflet 版と同じく最初は追従オン）。
   // 画角を守りたいとき（おでかけサポート中など）は、点は出すが最初の寄せはせず背景に落とす
   useEffect(() => {
-    if (!map || !canAskLocation || autoTriggeredRef.current) return;
+    if (!map || !canAskLocation || suppressAutomaticLocation || autoTriggeredRef.current) return;
     autoTriggeredRef.current = true;
     releaseOnNextFixRef.current = suppressInitialFocus;
-    trigger();
-  }, [map, canAskLocation, suppressInitialFocus, trigger]);
+    trigger(true);
+  }, [map, canAskLocation, suppressAutomaticLocation, suppressInitialFocus, trigger]);
 
   // 追従ボタン。「画面の真ん中に追い続けるか」だけを切り替え、点は消さない
   const toggleTracking = useCallback(() => {

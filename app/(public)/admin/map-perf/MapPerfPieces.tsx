@@ -10,6 +10,25 @@ import {
 } from "@/lib/perf/metrics";
 import type { MapFeatureFlagKey, MapFeatureFlags } from "@/lib/mapFeatureFlags";
 import { PillSelect } from "@/components/admin/PillSelect";
+import { Badge as UiBadge } from "@/components/ui";
+import { brandColors } from "@/lib/design/brandColors";
+import { cn } from "@/lib/utils/cn";
+
+/** グラフの目盛り線（インクを薄く。recharts には Tailwind のクラスが効かないので色で渡す） */
+export const CHART_GRID = `${brandColors.ink}26`;
+/** ブランチの色が決まらなかった棒の色 */
+export const CHART_FALLBACK = `${brandColors.ink}80`;
+
+/** 改善率の文字色。5% 未満の差は揺れの範囲として色を付けない */
+export function improvementTone(ratio: number | null): string {
+  if (ratio === null || Math.abs(ratio) < 0.05) return "text-nicchyo-ink/70";
+  return ratio > 0 ? "font-semibold text-status-good-fg" : "font-semibold text-status-critical-fg";
+}
+
+/** 改善率の表記（小さくなったら「-」、大きくなったら「+」） */
+export function formatImprovement(ratio: number | null): string {
+  return ratio === null ? "-" : `${ratio > 0 ? "-" : "+"}${fmt(Math.abs(ratio) * 100, 0)}%`;
+}
 
 export function fmt(n: number | null | undefined, digits = 1): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return "-";
@@ -94,7 +113,7 @@ export function FrameStatsCells({ s }: { s: FrameStats }) {
       <td className="px-3 py-2 text-right tabular-nums">{fmt(s.avgMs)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{fmt(s.p95Ms)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{fmt(s.maxMs)}</td>
-      <td className={`px-3 py-2 text-right tabular-nums ${s.droppedFrames > 0 ? "font-semibold text-red-600" : ""}`}>
+      <td className={cn("px-3 py-2 text-right tabular-nums", s.droppedFrames > 0 && "font-semibold text-status-critical-fg")}>
         {s.droppedFrames}
       </td>
       <td className="px-3 py-2 text-right tabular-nums">{fmt(s.longTaskMs, 0)}</td>
@@ -102,19 +121,16 @@ export function FrameStatsCells({ s }: { s: FrameStats }) {
   );
 }
 
+/** 計測対象のコードの札（環境・ブランチ・コミット）。コードの文字列は等幅で出す */
 export function Badge({ children, mono }: { children: ReactNode; mono?: boolean }) {
-  return (
-    <span className={`rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700 ${mono ? "font-mono" : "font-medium"}`}>
-      {children}
-    </span>
-  );
+  return <UiBadge className={mono ? "font-mono" : undefined}>{children}</UiBadge>;
 }
 
 export function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className="text-lg font-bold tabular-nums text-slate-800">{value}</div>
+    <div className="rounded-card border border-line bg-nicchyo-ink/[0.03] px-4 py-3">
+      <div className="text-xs text-nicchyo-ink/70">{label}</div>
+      <div className="text-lg font-bold tabular-nums text-nicchyo-ink">{value}</div>
     </div>
   );
 }
@@ -133,7 +149,7 @@ export function Select({
   children: ReactNode;
 }) {
   return (
-    <PillSelect label={label} value={value} onChange={onChange} disabled={disabled}>
+    <PillSelect size="md" label={label} value={value} onChange={onChange} disabled={disabled}>
       {children}
     </PillSelect>
   );
@@ -145,8 +161,9 @@ export function RunSelect({ label, value, onChange, runs }: { label: string; val
       label={label}
       value={value}
       onChange={onChange}
+      size="md"
       placeholder="選択"
-      menuClassName="min-w-[320px]"
+      menuClassName="min-w-72"
       options={runs.map((r) => ({
         value: r.id,
         label: `${fmtDate(r.created_at)} ${r.label}`.trim(),
@@ -170,42 +187,34 @@ export function AbComparisonTable({ results }: { results: AbVariantResult[] }) {
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-            <th className="px-3 py-2">指標（小さいほど良い）</th>
+          <tr className="border-b border-line text-left text-xs text-nicchyo-ink/70">
+            <th className="px-3 py-2 font-semibold">指標（小さいほど良い）</th>
             {results.map((v) => (
-              <th key={v.variant} className="px-3 py-2 text-right">
+              <th key={v.variant} className="px-3 py-2 text-right font-semibold">
                 {v.key} = <span className="font-mono">{v.variant}</span>
               </th>
             ))}
-            {results.length === 2 && <th className="px-3 py-2 text-right">改善率（A→B）</th>}
+            {results.length === 2 && <th className="px-3 py-2 text-right font-semibold">改善率（A→B）</th>}
           </tr>
         </thead>
         <tbody>
           {METRIC_DEFS.map((d) => {
             const ratio = results.length === 2 ? improvementRatio(first[d.key], medians[1][d.key]) : null;
-            const tone =
-              ratio === null || Math.abs(ratio) < 0.05
-                ? "text-slate-500"
-                : ratio > 0
-                  ? "font-semibold text-emerald-600"
-                  : "font-semibold text-red-600";
             return (
-              <tr key={d.key} className="border-b border-slate-100">
+              <tr key={d.key} className="border-b border-line">
                 <td className="px-3 py-2">{d.label}</td>
                 {medians.map((m, i) => (
                   <td key={i} className="px-3 py-2 text-right tabular-nums">{formatMetric(m[d.key], d)}</td>
                 ))}
                 {results.length === 2 && (
-                  <td className={`px-3 py-2 text-right tabular-nums ${tone}`}>
-                    {ratio === null ? "-" : `${ratio > 0 ? "-" : "+"}${fmt(Math.abs(ratio) * 100, 0)}%`}
-                  </td>
+                  <td className={cn("px-3 py-2 text-right tabular-nums", improvementTone(ratio))}>{formatImprovement(ratio)}</td>
                 )}
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-nicchyo-ink/70">
         A = 最初の選択肢、B = 2 番目。3 つ以上のときは各列を見比べてください。数字は端末状態で揺れるので、回数を 3 以上にして中央値で見るのがおすすめです。
       </p>
     </div>

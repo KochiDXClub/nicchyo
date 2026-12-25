@@ -68,3 +68,52 @@ describe("相談ページの固定文言", () => {
     expect(texts.filter((text) => !(text in enUi))).toEqual([]);
   });
 });
+
+
+describe("店舗バナーの「AIに相談」の候補の質問", () => {
+  test("候補の質問がすべて英訳されている（t(変数) なので上の検査では拾えない）", () => {
+    const source = readFileSync(join(process.cwd(), "lib/grandma/shopChat/suggestions.ts"), "utf8");
+    const texts = [...source.matchAll(/text: "([^"]+)"/g)].map((match) => match[1]);
+    expect(texts.length).toBeGreaterThanOrEqual(6);
+    expect(texts.filter((text) => !(text in enUi))).toEqual([]);
+  });
+});
+
+describe("トップページ（サイト文言の landing.*）", () => {
+  test("landing.* の文言すべてに英訳がある", async () => {
+    const texts = (await import("@/content/site-copy/texts.json")).default as Record<string, string>;
+    const en = (await import("@/content/i18n/en.json")).default as Record<string, string>;
+    const keys = Object.keys(texts).filter((key) => key.startsWith("landing."));
+    expect(keys.length).toBeGreaterThan(50);
+    expect(keys.filter((key) => !en[key])).toEqual([]);
+  });
+
+  test("見本の店のカテゴリに英訳がある", async () => {
+    const { SAMPLE_SHOP } = await import("@/app/(public)/_landing/content");
+    expect(SAMPLE_SHOP.category in enUi).toBe(true);
+  });
+});
+
+describe("相談APIの定型の返事（お店が見つからない・混んでいる など）", () => {
+  test("サーバーが返す知らせ・返事・候補の質問がすべて英訳されている（変数で訳すので上の検査では拾えない）", async () => {
+    const source = readFileSync(join(process.cwd(), "app/api/grandma/ask/handler.ts"), "utf8");
+    const texts = new Set<string>();
+    // buildErrorResponse("code", characters, "知らせ", { errorMessage: "画面の知らせ" })
+    for (const match of source.matchAll(/buildErrorResponse\(\s*"[a-z_]+",\s*[^,]+,\s*"([^"]+)"/g)) texts.add(match[1]);
+    for (const match of source.matchAll(/errorMessage:\s*"([^"]+)"/g)) texts.add(match[1]);
+    for (const match of source.matchAll(/translate\(\s*locale,\s*"([^"]+)"/g)) texts.add(match[1]);
+    const { getHelperQuestions } = await import("@/lib/grandma/consultUtils");
+    for (const code of ["insufficient_context", "unsupported_request", "no_result", "system_error"] as const) {
+      for (const question of getHelperQuestions(code)) texts.add(question);
+    }
+    expect(texts.size).toBeGreaterThanOrEqual(10);
+    expect([...texts].filter((text) => !(text in enUi))).toEqual([]);
+  });
+
+  test("知らせを日本語の直書きで返していない（必ず buildErrorResponse か translate を通す）", () => {
+    const source = readFileSync(join(process.cwd(), "app/api/grandma/ask/handler.ts"), "utf8");
+    // 日本語の文を、訳さずにそのまま reply・text・speakerName へ入れている箇所が無いこと
+    const raw = [...source.matchAll(/\b(reply|text|speakerName):\s*"([^"]*[ぁ-んァ-ン一-龥][^"]*)"/g)].map((match) => match[2]);
+    expect(raw).toEqual([]);
+  });
+});

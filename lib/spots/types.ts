@@ -39,6 +39,7 @@ export type MapSpot = {
   photoUrl?: string;
   /** 写真の出典表記（ライセンス上必要なもの） */
   photoCredit?: string;
+  photoLandmark?: { label: string; note?: string };
   /** 時刻表など外部ページ */
   externalUrl?: string;
   /** 乗り入れ路線（電停・駅） */

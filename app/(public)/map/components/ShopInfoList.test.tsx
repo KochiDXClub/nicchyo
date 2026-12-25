@@ -125,4 +125,19 @@ describe("店舗の固定訳", () => {
     expect(original.rainPolicy).toBe("undecided");
     expect(original.paymentMethods).toEqual(["cash", "card", "ic"]);
   });
+
+  it("住所番号（123-2）は、枝番があれば「本番号-枝番」で詳細側に出す", () => {
+    render(<ShopInfoList shop={shop({ ...FULL, officialNumber: 183, branchNumber: 2 })} />);
+
+    expect(visible("183-2")).toBe(false);
+    openMore();
+    expect(visible("183-2")).toBe(true);
+  });
+
+  it("住所番号が無い店は「住所」の行を出さない", () => {
+    render(<ShopInfoList shop={shop(FULL)} />);
+
+    openMore();
+    expect(screen.queryByText("住所")).toBeNull();
+  });
 });

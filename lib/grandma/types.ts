@@ -3,14 +3,14 @@ import type { ConsultHistoryEntry, ConsultTurn } from "@/app/(public)/consult/ty
 
 export type VendorRow = {
   id: string;
+  /** 公開切り替え後の固定の店舗 ID（生成型に未反映の列のため手で定義） */
+  public_shop_id?: number | null;
   shop_name: string | null;
   strength: string | null;
   style: string | null;
   style_tags: string[] | null;
   category_id: string | null;
   categories: { name: string | null }[] | { name: string | null } | null;
-  main_products: string[] | null;
-  main_product_prices: Record<string, number | null> | null;
   payment_methods: string[] | null;
   rain_policy: string | null;
   schedule: string[] | null;
@@ -19,6 +19,9 @@ export type VendorRow = {
 export type ProductRow = {
   vendor_id: string | null;
   name: string | null;
+  /** 主な商品の並び順。null は一覧に出さない行 */
+  sort_order: number | null;
+  price: number | null;
 };
 
 export type LocationRow = {
@@ -43,14 +46,6 @@ export type ActiveContentRow = {
   created_at: string;
 };
 
-export type KnowledgeRow = {
-  id: string;
-  category: string | null;
-  title: string | null;
-  content: string | null;
-  image_url: string | null;
-};
-
 export type SeasonalProductRow = {
   vendorId: string;
   shopName: string;
@@ -69,6 +64,8 @@ export type ParsedRequest = {
   preferredCharacterId: ConsultCharacterId | null;
   visitorKey: string | null;
   stream: boolean;
+  /** 地図の「このへん」で選んだ範囲の店（地図の店 ID）。null なら市場全体から探す */
+  areaShopIds: number[] | null;
 };
 
 export type StructuredConsultResponse = {

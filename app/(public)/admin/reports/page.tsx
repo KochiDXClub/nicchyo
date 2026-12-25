@@ -2,11 +2,24 @@
 
 export const dynamic = "force-dynamic";
 
+import { Modal } from "@/components/overlay/Modal";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { AdminLayout, AdminPageHeader, EmptyState } from "@/components/admin";
+import {
+  AdminActions,
+  AdminButton,
+  AdminField,
+  AdminLoadingState,
+  AdminPage,
+  AdminPanel,
+  AdminSelect,
+  AdminTextarea,
+  AdminToolbar,
+  EmptyState,
+} from "@/components/admin";
 import { InboxTabs } from "@/components/admin/InboxTabs";
+import { Badge, type BadgeProps } from "@/components/ui";
 import { notifyInboxChanged } from "@/lib/hooks/useAdminInboxCounts";
 import { showToast } from "@/lib/admin/toast";
 import type { Report, ReportStatus } from "@/app/api/admin/reports/route";
@@ -18,11 +31,12 @@ const STATUS_LABELS: Record<ReportStatus, string> = {
   dismissed: "却下",
 };
 
-const STATUS_COLORS: Record<ReportStatus, string> = {
-  open: "bg-red-100 text-red-800",
-  in_review: "bg-yellow-100 text-yellow-800",
-  resolved: "bg-green-100 text-green-800",
-  dismissed: "bg-gray-100 text-gray-600",
+/** 状態の札の色（docs/ADMIN_UI.md：良否の3段＋中立） */
+const STATUS_BADGE: Record<ReportStatus, BadgeProps["variant"]> = {
+  open: "critical",
+  in_review: "warning",
+  resolved: "good",
+  dismissed: "neutral",
 };
 
 const TARGET_TYPE_LABELS: Record<string, string> = {
@@ -103,177 +117,143 @@ export default function AdminReportsPage() {
   };
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="受信トレイ"
-        title="通報管理"
-      />
-      <InboxTabs />
+    <AdminPage title="通報" tabs={<InboxTabs />}>
+      <AdminToolbar>
+        <AdminField label="状態" className="w-full sm:w-48">
+          <AdminSelect
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as ReportStatus | "all")}
+          >
+            <option value="all">すべての状態</option>
+            {(Object.entries(STATUS_LABELS) as [ReportStatus, string][]).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="対象" className="w-full sm:w-48">
+          <AdminSelect value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <option value="all">すべての対象</option>
+            {Object.entries(TARGET_TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </AdminSelect>
+        </AdminField>
+      </AdminToolbar>
 
-      {/* フィルター */}
-      <div className="mb-4 flex flex-wrap gap-2">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as ReportStatus | "all")}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
-        >
-          <option value="all">すべてのステータス</option>
-          {(Object.entries(STATUS_LABELS) as [ReportStatus, string][]).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
-        >
-          <option value="all">すべての対象</option>
-          {Object.entries(TARGET_TYPE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* 通報一覧 */}
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400">読み込み中...</div>
+        <AdminLoadingState />
       ) : reports.length === 0 ? (
         <EmptyState title="該当する通報はありません" />
       ) : (
-        <div className="space-y-3">
-          {reports.map((report) => (
-            <div
-              key={report.id}
-              className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[report.status]}`}>
-                      {STATUS_LABELS[report.status]}
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                      {TARGET_TYPE_LABELS[report.target_type] ?? report.target_type}
-                    </span>
-                    <span className="text-xs font-semibold text-slate-800">{report.reason}</span>
-                  </div>
-
-                  <div className="mt-2 flex items-center gap-2">
-                    {(() => {
-                      const link = targetLink(report);
-                      return link ? (
-                        <a
-                          href={link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm font-medium text-amber-700 hover:underline"
+        <ul className="space-y-3" aria-label="通報の一覧">
+          {reports.map((report) => {
+            const link = targetLink(report);
+            const isOpen = report.status === "open" || report.status === "in_review";
+            return (
+              <AdminPanel
+                key={report.id}
+                as="li"
+                footer={
+                  isOpen ? (
+                    <>
+                      <AdminButton
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void handleStatusChange(report, "dismissed")}
+                        disabled={updating}
+                      >
+                        却下する
+                      </AdminButton>
+                      {report.status === "open" && (
+                        <AdminButton
+                          size="sm"
+                          onClick={() => void handleStatusChange(report, "in_review")}
+                          disabled={updating}
                         >
-                          {report.target_name ?? report.target_id}
-                        </a>
-                      ) : (
-                        <span className="text-sm font-medium text-slate-700">
-                          {report.target_name ?? report.target_id}
-                        </span>
-                      );
-                    })()}
-                  </div>
-
-                  {report.details && (
-                    <p className="mt-1.5 text-sm text-slate-600">{report.details}</p>
-                  )}
-
-                  <div className="mt-2 flex flex-wrap gap-x-4 text-xs text-slate-400">
-                    <span>{new Date(report.created_at).toLocaleString("ja-JP")}</span>
-                    {report.reporter_email && <span>通報者: {report.reporter_email}</span>}
-                  </div>
-
-                  {report.resolution_notes && (
-                    <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                      対応メモ: {report.resolution_notes}
-                    </p>
-                  )}
+                          確認中にする
+                        </AdminButton>
+                      )}
+                      <AdminButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => { setSelectedReport(report); setResolutionNotes(""); }}
+                      >
+                        解決済みにする
+                      </AdminButton>
+                    </>
+                  ) : undefined
+                }
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={STATUS_BADGE[report.status]}>{STATUS_LABELS[report.status]}</Badge>
+                  <Badge>{TARGET_TYPE_LABELS[report.target_type] ?? report.target_type}</Badge>
+                  <span className="text-xs font-semibold text-nicchyo-ink">{report.reason}</span>
                 </div>
 
-                {/* アクションボタン */}
-                {report.status === "open" || report.status === "in_review" ? (
-                  <div className="flex shrink-0 flex-col gap-1.5">
-                    {report.status === "open" && (
-                      <button
-                        type="button"
-                        onClick={() => void handleStatusChange(report, "in_review")}
-                        disabled={updating}
-                        className="rounded-lg bg-yellow-100 px-3 py-1.5 text-xs font-semibold text-yellow-800 hover:bg-yellow-200 disabled:opacity-40"
-                      >
-                        確認中にする
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => { setSelectedReport(report); setResolutionNotes(""); }}
-                      className="rounded-lg bg-green-100 px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-200"
+                <p className="mt-2 text-sm font-medium">
+                  {link ? (
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-nicchyo-ink underline decoration-nicchyo-ink/30 underline-offset-2 hover:decoration-nicchyo-ink"
                     >
-                      解決済みにする
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleStatusChange(report, "dismissed")}
-                      disabled={updating}
-                      className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-200 disabled:opacity-40"
-                    >
-                      却下する
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
+                      {report.target_name ?? report.target_id}
+                      <span className="sr-only">（新しいタブで開く）</span>
+                    </a>
+                  ) : (
+                    <span className="text-nicchyo-ink">{report.target_name ?? report.target_id}</span>
+                  )}
+                </p>
+
+                {report.details && <p className="mt-1.5 text-sm text-nicchyo-ink/70">{report.details}</p>}
+
+                <div className="mt-2 flex flex-wrap gap-x-4 text-xs text-nicchyo-ink/70">
+                  <span>{new Date(report.created_at).toLocaleString("ja-JP")}</span>
+                  {report.reporter_email && <span>通報者: {report.reporter_email}</span>}
+                </div>
+
+                {report.resolution_notes && (
+                  <p className="mt-3 rounded-btn bg-nicchyo-ink/[0.04] px-3 py-2 text-xs text-nicchyo-ink/70">
+                    対応メモ: {report.resolution_notes}
+                  </p>
+                )}
+              </AdminPanel>
+            );
+          })}
+        </ul>
       )}
 
-      {/* 解決メモモーダル */}
+      {/* 解決メモのダイアログ */}
       {selectedReport && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-          onClick={() => !updating && setSelectedReport(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="font-bold text-slate-900">解決済みにする</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              「{selectedReport.target_name ?? selectedReport.target_id}」の通報を解決済みとしてマークします。
-            </p>
-            <textarea
+        <Modal open compact title="解決済みにする" onClose={() => !updating && setSelectedReport(null)}>
+          <h2 className="text-lg font-bold text-nicchyo-ink">解決済みにする</h2>
+          <p className="mt-1 text-xs text-nicchyo-ink/70">
+            「{selectedReport.target_name ?? selectedReport.target_id}」の通報を解決済みとしてマークします。
+          </p>
+          <AdminField label="対応内容のメモ（任意）" className="mt-4">
+            <AdminTextarea
               value={resolutionNotes}
               onChange={(e) => setResolutionNotes(e.target.value)}
-              placeholder="対応内容メモ（任意）"
               rows={3}
               maxLength={500}
-              className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
             />
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void handleStatusChange(selectedReport, "resolved")}
-                disabled={updating}
-                className="flex-1 rounded-xl bg-green-600 py-2 text-sm font-semibold text-white disabled:opacity-40"
-              >
-                {updating ? "処理中..." : "解決済みにする"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedReport(null)}
-                disabled={updating}
-                className="flex-1 rounded-xl bg-slate-100 py-2 text-sm font-medium text-slate-700"
-              >
-                キャンセル
-              </button>
-            </div>
-          </div>
-        </div>
+          </AdminField>
+          <AdminActions className="mt-5">
+            <AdminButton onClick={() => setSelectedReport(null)} disabled={updating}>
+              キャンセル
+            </AdminButton>
+            <AdminButton
+              variant="primary"
+              onClick={() => void handleStatusChange(selectedReport, "resolved")}
+              loading={updating}
+              loadingText="処理中…"
+            >
+              解決済みにする
+            </AdminButton>
+          </AdminActions>
+        </Modal>
       )}
-    </AdminLayout>
+    </AdminPage>
   );
 }

@@ -14,3 +14,7 @@ export function verifyBearerSecret(authHeader: string | null | undefined, secret
   if (given.length !== expected.length) return false;
   return timingSafeEqual(given, expected);
 }
+
+export function hasCronSecret(req: Request): boolean {
+  return verifyBearerSecret(req.headers.get("authorization"), process.env.CRON_SECRET);
+}

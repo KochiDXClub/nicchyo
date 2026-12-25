@@ -4,8 +4,9 @@
  * 出店者が入れた日本語を、外国人来訪者向けに訳して画面に出す（docs/I18N.md）。
  * 店名は訳さず、読み（ローマ字）を足して「Romaji (日本語)」で出す。看板と見比べられるようにするため。
  */
-import type { Shop } from "@/app/(public)/map/types/shopData";
+import type { Shop, ShopProfile } from "@/app/(public)/map/types/shopData";
 import type { Locale } from "./config";
+import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 
 /** AIに訳させる原文。ここに入れた項目だけがAIへ送られる（店主の氏名などは入れない） */
 export type TranslationSource = {
@@ -35,7 +36,7 @@ const MAX_PRODUCTS = 100;
 const MAX_PRODUCT_LENGTH = 60;
 
 /** 店舗から訳す原文を取り出す（切り詰めない全文。ハッシュもこれから作る）。商品名は、表示に使われる3か所（一覧・写真付き・価格表）の和集合 */
-export function buildTranslationSource(shop: Shop): TranslationSource {
+export function buildTranslationSource(shop: ShopProfile): TranslationSource {
   const products = new Set<string>();
   const add = (name: string | undefined) => {
     if (name) products.add(name);
@@ -49,6 +50,32 @@ export function buildTranslationSource(shop: Shop): TranslationSource {
     style: shop.stallStyle ?? "",
     products: [...products].sort(),
   };
+}
+
+/**
+ * 店舗の行（vendors と、その店の products の行）から訳す原文を作る。
+ * 地図の店舗（buildVendorShops）から作った buildTranslationSource と同じ原文・同じハッシュになること
+ * （shopTranslation.test.ts が確かめる）。運営が現場登録で訳を保存するとき、画面に出る訳の
+ * 「原文のハッシュ」と食い違うと、保存した訳が古い扱いで隠れてしまうので、同じ組み立てに揃える。
+ */
+export function buildVendorTranslationSource(
+  vendor: {
+    shop_name: string | null;
+    strength: string | null;
+    style: string | null;
+  },
+  productRows: (ListedProductRow & { image_url: string | null })[]
+): TranslationSource {
+  const named = productRows.filter((row): row is ListedProductRow & { name: string; image_url: string | null } => Boolean(row.name));
+  const listed = listedProducts(named);
+  return buildTranslationSource({
+    name: vendor.shop_name ?? "",
+    products: listed.names,
+    productPrices: listed.names.length > 0 ? listed.prices : undefined,
+    productDetails: named.filter((row) => row.image_url).map((row) => ({ name: row.name, imageUrl: row.image_url as string })),
+    stallStyle: vendor.style ?? undefined,
+    shopStrength: vendor.strength ?? undefined,
+  } as unknown as Shop);
 }
 
 /**
@@ -196,12 +223,12 @@ export function parseTranslationOutput(
  * 同じ対応で置き換え、画面側の突き合わせがずれないようにする。お気に入りのように日本語の原文で
  * 保存するものは、productOriginalNames（訳 → 原文）で引き戻す。
  */
-export function applyShopTranslation(shop: Shop, translation: ShopTranslation | undefined): Shop {
+export function applyShopTranslation<T extends ShopProfile>(shop: T, translation: ShopTranslation | undefined): T {
   if (!translation) return shop;
   const rename = (name: string) => translation.products[name] ?? name;
   const hasProducts = Object.keys(translation.products).length > 0;
 
-  const translated: Shop = { ...shop };
+  const translated: T = { ...shop };
   if (translation.name) translated.name = `${translation.name} (${shop.name})`;
   if (translation.strength) translated.shopStrength = translation.strength;
   if (translation.style) translated.stallStyle = translation.style;
@@ -220,4 +247,9 @@ export function applyShopTranslation(shop: Shop, translation: ShopTranslation | 
     }
   }
   return translated;
+}
+
+/** 画面に出すカテゴリー名。英語名があれば英語、無ければ日本語名。フィルタや色の判定には、これではなく shop.category（日本語名）を使う */
+export function shopCategoryLabel(shop: Pick<Shop, "category" | "categoryEn">): string {
+  return shop.categoryEn || shop.category;
 }

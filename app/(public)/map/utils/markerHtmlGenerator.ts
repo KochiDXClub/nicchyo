@@ -1,7 +1,6 @@
 import { Shop } from '../data/shops';
 import { ILLUSTRATION_SIZES } from '../config/displayConfig';
 import { resolveStallColors } from '../config/shopCategories';
-import { sanitizeInlineSvg } from './svgSanitizer';
 import { generateStallSvg, resolveStallParts } from '../config/stallParts';
 
 type ShopIllustrationSize = 'small' | 'medium' | 'large';
@@ -56,18 +55,12 @@ export type StallRendererOption = 'svg' | 'div';
  * 屋台イラスト。
  * - svg（既定）: config/stallParts.ts のカタログから 1 つの inline SVG として描く
  * - div: div を 6 個積んで CSS で形を作る従来方式（比較実験用。globals.css の .shop-illustration-3d）
- * 出店者のカスタム SVG がある場合はどちらでもそれを優先する。
  */
 function generateShopIllustrationHtml(
   illustration: Shop['illustration'],
   size: ShopIllustrationSize = 'medium',
   renderer: StallRendererOption = 'svg'
 ): string {
-  const safeSvg = sanitizeInlineSvg(illustration?.customSvg);
-  if (safeSvg) {
-    return `<div class="shop-illustration">${safeSvg}</div>`;
-  }
-
   if (illustration?.type === 'custom') {
     return '';
   }
@@ -136,7 +129,7 @@ export function generateShopMarkerHtml(
 ): string {
   // 屋台の色はカテゴリで決まる。状態色（選択/AI/検索/買い物袋）は
   // CSS 側が上書きするので、ここではカテゴリ色だけを渡す。
-  const stall = resolveStallColors(shop.category, sanitizeCssColor(shop.illustration?.color));
+  const stall = resolveStallColors(shop.categoryKey ?? shop.category, sanitizeCssColor(shop.illustration?.color));
   const colorStyle =
     `--stall-color:${stall.base};` +
     `--stall-color-dark:${stall.dark};` +

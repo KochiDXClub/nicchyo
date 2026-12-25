@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { z } from "zod";
-import type { Database } from "@/types/database.types";
-import type { DatabaseWithExtensions } from "@/types/database.extensions";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { handleAbuseDetection } from "@/lib/grandma/abuseDetection";
-import { fetchShopsByVendorIds, summarizeShops } from "@/lib/grandma/vendorSearch";
+import { fetchShopsByVendorIds, fetchVendorRanking, summarizeShops } from "@/lib/grandma/vendorSearch";
 import {
   buildItineraryTemplate,
   parseItineraryTemplateOutput,
@@ -26,6 +24,13 @@ import { getForwardedClientIp } from "@/lib/security/clientIp";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * OpenAI を待つ上限。詰まったときに待ち続けず、それぞれの失敗として返す。
+ * 相談（/api/grandma/ask）と同じ値にそろえる（埋め込み 8 秒 + 旅程 45 秒）
+ */
+const ITINERARY_EMBEDDING_TIMEOUT_MS = 8_000;
+const ITINERARY_UPSTREAM_TIMEOUT_MS = 45_000;
+
 const BodySchema = z.object({
   stops: z.number().int().min(1).max(6).optional(),
   startAt: z.string().min(1).max(20).optional(),
@@ -40,11 +45,6 @@ const BodySchema = z.object({
   visitorKey: z.string().max(128).nullable().optional(),
 });
 
-type VectorMatch = {
-  vendor_id: string;
-  similarity: number;
-};
-
 export async function POST(request: Request) {
   try {
     const originCheck = requireSameOrigin(request);
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     });
     if (rateLimited) return rateLimited;
 
-    const parsed = BodySchema.safeParse(await request.json());
+    const parsed = BodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "invalid body" }, { status: 400 });
     }
@@ -106,10 +106,9 @@ export async function POST(request: Request) {
       .map((h) => `${h.role}: ${stripAngleBrackets(h.text)}`)
       .join("\n");
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabase = createTypedAdminClient();
     const openaiKey = process.env.OPENAI_API_KEY;
-    if (!supabaseUrl || !serviceRoleKey || !openaiKey) {
+    if (!supabase || !openaiKey) {
       return NextResponse.json({ error: "server config missing" }, { status: 500 });
     }
 
@@ -117,9 +116,8 @@ export async function POST(request: Request) {
     // これが無いと ask でブロック済みの利用者が itinerary 経由で
     // 有料 LLM 呼び出し（embedding + chat）を継続できてしまう。
     const visitorKey = parsed.data.visitorKey?.trim() || undefined;
-    const secClient = createClient<DatabaseWithExtensions>(supabaseUrl, serviceRoleKey);
     const clientIp = getForwardedClientIp(request);
-    const abuseResult = await handleAbuseDetection(secClient, clientIp, interest, visitorKey);
+    const abuseResult = await handleAbuseDetection(supabase, clientIp, interest, visitorKey);
     if (abuseResult === "blocked") {
       return NextResponse.json(
         { error: "申し訳ありませんが、このアクセスはご利用いただけません。" },
@@ -130,31 +128,32 @@ export async function POST(request: Request) {
     // 興味が未指定だとクエリがほぼ定数になるため、会話の文脈も混ぜて検索の意味を持たせる
     const contextHint = [memorySummary, historyText].filter(Boolean).join(" ").slice(0, 300);
     const queryText = `日曜市おさんぽプラン。興味:${interest || "未指定"} ${contextHint}`.trim();
-    const embeddingResponse = await requestEmbeddings(openaiKey, queryText);
-    if (!embeddingResponse.ok) {
+    // 打ち切り・通信断は例外で来る。外側の catch（汎用の失敗）に落とさず、!ok と同じ返し方にする
+    const embeddingPayload = await requestEmbeddings(
+      openaiKey,
+      queryText,
+      AbortSignal.timeout(ITINERARY_EMBEDDING_TIMEOUT_MS)
+    )
+      .then((res) => (res.ok ? (res.json() as Promise<{ data?: { embedding: number[] }[] }>) : null))
+      .catch((error: unknown) => {
+        console.error("[grandma/itinerary] embeddings failed:", error);
+        return null;
+      });
+    if (!embeddingPayload) {
       return NextResponse.json({ error: "embedding failed" }, { status: 500 });
     }
-    const embeddingPayload = (await embeddingResponse.json()) as { data?: { embedding: number[] }[] };
     const embedding = embeddingPayload.data?.[0]?.embedding;
     if (!embedding) {
       return NextResponse.json({ error: "embedding not found" }, { status: 500 });
     }
 
-    const supabase = createClient<Database>(supabaseUrl, serviceRoleKey);
-    const { data: vectorMatches } = await supabase
-      .rpc("match_vendor_embeddings", {
-        query_embedding: embedding as unknown as string,
-        match_count: 10,
-        match_threshold: 0.35,
-      })
-      .returns<VectorMatch[]>();
-    const safeMatches = Array.isArray(vectorMatches) ? vectorMatches : [];
-    const vendorIds = safeMatches.map((m) => m.vendor_id).filter(Boolean);
+    const { ranking } = await fetchVendorRanking(supabase, embedding);
+    const safeMatches = ranking.slice(0, 10);
+    const vendorIds = safeMatches.map((m) => m.vendor_id);
     const shops = await fetchShopsByVendorIds(supabase, vendorIds);
     const matchByVendor = new Map(safeMatches.map((m) => [m.vendor_id, m.similarity]));
-    // fetchShopsByVendorIds は店番順で返す（vendorSearch.ts 末尾で
-    // .sort((a, b) => a.id - b.id) している）ため、そのまま先頭N件を候補にすると
-    // 「類似度上位」ではなく「店番の小さい店」がAIに渡ってしまう。類似度順に並べ直す
+    // fetchShopsByVendorIds は渡した vendorIds の順で返すが、ここで先頭N件を候補にする以上、
+    // 「類似度上位」が確実に先頭に来るよう類似度で並べ直しておく
     const similarityOf = (shop: (typeof shops)[number]) =>
       (shop.vendorId ? matchByVendor.get(shop.vendorId) : undefined) ?? 0;
     const rankedShops = [...shops].sort((a, b) => similarityOf(b) - similarityOf(a));
@@ -186,7 +185,8 @@ export async function POST(request: Request) {
 
     const aiModel = await resolveAiModelFor("itinerary");
 
-    const chatResponse = await requestChatCompletion(openaiKey, aiModel, {
+    // 埋め込みと同じく、打ち切り・通信断も !ok と同じ返し方にする
+    const chatPayload = await requestChatCompletion(openaiKey, aiModel, {
       messages: [
         {
           role: "system",
@@ -202,13 +202,17 @@ export async function POST(request: Request) {
       ],
       maxOutputTokens: 900,
       temperature: 0.6,
-    });
-    if (!chatResponse.ok) {
+    }, AbortSignal.timeout(ITINERARY_UPSTREAM_TIMEOUT_MS))
+      .then((res) =>
+        res.ok ? (res.json() as Promise<{ choices?: { message?: { content?: string } }[] }>) : null
+      )
+      .catch((error: unknown) => {
+        console.error("[grandma/itinerary] chat completion failed:", error);
+        return null;
+      });
+    if (!chatPayload) {
       return NextResponse.json({ error: "chat completion failed" }, { status: 500 });
     }
-    const chatPayload = (await chatResponse.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
     const outputText = chatPayload.choices?.[0]?.message?.content?.trim() || "";
     const parsedPlan: ItineraryPlan = parseItineraryTemplateOutput(outputText || template, {
       startAt,

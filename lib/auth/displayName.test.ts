@@ -59,4 +59,13 @@ describe("resolveAvatarUrl", () => {
     expect(resolveAvatarUrl({ user_metadata: { avatarUrl: STORAGE } })).toBeUndefined();
     expect(resolveAvatarUrl({ user_metadata: { avatar_url: "https://lh3.googleusercontent.com/p.jpg" } })).toBe("https://lh3.googleusercontent.com/p.jpg");
   });
+
+  it("R2 の公開バケットの avatars/ の写真も許す（ブラウザでは、ビルド時に写した NEXT_PUBLIC_MEDIA_BASE_URL で判定する）", () => {
+    vi.stubEnv("R2_PUBLIC_BASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_MEDIA_BASE_URL", "https://media.nicchyo.jp");
+    const r2 = "https://media.nicchyo.jp/avatars/u-1/0123456789abcdef.webp";
+    expect(resolveAvatarUrl({ user_metadata: { avatarUrl: r2 } })).toBe(r2);
+    // 同じ配信先でも、avatars/ の外（店舗写真など）は許さない
+    expect(resolveAvatarUrl({ user_metadata: { avatarUrl: "https://media.nicchyo.jp/shops/x/store/main-0123456789abcdef.webp" } })).toBeUndefined();
+  });
 });

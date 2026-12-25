@@ -1,23 +1,33 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
 import {
   AlertTriangle,
   ArrowRight,
   Bell,
-  CheckCircle2,
   FileText,
   MessageSquare,
   MapPin,
   Store,
   Sun,
 } from "lucide-react";
-import { AdminLayout, AdminPageHeader, StatCard } from "@/components/admin";
-import { createClient } from "@/utils/supabase/server";
+import {
+  AdminList,
+  AdminListItem,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  EmptyState,
+  StatCard,
+  adminButtonClass,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
+import { createClient, createClientWithExtensions } from "@/utils/supabase/server";
 import { getRole, isAdmin } from "@/lib/auth/permissions";
 import { nextSundayJstString } from "@/lib/time/jstDate";
-import type { DatabaseWithExtensions } from "@/types/database.extensions";
+import { VENDOR_INQUIRY_OPEN_STATUSES } from "@/lib/vendorInquiries/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -69,25 +79,6 @@ function formatMonthDay(iso: string) {
   return new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric" }).format(date);
 }
 
-/** admin_notifications は生成済み型に含まれないため、拡張型のクライアントで扱う */
-function createNotificationReadClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRoleKey) return null;
-  return createServiceClient<DatabaseWithExtensions>(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
-function createAdminReadClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRoleKey) return null;
-  return createServiceClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
 type TodoItem = {
   key: string;
   label: string;
@@ -114,8 +105,9 @@ export default async function AdminDashboardPage() {
     redirect("/");
   }
 
-  const adminReadClient = createAdminReadClient();
-  const dataClient = adminReadClient ?? supabase;
+  const adminReadClient = createAdminServiceClientOrNull();
+  // vendor_inquiries は生成済み型に無いので、拡張型のクライアントで読む（認可は上の admin 判定で済み）
+  const dataClient = adminReadClient ?? createClientWithExtensions(cookieStore);
 
   const now = new Date();
   const nextSundayIso = nextSundayJstString(now);
@@ -126,6 +118,7 @@ export default async function AdminDashboardPage() {
     landmarksCountResult,
     openReportsResult,
     openInquiriesResult,
+    openVendorInquiriesResult,
     nextMarketDayResult,
     latestVendorsResult,
     latestContentsResult,
@@ -135,6 +128,7 @@ export default async function AdminDashboardPage() {
     dataClient
       .from("vendor_contents")
       .select("*", { count: "exact", head: true })
+      .eq("status", "active")
       .gt("expires_at", now.toISOString()),
     dataClient.from("map_landmarks").select("*", { count: "exact", head: true }),
     dataClient
@@ -145,6 +139,10 @@ export default async function AdminDashboardPage() {
       .from("inquiries")
       .select("*", { count: "exact", head: true })
       .in("status", ["open", "in_progress"]),
+    dataClient
+      .from("vendor_inquiries")
+      .select("*", { count: "exact", head: true })
+      .in("status", [...VENDOR_INQUIRY_OPEN_STATUSES]),
     dataClient.from("market_days").select("market_date, status").eq("market_date", nextSundayIso),
     dataClient
       .from("vendors")
@@ -163,7 +161,8 @@ export default async function AdminDashboardPage() {
       .limit(2),
   ]);
 
-  const notificationClient = createNotificationReadClient();
+  // admin_notifications は生成済み型に含まれないため、拡張型（DatabaseWithExtensions）のクライアントで扱う
+  const notificationClient = createAdminServiceClientOrNull();
   const unreadNotificationCount = notificationClient
     ? (
         await notificationClient
@@ -189,6 +188,13 @@ export default async function AdminDashboardPage() {
       label: "未対応の問い合わせ",
       count: openInquiriesResult.count ?? 0,
       href: "/admin/inquiries",
+      icon: MessageSquare,
+    },
+    {
+      key: "vendor-inquiries",
+      label: "未対応の出店者連絡",
+      count: openVendorInquiriesResult.count ?? 0,
+      href: "/admin/vendor-inquiries",
       icon: MessageSquare,
     },
     {
@@ -251,112 +257,73 @@ export default async function AdminDashboardPage() {
     .slice(0, 6);
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="Dashboard"
-        title="ダッシュボード"
-        description={`${getDisplayName(user)}さん、今日の対応状況です。`}
-      />
+    <AdminPage
+      title="ダッシュボード"
+      description={`${getDisplayName(user)}さん、今日の対応状況です。`}
+      width="list"
+    >
+      {/* 対応が必要なこと：この画面で最初に見せるもの */}
+      <AdminSection
+        title="対応が必要なこと"
+      >
+        {pendingTodos.length === 0 ? (
+          <AdminNotice tone="success">いま対応が必要な作業はありません。</AdminNotice>
+        ) : (
+          <AdminPanel padding="none">
+            <AdminList>
+              {pendingTodos.map((todo) => (
+                <AdminListItem
+                  key={todo.key}
+                  href={todo.href}
+                  icon={todo.icon}
+                  title={todo.label}
+                  trailing={
+                    <Badge variant="warning" className="tabular-nums">
+                      {todo.valueLabel ?? `${todo.count}件`}
+                    </Badge>
+                  }
+                />
+              ))}
+            </AdminList>
+          </AdminPanel>
+        )}
+      </AdminSection>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
-        {/* 対応が必要なこと：この画面で最初に見せるもの */}
-        <section aria-labelledby="todo-heading">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="todo-heading" className="text-base font-bold text-slate-900">
-              対応が必要なこと
-            </h2>
-            {pendingTodos.length > 0 && (
-              <span className="text-[13px] text-slate-500">{pendingTodos.length}件</span>
-            )}
-          </div>
+      {/* 全体の規模感。詳しい推移はアナリティクスへ */}
+      <AdminSection
+        title="いまの登録状況"
+        actions={
+          <Link href="/admin/analytics" className={adminButtonClass({ variant: "ghost", size: "sm" })}>
+            アクセス分析を見る
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {stats.map((stat) => (
+            <StatCard key={stat.title} title={stat.title} value={stat.value} icon={stat.icon} />
+          ))}
+        </div>
+      </AdminSection>
 
-          {pendingTodos.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-              <p className="text-sm font-medium text-emerald-900">
-                いま対応が必要な作業はありません。
-              </p>
-            </div>
+      {/* 最近の動き */}
+      <AdminSection title="最近の動き">
+        <AdminPanel padding="none">
+          {recentActivities.length === 0 ? (
+            <EmptyState title="表示できる最新の動きはまだありません" />
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
-              {pendingTodos.map((todo) => {
-                const Icon = todo.icon;
-                return (
-                  <li key={todo.key}>
-                    <Link
-                      href={todo.href}
-                      className="group flex items-center gap-3 px-5 py-4 transition-colors hover:bg-slate-50"
-                    >
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600">
-                        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1 text-sm font-medium text-slate-800">
-                        {todo.label}
-                      </span>
-                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-amber-900">
-                        {todo.valueLabel ?? `${todo.count}件`}
-                      </span>
-                      <ArrowRight
-                        className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <AdminList>
+              {recentActivities.map((activity) => (
+                <AdminListItem
+                  key={activity.id}
+                  title={activity.text}
+                  meta={formatDateTime(activity.timestamp)}
+                />
+              ))}
+            </AdminList>
           )}
-        </section>
-
-        {/* 全体の規模感。詳しい推移はアナリティクスへ */}
-        <section className="mt-8" aria-labelledby="stats-heading">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="stats-heading" className="text-base font-bold text-slate-900">
-              いまの登録状況
-            </h2>
-            <Link
-              href="/admin/analytics"
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-900"
-            >
-              アクセス分析を見る
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {stats.map((stat) => (
-              <StatCard key={stat.title} title={stat.title} value={stat.value} icon={stat.icon} />
-            ))}
-          </div>
-        </section>
-
-        {/* 最近の動き */}
-        <section className="mt-8" aria-labelledby="recent-activity">
-          <h2 id="recent-activity" className="mb-3 text-base font-bold text-slate-900">
-            最近の動き
-          </h2>
-          <div className="rounded-xl border border-slate-200 bg-white">
-            {recentActivities.length === 0 ? (
-              <p className="px-5 py-8 text-sm text-slate-500">
-                表示できる最新の動きはまだありません。
-              </p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {recentActivities.map((activity) => (
-                  <li key={activity.id} className="flex items-start gap-3 px-5 py-3.5">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm text-slate-800">{activity.text}</span>
-                      <span className="mt-0.5 block text-xs text-slate-400">
-                        {formatDateTime(activity.timestamp)}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
-      </div>
-    </AdminLayout>
+        </AdminPanel>
+      </AdminSection>
+    </AdminPage>
   );
 }

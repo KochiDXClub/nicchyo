@@ -85,10 +85,6 @@ function loadCsvRows(filePath) {
   return rows;
 }
 
-function toBoolString(value) {
-  return value ? "true" : "false";
-}
-
 function generatePassword() {
   return crypto.randomBytes(9).toString("base64").slice(0, 12);
 }
@@ -194,7 +190,6 @@ async function main() {
       strength: (row.shop_strength || "").trim(),
       style: (row.stall_style || "").trim(),
       category_id: categoryId,
-      must_change_password: toBoolString(true),
       created_at: (row.created_at || "").trim(),
       updated_at: (row.updated_at || "").trim(),
       role: "vendor",
@@ -220,7 +215,6 @@ async function main() {
     "strength",
     "style",
     "category_id",
-    "must_change_password",
     "created_at",
     "updated_at",
     "role",

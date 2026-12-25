@@ -16,6 +16,7 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/checks/**'
+      - 'supabase/tests/**'
       - '.github/workflows/migrations-check.yml'
   push:
     branches: [develop]
@@ -71,6 +72,35 @@ jobs:
 
           exit $bad
 
+      # この PR で足したマイグレーションに、DROP / DELETE FROM / TRUNCATE / REVOKE があればサマリーに出す。
+      # 本番適用時（migrations-deploy.yml）と同じ検出を、レビューの段階でも見られるようにする。
+      # 正しい変更でも使う文なので、失敗にはしない（警告だけ）。載っていたら docs/RELEASE.md §4.2 に追記する。
+      - name: List destructive statements in added migrations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --name-only --diff-filter=A "$BASE_SHA" HEAD -- supabase/migrations \
+            | sed 's#^supabase/migrations/##' > "$RUNNER_TEMP/added.txt"
+          hits=$(scripts/ci/destructive-statements.sh "$RUNNER_TEMP/added.txt")
+          {
+            echo "### この PR で足したマイグレーションの、破壊的・不可逆になりうる文"
+            if [ ! -s "$RUNNER_TEMP/added.txt" ]; then
+              echo "足したマイグレーションはありません。"
+            elif [ -z "$hits" ]; then
+              echo "該当なし（$(wc -l < "$RUNNER_TEMP/added.txt" | tr -d ' ') 件を確認）。"
+            else
+              echo "DROP / DELETE FROM / TRUNCATE / REVOKE を含む行（\`--\` コメント行は除外）。PR 説明に書き、\`docs/RELEASE.md\` §4.2 の表に載せる。"
+              echo '```'
+              echo "$hits"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$hits" ]; then
+            echo "::warning::この PR で足したマイグレーションに破壊的・不可逆になりうる文があります。ジョブのサマリーを確認してください"
+          fi
+
       - name: Start local Postgres
         run: supabase db start
 
@@ -84,8 +114,20 @@ jobs:
 
       # 掲載許可の記録（許可のメモなど）が、来訪者・一般ユーザーから直接読めないことを確かめる。
       # 詳しくは supabase/checks/vendor_listing_consent_columns.sql
+      - name: Check web analytics direct writes are closed
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/web_analytics_writes.sql
+
       - name: Check listing consent columns are not readable by anon / authenticated
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/vendor_listing_consent_columns.sql
+
+      - name: Check vendor listing visibility and member edits under RLS
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/vendor_listing_rls.sql
+
+      - name: Check vendor-images listing, overwrite and delete are limited to shop members
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/vendor_images_storage_rls.sql
+
+      - name: Check story occurrences and publication under RLS
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/story_market_occurrences.sql
 
       # 公開 SELECT が掲載許可のフィルタを迂回しないこと、reports / inquiries / track_home_visit が
       # 直接書けないことを確かめる。詳しくは supabase/checks/public_read_and_insert_closed.sql
@@ -96,6 +138,21 @@ jobs:
       # 出店者の画面が読む列は読めることを確かめる。詳しくは supabase/checks/visitor_key_not_readable.sql
       - name: Check visitor_key is not readable by anon / authenticated
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/visitor_key_not_readable.sql
+
+      # 出店位置の番号 marker_code が、接頭語と店番から正しく決まり、トリガーが追従することを確かめる。
+      # 詳しくは supabase/checks/market_location_marker_code.sql
+      - name: Check market location marker_code follows prefix and store number
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/market_location_marker_code.sql
+
+      # 道は複数の市に属せる。区画は、その道が対応している市にだけ置けることを確かめる。
+      # 詳しくは supabase/checks/road_market_membership.sql
+      - name: Check road market membership
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/road_market_membership.sql
+
+      # 地図編集の保存は、読み込んだときの版が古ければ断り、保存のたびに版を進めることを確かめる（楽観ロック）。
+      # 詳しくは supabase/checks/map_layout_optimistic_lock.sql
+      - name: Check map layout optimistic lock
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/map_layout_optimistic_lock.sql
 
       # 運営向け通知テーブル（admin_notifications）が全適用後に存在し、運営だけが読めることを確かめる。
       # 詳しくは supabase/checks/admin_notifications_restored.sql
@@ -112,6 +169,90 @@ jobs:
       # 詳しくは supabase/checks/no_vendors_role_in_policies.sql
       - name: Check no vendors.role in RLS policies
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/no_vendors_role_in_policies.sql
+
+      # 検索語の日次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き。
+      # 詳しくは supabase/checks/search_term_daily.sql
+      - name: Check search term daily counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/search_term_daily.sql
+
+      # 言語の使われ方の日次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き。
+      # 詳しくは supabase/checks/locale_daily.sql
+      - name: Check locale daily counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/locale_daily.sql
+
+      # 機能の利用回数の日次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き。
+      # 詳しくは supabase/checks/usage_daily.sql
+      - name: Check usage daily counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/usage_daily.sql
+
+      # お店の詳細が開かれた回数（時間ごとの表と日ごとの view）を、出店者が自店の分だけ読めることと、集計の動き。
+      # 詳しくは supabase/checks/shop_interest_hourly.sql
+      - name: Check shop interest hourly counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_interest_hourly.sql
+
+      # 続けて開かれた 2 店の週次件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計の動き（週は日本時間の月曜始まり）。
+      # 詳しくは supabase/checks/shop_pair_weekly.sql
+      - name: Check shop pair weekly counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/shop_pair_weekly.sql
+
+      # 丁目ごとの混み具合の 10 分件数が、来訪者・一般ユーザーから読めず・呼べないことと、集計・90 日での削除の動き。
+      # 詳しくは supabase/checks/chome_presence_10min.sql
+      - name: Check chome presence 10min counts
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/chome_presence_10min.sql
+
+      # 近況のハートと閲覧数の日ごとの件数が、来訪者・一般ユーザーから書けず・呼べないことと、
+      # ハートの付け外し（合計を負にしない）・日本時間の日付・出店者が自店の投稿の分だけ読めること。
+      # 詳しくは supabase/checks/content_counts_daily.sql
+      - name: Check content counts daily
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/content_counts_daily.sql
+
+      - name: Check private inquiry attachments
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/private_inquiry_images.sql
+
+      # 市の曜日を引く SECURITY DEFINER 関数を、来訪者・一般ユーザーが呼べないこと。
+      # 詳しくは supabase/checks/market_weekday_functions_closed.sql
+      - name: Check market weekday functions are closed
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/checks/market_weekday_functions_closed.sql
+
+      - name: Check atomic embedding version publication and retention
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_versions.sql
+
+      # Each test rolls back its fixtures. Run only the files present in this branch.
+      - name: Check market schedule and map history
+        run: |
+          for file in supabase/tests/market_schedule_constraints.sql supabase/tests/map_layout_preserves_assignments.sql supabase/tests/market_schedule_write_operations.sql supabase/tests/public_vendor_identity.sql supabase/tests/public_schedule_rollout.sql supabase/tests/market_map_roads.sql; do
+            if [ -f "$file" ]; then
+              psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$file"
+            fi
+          done
+
+      - name: Check market visibility and weekdays
+        run: |
+          for file in supabase/tests/markets_foundation.sql supabase/tests/market_calendar_visibility.sql supabase/tests/market_schedule_weekday.sql supabase/tests/stall_measurements.sql supabase/tests/market_occurrence_editing.sql; do
+            if [ -f "$file" ]; then
+              psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f "$file"
+            fi
+          done
+
+      - name: Check atomic admin shop edit
+        run: |
+          if [ -f supabase/tests/atomic_admin_shop_edit.sql ]; then
+            psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/atomic_admin_shop_edit.sql
+          fi
+
+      # 商品の移行期間の橋渡し（vendors の配列 → products）。配列が空の店舗で並び順を消さないこと。
+      # 詳しくは supabase/tests/products_sync_from_vendor.sql
+      - name: Check products sync from vendor arrays
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/products_sync_from_vendor.sql
+
+      - name: Check one translation per shop and locale
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/shop_translation_unique.sql
+
+      - name: Check shop translation run exclusion and recovery
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/shop_translation_runs.sql
+
+      - name: Check vendor market attendance
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/vendor_market_attendance.sql
 
       - name: Show applied migrations
         run: supabase migration list --local

@@ -1,21 +1,27 @@
 'use client';
+import { useCategories, useCategorizedShops, useCategoryFilter } from '@/lib/categories/CategoryContext';
 
 import dynamic from 'next/dynamic';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import NavigationBar from '../../components/NavigationBar';
-import type { Shop } from '../map/data/shops';
+import type { ShopProfile as Shop } from '../map/types/shopData';
+import type { Shop as MapShop } from '../map/types/shopData';
 import type { Landmark } from '../map/types/landmark';
 import { buildSearchIndex } from './lib/searchIndex';
+import { formatDeadlineLabel, isSameTokyoDay } from './lib/deadlineLabel';
 import { useShopSearch } from './hooks/useShopSearch';
+import { splitSearchTerms } from '@/lib/search/searchMatch';
 import SearchInput from './components/SearchInput';
 import CategoryFilter from './components/CategoryFilter';
 import SearchResults from './components/SearchResults';
+import ShopResultCard from './components/ShopResultCard';
 import SearchDiscovery from './components/SearchDiscovery';
 import { useFavoriteShopIds } from '../../../lib/hooks/useFavorites';
 import { useShopFavoriteToggle } from '../../components/favorites/useShopFavoriteToggle';
 import { saveSearchMapPayload } from '../../../lib/searchMapStorage';
 import ShopDetailBanner from '../map/components/ShopDetailBanner';
+import { recordFeatureUsage } from '@/lib/analytics/featureUsage';
 
 const MapView = dynamic(() => import('../map/components/maplibre/MapViewMapLibre'), {
   ssr: false,
@@ -26,7 +32,8 @@ const MapView = dynamic(() => import('../map/components/maplibre/MapViewMapLibre
  * 日曜市の300店舗を高速検索
  */
 type SearchClientProps = {
-  shops: Shop[];
+  shops: MapShop[];
+  profiles?: Shop[];
   landmarks: Landmark[];
 };
 
@@ -34,67 +41,6 @@ type LatestPostItem = {
   shop: Shop;
   post: NonNullable<Shop['activePosts']>[number];
 };
-
-function isSameTokyoDay(a: Date, b: Date): boolean {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(a) === new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(b);
-}
-
-function formatDeadlineLabel(expiresAt?: string): string {
-  if (!expiresAt) return '';
-
-  const now = new Date();
-  const expiry = new Date(expiresAt);
-  const diffMs = expiry.getTime() - now.getTime();
-
-  if (Number.isNaN(expiry.getTime()) || diffMs <= 0) {
-    return '終了';
-  }
-
-  if (isSameTokyoDay(now, expiry)) {
-    const remainingMinutes = Math.ceil(diffMs / 60000);
-    const remainingHours = Math.ceil(diffMs / 3600000);
-    const hourText = new Intl.DateTimeFormat('ja-JP', {
-      timeZone: 'Asia/Tokyo',
-      hour: 'numeric',
-    }).format(expiry);
-
-    if (remainingMinutes <= 60) {
-      const roundedMinutes = Math.max(10, Math.ceil(remainingMinutes / 10) * 10);
-      return `あと${roundedMinutes}分`;
-    }
-
-    if (remainingHours <= 5) {
-      return `あと${remainingHours}時間`;
-    }
-
-    const minutes = new Intl.DateTimeFormat('ja-JP', {
-      timeZone: 'Asia/Tokyo',
-      minute: '2-digit',
-    }).format(expiry);
-
-    if (hourText === '23' && minutes === '59') {
-      return '今日まで';
-    }
-
-    return `${hourText}まで`;
-  }
-
-  return `${new Intl.DateTimeFormat('ja-JP', {
-    timeZone: 'Asia/Tokyo',
-    month: 'numeric',
-    day: 'numeric',
-  }).format(expiry)}まで`;
-}
 
 function formatPostCreatedAt(createdAt?: string): string {
   if (!createdAt) return '';
@@ -122,22 +68,31 @@ function formatPostCreatedAt(createdAt?: string): string {
 }
 
 export default function SearchClient({
-  shops,
+  shops: sourceShops,
+  profiles: sourceProfiles,
   landmarks,
   embedded = false,
   initialQuery = '',
   initialCategory = null,
   onQueryChange,
+  onOpenShopOnMap,
 }: SearchClientProps & {
   embedded?: boolean;
   initialQuery?: string;
   initialCategory?: string | null;
   onQueryChange?: (query: string, category: string | null) => void;
+  /**
+   * 地図に埋め込んだとき、スマホで店を選んだらその店へ寄ってバナーを開く（地図側の処理）。
+   * URL の ?shop= は地図が最初の表示でしか読まないので、表示中の地図ではこちらで開く
+   */
+  onOpenShopOnMap?: (shopId: number) => void;
 }) {
+  const mapShops = useCategorizedShops(sourceShops);
+  const shops = useCategorizedShops<Shop>(sourceProfiles ?? sourceShops);
   const router = useRouter();
   const itemsPerPage = 10;
   const [textQuery, setTextQuery] = useState(initialQuery);
-  const [category, setCategory] = useState<string | null>(initialCategory);
+  const [category, setCategory] = useCategoryFilter(initialCategory);
   // 購読つきで読む。同じ画面に出す店舗バナーでハートを押しても一覧が追従する
   const favoriteShopIds = useFavoriteShopIds();
   const { toggleShopFavorite, confirmDialog: removeShopFavoriteDialog } =
@@ -149,6 +104,10 @@ export default function SearchClient({
   const skipNextEmbeddedSyncRef = useRef(embedded);
   const prevInitialQueryRef = useRef(initialQuery);
   const prevInitialCategoryRef = useRef(initialCategory);
+
+  useEffect(() => {
+    recordFeatureUsage('search');
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -183,7 +142,7 @@ export default function SearchClient({
     skipNextEmbeddedSyncRef.current = true;
     setTextQuery(initialQuery);
     setCategory(initialCategory);
-  }, [initialCategory, initialQuery]);
+  }, [initialCategory, initialQuery, setCategory]);
 
   // 商品がぶら下がっている店を外すときの確認は useShopFavoriteToggle が持つ。
   // 以前はここで黙って商品ごと消していた
@@ -202,6 +161,7 @@ export default function SearchClient({
     category,
     chome: null,
   });
+  const searchTerms = useMemo(() => splitSearchTerms(textQuery), [textQuery]);
   const totalPages = Math.max(1, Math.ceil(filteredShops.length / itemsPerPage));
   const pagedShops = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -209,7 +169,7 @@ export default function SearchClient({
   }, [currentPage, filteredShops, itemsPerPage]);
 
   // カテゴリー一覧
-  const categories = ['食材', '食べ物', '道具・工具', '生活雑貨', '植物・苗', 'アクセサリー', '手作り・工芸'];
+  const categories = useCategories().map(c => c.name);
 
   const latestPosts = useMemo<LatestPostItem[]>(
     () =>
@@ -253,9 +213,9 @@ export default function SearchClient({
   }, [category, textQuery]);
 
   const _hasNameResults = textQuery.trim() !== '' && filteredShops.length > 0;
-  const shouldShowMapButton = hasQuery && filteredShops.length > 0;
+  const shouldShowMapButton = hasQuery && filteredShops.some((shop) => shop.hasMapLocation !== false);
   const desktopSearchShopIds = useMemo(
-    () => (hasQuery ? filteredShops.map((shop) => shop.id) : undefined),
+    () => (hasQuery ? filteredShops.filter((shop) => shop.hasMapLocation !== false).map((shop) => shop.id) : undefined),
     [filteredShops, hasQuery]
   );
 
@@ -278,9 +238,10 @@ export default function SearchClient({
   }, [canNavigate, filteredShops, selectedIndex]);
 
   const handleOpenMap = useCallback(() => {
-    if (filteredShops.length === 0) return;
+    const placed = filteredShops.filter((shop) => shop.hasMapLocation !== false);
+    if (placed.length === 0) return;
     saveSearchMapPayload({
-      ids: filteredShops.map((shop) => shop.id),
+      ids: placed.map((shop) => shop.id),
       label: searchLabel,
     });
     router.push(`/map?search=1&label=${encodeURIComponent(searchLabel)}`);
@@ -302,7 +263,7 @@ export default function SearchClient({
 
   // スタンドアロン(/search)モバイル: 自動でマップへ遷移
   useEffect(() => {
-    if (embedded || isDesktop || !hasQuery || filteredShops.length === 0) return;
+    if (embedded || isDesktop || !hasQuery || filteredShops.length === 0 || filteredShops.some((shop) => shop.hasMapLocation === false)) return;
     const timer = setTimeout(() => {
       saveSearchMapPayload({
         ids: filteredShops.map((s) => s.id),
@@ -317,7 +278,7 @@ export default function SearchClient({
   const handleSuggestionClick = useCallback((cat: string) => {
     setCategory(cat);
     setTextQuery('');
-  }, []);
+  }, [setCategory]);
 
   const handleTextQueryChange = useCallback((nextQuery: string) => {
     setTextQuery(nextQuery);
@@ -327,9 +288,14 @@ export default function SearchClient({
   const handleCategoryChange = useCallback((nextCategory: string | null) => {
     setCategory(nextCategory);
     syncEmbeddedSearch(textQuery, nextCategory);
-  }, [syncEmbeddedSearch, textQuery]);
+  }, [syncEmbeddedSearch, textQuery, setCategory]);
 
   const handleFocusShop = useCallback((shop: Shop) => {
+    if (shop.hasMapLocation === false) {
+      if (isDesktop) setOpenedShop(shop);
+      else router.push(`/shops/${shop.id}`);
+      return;
+    }
     if (isDesktop) {
       if (selectedShop?.id === shop.id) {
         setOpenedShop(shop);
@@ -340,8 +306,10 @@ export default function SearchClient({
       return;
     }
     saveSearchMapPayload({ ids: [shop.id], label: shop.name });
+    // パネルを閉じて検索の目印を出す。?shop= は地図を開き直したとき用に残し、表示中の地図では onOpenShopOnMap で開く
     router.push(`/map?search=1&label=${encodeURIComponent(shop.name)}&shop=${shop.id}`);
-  }, [isDesktop, router, selectedShop]);
+    onOpenShopOnMap?.(shop.id);
+  }, [isDesktop, router, selectedShop, onOpenShopOnMap]);
 
   return (
     <div className={`flex min-h-[100svh] flex-col pb-24 text-gray-900 ${embedded ? "bg-transparent" : "bg-gradient-to-b from-amber-50 via-orange-50 to-white"}`}>
@@ -357,7 +325,7 @@ export default function SearchClient({
               </div>
               <div className="min-h-0 flex-1 overflow-hidden rounded-[1.6rem] border border-amber-100">
                 <MapView
-                  shops={shops}
+                  shops={mapShops}
                   landmarks={landmarks}
                   initialShopId={selectedShop?.id}
                   openInitialShopBanner={false}
@@ -426,6 +394,16 @@ export default function SearchClient({
               )}
             </div>
 
+            {embedded && hasQuery && filteredShops.some((shop) => shop.hasMapLocation === false) && (
+              <section className="rounded-card bg-white p-4 shadow-card ring-1 ring-line" aria-label="地図に表示されていない店舗">
+                <h3 className="text-base font-bold">地図に表示されていない店舗</h3>
+                <p className="mt-1 text-sm text-nicchyo-ink/70">次の日曜に出店しない店舗や、場所が未確定の店舗も確認できます。</p>
+                <div className="mt-3 space-y-3">{filteredShops.filter((shop) => shop.hasMapLocation === false).map((shop) => (
+                  <ShopResultCard key={shop.id} shop={shop} isFavorite={favoriteShopIds.includes(shop.id)} onToggleFavorite={handleToggleFavorite} onSelectShop={handleFocusShop} />
+                ))}</div>
+              </section>
+            )}
+
             {!embedded && hasQuery && filteredLatestPosts.length > 0 && (
               <div className="rounded-[1.75rem] border border-amber-200 bg-white/95 p-5 shadow-sm lg:shrink-0">
                 <div className="mb-3 flex items-center gap-2 text-amber-800">
@@ -486,6 +464,7 @@ export default function SearchClient({
                 onOpenMap={shouldShowMapButton ? handleOpenMap : undefined}
                 mapLabel={searchLabel}
                 enableSearchMapHighlight
+                searchTerms={searchTerms}
               />
             )}
 

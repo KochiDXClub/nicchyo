@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
-import type { MapRouteConfig, MapRoutePoint } from "../../map/types/mapRoute";
-import { roadIdOfSlot, roadSlotLatLng } from "@/lib/map/roadSlotPosition";
+import type { MapRouteConfig } from "../../map/types/mapRoute";
+import { projectOntoRoad, roadIdOfSlot, roadLengthMeters, roadSlotLatLng, type RoadSide } from "@/lib/map/roadSlotPosition";
 import { MAX_SHOP_ID, MIN_SHOP_ID } from "@/lib/shops/route";
 import {
   recordOperation,
@@ -9,18 +9,17 @@ import {
   type EditHistory,
   type EditState,
 } from "./editHistory";
-import type { SlotSplitPlan } from "./slotSplitPlan";
 import {
-  ROAD_KIND_DEFAULT_WIDTH,
   type EditableLandmark,
   type EditableRoad,
   type EditableShop,
   type EditableVendor,
 } from "./types";
 import { NEW_VENDOR_ID_PREFIX } from "../../map/types/editableShop";
+import { isInsideSundayMarket } from "../../map/config/roadConfig";
 import type { MapSettingsLimits } from "./useMapEditData";
-import type { JudgeChome } from "./useChomeJudge";
-import { CHOME_LEGACY_LABELS, legacyChomeLabel, type ChomeId } from "@/lib/map/chomes";
+import { useRoadEditOperations } from "./useRoadEditOperations";
+import { useLandmarkEditOperations } from "./useLandmarkEditOperations";
 
 let operationIdCounter = 0;
 
@@ -41,48 +40,12 @@ type Params = {
   setVendors: React.Dispatch<React.SetStateAction<EditableVendor[]>>;
   routeConfig: MapRouteConfig;
   mapSettingsLimits: MapSettingsLimits;
-  /** 道の上の位置から丁目を決める（境目の設定が無いあいだは常に「対象外」を返す） */
-  judgeChome?: JudgeChome;
   setMessage: (message: string | null) => void;
 };
 
 /** 空き区画の表示名（出店者がいない区画は店番から名前を作る） */
 export function vacantShopName(position: number) {
   return `未設定店舗 ${position}`;
-}
-
-/**
- * 新しい区画を置く、道の中心線からの距離（m）の既定値。その道に区画が無いときに使う。
- * 実測（market_locations 300件）の店舗の中心線からの横距離の中央値（config/roadStyle.ts 参照）。
- */
-export const DEFAULT_SLOT_OFFSET_M = 7.5;
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-/**
- * 道に新しく置く区画の、道の中心線からの距離（m）。同じ道・同じ側の区画の中央値に揃え、
- * 無ければ同じ道の区画の中央値、それも無ければ既定値。区画分けのプレビューと適用の両方で使う。
- */
-export function newSlotOffsetM(slotsOnRoad: EditableShop[], side: "left" | "right"): number {
-  return (
-    median(slotsOnRoad.filter((s) => s.roadSide === side).map((s) => s.roadOffsetM ?? 0)) ??
-    median(slotsOnRoad.map((s) => s.roadOffsetM ?? 0)) ??
-    DEFAULT_SLOT_OFFSET_M
-  );
-}
-
-/** 使われていない店番を小さい順に count 個。足りなければ null */
-function freePositions(used: Set<number>, count: number): number[] | null {
-  const result: number[] = [];
-  for (let n = MIN_SHOP_ID; n <= MAX_SHOP_ID && result.length < count; n += 1) {
-    if (!used.has(n)) result.push(n);
-  }
-  return result.length === count ? result : null;
 }
 
 /**
@@ -106,7 +69,6 @@ export function useMapEditOperations(params: Params) {
     setVendors,
     routeConfig,
     mapSettingsLimits,
-    judgeChome,
     setMessage,
   } = params;
 
@@ -192,6 +154,10 @@ export function useMapEditOperations(params: Params) {
       const from = shops.find((s) => s.locationId === fromLocationId);
       const to = shops.find((s) => s.locationId === toLocationId);
       if (!from || !to || !from.vendorId || from.locationId === to.locationId) return false;
+      if (from.placeName || to.placeName || shops.some((s) => s.placeName && s.locationId !== toLocationId && s.placeVendors?.some((entry) => entry.id === from.vendorId)) || (to.vendorId && shops.some((s) => s.placeName && s.locationId !== fromLocationId && s.placeVendors?.some((entry) => entry.id === to.vendorId)))) {
+        setMessage("出店場所が登録された区画への店舗の移動は、先に現場登録で場所を確認してください。");
+        return false;
+      }
       const movingName = vendorName(from.vendorId);
       const swapped = to.vendorId;
       commit(
@@ -213,7 +179,7 @@ export function useMapEditOperations(params: Params) {
       );
       return true;
     },
-    [shops, commit, vendorName]
+    [shops, commit, vendorName, setMessage]
   );
 
   /**
@@ -224,7 +190,15 @@ export function useMapEditOperations(params: Params) {
     (locationId: string, vendorId: string) => {
       const shop = shops.find((s) => s.locationId === locationId);
       if (!shop) return;
+      if (vendorId && shop.placeName && !shop.placeVendors?.some((entry) => entry.id === vendorId)) {
+        setMessage("先に現場登録で、この店舗の出店場所を設定してください。");
+        return;
+      }
       const previous = vendorId ? shops.find((s) => s.vendorId === vendorId && s.locationId !== locationId) : undefined;
+      if (previous?.placeName || (vendorId && shops.some((s) => s.placeName && s.locationId !== locationId && s.placeVendors?.some((entry) => entry.id === vendorId)))) {
+        setMessage("出店場所が登録された店舗を移すには、先に現場登録で場所を確認してください。");
+        return;
+      }
       commit(
         {
           shops: shops.map((s) => {
@@ -245,14 +219,28 @@ export function useMapEditOperations(params: Params) {
             : `${vendorName(vendorId)} を割り当て`
       );
     },
-    [shops, commit, vendorName]
+    [shops, commit, vendorName, setMessage]
   );
+
+  const applyFieldObservation = useCallback((locationId: string) => {
+    const shop = shops.find((item) => item.locationId === locationId);
+    const observation = vendors.find((item) => item.id === shop?.vendorId)?.fieldObservation;
+    if (!shop || shop.placeName || (shop.placeVendors?.length ?? 0) > 1 || !observation) return;
+    commit({ shops: shops.map((item) => item.locationId === locationId
+      ? { ...item, lat: observation.lat, lng: observation.lng, roadId: undefined, roadDistanceM: undefined, roadSide: undefined, roadOffsetM: undefined }
+      : item) }, String(shop.position), "確認した現場の位置を反映");
+    setMessage("現場の位置を編集内容に追加しました。マップへ反映するには「変更を保存」を押してください。");
+  }, [shops, vendors, commit, setMessage]);
 
   /** 空き区画に新しい出店者を登録して割り当てる（1件の操作）。登録した出店者の仮 id を返す */
   const registerVendor = useCallback(
     (locationId: string, draft: Omit<EditableVendor, "id">): string | null => {
       const shop = shops.find((s) => s.locationId === locationId);
       if (!shop) return null;
+      if (shop.placeName) {
+        setMessage("名前付きの出店場所には、先に現場登録で店舗を作ってから紐付けてください。");
+        return null;
+      }
       const id = `${NEW_VENDOR_ID_PREFIX}${Date.now()}`;
       const vendor: EditableVendor = { ...draft, id, name: draft.name.trim() };
       commit(
@@ -265,7 +253,7 @@ export function useMapEditOperations(params: Params) {
       );
       return id;
     },
-    [shops, vendors, commit]
+    [shops, vendors, commit, setMessage]
   );
 
   /** 出店者の情報を直す。店名を変えたら、その出店者の区画の表示名も揃える */
@@ -312,6 +300,10 @@ export function useMapEditOperations(params: Params) {
     (locationId: string): boolean => {
       const shop = shops.find((s) => s.locationId === locationId);
       if (!shop) return false;
+      if (shop.placeName) {
+        setMessage(`区画 ${shop.position} は名前付きの出店場所のため削除できません。`);
+        return false;
+      }
       if (shop.vendorId) {
         setMessage(`区画 ${shop.position} には出店者がいます。先に「空きにする」で出店者を外してから削除してください。`);
         return false;
@@ -322,325 +314,194 @@ export function useMapEditOperations(params: Params) {
     [shops, commit, setMessage]
   );
 
-  /**
-   * 区画分けツールの結果（slotSplitPlan.ts の planRoadSlots）を当てはめる。
-   * 残す区画は位置だけ動かし（店番・出店者はそのまま）、足りない分は空いている店番で新しく作り、
-   * 多すぎる空き区画は消す。当てはめられたら true
-   */
-  const applySlotPlan = useCallback(
-    (road: EditableRoad, plan: SlotSplitPlan): boolean => {
-      if (plan.error) {
-        setMessage(plan.error);
-        return false;
-      }
-      const unassignedAfter = shops.filter((s) => !s.vendorId).length - plan.deletes.length + plan.creates.length;
-      if (unassignedAfter > mapSettingsLimits.maxUnassignedShopMarkers) {
-        setMessage(
-          `空き区画が ${unassignedAfter} 件になり、上限（${mapSettingsLimits.maxUnassignedShopMarkers} 件）を超えます。上限は /admin/settings で変えられます。`
-        );
-        return false;
-      }
-
-      const deletedIds = new Set(plan.deletes.map((d) => d.locationId));
-      const used = new Set(shops.filter((s) => !deletedIds.has(s.locationId)).map((s) => s.position));
-      const positions = freePositions(used, plan.creates.length);
-      if (!positions) {
-        setMessage(`空いている店番（${MIN_SHOP_ID}〜${MAX_SHOP_ID}）が足りないため、区画を増やせません。`);
-        return false;
-      }
-
-      const onRoad = shops.filter((s) => s.roadId === road.id && !deletedIds.has(s.locationId));
-      // 新しい区画の丁目は、道の上の位置から自動で決める。境目のすぐ上は決めずに空けておく
-      // （区画の詳細で選んでもらう）。境目の設定が無い道・環境では、従来どおり同じ道の上で
-      // いちばん近い区画に合わせる（区画レーンで丁目ごとにまとめるため）
-      let nearBoundaryCount = 0;
-      const chomeNear = (distanceM: number) =>
-        onRoad
-          .filter((s) => s.chome)
-          .reduce<{ chome?: string; d: number }>(
-            (best, s) => {
-              const d = Math.abs((s.roadDistanceM ?? 0) - distanceM);
-              return d < best.d ? { chome: s.chome, d } : best;
-            },
-            { chome: undefined, d: Infinity }
-          ).chome;
-      const chomeFor = (distanceM: number): string | undefined => {
-        const judged = judgeChome?.(road.id, distanceM);
-        if (judged?.status === "ok") return legacyChomeLabel(judged.chomeId);
-        if (judged?.status === "near_boundary") {
-          nearBoundaryCount += 1;
-          return undefined;
-        }
-        return chomeNear(distanceM);
-      };
-
-      const moveTo = new Map(plan.moves.map((m) => [m.locationId, m.toM]));
-      const nextShops = shops
-        .filter((s) => !deletedIds.has(s.locationId))
-        .map((s) => {
-          const toM = moveTo.get(s.locationId);
-          if (toM === undefined || !s.roadSide) return s;
-          const latLng = roadSlotLatLng(road.points, { distanceM: toM, side: s.roadSide, offsetM: s.roadOffsetM ?? 0 });
-          return { ...s, roadDistanceM: toM, ...latLng };
-        });
-      const stamp = Date.now();
-      plan.creates.forEach((create, index) => {
-        const position = positions[index];
-        const offsetM = newSlotOffsetM(onRoad, create.side);
-        nextShops.push({
-          locationId: `new-${stamp}-${index}`,
-          id: position,
-          position,
-          name: vacantShopName(position),
-          chome: chomeFor(create.distanceM),
-          roadId: road.id,
-          roadDistanceM: create.distanceM,
-          roadSide: create.side,
-          roadOffsetM: offsetM,
-          ...roadSlotLatLng(road.points, { distanceM: create.distanceM, side: create.side, offsetM }),
-        });
-      });
-
-      commit(
-        { shops: nextShops },
-        "道",
-        `${road.name} を区画分け（追加 ${plan.creates.length}・削除 ${plan.deletes.length}・移動 ${plan.moves.length}）`
-      );
-      if (nearBoundaryCount > 0) {
-        setMessage(
-          `丁目の境目のすぐ上に置いた区画が ${nearBoundaryCount} 件あります。丁目は未設定なので、区画の詳細で選んでください。`
-        );
-      }
-      return true;
-    },
-    [shops, commit, setMessage, mapSettingsLimits.maxUnassignedShopMarkers, judgeChome]
-  );
+  /** 空いている店番を1つ選ぶ。空きが無いときは理由を知らせて null を返す */
+  const takeFreePosition = useCallback((): number | null => {
+    const used = new Set(shops.map((s) => s.position));
+    for (let n = MIN_SHOP_ID; n <= MAX_SHOP_ID; n += 1) {
+      if (!used.has(n)) return n;
+    }
+    setMessage(`空いている店番（${MIN_SHOP_ID}〜${MAX_SHOP_ID}）がないため、出店場所を追加できません。`);
+    return null;
+  }, [shops, setMessage]);
 
   /**
-   * 区画の丁目を直す。丁目を選ぶと「手で設定」になり、自動判定で上書きしない。
-   * "auto" を選ぶと手動設定を外し、道の位置から決め直す（決まらなければ今の丁目のまま）。
+   * 地図の好きな場所に、空きの出店場所（丸いマーカー）を1つ置く。道には乗せず、緯度経度だけを持つ。
+   * 店番は空いている番号を使う。置いた区画の locationId を返す（置けなかったら null）。
    */
-  const setSlotChome = useCallback(
-    (locationId: string, value: ChomeId | "auto") => {
-      const shop = shops.find((s) => s.locationId === locationId);
-      if (!shop) return;
-      if (value === "auto") {
-        const judged = shop.roadId && shop.roadDistanceM != null ? judgeChome?.(shop.roadId, shop.roadDistanceM) : undefined;
-        const chome = judged?.status === "ok" ? legacyChomeLabel(judged.chomeId) : shop.chome;
-        commit(
-          { shops: shops.map((s) => (s.locationId === locationId ? { ...s, chome, chomeLocked: false } : s)) },
-          String(shop.position),
-          `丁目を自動判定に戻す（${chome ?? "未設定"}）`
-        );
-        return;
-      }
-      const chome = CHOME_LEGACY_LABELS[value - 1];
-      commit(
-        { shops: shops.map((s) => (s.locationId === locationId ? { ...s, chome, chomeLocked: true } : s)) },
-        String(shop.position),
-        `丁目を ${chome} に設定（手動）`
-      );
-    },
-    [shops, commit, judgeChome]
-  );
-
-  /** CSV 取り込みの結果（storeCsvImport.ts の planStoreImport）を1件の操作として当てはめる */
-  const applyStoreImport = useCallback(
-    (next: { shops: EditableShop[]; vendors: EditableVendor[] }, text: string) => {
-      commit({ shops: next.shops, vendors: next.vendors }, "CSV", text);
-    },
-    [commit]
-  );
-
-  // ── 道 ──────────────────────────────
-  const patchRoad = useCallback(
-    (roadId: string, patch: Partial<EditableRoad>, logText: string, options?: CommitOptions) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      commit({ roads: roads.map((r) => (r.id === roadId ? { ...r, ...patch } : r)) }, "道", `${road.name} ${logText}`, options);
-    },
-    [roads, commit]
-  );
-
-  /** 道を削除する。区画が乗っていて削除できなければ false */
-  const deleteRoad = useCallback(
-    (roadId: string): boolean => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return false;
-      if (shopCountOnRoad(roadId) > 0) {
-        setMessage(`${road.name} には区画があるため削除できません。`);
-        return false;
-      }
-      commit({ roads: roads.filter((r) => r.id !== roadId) }, "道", `${road.name} を削除`);
-      return true;
-    },
-    [roads, shopCountOnRoad, commit, setMessage]
-  );
-
-  /** 描いた点列から新しい道を作る。作った道の id を返す */
-  const createRoad = useCallback(
-    (draftPoints: { lat: number; lng: number }[]): string | null => {
-      if (draftPoints.length < 2) return null;
-      const id = `r${Date.now()}`;
-      const name = `新しい道 ${roads.length + 1}`;
-      const points: MapRoutePoint[] = draftPoints.map((p, index) => ({
-        id: `${id}-p${index}`,
-        lat: p.lat,
-        lng: p.lng,
-        order: index,
-        roadId: id,
-      }));
-      const newRoad: EditableRoad = { id, name, kind: "street", widthMeters: ROAD_KIND_DEFAULT_WIDTH.street, points };
-      commit({ roads: [...roads, newRoad] }, "道", `${name} を追加（頂点${points.length}）`);
-      return id;
-    },
-    [roads, commit]
-  );
-
-  const moveVertexLive = useCallback(
-    (roadId: string, pointId: string, lat: number, lng: number) => {
-      if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
-      setRoads((prev) =>
-        prev.map((r) =>
-          r.id === roadId ? { ...r, points: r.points.map((p) => (p.id === pointId ? { ...p, lat, lng } : p)) } : r
-        )
-      );
-    },
-    [currentState, setRoads]
-  );
-
-  // 終了時の座標は引数で受け取り、ドラッグ開始時点の状態に当てはめて「後」を作る
-  // （最後の drag イベントによる状態更新がまだ描画に反映されていなくても、記録がずれないようにするため）
-  const moveVertexEnd = useCallback(
-    (roadId: string, pointId: string, lat: number, lng: number) => {
-      const before = dragBeforeRef.current ?? currentState();
-      dragBeforeRef.current = null;
-      const road = before.roads.find((r) => r.id === roadId);
-      if (!road) return;
-      commitTransition(
-        before,
-        {
-          ...before,
-          roads: before.roads.map((r) =>
-            r.id === roadId ? { ...r, points: r.points.map((p) => (p.id === pointId ? { ...p, lat, lng } : p)) } : r
-          ),
-        },
-        "道",
-        `${road.name} の形を変更`
-      );
-    },
-    [currentState, commitTransition]
-  );
-
-  const removeVertex = useCallback(
-    (roadId: string, pointId: string) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      if (road.points.length <= 2) {
-        setMessage("道の点は2つより少なくできません。");
-        return;
-      }
-      commit(
-        { roads: roads.map((r) => (r.id === roadId ? { ...r, points: r.points.filter((p) => p.id !== pointId) } : r)) },
-        "道",
-        `${road.name} の点を削除`
-      );
-    },
-    [roads, commit, setMessage]
-  );
-
-  const insertVertex = useCallback(
-    (roadId: string, afterIndex: number, lat: number, lng: number) => {
-      const road = roads.find((r) => r.id === roadId);
-      if (!road) return;
-      const newPoint: MapRoutePoint = { id: `${roadId}-p${Date.now()}`, lat, lng, order: afterIndex + 1, roadId };
-      commit(
-        {
-          roads: roads.map((r) =>
-            r.id === roadId
-              ? { ...r, points: [...r.points.slice(0, afterIndex + 1), newPoint, ...r.points.slice(afterIndex + 1)] }
-              : r
-          ),
-        },
-        "道",
-        `${road.name} に点を追加`
-      );
-    },
-    [roads, commit]
-  );
-
-  // ── 建物 ──────────────────────────────
-  const patchLandmark = useCallback(
-    (key: string, patch: Partial<EditableLandmark>, logText: string, options?: CommitOptions) => {
-      const landmark = landmarks.find((l) => l.key === key);
-      if (!landmark) return;
-      commit(
-        { landmarks: landmarks.map((l) => (l.key === key ? { ...l, ...patch } : l)) },
-        "建物",
-        `${landmark.name} ${logText}`,
-        options
-      );
-    },
-    [landmarks, commit]
-  );
-
-  const deleteLandmark = useCallback(
-    (key: string) => {
-      const landmark = landmarks.find((l) => l.key === key);
-      if (!landmark) return;
-      commit({ landmarks: landmarks.filter((l) => l.key !== key) }, "建物", `${landmark.name} を削除`);
-    },
-    [landmarks, commit]
-  );
-
-  /** 建物を新しく置く。置いた建物の key を返す（上限を超えるときは null） */
-  const addLandmark = useCallback(
+  const addShopAt = useCallback(
     (lat: number, lng: number): string | null => {
-      if (landmarks.length >= mapSettingsLimits.maxLandmarks) {
-        setMessage(`建物オブジェクトは最大 ${mapSettingsLimits.maxLandmarks} 件までです。`);
-        return null;
-      }
-      const key = `landmark-${Date.now()}`;
-      const newLandmark: EditableLandmark = {
-        key,
-        name: "新しい建物",
-        description: "",
-        url: "/images/maps/elements/buildings/KochiCastle.webp",
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      const position = takeFreePosition();
+      if (position === null) return null;
+      const locationId = `new-${Date.now()}-${position}`;
+      const created: EditableShop = {
+        locationId,
+        id: position,
+        position,
+        name: vacantShopName(position),
         lat,
         lng,
-        widthPx: 120,
-        heightPx: 80,
-        showAtMinZoom: false,
       };
-      commit({ landmarks: [...landmarks, newLandmark] }, "建物", "新しい建物を追加");
-      return key;
+      commit({ shops: [...shops, created] }, "店舗", `店番 ${position} の出店場所を地図に追加`);
+      return locationId;
     },
-    [landmarks, commit, setMessage, mapSettingsLimits.maxLandmarks]
+    [shops, commit, takeFreePosition]
   );
 
-  const moveLandmarkLive = useCallback(
-    (key: string, lat: number, lng: number) => {
-      if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
-      setLandmarks((prev) => prev.map((l) => (l.key === key ? { ...l, lat, lng } : l)));
+  /**
+   * 道の上に、空きの出店場所（丸いマーカー）を1つ追加する。道の真ん中・左側に置き、店番は空いている番号を使う。
+   * 出店者は後から、この丸に結び付ける（moveVendor など）。
+   */
+  const addSlot = useCallback(
+    (road: EditableRoad): boolean => {
+      if (road.points.length < 2) {
+        setMessage("道の点が足りないため、出店場所を置けません。");
+        return false;
+      }
+      const position = takeFreePosition();
+      if (position === null) return false;
+      const side: RoadSide = "left";
+      const distanceM = roadLengthMeters(road.points) / 2;
+      const latLng = roadSlotLatLng(road.points, { distanceM, side, offsetM: 0 });
+      const created: EditableShop = {
+        locationId: `new-${Date.now()}-${position}`,
+        id: position,
+        position,
+        name: vacantShopName(position),
+        roadId: road.id,
+        roadDistanceM: distanceM,
+        roadSide: side,
+        roadOffsetM: 0,
+        ...latLng,
+      };
+      commit({ shops: [...shops, created] }, "道", `${road.name} に出店場所（${position}番）を追加`);
+      return true;
     },
-    [currentState, setLandmarks]
+    [shops, commit, setMessage, takeFreePosition]
   );
 
-  const moveLandmarkEnd = useCallback(
-    (key: string, lat: number, lng: number) => {
-      const before = dragBeforeRef.current ?? currentState();
-      dragBeforeRef.current = null;
-      const landmark = before.landmarks.find((l) => l.key === key);
-      if (!landmark) return;
-      commitTransition(
-        before,
-        { ...before, landmarks: before.landmarks.map((l) => (l.key === key ? { ...l, lat, lng } : l)) },
-        "建物",
-        `${landmark.name} を移動`
+  /** 区画の住所番号を直す（同じ住所の区画があれば止める） */
+  const setSlotAddress = useCallback((locationId: string, address: { main: number; branch: number | null } | null) => {
+    const shop = shops.find((item) => item.locationId === locationId);
+    if (!shop) return false;
+    if (address && shops.some((item) => item.locationId !== locationId && item.officialNumber === address.main && (item.branchNumber ?? null) === address.branch)) {
+      setMessage("同じ住所の場所がすでにあります。登録済みの場所を選んでください。");
+      return false;
+    }
+    commit({ shops: shops.map((item) => item.locationId === locationId ? { ...item, officialNumber: address?.main, branchNumber: address?.branch ?? undefined } : item) }, String(shop.position), "場所の住所を変更");
+    return true;
+  }, [shops, commit, setMessage]);
+
+  /** 区画の丁目を手で設定する。空欄は未設定。丁目は区画ごとに設定し、道の位置からは決めない */
+  const setSlotChome = useCallback(
+    (locationId: string, value: string) => {
+      const shop = shops.find((s) => s.locationId === locationId);
+      if (!shop) return;
+      const chome = value || undefined;
+      commit(
+        { shops: shops.map((s) => (s.locationId === locationId ? { ...s, chome, chomeLocked: chome ? true : false } : s)) },
+        String(shop.position),
+        `丁目を ${chome ?? "未設定"} に設定`
       );
     },
-    [currentState, commitTransition]
+    [shops, commit]
   );
+
+  /**
+   * 出店位置を地図上の点へ置いたときの、道の上の位置。
+   * 出店位置が今乗っている道の市の道の中で、いちばん近い道の上に置く。道に乗っていない区画（空きの点）は
+   * 全市の道から選ぶ（市の判定ができないため。点が乗った道の市が、そのまま区画の市になる）。
+   * 道の上（中心線から道の半幅以内）の点は距離の制限をかけずに置く。道の外に落としたときだけ
+   * snapDistanceMeters（既定 18m）以内なら道へ吸着させ、それより離れていれば null（動かさない）。
+   */
+  const shopPositionOnRoad = useCallback(
+    (lat: number, lng: number, shop: EditableShop | undefined) => {
+      const current = shop?.roadId ? roads.find((r) => r.id === shop.roadId) : undefined;
+      const marketId = current?.marketId;
+      const candidates = current ? roads.filter((r) => r.marketId === marketId) : roads;
+      let best: { road: (typeof roads)[number]; projected: NonNullable<ReturnType<typeof projectOntoRoad>> } | null = null;
+      for (const road of candidates) {
+        const projected = projectOntoRoad(road.points, { lat, lng });
+        if (!projected) continue;
+        if (!best || projected.lateralM < best.projected.lateralM) best = { road, projected };
+      }
+      // 道の上（半幅以内）なら距離の制限をかけない。道の外は snapDistanceMeters 以内だけ吸着する
+      const onRoad = !!best && best.projected.lateralM <= routeConfig.roadHalfWidthMeters;
+      if (!best || (!onRoad && best.projected.lateralM > routeConfig.snapDistanceMeters)) return null;
+      const { road, projected } = best;
+      const point = roadSlotLatLng(road.points, { distanceM: projected.distanceM, side: projected.side, offsetM: projected.offsetM });
+      return {
+        lat: point.lat,
+        lng: point.lng,
+        roadId: road.id,
+        roadDistanceM: projected.distanceM,
+        roadSide: projected.side,
+        roadOffsetM: projected.offsetM,
+      };
+    },
+    [roads, routeConfig.snapDistanceMeters, routeConfig.roadHalfWidthMeters]
+  );
+
+  /** 出店位置をドラッグ中。道の近くにいる間だけ位置を更新し、記録はしない */
+  const moveShopLive = useCallback(
+    (locationId: string, lat: number, lng: number) => {
+      if (!dragBeforeRef.current) dragBeforeRef.current = currentState();
+      const placed = shopPositionOnRoad(lat, lng, shops.find((s) => s.locationId === locationId));
+      if (!placed) return;
+      setShops((prev) => prev.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)));
+    },
+    [currentState, shopPositionOnRoad, shops, setShops]
+  );
+
+  /** 出店位置のドラッグを終える。道から離れた位置で離したら、動かさずに戻す */
+  const moveShopEnd = useCallback(
+    (locationId: string, lat: number, lng: number) => {
+      const before = dragBeforeRef.current ?? currentState();
+      dragBeforeRef.current = null;
+      const shop = before.shops.find((s) => s.locationId === locationId);
+      if (!shop) return;
+      const placed = shopPositionOnRoad(lat, lng, shop);
+      if (!placed) {
+        applyState(before);
+        setMessage("出店位置は道の近くにだけ置けます。道の上に近づけて離してください。");
+        return;
+      }
+      commitTransition(
+        before,
+        { ...before, shops: before.shops.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)) },
+        "出店位置",
+        `${shop.name} の出店位置を移動`
+      );
+    },
+    [currentState, shopPositionOnRoad, applyState, commitTransition, setMessage]
+  );
+
+  /**
+   * 座標欄に入力された位置へ出店位置を置く。表示範囲の中で、かつ道の近くでなければ置けない
+   * （ドラッグと同じく、道の上の位置として記録する）。置けなければ false
+   */
+  const setShopCoordinates = useCallback(
+    (locationId: string, lat: number, lng: number): boolean => {
+      const shop = shops.find((s) => s.locationId === locationId);
+      if (!shop) return false;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !isInsideSundayMarket(lat, lng)) {
+        setMessage("座標は日曜市の表示範囲の中で指定してください。");
+        return false;
+      }
+      const placed = shopPositionOnRoad(lat, lng, shop);
+      if (!placed) {
+        setMessage("出店位置は道の上にだけ置けます。道に近い座標を入力してください。");
+        return false;
+      }
+      commit({ shops: shops.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)) }, String(shop.position), "出店位置の座標を入力");
+      return true;
+    },
+    [shops, shopPositionOnRoad, commit, setMessage]
+  );
+
+  const commitContext = { currentState, commit, commitTransition, dragBeforeRef, setMessage };
+  const roadOperations = useRoadEditOperations({ ...commitContext, roads, setRoads, shopCountOnRoad });
+  const landmarkOperations = useLandmarkEditOperations({ ...commitContext, landmarks, setLandmarks, mapSettingsLimits });
 
   return {
     undo,
@@ -649,24 +510,19 @@ export function useMapEditOperations(params: Params) {
     shopCountOnRoad,
     moveVendor,
     assignVendor,
+    applyFieldObservation,
     registerVendor,
     updateVendor,
     clearVendor,
     setSlotChome,
+    setSlotAddress,
+    addSlot,
+    addShopAt,
     deleteSlot,
-    applySlotPlan,
-    applyStoreImport,
-    patchRoad,
-    deleteRoad,
-    createRoad,
-    moveVertexLive,
-    moveVertexEnd,
-    removeVertex,
-    insertVertex,
-    patchLandmark,
-    deleteLandmark,
-    addLandmark,
-    moveLandmarkLive,
-    moveLandmarkEnd,
+    ...roadOperations,
+    ...landmarkOperations,
+    moveShopLive,
+    moveShopEnd,
+    setShopCoordinates,
   };
 }

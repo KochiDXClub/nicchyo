@@ -1,7 +1,7 @@
+import { isAnalyticsCollectionEnabled } from "@/lib/analytics/collectionSettings.server";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/types/database.types";
+import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { todayJstString } from "@/lib/time/jstDate";
@@ -25,6 +25,8 @@ export async function POST(request: Request) {
   });
   if (rateLimited) return rateLimited;
 
+  if (!(await isAnalyticsCollectionEnabled("pageVisits"))) return NextResponse.json({ ok: true, skipped: true });
+
   const cookieStore = await cookies();
   let visitorKey = cookieStore.get(VISITOR_COOKIE_NAME)?.value ?? "";
   let shouldSetVisitorCookie = false;
@@ -35,10 +37,9 @@ export async function POST(request: Request) {
 
   // クールダウンは track_home_visit RPC の ON CONFLICT DO NOTHING で担保（DB レベルで冪等）
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabase = createTypedAdminClient();
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!supabase) {
     const skippedResponse = NextResponse.json(
       {
         ok: false,
@@ -58,13 +59,6 @@ export async function POST(request: Request) {
     }
     return skippedResponse;
   }
-
-  const supabase = createClient<Database>(supabaseUrl, serviceRoleKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
 
   const visitDate = todayJstString();
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BenchmarkReport } from "@/lib/perf/mapBenchmark";
+import type { BenchmarkReport, NicchyoMapBench } from "@/lib/perf/mapBenchmark";
 import { METRIC_DEFS, computeMetrics, median, type MetricKey, type MetricValues } from "@/lib/perf/metrics";
 import type { BuildInfo } from "@/lib/perf/buildInfo";
 import {
@@ -9,9 +9,9 @@ import {
   type MapFeatureFlagKey,
   type MapFeatureFlags,
 } from "@/lib/mapFeatureFlags";
-import type { NicchyoMapBench } from "@/app/(public)/map/components/MapPerfBridge";
 import { envLabel, fmtDate, shortSha, type AbVariantResult, type RunRow } from "./MapPerfPieces";
 
+import { brandColors } from "@/lib/design/brandColors";
 export const VIEWPORTS = [
   { key: "phone", label: "スマホ (390×780)", width: 390, height: 780 },
   { key: "tablet", label: "タブレット (820×1000)", width: 820, height: 1000 },
@@ -28,7 +28,7 @@ export type ShopCountKey = (typeof SHOP_COUNTS)[number]["key"];
 
 export const REPEATS = [1, 3, 5] as const;
 
-export const BRANCH_COLORS = ["#7ED957", "#f59e0b", "#3b82f6", "#ec4899", "#8b5cf6", "#14b8a6", "#ef4444", "#64748b"];
+export const BRANCH_COLORS = [brandColors.primary, "#f59e0b", "#3b82f6", "#ec4899", "#8b5cf6", "#14b8a6", "#ef4444", "#64748b"];
 
 /**
  * マップ性能計測画面（/admin/map-perf）の状態一式。

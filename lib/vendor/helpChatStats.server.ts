@@ -3,7 +3,7 @@
  *
  * 出店者本人の cookie のクライアントで読める範囲を使う。例外は検索語だけで、生の検索語は
  * 出店者に読ませないため service role で読み、語と回数の集計だけを使う（#922）。
- * - このお店の数字: RLS で自分の行だけが読める表（ai_consult_logs・shop_page_views・content_reactions）
+ * - このお店の数字: RLS で自分の行だけが読める表（ai_consult_logs・shop_page_views）と、ハートの view（content_reaction_summary）
  * - 日曜市全体の数字: 出店者の分析画面と同じ合計だけ
  *   （ほかのお店の個別の数字は作らない）
  *
@@ -18,6 +18,7 @@ import { countShopViews } from "@/lib/vendor/shopViewCounts";
 import { fetchMonthlyVisitors, fetchWeeklyVisitors } from "@/lib/analytics/visitorStats.server";
 import { loadSearchKeywordCounts } from "@/lib/analytics/searchTrends.server";
 import { createAdminClient } from "@/lib/supabase/adminClient";
+import { loadHeartSummary } from "@/lib/vendor/heartSummary";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
@@ -98,19 +99,6 @@ async function loadAiMentions(supabase: SupabaseClient, vendorId: string) {
   };
 }
 
-async function loadHearts(supabase: SupabaseClient) {
-  // content_reactions は RLS で「自分の投稿へのハート」だけが読める（出店者の分析画面と同じ）
-  const [total, week] = await Promise.all([
-    supabase.from("content_reactions").select("id", { count: "exact", head: true }),
-    supabase
-      .from("content_reactions")
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", new Date(Date.now() - 7 * DAY_MS).toISOString()),
-  ]);
-  if (total.error || week.error) return null;
-  return { total: total.count ?? 0, thisWeek: week.count ?? 0 };
-}
-
 /**
  * 日曜市全体のよく検索された語（上位5件）。生の検索語は出店者のクライアントでは読ませないので、
  * ここだけ service role で読み、語と回数の集計だけを使う（#922）
@@ -138,7 +126,7 @@ export async function loadVendorHelpShopStats(
   const [aiMentions, views, hearts] = await Promise.all([
     orFallback(loadAiMentions(supabase, vendorId), null),
     orFallback(countShopViews(supabase, vendorId), null),
-    orFallback(loadHearts(supabase), null),
+    orFallback(loadHeartSummary(supabase), null),
   ]);
   return { aiMentions, views, hearts };
 }

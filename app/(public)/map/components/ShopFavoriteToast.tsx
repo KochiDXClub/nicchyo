@@ -1,6 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
+import { useT } from "@/lib/i18n/LocaleContext";
 import { AnimatePresence, motion } from "framer-motion";
 
 /**
@@ -20,6 +21,7 @@ export function ShopFavoriteToast({
   onUndo: (product: string) => void;
   reduceMotion: boolean;
 }) {
+  const t = useT();
   return (
     <AnimatePresence>
       {product && (
@@ -37,14 +39,14 @@ export function ShopFavoriteToast({
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold">{product}</p>
-              <p className="text-[12px] text-white/65">お気に入りに入れました</p>
+              <p className="text-xs text-white/65">{t("お気に入りに入れました")}</p>
             </div>
             <button
               type="button"
               onClick={() => onUndo(product)}
               className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold transition hover:bg-white/25 active:scale-95"
             >
-              取り消す
+              {t("取り消す")}
             </button>
           </div>
         </motion.div>

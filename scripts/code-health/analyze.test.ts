@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyze, classifyKind, classifyRole, detectClones, significantLines } from "./analyze.mjs";
+import { analyze, blankComments, classifyKind, classifyRole, detectClones, significantLines } from "./analyze.mjs";
 import { diffReports, diffToMarkdown } from "./diff.mjs";
 
 // 8行以上・200文字以上の塊だけをコピペとみなすので、それを超える長さの同じ処理を用意する
@@ -76,6 +76,16 @@ describe("analyze", () => {
     expect(report.rules.rawHex.value).toBe(2);
   });
 
+  it("コメントの中の Issue 番号（#868 など）は hex と数えない", () => {
+    const report = analyze([
+      {
+        path: "app/x/page.tsx",
+        content: '// 追従を止める（#868）\n/* #abc も */\n{/* #def */}\nconst a = "#888"; const url = "https://x.example/#fff";',
+      },
+    ]);
+    expect(report.rules.rawHex.value).toBe(2);
+  });
+
   it("共通化率はアプリ本体のうち lib/・components/ の割合", () => {
     const report = analyze([
       { path: "lib/a.ts", content: "const a = 1;" },
@@ -124,5 +134,16 @@ describe("diffReports", () => {
     expect(diff.failed).toBe(true);
     expect(diff.duplicationRegressions[0].path).toBe("app/z/b.ts");
     expect(diff.duplicationRegressions[0].partners[0].other.path).toBe("app/y/a.ts");
+  });
+});
+
+describe("blankComments", () => {
+  it("長さと改行を保ってコメントを空白にし、URL の // は残す", () => {
+    const src = 'a // QQ1\n/* QQ2\nQQ3 */ b\nconst u = "https://e.example";';
+    const out = blankComments(src);
+    expect(out.length).toBe(src.length);
+    expect(out.split("\n").length).toBe(src.split("\n").length);
+    expect(out).not.toContain("QQ");
+    expect(out).toContain("https://e.example");
   });
 });

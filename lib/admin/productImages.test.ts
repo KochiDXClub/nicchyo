@@ -8,11 +8,12 @@ let rows: { id: string; name: string; image_url: string | null; description?: st
 let seasonProductIds: string[];
 const updates: { values: Record<string, unknown>; id: string }[] = [];
 let signature: string | null;
+let vendorError: { message: string } | null = null;
 
 const client = {
   from: (table: string) => {
     if (table === "vendors") {
-      return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { signature_product_name: signature }, error: null }) }) }) };
+      return { select: () => ({ eq: () => ({ maybeSingle: async () => (vendorError ? { data: null, error: vendorError } : { data: { signature_product_name: signature }, error: null }) }) }) };
     }
     if (table === "product_seasons") {
       return { select: () => ({ in: async () => ({ data: seasonProductIds.map((id) => ({ product_id: id })), error: null }) }) };
@@ -64,6 +65,19 @@ beforeEach(() => {
 });
 
 describe("purgeRemovedProducts", () => {
+  it("看板商品名を読めなかったら、看板商品を巻き込まないよう何も消さない", async () => {
+    signature = "看板の柿";
+    vendorError = { message: "timeout" };
+    try {
+      await purgeRemovedProducts(client, "v1", ["トマト", "なす", "看板の柿"], ["トマト"]);
+    } finally {
+      vendorError = null;
+    }
+
+    expect(deletes).toEqual([]);
+    expect(storageRemove).not.toHaveBeenCalled();
+  });
+
   it("一覧から外した商品の行と写真を消す。看板商品と、画面に出ていなかった行は残す", async () => {
     signature = "看板の柿";
     await purgeRemovedProducts(client, "v1", ["トマト", "なす", "看板の柿"], ["トマト"]);

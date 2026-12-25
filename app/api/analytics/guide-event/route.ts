@@ -1,6 +1,7 @@
+import { isAnalyticsCollectionEnabled } from "@/lib/analytics/collectionSettings.server";
 import { NextResponse } from "next/server";
-import { createClient as createServiceClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/types/database.types";
+import { createTypedAdminClient } from "@/lib/supabase/adminClient";
+import type { Json } from "@/types/database.types";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 
@@ -31,12 +32,9 @@ type Body = {
 };
 
 function getServiceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Supabase env missing");
-  return createServiceClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const client = createTypedAdminClient();
+  if (!client) throw new Error("Supabase env missing");
+  return client;
 }
 
 const shortText = (value: unknown, max: number): string | null =>
@@ -56,6 +54,8 @@ export async function POST(request: Request) {
       windowMs: 10 * 60 * 1000,
     });
     if (rateLimited) return rateLimited;
+
+  if (!(await isAnalyticsCollectionEnabled("guideEvents"))) return NextResponse.json({ ok: true, skipped: true });
 
     const body = (await request.json()) as Body | null;
     if (!body || !EVENT_TYPES.includes(body.event_type as GuideEventType)) {

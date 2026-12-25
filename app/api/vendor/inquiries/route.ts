@@ -1,3 +1,4 @@
+import { inquiryImageLocation } from "@/lib/vendorInquiries/imageStorage";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -11,7 +12,6 @@ import {
   VENDOR_INQUIRY_URGENCIES,
   VENDOR_INQUIRY_BODY_MAX_LENGTH,
   VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH,
-  isAllowedVendorInquiryImageUrl,
 } from "@/lib/vendorInquiries/constants";
 
 export const runtime = "nodejs";
@@ -26,17 +26,20 @@ const CreateInquirySchema = z.object({
     .trim()
     .min(1, "本文を入力してください")
     .max(VENDOR_INQUIRY_BODY_MAX_LENGTH, `本文は${VENDOR_INQUIRY_BODY_MAX_LENGTH}文字以内で入力してください`),
-  image_url: z
-    .string()
-    .trim()
-    .max(
-      VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH,
-      `画像URLは${VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH}文字以内にしてください`
-    )
-    // 関数参照をそのまま渡すと zod が第2引数に RefinementCtx を入れてしまい、
-    // isAllowedVendorInquiryImageUrl の allowedStorageHost と衝突する
-    .refine((v) => isAllowedVendorInquiryImageUrl(v), { message: "許可されていない画像URLです" })
-    .optional(),
+  // 画像なしは送らないのが基本だが、空文字・null も「画像なし」として受ける（#664）
+  image_url: z.preprocess(
+    (v) => (v === null || (typeof v === "string" && v.trim() === "") ? undefined : v),
+    z
+      .string()
+      .trim()
+      .max(
+        VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH,
+        `画像URLは${VENDOR_INQUIRY_IMAGE_URL_MAX_LENGTH}文字以内にしてください`
+      )
+      // 公開URL・外部URL・署名URLは保存しない。店舗との対応は認証後に検証する。
+      .refine((v) => inquiryImageLocation(v) !== null, { message: "許可されていない画像です" })
+      .optional(),
+  ),
 });
 
 // ─── GET: 自分のスレッド一覧 ───────────────────────────────────
@@ -94,11 +97,17 @@ export async function POST(request: Request) {
   });
   if (rateLimited) return rateLimited;
 
-  const parsed = CreateInquirySchema.safeParse(await request.json().catch(() => null));
+  const json: unknown = await request.json().catch(() => null);
+  // JSON として読めなければ zod の英語のメッセージではなく、日本語で返す（#664）
+  if (json === null) return NextResponse.json({ error: "リクエストの形式が正しくありません" }, { status: 400 });
+  const parsed = CreateInquirySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
   const { topic, category, urgency, body, image_url } = parsed.data;
+  if (image_url && !inquiryImageLocation(image_url, vendorId)) {
+    return NextResponse.json({ error: "この店舗の添付画像ではありません" }, { status: 400 });
+  }
 
   const { data, error } = await supabase
     .from("vendor_inquiries")

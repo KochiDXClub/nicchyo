@@ -11,6 +11,8 @@ export const DEFAULT_LOCALE: Locale = "ja";
 export const LOCALE_COOKIE = "nicchyo-locale";
 /** proxy.ts が決めたロケールをサーバーコンポーネントへ渡すリクエストヘッダー */
 export const LOCALE_HEADER = "x-locale";
+/** proxy.ts が決めたロケールを外したパス（例: /en/map → /map）。ページごとの SEO 判定（lib/i18n/seo.ts）に使う */
+export const LOCALE_PATH_HEADER = "x-locale-path";
 
 /** 画面に出す言語名（その言語自身の表記） */
 export const LOCALE_LABELS: Record<Locale, string> = {
@@ -51,11 +53,11 @@ export function localizePath(pathname: string, locale: Locale): string {
 
 /** 店舗一覧 API の URL。ロケールごとに内容が変わるので、CDN のキャッシュが混ざらないよう URL で分ける */
 export function shopsApiUrl(locale: Locale): string {
-  return locale === DEFAULT_LOCALE ? "/api/shops" : `/api/shops?locale=${locale}`;
+  return locale === DEFAULT_LOCALE ? "/api/shops?v=2" : `/api/shops?v=2&locale=${locale}`;
 }
 
 /** 多言語化の対象外のパス（管理・出店者・API・トークン付きの QR／招待リンクなど）。ロケールのプレフィックスを付けない */
-const UNLOCALIZED_PREFIXES = ["/api", "/admin", "/moderator", "/vendor", "/my-shop", "/oauth", "/maintenance", "/claim", "/join"];
+const UNLOCALIZED_PREFIXES = ["/api", "/auth", "/admin", "/moderator", "/city", "/vendor", "/my-shop", "/oauth", "/maintenance", "/claim", "/join"];
 
 export function isLocalizablePath(pathname: string): boolean {
   return !UNLOCALIZED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

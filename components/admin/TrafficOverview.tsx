@@ -4,14 +4,25 @@
  * もともと管理者ダッシュボードに置かれていたが、ダッシュボードは
  * 「今やること」を示す入口に役割を絞ったため、分析はこちらへ集約した。
  * アナリティクスページから読み込むサーバーコンポーネント。
+ * 面は AdminPanel（docs/ADMIN_UI.md）。AdminPage の本文に直接並べる。
  */
 
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/adminClient";
 import { cookies } from "next/headers";
-import TrafficChartCard, { type TrafficGranularity, type TrafficPoint } from "@/components/admin/TrafficChartCard";
+import TrafficChartCard, {
+  TrafficLegend,
+  type TrafficGranularity,
+  type TrafficPoint,
+} from "@/components/admin/TrafficChartCard";
+import { AdminPanel } from "@/components/admin/AdminSection";
+import { AdminNotice } from "@/components/admin/AdminNotice";
 import { createClient } from "@/utils/supabase/server";
 import { isAdmin } from "@/lib/auth/permissions";
 import { addDaysToDateString, monthStartJstString, todayJstString } from "@/lib/time/jstDate";
+
+// 棒グラフの色（docs/ADMIN_UI.md：管理画面の主色はインク。出店者は葉の濃い緑で見分ける）
+const OVERALL_BAR_CLASS = "bg-nicchyo-ink";
+const VENDOR_BAR_CLASS = "bg-leaf-deep";
 
 type DurationPoint = {
   date: string;
@@ -203,26 +214,10 @@ function buildTrafficSeries(
   } satisfies Record<TrafficGranularity, TrafficPoint[]>;
 }
 
-function createAdminReadClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    return null;
-  }
-
-  return createServiceClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-}
-
 export async function TrafficOverview() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
-  const adminReadClient = createAdminReadClient();
+  const adminReadClient = createAdminClient();
   const dataClient = adminReadClient ?? supabase;
 
   const now = new Date();
@@ -389,151 +384,151 @@ export async function TrafficOverview() {
 
   return (
     <>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <TrafficChartCard
-            eyebrow="Traffic"
-            title="サイト全体の訪問者推移"
-            legendLabel="全体"
-            dotClassName="bg-indigo-600"
-            panelClassName="bg-slate-50"
-            barClassName="bg-indigo-600"
-            seriesByGranularity={trafficSeriesByGranularity}
-          />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <TrafficChartCard
+          title="サイト全体の訪問者推移"
+          legendLabel="全体"
+          dotClassName={OVERALL_BAR_CLASS}
+          barClassName={OVERALL_BAR_CLASS}
+          seriesByGranularity={trafficSeriesByGranularity}
+        />
 
-          <TrafficChartCard
-            eyebrow="Vendor Traffic"
-            title="出店者ロールの訪問者推移"
-            legendLabel="出店者のみ"
-            dotClassName="bg-emerald-600"
-            panelClassName="bg-slate-50"
-            barClassName="bg-emerald-600"
-            seriesByGranularity={vendorTrafficSeriesByGranularity}
-          />
+        <TrafficChartCard
+          title="出店者ロールの訪問者推移"
+          legendLabel="出店者のみ"
+          dotClassName={VENDOR_BAR_CLASS}
+          barClassName={VENDOR_BAR_CLASS}
+          seriesByGranularity={vendorTrafficSeriesByGranularity}
+        />
 
-          <section className="rounded-2xl bg-white p-6 shadow" aria-labelledby="duration-chart">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">
-                  Stay Time
-                </p>
-                <h2 id="duration-chart" className="mt-2 text-xl font-bold text-gray-900">
-                  日別の平均滞在時間
-                </h2>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-gray-500">平均 {formatMinutes(webAverageStayMinutes)}</p>
-                <div className="mt-2 flex items-center justify-end gap-4 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
-                    全体
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-                    出店者のみ
-                  </span>
-                </div>
-              </div>
+        <AdminPanel
+          as="section"
+          title="日別の平均滞在時間"
+          description={`${formatShortDate(durationSeries[0]?.date ?? todayIso)}〜${formatShortDate(durationSeries[durationSeries.length - 1]?.date ?? todayIso)}・平均 ${formatMinutes(webAverageStayMinutes)}`}
+          actions={
+            <TrafficLegend
+              items={[
+                { label: "全体", dotClassName: OVERALL_BAR_CLASS },
+                { label: "出店者のみ", dotClassName: VENDOR_BAR_CLASS },
+              ]}
+            />
+          }
+        >
+          <div className="flex gap-2">
+            {/* Y軸 */}
+            <div className="flex h-44 w-10 shrink-0 flex-col-reverse justify-between text-right">
+              {Array.from(new Set([0, Math.ceil(durationMax / 2), Math.ceil(durationMax)])).map((tick) => (
+                <span key={tick} className="text-xs leading-none tabular-nums text-nicchyo-ink/70">
+                  {tick > 0 ? `${tick}分` : "0"}
+                </span>
+              ))}
             </div>
 
-            <div className="mt-6 flex gap-2">
-              {/* Y軸 */}
-              <div
-                className="flex w-12 shrink-0 flex-col-reverse justify-between pb-6 text-right"
-                style={{ height: 180 + 24 }}
-              >
-                {Array.from(new Set([0, Math.ceil(durationMax / 2), Math.ceil(durationMax)])).map((tick) => (
-                  <span key={tick} className="text-[10px] leading-none text-slate-400">
-                    {tick > 0 ? `${tick}分` : "0"}
-                  </span>
+            {/* グラフ本体 */}
+            <div className="min-w-0 flex-1">
+              <div className="flex h-44 items-end gap-1 border-b border-line sm:gap-2">
+                {durationSeries.map((item) => (
+                  <div key={item.date} className="flex h-full min-w-0 flex-1 items-end gap-0.5">
+                    <div className="flex h-full flex-1 flex-col justify-end">
+                      <div
+                        className={`w-full rounded-t ${OVERALL_BAR_CLASS}`}
+                        style={{
+                          height: `${Math.max((item.averageMinutes / durationMax) * 100, item.averageMinutes > 0 ? 5 : 0)}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex h-full flex-1 flex-col justify-end">
+                      <div
+                        className={`w-full rounded-t ${VENDOR_BAR_CLASS}`}
+                        style={{
+                          height: `${Math.max((item.vendorAverageMinutes / durationMax) * 100, item.vendorAverageMinutes > 0 ? 5 : 0)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 ))}
               </div>
+              {/* X軸ラベル */}
+              <div className="mt-1.5 flex gap-1 sm:gap-2">
+                {durationSeries.map((item) => (
+                  <div key={item.date} className="min-w-0 flex-1 text-center text-xs tabular-nums text-nicchyo-ink/70">
+                    <span className="sm:hidden">{Number(item.date.slice(8))}</span>
+                    <span className="hidden sm:inline">{formatShortDate(item.date)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </AdminPanel>
+      </div>
 
-              {/* グラフ本体 */}
-              <div className="min-w-0 flex-1">
-                <div
-                  className="flex items-end gap-2 border-b border-slate-200"
-                  style={{ height: 180 }}
-                >
-                  {durationSeries.map((item) => (
-                    <div key={item.date} className="flex h-full flex-1 items-end gap-0.5">
-                      <div className="flex h-full flex-1 flex-col justify-end">
-                        <div
-                          className="w-full rounded-t bg-indigo-600"
-                          style={{
-                            height: `${Math.max((item.averageMinutes / durationMax) * 100, item.averageMinutes > 0 ? 5 : 0)}%`,
-                          }}
-                        />
+      <div className="space-y-3">
+        <AdminPanel
+          as="section"
+          title="URL別の来訪者数と滞在時間"
+          description={`対象日: ${formatShortDate(latestDayPageAnalytics[0]?.visit_date ?? todayIso)}`}
+          padding={urlSummaries.length === 0 ? "md" : "none"}
+        >
+          {urlSummaries.length === 0 ? (
+            <AdminNotice>まだ URL 別の滞在データはありません。</AdminNotice>
+          ) : (
+            <>
+              {/* PC 幅：列に並べた表 */}
+              <div className="hidden sm:block">
+                <table className="w-full table-fixed text-left text-sm">
+                  <thead className="border-b border-line text-xs text-nicchyo-ink/70">
+                    <tr>
+                      <th scope="col" className="px-5 py-3 font-medium">URL</th>
+                      <th scope="col" className="w-28 whitespace-nowrap px-5 py-3 text-right font-medium">来訪者数</th>
+                      <th scope="col" className="w-28 whitespace-nowrap px-5 py-3 text-right font-medium">平均滞在</th>
+                      <th scope="col" className="w-28 whitespace-nowrap px-5 py-3 text-right font-medium">合計滞在</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line text-nicchyo-ink/80">
+                    {urlSummaries.map((item) => (
+                      <tr key={item.path}>
+                        <th scope="row" className="truncate px-5 py-3 font-medium text-nicchyo-ink">
+                          {item.path}
+                        </th>
+                        <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums">{item.visitors}</td>
+                        <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums">{formatMinutes(item.averageMinutes)}</td>
+                        <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums">{formatMinutes(item.totalMinutes)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* スマホ幅：URL ごとに縦に読む */}
+              <ul className="divide-y divide-line sm:hidden" aria-label="URL別の来訪者数と滞在時間">
+                {urlSummaries.map((item) => (
+                  <li key={item.path} className="space-y-2 px-5 py-3">
+                    <p className="break-all text-sm font-medium text-nicchyo-ink">{item.path}</p>
+                    <dl className="grid grid-cols-3 gap-2 text-sm">
+                      <div className="min-w-0">
+                        <dt className="text-xs text-nicchyo-ink/70">来訪者数</dt>
+                        <dd className="tabular-nums text-nicchyo-ink">{item.visitors}</dd>
                       </div>
-                      <div className="flex h-full flex-1 flex-col justify-end">
-                        <div
-                          className="w-full rounded-t bg-emerald-600"
-                          style={{
-                            height: `${Math.max((item.vendorAverageMinutes / durationMax) * 100, item.vendorAverageMinutes > 0 ? 5 : 0)}%`,
-                          }}
-                        />
+                      <div className="min-w-0">
+                        <dt className="text-xs text-nicchyo-ink/70">平均滞在</dt>
+                        <dd className="tabular-nums text-nicchyo-ink">{formatMinutes(item.averageMinutes)}</dd>
                       </div>
-                    </div>
-                  ))}
-                </div>
-                {/* X軸ラベル */}
-                <div className="mt-1.5 flex gap-2">
-                  {durationSeries.map((item) => (
-                    <div key={item.date} className="flex-1 text-center text-[10px] text-slate-400">
-                      {formatShortDate(item.date)}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
+                      <div className="min-w-0">
+                        <dt className="text-xs text-nicchyo-ink/70">合計滞在</dt>
+                        <dd className="tabular-nums text-nicchyo-ink">{formatMinutes(item.totalMinutes)}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </AdminPanel>
 
-        <div className="mt-8">
-          <section className="rounded-2xl bg-white p-6 shadow" aria-labelledby="url-summary">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-slate-500">
-                  URL Analytics
-                </p>
-                <h2 id="url-summary" className="mt-2 text-xl font-bold text-gray-900">
-                  URL別の来訪者数と滞在時間
-                </h2>
-              </div>
-              <p className="text-sm text-gray-500">
-                対象日: {formatShortDate(latestDayPageAnalytics[0]?.visit_date ?? todayIso)}
-              </p>
-            </div>
-            <div className="mt-6 overflow-hidden rounded-2xl border border-slate-100">
-              <div className="grid grid-cols-[1.8fr_0.6fr_0.8fr_0.8fr] bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                <span>URL</span>
-                <span className="text-right">来訪者数</span>
-                <span className="text-right">平均滞在</span>
-                <span className="text-right">合計滞在</span>
-              </div>
-              {urlSummaries.length === 0 ? (
-                <div className="px-4 py-8 text-sm text-slate-500">まだ URL 別の滞在データはありません。</div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {urlSummaries.map((item) => (
-                    <div
-                      key={item.path}
-                      className="grid grid-cols-[1.8fr_0.6fr_0.8fr_0.8fr] items-center gap-3 px-4 py-3 text-sm text-slate-700"
-                    >
-                      <span className="truncate font-medium text-slate-900">{item.path}</span>
-                      <span className="text-right">{item.visitors}</span>
-                      <span className="text-right">{formatMinutes(item.averageMinutes)}</span>
-                      <span className="text-right">{formatMinutes(item.totalMinutes)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-
-        <p className="mt-4 text-xs text-slate-400">
+        <p className="text-xs text-nicchyo-ink/70">
           滞在時間と URL 別集計は、ページ離脱時に記録されるアクセスログをもとに集計しています。
         </p>
+      </div>
     </>
   );
 }

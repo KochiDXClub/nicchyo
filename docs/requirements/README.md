@@ -7,6 +7,7 @@ nicchyo の機能を **ロール（誰が使うか）** ごとに整理し、各
 | 来訪者（未ログイン含む `general_user`） | [visitor.md](./visitor.md) | `/map` `/consult` `/story` ほか |
 | 出店者（`vendor`） | [vendor.md](./vendor.md) | `/my-shop` `/vendor/*` |
 | 管理者（`admin`）・モデレーター（`moderator`） | [admin.md](./admin.md) | `/admin/*` `/moderator` |
+| 高知市（`city_official`） | [city.md](./city.md) | `/city` |
 
 ## このドキュメントの位置づけ
 
@@ -16,7 +17,7 @@ nicchyo の機能を **ロール（誰が使うか）** ごとに整理し、各
 | なぜ作るか・何を作らないか（企画） | [FEATURES.md](../FEATURES.md) / [CONCEPT.md](../CONCEPT.md) |
 | どう実装されているか（マップ・相談まわり） | [map-spec.md](../map-spec.md) |
 | 管理画面の項目 | `lib/admin/adminNav.ts`（単一情報源） |
-| 出店者の画面の使い方 | `lib/vendor/helpGuide.ts`（単一情報源。#767 のマージで `lib/vendor/helpFaq.ts` に置き換わる予定。マージ時にここを直す） |
+| 出店者の画面の使い方 | `lib/vendor/helpFaq.ts`（単一情報源。#767 で `helpGuide.ts` から置き換え） |
 
 矛盾した場合は **「実装の事実」はコードと map-spec.md、「あるべき姿・優先度」はこのディレクトリ** を正とします。
 

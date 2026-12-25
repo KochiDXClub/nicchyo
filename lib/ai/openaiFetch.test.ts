@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { CODE_AI_CATALOG, resolveAiModelChoice } from "./models";
+import { CODE_AI_CATALOG, DEFAULT_AI_MODEL_SETTINGS, resolveAiModelChoice } from "./models";
 import {
   EMBEDDING_MODEL,
   readOpenAiError,
@@ -7,7 +7,7 @@ import {
   requestEmbeddings,
 } from "./openaiFetch";
 
-const model = resolveAiModelChoice(CODE_AI_CATALOG, { modelId: "gpt-4o-mini" }, "consult");
+const model = resolveAiModelChoice(CODE_AI_CATALOG, DEFAULT_AI_MODEL_SETTINGS.consult, "consult");
 
 /** 直近の fetch 呼び出しから URL・ヘッダ・パース済みボディを取り出す */
 function lastCall() {
@@ -56,16 +56,72 @@ describe("openaiFetch", () => {
         temperature: 0.7,
       });
       expect(lastCall().body).toEqual({
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna",
         messages,
-        max_tokens: 500,
-        temperature: 0.7,
+        max_completion_tokens: 500,
+        reasoning_effort: "none",
       });
     });
 
+    it("signal を渡すと fetch にそのまま載せる（未指定なら undefined）", async () => {
+      await requestChatCompletion("sk-test", model, { messages });
+      expect(lastCall().init.signal).toBeUndefined();
+
+      const controller = new AbortController();
+      await requestChatCompletion("sk-test", model, { messages }, controller.signal);
+      expect(lastCall().init.signal).toBe(controller.signal);
+    });
+
+    it("打ち切られた呼び出しは例外で落ちる（呼び出し側の catch に任せる）", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+          if (init.signal?.aborted) throw init.signal.reason;
+          return new Response("{}", { status: 200 });
+        })
+      );
+      const controller = new AbortController();
+      controller.abort(new DOMException("timeout", "TimeoutError"));
+      await expect(
+        requestChatCompletion("sk-test", model, { messages }, controller.signal)
+      ).rejects.toThrow("timeout");
+    });
+
     it("ストリーミング指定をそのまま渡す", async () => {
-      await requestChatCompletion("sk-test", model, { messages, stream: true });
-      expect(lastCall().body.stream).toBe(true);
+      const sse = 'data: {"choices":[{"delta":{"content":"あるで"}}]}\n\ndata: [DONE]\n\n';
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(sse));
+      const response = await requestChatCompletion("sk-test", model, { messages, stream: true });
+      expect(lastCall().body).toMatchObject({
+        model: "gpt-6-luna",
+        reasoning_effort: "none",
+        stream: true,
+      });
+      expect(await response.text()).toBe(sse);
+    });
+
+    it("店舗翻訳の JSON モードを Luna の既定リクエストに保つ", async () => {
+      const translation = { items: [{ key: "1", name: "Sunday Market" }] };
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+        choices: [{ message: { content: JSON.stringify(translation) } }],
+      }));
+      const translationModel = resolveAiModelChoice(
+        CODE_AI_CATALOG, DEFAULT_AI_MODEL_SETTINGS.translation, "translation"
+      );
+      const response = await requestChatCompletion("sk-test", translationModel, {
+        messages,
+        responseFormat: { type: "json_object" },
+        maxOutputTokens: 500,
+        temperature: 0.2,
+      });
+      expect(lastCall().body).toEqual({
+        model: "gpt-6-luna",
+        messages,
+        response_format: { type: "json_object" },
+        max_completion_tokens: 500,
+        reasoning_effort: "none",
+      });
+      const result = await response.json();
+      expect(JSON.parse(result.choices[0].message.content)).toEqual(translation);
     });
 
     it("上流の失敗レスポンスは解釈せずそのまま返す（失敗時の返し方は呼び出し側の責任）", async () => {
@@ -107,8 +163,8 @@ describe("openaiFetch", () => {
         const res = await requestChatCompletion("sk-test", nano, { messages, maxOutputTokens: 100 });
         expect(res.ok).toBe(true);
         expect(fetchMock).toHaveBeenCalledTimes(2);
-        // 2回目は既定モデルの流儀（max_tokens、reasoning_effort 無し）で送る
-        expect(lastCall().body).toEqual({ model: "gpt-4o-mini", messages, max_tokens: 100 });
+        // 2回目は既定モデルの流儀（max_completion_tokens、reasoning_effort: none）で送る
+        expect(lastCall().body).toEqual({ model: "gpt-6-luna", messages, max_completion_tokens: 100, reasoning_effort: "none" });
       });
 
       it("既定モデルそのものが使えないときはやり直さない", async () => {
@@ -184,6 +240,14 @@ describe("openaiFetch", () => {
       await requestEmbeddings("sk-test", ["文旦", "小夏"]);
       expect(lastCall().body.input).toEqual(["文旦", "小夏"]);
     });
+
+    it("signal を渡すと fetch にそのまま載せる（未指定なら undefined）", async () => {
+      await requestEmbeddings("sk-test", "文旦");
+      expect(lastCall().init.signal).toBeUndefined();
+      const controller = new AbortController();
+      await requestEmbeddings("sk-test", "文旦", controller.signal);
+      expect(lastCall().init.signal).toBe(controller.signal);
+    });
   });
 });
 
@@ -209,7 +273,7 @@ describe("requestChatCompletion（Anthropic のモデル）", () => {
     expect(calls).toHaveLength(1);
     const [url, init] = calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.openai.com/v1/chat/completions");
-    expect(JSON.parse(init.body as string).model).toBe("gpt-4o-mini");
+    expect(JSON.parse(init.body as string).model).toBe("gpt-6-luna");
     errorSpy.mockRestore();
     warnSpy.mockRestore();
   });

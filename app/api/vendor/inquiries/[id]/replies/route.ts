@@ -53,7 +53,10 @@ export async function POST(request: Request, { params }: RouteParams) {
   });
   if (rateLimited) return rateLimited;
 
-  const parsed = ReplyBodySchema.safeParse(await request.json().catch(() => null));
+  const json: unknown = await request.json().catch(() => null);
+  // JSON として読めなければ zod の英語のメッセージではなく、日本語で返す（#664）
+  if (json === null) return NextResponse.json({ error: "リクエストの形式が正しくありません" }, { status: 400 });
+  const parsed = ReplyBodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
@@ -74,6 +77,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     // どちらも404に潰し、スレッドの存在有無が漏れないようにする。
     // 同ディレクトリの [id]/route.ts の GET も両方404に揃えている
     if (error.code === "42501" || error.code === "23503") {
+      // 42501 は RLS 違反のほか列権限など権限まわりの失敗全般で返るので、設定ミスが隠れないよう記録は残す
+      if (error.code === "42501") console.warn("[vendor/inquiries/:id/replies] insert denied:", error.code);
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     console.error("[vendor/inquiries/:id/replies] insert error:", error.message);

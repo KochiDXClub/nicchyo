@@ -1,21 +1,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/adminClient";
 import { createClient } from "@/utils/supabase/server";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import { AdminNotice, AdminPage, AdminPanel, AdminSection, adminButtonClass } from "@/components/admin";
 import { getRole, isAdmin } from "@/lib/auth/permissions";
 import { addDaysToDateString, monthStartJstString, todayJstString } from "@/lib/time/jstDate";
 import AnalyticsExportButton from "./AnalyticsExportButton";
 import { TrafficOverview } from "@/components/admin/TrafficOverview";
 
 export const dynamic = "force-dynamic";
-
-function createAdminReadClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createServiceClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
 
 // ---- format helpers ----
 function fmtMinutes(sec: number) {
@@ -68,7 +61,7 @@ export default async function AdminAnalyticsPage() {
   const role = getRole(user);
   if (!user || !isAdmin(role)) redirect("/login");
 
-  const dc = createAdminReadClient() ?? supabase;
+  const dc = createAdminClient() ?? supabase;
 
   const now = new Date();
   // visit_date は JST で記録されるため、集計の基準日も JST に揃える
@@ -245,285 +238,293 @@ export default async function AdminAnalyticsPage() {
   const totalVendors = categoryStats.reduce((s, c) => s + c.count, 0);
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="Analytics"
-        title="アクセス分析"
-        description="訪問者の推移・滞在時間・人気ページをまとめて確認できます。"
-        actions={<AnalyticsExportButton />}
-      />
+    <AdminPage
+      title="アクセス分析"
+      width="wide"
+      actions={
+        <a href="#analytics-export" className={adminButtonClass({ size: "sm" })}>
+          CSV の書き出し
+        </a>
+      }
+    >
+      <p className="text-sm text-nicchyo-ink/80">
+        計測の取得を止めたり再開したりする設定は、
+        <a className="font-bold underline" href="/admin/settings?tab=collection">設定の「計測」タブ</a>
+        にあります。
+      </p>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 pb-20">
+      {/* 訪問者の推移・滞在時間・URL別集計（旧ダッシュボードから集約） */}
+      <TrafficOverview />
 
-        {/* 訪問者の推移・滞在時間・URL別集計（旧ダッシュボードから集約） */}
-        <TrafficOverview />
+      {/* アクセス概要 */}
+      <AdminSection title="アクセス概要">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[
+            { label: "今日", visitors: todayVisitors, pageViews: todayPageViews, avgSec: todayAvgSec },
+            { label: "今週（7日間）", visitors: weekVisitors, pageViews: weekPageViews, avgSec: weekAvgSec },
+            { label: "今月", visitors: monthVisitors, pageViews: monthPageViews, avgSec: monthAvgSec },
+          ].map((s) => (
+            <AdminPanel key={s.label} as="section" title={s.label}>
+              <MetricRows
+                rows={[
+                  { label: "ユニーク訪問者", value: s.visitors.toLocaleString() },
+                  { label: "ページビュー", value: s.pageViews.toLocaleString() },
+                  { label: "平均滞在時間", value: fmtMinutes(s.avgSec), small: true },
+                ]}
+              />
+            </AdminPanel>
+          ))}
+        </div>
+      </AdminSection>
 
-        {/* アクセス概要 */}
-        <section className="mb-8">
-          <h2 className="mb-4 text-lg font-bold text-slate-800">アクセス概要</h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {[
-              { label: "今日", visitors: todayVisitors, pageViews: todayPageViews, avgSec: todayAvgSec },
-              { label: "今週（7日間）", visitors: weekVisitors, pageViews: weekPageViews, avgSec: weekAvgSec },
-              { label: "今月", visitors: monthVisitors, pageViews: monthPageViews, avgSec: monthAvgSec },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="mb-3 text-sm font-semibold text-slate-500">{s.label}</p>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">ユニーク訪問者</p>
-                    <p className="text-xl font-bold text-slate-800">{s.visitors.toLocaleString()}</p>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">ページビュー</p>
-                    <p className="text-xl font-bold text-slate-800">{s.pageViews.toLocaleString()}</p>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">平均滞在時間</p>
-                    <p className="text-base font-semibold text-slate-700">{fmtMinutes(s.avgSec)}</p>
-                  </div>
-                </div>
+      {/* おでかけサポート（今月） */}
+      <AdminPanel as="section" title="おでかけサポート" description="今月の利用（お手洗い・休けい・のりものの案内）">
+        {guideEvents.length === 0 ? (
+          <AdminNotice>データがありません</AdminNotice>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="space-y-3">
+              <MetricRows
+                rows={[
+                  { label: "案内を開いた", value: guideCounts.open.toLocaleString() },
+                  { label: "案内をはじめた", value: guideCounts.navigation_start.toLocaleString() },
+                  { label: "到着", value: guideCounts.arrived.toLocaleString() },
+                  { label: "途中でやめた", value: guideCounts.navigation_stop.toLocaleString() },
+                ]}
+              />
+              <div className="border-t border-line pt-3">
+                <MetricRows
+                  rows={[
+                    { label: "到着率", value: guideArrivalRate === null ? "—" : `${guideArrivalRate}%`, small: true },
+                    { label: "現在地から案内できた割合", value: guideGeoRate === null ? "—" : `${guideGeoRate}%`, small: true },
+                  ]}
+                />
               </div>
-            ))}
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-semibold text-nicchyo-ink/70">よく案内した場所</p>
+              {guideTopSpots.length === 0 ? (
+                <p className="text-sm text-nicchyo-ink/70">まだありません</p>
+              ) : (
+                <CountList items={guideTopSpots.map((s) => ({ key: s.key, label: s.name, count: s.count }))} />
+              )}
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-semibold text-nicchyo-ink/70">入口（種類）</p>
+              <CountList items={guideTopPresets.map((p) => ({ key: p.label, label: p.label, count: p.count }))} />
+            </div>
           </div>
-        </section>
+        )}
+      </AdminPanel>
 
-        {/* おでかけサポート（今月） */}
-        <section className="mb-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-lg font-bold text-slate-800">おでかけサポート</h2>
-          <p className="mb-4 text-xs text-slate-400">今月の利用（お手洗い・休けい・のりものの案内）</p>
-          {guideEvents.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-400">データがありません</p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* 人気ページ（過去30日） */}
+        <AdminPanel as="section" title="人気ページ" description="過去30日・ユニーク訪問者数">
+          {topPages.length === 0 ? (
+            <AdminNotice>データがありません</AdminNotice>
           ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              <div className="space-y-3">
-                {[
-                  { label: "案内を開いた", value: guideCounts.open },
-                  { label: "案内をはじめた", value: guideCounts.navigation_start },
-                  { label: "到着", value: guideCounts.arrived },
-                  { label: "途中でやめた", value: guideCounts.navigation_stop },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500">{row.label}</p>
-                    <p className="text-xl font-bold text-slate-800">{row.value.toLocaleString()}</p>
-                  </div>
+            <ol className="space-y-3">
+              {topPages.map((p, i) => {
+                const { label, sub } = pathLabel(p.path);
+                return (
+                  <li key={p.path}>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="w-6 shrink-0 text-xs font-semibold tabular-nums text-nicchyo-ink/70">{i + 1}.</span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-nicchyo-ink">{label}</p>
+                          {sub && sub !== label && (
+                            <p className="truncate text-xs text-nicchyo-ink/70">{sub}</p>
+                          )}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-sm tabular-nums text-nicchyo-ink/80">{p.visitors.toLocaleString()}</span>
+                    </div>
+                    <ShareBar percent={(p.visitors / maxPageVisitors) * 100} />
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </AdminPanel>
+
+        {/* 人気店舗（今月） */}
+        <AdminPanel
+          as="section"
+          title="人気店舗"
+          description="今月の閲覧数"
+          padding={topShops.length === 0 ? "md" : "none"}
+        >
+          {topShops.length === 0 ? (
+            <AdminNotice>データがありません</AdminNotice>
+          ) : (
+            <table className="w-full table-fixed text-left text-sm">
+              <thead className="border-b border-line text-xs text-nicchyo-ink/70">
+                <tr>
+                  <th scope="col" className="px-3 sm:px-5 py-3 font-medium">店舗名</th>
+                  <th scope="col" className="w-20 sm:w-24 whitespace-nowrap px-3 sm:px-5 py-3 text-right font-medium">閲覧数</th>
+                  <th scope="col" className="w-28 sm:w-32 whitespace-nowrap px-3 sm:px-5 py-3 text-right font-medium">マップ流入</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line text-nicchyo-ink/80">
+                {topShops.map((s, i) => (
+                  <tr key={i}>
+                    <th scope="row" title={s.name} className="truncate px-3 sm:px-5 py-3 font-medium text-nicchyo-ink">{s.name}</th>
+                    <td className="px-3 sm:px-5 py-3 text-right tabular-nums">{s.views}</td>
+                    <td className="px-3 sm:px-5 py-3 text-right tabular-nums">{s.sourceMap["map"] ?? 0}</td>
+                  </tr>
                 ))}
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                  <p className="text-sm text-slate-500">到着率</p>
-                  <p className="text-base font-semibold text-slate-700">{guideArrivalRate === null ? "—" : `${guideArrivalRate}%`}</p>
-                </div>
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-slate-500">現在地から案内できた割合</p>
-                  <p className="text-base font-semibold text-slate-700">{guideGeoRate === null ? "—" : `${guideGeoRate}%`}</p>
-                </div>
-              </div>
+              </tbody>
+            </table>
+          )}
+        </AdminPanel>
+
+        {/* 検索キーワード（過去7日） */}
+        <AdminPanel as="section" title="検索キーワード" description="過去7日間の検索回数">
+          {topKeywords.length === 0 ? (
+            <AdminNotice>データがありません</AdminNotice>
+          ) : (
+            <ol className="space-y-3">
+              {topKeywords.map((k, i) => (
+                <li key={k.kw}>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="w-6 shrink-0 text-xs font-semibold tabular-nums text-nicchyo-ink/70">{i + 1}.</span>
+                      <span className="truncate text-sm font-medium text-nicchyo-ink">{k.kw}</span>
+                    </div>
+                    <span className="shrink-0 text-sm tabular-nums text-nicchyo-ink/80">{k.count}回</span>
+                  </div>
+                  <ShareBar percent={(k.count / maxKwCount) * 100} barClassName="bg-leaf-deep" />
+                </li>
+              ))}
+            </ol>
+          )}
+        </AdminPanel>
+
+        {/* AI相談統計（今月） */}
+        <AdminPanel as="section" title="AIばあちゃん相談統計" description="今月の相談ログ">
+          <div className="space-y-4">
+            <p className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold tabular-nums text-nicchyo-ink">{totalConsults.toLocaleString()}</span>
+              <span className="text-sm text-nicchyo-ink/70">件の相談</span>
+            </p>
+            {topCategories.length === 0 ? (
+              <p className="text-sm text-nicchyo-ink/70">カテゴリーデータがありません</p>
+            ) : (
               <div>
-                <p className="mb-2 text-xs font-semibold text-slate-500">よく案内した場所</p>
-                {guideTopSpots.length === 0 ? (
-                  <p className="text-sm text-slate-400">まだありません</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {guideTopSpots.map((s) => (
-                      <li key={s.key} className="flex items-center justify-between text-sm">
-                        <span className="truncate text-slate-800">{s.name}</span>
-                        <span className="shrink-0 text-slate-500">{s.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-semibold text-slate-500">入口（種類）</p>
-                <ul className="space-y-2">
-                  {guideTopPresets.map((p) => (
-                    <li key={p.label} className="flex items-center justify-between text-sm">
-                      <span className="truncate text-slate-800">{p.label}</span>
-                      <span className="shrink-0 text-slate-500">{p.count}</span>
+                <p className="mb-2 text-xs font-semibold text-nicchyo-ink/70">カテゴリー別</p>
+                <ul className="divide-y divide-line">
+                  {topCategories.map((c) => (
+                    <li key={c.cat} className="flex items-center justify-between gap-2 py-2 text-sm">
+                      <span className="min-w-0 truncate text-nicchyo-ink">{c.cat}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="font-semibold tabular-nums text-nicchyo-ink">{c.count}</span>
+                        <span className="text-xs tabular-nums text-nicchyo-ink/70">
+                          ({totalConsults > 0 ? Math.round((c.count / totalConsults) * 100) : 0}%)
+                        </span>
+                      </span>
                     </li>
                   ))}
                 </ul>
               </div>
-            </div>
-          )}
-        </section>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-
-          {/* 人気ページ（過去30日） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">人気ページ</h2>
-            <p className="mb-4 text-xs text-slate-400">過去30日・ユニーク訪問者数</p>
-            {topPages.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
-            ) : (
-              <div className="space-y-3">
-                {topPages.map((p, i) => {
-                  const { label, sub } = pathLabel(p.path);
-                  return (
-                    <div key={p.path}>
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="w-5 shrink-0 text-xs font-semibold text-slate-400">{i + 1}.</span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-slate-800">{label}</p>
-                            {sub && sub !== label && (
-                              <p className="truncate text-xs text-slate-400">{sub}</p>
-                            )}
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-sm text-slate-500">{p.visitors.toLocaleString()}</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full bg-indigo-600"
-                          style={{ width: `${(p.visitors / maxPageVisitors) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             )}
-          </section>
-
-          {/* 人気店舗（今月） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">人気店舗</h2>
-            <p className="mb-4 text-xs text-slate-400">今月の閲覧数</p>
-            {topShops.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
-            ) : (
-              <div className="overflow-hidden rounded-lg border border-slate-100">
-                <div className="grid grid-cols-[1.8fr_0.6fr_0.6fr] bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <span>店舗名</span>
-                  <span className="text-right">閲覧数</span>
-                  <span className="text-right">マップ流入</span>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {topShops.map((s, i) => (
-                    <div key={i} className="grid grid-cols-[1.8fr_0.6fr_0.6fr] items-center px-4 py-2.5 text-sm">
-                      <span className="truncate font-medium text-slate-800">{s.name}</span>
-                      <span className="text-right text-slate-600">{s.views}</span>
-                      <span className="text-right text-slate-500">{s.sourceMap["map"] ?? 0}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* 検索キーワード（過去7日） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">検索キーワード</h2>
-            <p className="mb-4 text-xs text-slate-400">過去7日間の検索回数</p>
-            {topKeywords.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
-            ) : (
-              <div className="space-y-3">
-                {topKeywords.map((k, i) => (
-                  <div key={k.kw}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 text-xs font-semibold text-slate-400">{i + 1}.</span>
-                        <span className="text-sm font-medium text-slate-800">{k.kw}</span>
-                      </div>
-                      <span className="text-sm text-slate-500">{k.count}回</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-emerald-600"
-                        style={{ width: `${(k.count / maxKwCount) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* AI相談統計（今月） */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-bold text-slate-800">AIばあちゃん相談統計</h2>
-            <p className="mb-4 text-xs text-slate-400">今月の相談ログ</p>
-            <div className="mb-4 flex items-center gap-3">
-              <p className="text-4xl font-black text-indigo-600">{totalConsults.toLocaleString()}</p>
-              <p className="text-sm text-slate-500">件の相談</p>
-            </div>
-            {topCategories.length === 0 ? (
-              <p className="text-sm text-slate-400">カテゴリーデータがありません</p>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-500">カテゴリー別</p>
-                {topCategories.map((c) => (
-                  <div key={c.cat} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
-                    <span className="text-sm text-slate-700">{c.cat}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-800">{c.count}</span>
-                      <span className="text-xs text-slate-400">
-                        ({totalConsults > 0 ? Math.round((c.count / totalConsults) * 100) : 0}%)
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-        </div>
-
-        {/* カテゴリー別店舗数 */}
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-lg font-bold text-slate-800">カテゴリー別店舗数</h2>
-          <p className="mb-4 text-xs text-slate-400">登録店舗 {totalVendors} 店</p>
-          {categoryStats.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">データがありません</p>
-          ) : (
-            <div className="space-y-3">
-              {categoryStats.map((c) => {
-                const pct = totalVendors > 0 ? Math.round((c.count / totalVendors) * 100) : 0;
-                return (
-                  <div key={c.name}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-800">{c.name}</span>
-                      <span className="text-sm text-slate-500">{c.count}店舗（{pct}%）</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* 最近の低評価フィードバック */}
-        <section className="mt-6 rounded-xl border border-rose-100 bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-lg font-bold text-slate-800">最近の低評価（👎）</h2>
-          <p className="mb-4 text-xs text-slate-400">AIばあちゃんへの低評価フィードバック（直近20件）</p>
-          {lowRatingFeedback.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">低評価はありません</p>
-          ) : (
-            <div className="space-y-3">
-              {lowRatingFeedback.map((row, i) => (
-                <div key={i} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm">
-                  <p className="mb-1 text-xs text-slate-400">{new Date(row.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p>
-                  {row.question_text && (
-                    <p className="mb-1 text-slate-700"><span className="font-semibold text-slate-500">質問: </span>{row.question_text}</p>
-                  )}
-                  {row.comment && (
-                    <p className="text-rose-700"><span className="font-semibold">コメント: </span>{row.comment}</p>
-                  )}
-                  {!row.comment && (
-                    <p className="text-slate-400 italic">コメントなし</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
+          </div>
+        </AdminPanel>
       </div>
-    </AdminLayout>
+
+      {/* カテゴリー別店舗数 */}
+      <AdminPanel as="section" title="カテゴリー別店舗数" description={`登録店舗 ${totalVendors} 店`}>
+        {categoryStats.length === 0 ? (
+          <AdminNotice>データがありません</AdminNotice>
+        ) : (
+          <ul className="space-y-3">
+            {categoryStats.map((c) => {
+              const pct = totalVendors > 0 ? Math.round((c.count / totalVendors) * 100) : 0;
+              return (
+                <li key={c.name}>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-medium text-nicchyo-ink">{c.name}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-nicchyo-ink/80">{c.count}店舗（{pct}%）</span>
+                  </div>
+                  <ShareBar percent={pct} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </AdminPanel>
+
+      {/* 最近の低評価フィードバック */}
+      <AdminPanel
+        as="section"
+        title="最近の低評価"
+        description="AIばあちゃんへの低評価フィードバック（直近20件）"
+        padding={lowRatingFeedback.length === 0 ? "md" : "none"}
+      >
+        {lowRatingFeedback.length === 0 ? (
+          <AdminNotice>低評価はありません</AdminNotice>
+        ) : (
+          <ul className="divide-y divide-line">
+            {lowRatingFeedback.map((row, i) => (
+              <li key={i} className="space-y-1 px-5 py-3 text-sm">
+                <p className="text-xs text-nicchyo-ink/70">{new Date(row.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</p>
+                {row.question_text && (
+                  <p className="text-nicchyo-ink"><span className="font-semibold text-nicchyo-ink/70">質問: </span>{row.question_text}</p>
+                )}
+                {row.comment && (
+                  <p className="text-status-critical-fg"><span className="font-semibold">コメント: </span>{row.comment}</p>
+                )}
+                {!row.comment && (
+                  <p className="italic text-nicchyo-ink/70">コメントなし</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </AdminPanel>
+
+      <div id="analytics-export" className="scroll-mt-6">
+        <AnalyticsExportButton />
+      </div>
+    </AdminPage>
+  );
+}
+
+/** 「項目名 … 数字」の縦の並び（アクセス概要・おでかけサポート） */
+function MetricRows({ rows }: { rows: { label: string; value: string; small?: boolean }[] }) {
+  return (
+    <dl className="space-y-3">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-center justify-between gap-3">
+          <dt className="text-sm text-nicchyo-ink/70">{row.label}</dt>
+          <dd className={`shrink-0 tabular-nums text-nicchyo-ink ${row.small ? "text-base font-semibold" : "text-xl font-bold"}`}>
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** 名前と件数の短い一覧（おでかけサポートの案内先・入口） */
+function CountList({ items }: { items: { key: string; label: string; count: number }[] }) {
+  return (
+    <ul className="space-y-2">
+      {items.map((item) => (
+        <li key={item.key} className="flex items-center justify-between gap-2 text-sm">
+          <span className="truncate text-nicchyo-ink">{item.label}</span>
+          <span className="shrink-0 tabular-nums text-nicchyo-ink/80">{item.count}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 割合の横棒。幅はデータで決まるのでインラインで渡す */
+function ShareBar({ percent, barClassName = "bg-nicchyo-ink" }: { percent: number; barClassName?: string }) {
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-nicchyo-ink/10" aria-hidden="true">
+      <div className={`h-full rounded-full ${barClassName}`} style={{ width: `${percent}%` }} />
+    </div>
   );
 }

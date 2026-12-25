@@ -1,3 +1,4 @@
+import { chomeLabelOfLocation } from "@/lib/map/chomeLabel";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -9,9 +10,6 @@ import { createAdminClient } from "@/lib/supabase/adminClient";
 import { fetchLandmarksFromDb } from "@/app/(public)/map/services/landmarksDb";
 import { fetchMapRouteFromDb } from "@/app/(public)/map/services/mapRouteDb";
 import {
-  CHOME_ORDER,
-  NEW_VENDOR_ID_PREFIX,
-  VENDOR_FIELD_LIMITS,
   type EditableShop,
   type EditableVendor,
   type VendorCategory,
@@ -24,6 +22,10 @@ import {
   type RoadKind,
 } from "@/app/(public)/map/types/mapRoute";
 import { projectOntoRoad, roadIdOfSlot, type RoadSide } from "@/lib/map/roadSlotPosition";
+import { formatMarkerCode } from "@/lib/market/markerCode";
+import { withPrimaryMarket } from "./roadMarkets";
+import { fetchAllRows } from "@/lib/supabase/fetchAllRows";
+import { groupRowsByVendor, listedProducts, type ListedProductRow } from "@/lib/shops/productList";
 import { DEFAULT_MAX_LANDMARKS, DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS } from "@/lib/map/mapSettingsDefaults";
 
 export type { EditableShop, EditableVendor, VendorCategory };
@@ -32,11 +34,6 @@ export type EditableRoad = MapRoad & {
   points: MapRoutePoint[];
 };
 
-const CHOME_VALUES = new Set<string>(CHOME_ORDER);
-
-function normalizeChome(value: string | null): string | undefined {
-  return value && CHOME_VALUES.has(value) ? value : undefined;
-}
 
 /** サービスロールキーで RLS を回避する管理用クライアント（lib/supabase/adminClient.ts を再利用） */
 export function createAdminWriteClient(): SupabaseClient {
@@ -108,7 +105,10 @@ export async function prepareMapLayoutWrite(
 
 type MarketLocationRow = {
   id: string | null;
+  area_id?: string | null;
   store_number: number | null;
+  marker_no?: number | null;
+  market_id?: string | null;
   latitude: number | null;
   longitude: number | null;
   district: string | null;
@@ -127,7 +127,7 @@ type MarketLocationRow = {
  */
 async function loadMarketLocationRows(supabase: ReturnType<typeof createServerClient>) {
   const baseColumns =
-    "id, store_number, latitude, longitude, district, road_id, road_distance_m, road_side, road_offset_m, official_number, branch_number";
+    "id, market_id, store_number, marker_no, latitude, longitude, district, area_id, road_id, road_distance_m, road_side, road_offset_m, official_number, branch_number";
   const withLock = await supabase.from("market_locations").select(`${baseColumns}, chome_locked`);
   if (withLock.error?.code !== UNDEFINED_COLUMN) return withLock as { data: MarketLocationRow[] | null; error: typeof withLock.error };
   const withRoad = await supabase.from("market_locations").select(baseColumns);
@@ -138,11 +138,16 @@ async function loadMarketLocationRows(supabase: ReturnType<typeof createServerCl
 }
 
 export async function loadEditableShops(supabase: ReturnType<typeof createServerClient>): Promise<EditableShop[]> {
-  const [assignmentsResult, locationsResult, vendorsResult] = await Promise.all([
+  const [assignmentsResult, locationsResult, vendorsResult, marketsResult, areasResult] = await Promise.all([
     supabase.from("location_assignments").select("vendor_id, location_id, market_date"),
     loadMarketLocationRows(supabase),
     supabase.from("vendors").select("id, shop_name"),
+    supabase.from("markets").select("id, marker_prefix"),
+    supabase.from("market_areas").select("id, label"),
   ]);
+  // 丁目の名前は市の丁目（area_id の指す先）が正本。名前を変えても、出店位置の area_id は変わらない
+  const areaLabels = new Map((areasResult.data ?? []).map((area) => [area.id as string, area.label as string]));
+  const prefixByMarket = new Map((marketsResult.data ?? []).map((m) => [m.id as string, (m.marker_prefix as string | null) ?? null]));
 
   if (assignmentsResult.error || locationsResult.error || vendorsResult.error) {
     throw new Error("Failed to load shop location mappings");
@@ -196,6 +201,7 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
       const hasRoadPosition =
         !!row.road_id && row.road_distance_m != null && !!roadSide && row.road_offset_m != null;
 
+      const markerCode = formatMarkerCode(prefixByMarket.get(row.market_id ?? "") ?? null, row.marker_no ?? null);
       const latestAssignment = latestAssignmentByLocation.get(locationId);
       const vendorId = latestAssignment?.vendor_id ?? undefined;
       const vendorName = vendorId ? vendorNameById.get(vendorId) ?? "" : "";
@@ -209,7 +215,8 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
           lat,
           lng,
           position: storeNumber,
-          chome: normalizeChome((row.district as string | null) ?? null),
+          ...(markerCode ? { markerCode } : {}),
+          chome: chomeLabelOfLocation(row, areaLabels),
           ...(row.chome_locked ? { chomeLocked: true } : {}),
           ...(row.official_number != null ? { officialNumber: Number(row.official_number) } : {}),
           ...(row.branch_number != null ? { branchNumber: Number(row.branch_number) } : {}),
@@ -229,17 +236,36 @@ export async function loadEditableShops(supabase: ReturnType<typeof createServer
 
 /** マップ編集画面で扱う出店者の一覧（店名順） */
 export async function loadEditableVendors(supabase: ReturnType<typeof createServerClient>): Promise<EditableVendor[]> {
-  const { data, error } = await supabase
-    .from("vendors")
-    .select("id, shop_name, category_id, strength, main_products")
-    .order("shop_name", { ascending: true });
+  const [{ data, error }, products] = await Promise.all([
+    supabase
+      .from("vendors")
+      .select("id, shop_name, category_id, strength")
+      .order("shop_name", { ascending: true }),
+    // 主な商品は products の sort_order のある行。地図の保存で店舗の商品として書き戻すので、
+    // 欠けた一覧で編集させないよう全件を読み切り、読めなければ画面ごと失敗にする
+    fetchAllRows<ListedProductRow & { vendor_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from("products")
+          .select("vendor_id, name, sort_order, price")
+          .not("sort_order", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+          data: (ListedProductRow & { vendor_id: string | null })[] | null;
+          error: { message: string } | null;
+        }>,
+      { label: "products(map-layout)" }
+    ),
+  ]);
   if (error) throw new Error("Failed to load vendors");
+  if (products.error || products.truncated) throw new Error("Failed to load products");
+  const productsByVendor = groupRowsByVendor(products.data);
   return (data ?? []).map((row) => ({
     id: row.id,
     name: (row.shop_name || "名称未設定").trim(),
     categoryId: row.category_id ?? null,
     strength: row.strength ?? "",
-    mainProducts: Array.isArray(row.main_products) ? row.main_products : [],
+    mainProducts: listedProducts(productsByVendor.get(row.id) ?? []).names,
   }));
 }
 
@@ -247,147 +273,6 @@ export async function loadVendorCategories(supabase: ReturnType<typeof createSer
   const { data, error } = await supabase.from("categories").select("id, name").order("name", { ascending: true });
   if (error) throw new Error("Failed to load categories");
   return (data ?? []).map((row) => ({ id: row.id, name: row.name }));
-}
-
-/**
- * マップ編集画面から送られてきた出店者の追加・更新を検証する。問題があればその理由を返す。
- * 新しい出店者の id は NEW_VENDOR_ID_PREFIX で始まる仮 id、既存の出店者の id は DB にある id であること。
- *
- * 既存の出店者は、今の DB の値から変わった項目だけを検証する。編集画面は、1つの項目を直しても
- * 出店者の全項目をまとめて送るので、すべてを検証すると、出店者本人が my-shop で登録した上限超えの
- * 値（品目が 11 件以上など。上限は画面側にしかない）が残っているだけで、店名を直した保存全体が
- * 400 になってしまう。新しい出店者は、すべての項目を検証する。
- */
-export function validateVendorDrafts(
-  vendors: EditableVendor[],
-  context: { existingVendors: ReadonlyMap<string, EditableVendor>; categoryIds: ReadonlySet<string> }
-): string | null {
-  const seen = new Set<string>();
-  for (const vendor of vendors) {
-    if (!vendor || typeof vendor.id !== "string" || seen.has(vendor.id)) return "出店者のデータが正しくありません";
-    seen.add(vendor.id);
-    const isNew = vendor.id.startsWith(NEW_VENDOR_ID_PREFIX);
-    const current = isNew ? undefined : context.existingVendors.get(vendor.id);
-    if (!isNew && !current) return "存在しない出店者は更新できません";
-
-    const name = typeof vendor.name === "string" ? vendor.name.trim() : "";
-    if (!current || name !== current.name.trim()) {
-      if (!name) return "店名を入れてください";
-      if (name.length > VENDOR_FIELD_LIMITS.nameMaxLength) {
-        return `店名は ${VENDOR_FIELD_LIMITS.nameMaxLength} 文字以内にしてください（${name.slice(0, 20)}…）`;
-      }
-    }
-    if (!current || vendor.categoryId !== current.categoryId) {
-      if (vendor.categoryId !== null && (typeof vendor.categoryId !== "string" || !context.categoryIds.has(vendor.categoryId))) {
-        return `${name} のジャンルが正しくありません`;
-      }
-    }
-    if (!current || vendor.strength !== current.strength) {
-      if (typeof vendor.strength !== "string" || vendor.strength.length > VENDOR_FIELD_LIMITS.strengthMaxLength) {
-        return `${name} のこだわりは ${VENDOR_FIELD_LIMITS.strengthMaxLength} 文字以内にしてください`;
-      }
-    }
-    const productsChanged =
-      !current ||
-      !Array.isArray(vendor.mainProducts) ||
-      vendor.mainProducts.length !== current.mainProducts.length ||
-      vendor.mainProducts.some((product, index) => product !== current.mainProducts[index]);
-    if (productsChanged) {
-      if (
-        !Array.isArray(vendor.mainProducts) ||
-        vendor.mainProducts.length > VENDOR_FIELD_LIMITS.mainProductsMaxCount ||
-        vendor.mainProducts.some(
-          (product) => typeof product !== "string" || !product.trim() || product.length > VENDOR_FIELD_LIMITS.mainProductMaxLength
-        )
-      ) {
-        return `${name} の主な商品は ${VENDOR_FIELD_LIMITS.mainProductsMaxCount} 件まで、1件 ${VENDOR_FIELD_LIMITS.mainProductMaxLength} 文字以内にしてください`;
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * map_route_points を road_id の有無に関わらず全件取得する。
- * スナップショット作成時、road_id が未設定のポイントも欠落させないために使う
- * （loadEditableRoads は road_id が付いた点しかバケツに入れないため代用できない）。
- */
-/** 1回の保存で削除できる出店者の上限（誤操作や不正なリクエストで大量に消えるのを防ぐ） */
-export const MAX_VENDOR_DELETIONS_PER_SAVE = 500;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * 保存で削除する出店者の id を、DB を見る前に検査する。問題があればその理由、無ければ null。
- * - 保存後も区画に割り当てられている出店者は消せない（保存後の区画 = assignedVendorIds）
- * - 同じ保存で追加・更新する出店者は消せない（upsertVendorIds）
- */
-export function validateVendorDeletionDraft(
-  ids: unknown,
-  context: { assignedVendorIds: Set<string>; upsertVendorIds: Set<string> }
-): string | null {
-  if (!Array.isArray(ids)) return "削除する出店者のデータが正しくありません";
-  if (ids.length > MAX_VENDOR_DELETIONS_PER_SAVE) {
-    return `1回の保存で削除できる出店者は ${MAX_VENDOR_DELETIONS_PER_SAVE} 件までです`;
-  }
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (typeof id !== "string" || !UUID_PATTERN.test(id) || seen.has(id)) {
-      return "削除する出店者のデータが正しくありません";
-    }
-    seen.add(id);
-    if (context.assignedVendorIds.has(id)) return "区画に割り当てられている出店者は削除できません";
-    if (context.upsertVendorIds.has(id)) return "同じ保存で更新する出店者は削除できません";
-  }
-  return null;
-}
-
-/** エラー文に出す出店者の名前（多いときは先頭の数件と残りの件数）。名前が空なら id の先頭だけ */
-export function describeVendors(ids: string[], vendors: { id: string; name: string }[], limit = 5): string {
-  const nameById = new Map(vendors.map((v) => [v.id, v.name]));
-  const labels = ids.map((id) => nameById.get(id) || `（名前なし ${id.slice(0, 8)}）`);
-  const shown = labels.slice(0, limit).map((label) => `「${label}」`).join("、");
-  return labels.length > limit ? `${shown} ほか ${labels.length - limit} 件` : shown;
-}
-
-/**
- * 削除しようとしている出店者について、DB に実在するもの・アカウント（店舗メンバー）に紐づくもの・
- * 削除する区画以外に割り当てが残っているものを調べる。
- *
- * 必ず管理用（service_role）のクライアントで呼ぶこと。ユーザーのセッションで読むと、shop_members の
- * RLS（自分の店舗のメンバーだけ読める）のせいで、他人の店舗のメンバーが 0 件に見えて検査が働かない。
- * アカウントに紐づく出店者は、ログインしている本人の店舗なので、マップ編集からは消さない
- */
-export async function loadVendorDeletionTargets(
-  adminClient: SupabaseClient,
-  ids: string[],
-  deletedLocationIds: string[]
-): Promise<{ existing: { id: string; name: string }[]; withMembers: string[]; assignedElsewhere: string[]; error: boolean }> {
-  const empty = { existing: [], withMembers: [], assignedElsewhere: [] as string[] };
-  if (ids.length === 0) return { ...empty, error: false };
-  // shop_members は生成した型定義（types/database.types.ts）にまだ無いので、型を緩めて読む
-  const [vendorsResult, membersResult, assignmentsResult] = await Promise.all([
-    adminClient.from("vendors").select("id, shop_name").in("id", ids),
-    adminClient.from("shop_members").select("vendor_id").in("vendor_id", ids),
-    adminClient.from("location_assignments").select("vendor_id, location_id").in("vendor_id", ids),
-  ]);
-  if (vendorsResult.error || membersResult.error || assignmentsResult.error) return { ...empty, error: true };
-  const removedLocations = new Set(deletedLocationIds);
-  return {
-    existing: ((vendorsResult.data ?? []) as { id: string; shop_name: string | null }[]).map((row) => ({
-      id: row.id,
-      name: (row.shop_name ?? "").trim(),
-    })),
-    withMembers: Array.from(new Set(((membersResult.data ?? []) as { vendor_id: string }[]).map((row) => row.vendor_id))),
-    // 割り当ては日付ごとに持てる。この保存で消える区画への割り当て以外が残っている出店者は消さない
-    assignedElsewhere: Array.from(
-      new Set(
-        ((assignmentsResult.data ?? []) as { vendor_id: string; location_id: string | null }[])
-          .filter((row) => !row.location_id || !removedLocations.has(row.location_id))
-          .map((row) => row.vendor_id)
-      )
-    ),
-    error: false,
-  };
 }
 
 export async function loadAllRoutePoints(supabase: ReturnType<typeof createServerClient>): Promise<MapRoutePoint[]> {
@@ -412,14 +297,30 @@ export async function loadAllRoutePoints(supabase: ReturnType<typeof createServe
     }));
 }
 
+export function isRoadMarketConflict(message: string): boolean {
+  return (
+    message.includes("market_locations_road_membership_fkey") ||
+    message.includes("market_locations_road_market_fkey") ||
+    message.includes("market_location_market_has_history")
+  );
+}
+
 export async function loadEditableRoads(supabase: ReturnType<typeof createServerClient>): Promise<EditableRoad[]> {
-  const [roadsResult, allPoints] = await Promise.all([
-    supabase.from("map_roads").select("id, name, kind, width_meters").order("created_at", { ascending: true }),
+  const [roadsResult, membershipResult, allPoints] = await Promise.all([
+    supabase.from("map_roads").select("id, name, kind, width_meters, market_id").order("created_at", { ascending: true }),
+    supabase.from("map_road_markets").select("road_id, market_id"),
     loadAllRoutePoints(supabase),
   ]);
 
-  if (roadsResult.error) {
+  if (roadsResult.error || membershipResult.error) {
     throw new Error("Failed to load roads");
+  }
+
+  const marketIdsByRoadId = new Map<string, string[]>();
+  for (const row of membershipResult.data ?? []) {
+    const list = marketIdsByRoadId.get(row.road_id as string) ?? [];
+    list.push(row.market_id as string);
+    marketIdsByRoadId.set(row.road_id as string, list);
   }
 
   // road_id が未設定の点（古いスナップショットの復元直後など）を黙って読み捨てると、
@@ -444,6 +345,8 @@ export async function loadEditableRoads(supabase: ReturnType<typeof createServer
     name: (row.name as string | null) ?? "",
     kind: (row.kind as RoadKind | null) ?? "street",
     widthMeters: Number(row.width_meters ?? 26),
+    marketId: row.market_id,
+    marketIds: withPrimaryMarket(row.market_id as string | null, marketIdsByRoadId.get(row.id as string) ?? []),
     points: pointsByRoadId.get(row.id as string) ?? [],
   }));
 }
@@ -457,6 +360,25 @@ const DEFAULT_MAP_SETTINGS_LIMITS: MapSettingsLimits = {
   maxLandmarks: DEFAULT_MAX_LANDMARKS,
   maxUnassignedShopMarkers: DEFAULT_MAX_UNASSIGNED_SHOP_MARKERS,
 };
+
+/**
+ * 地図の版（map_layout_version）を読む。保存・復元のたびに1つ進む。
+ * 画面は読み込んだときの版を保存時に送り返し、save_map_layout がトランザクションの中で照合する（楽観ロック）。
+ * 読めないときは例外にする（版なしで画面を開くと、保存の照合ができないため）。
+ */
+export async function loadMapLayoutVersion(client: SupabaseClient): Promise<number> {
+  const { data, error } = await client.from("map_layout_version").select("version").eq("id", true).maybeSingle();
+  if (error) throw error;
+  const version = Number(data?.version);
+  if (!data || !Number.isSafeInteger(version)) throw new Error("map_layout_version_missing");
+  return version;
+}
+
+/** 読み込んだあとに、ほかの人が地図を保存・復元していたときの応答（店舗編集の STALE と同じ形） */
+export const MAP_LAYOUT_STALE_RESPONSE = {
+  error: "ほかの人が先に地図を保存しました。ページを再読み込みして、最新の内容で直してください。",
+  code: "STALE",
+} as const;
 
 /**
  * map_route_configs の現在値（key="default"）を読む。行が無い・読めない場合は既定値を返す。
@@ -654,6 +576,25 @@ export async function createMapLayoutSnapshot(
   summary: SnapshotSummary,
   preloaded?: { shops: EditableShop[]; roads: EditableRoad[] }
 ): Promise<void> {
+  const row = await buildMapLayoutSnapshotRow(supabase, createdBy, summary, preloaded);
+  const { error } = await adminWriteClient.from("map_layout_snapshots").insert(row);
+
+  if (error) {
+    throw new Error("Failed to create map layout snapshot");
+  }
+}
+
+/**
+ * 現在のマップ状態から、map_layout_snapshots に入れる1行を作る（書き込みはしない）。
+ * 地図編集の保存は、この行を save_map_layout に渡し、版の照合と同じトランザクションで書く
+ * （照合で断られた保存のスナップショットを残さないため）。
+ */
+export async function buildMapLayoutSnapshotRow(
+  supabase: ReturnType<typeof createServerClient>,
+  createdBy: string,
+  summary: SnapshotSummary,
+  preloaded?: { shops: EditableShop[]; roads: EditableRoad[] }
+) {
   const [shops, landmarks, roads, routePoints] = await Promise.all([
     preloaded ? Promise.resolve(preloaded.shops) : loadEditableShops(supabase),
     fetchLandmarksFromDb(supabase),
@@ -664,7 +605,7 @@ export async function createMapLayoutSnapshot(
   ]);
   const mapRoute = await fetchMapRouteFromDb(supabase);
 
-  const { error } = await adminWriteClient.from("map_layout_snapshots").insert({
+  return {
     shops_json: shops,
     landmarks_json: landmarks,
     route_json: routePoints,
@@ -672,44 +613,7 @@ export async function createMapLayoutSnapshot(
     roads_json: roads.map(({ points: _points, ...road }) => road),
     created_by: createdBy,
     summary,
-  });
-
-  if (error) {
-    throw new Error("Failed to create map layout snapshot");
-  }
-}
-
-/** 現地で店舗を 1 件ずつ置くとき、スナップショットを作り直さない時間（分） */
-export const RECENT_SNAPSHOT_MINUTES = 10;
-
-/**
- * 同じ運営が直近（既定は 10 分以内）に作ったスナップショットがあれば、新しく作らない。
- * スナップショットは全店番の配置を丸ごと保存するので、300 店を 1 件ずつ現地で登録すると
- * 300 個になり、データが膨らみ、/admin/map-edit の「戻す」の一覧も同じ内容で埋まる。
- * 直近のものが残っていれば、その状態（＝今回の編集より前）へ戻せるので、戻せることは保てる。
- * @returns 新しく作ったら true、直近のものを使ったら false
- */
-export async function ensureRecentMapLayoutSnapshot(
-  supabase: ReturnType<typeof createServerClient>,
-  adminWriteClient: SupabaseClient,
-  createdBy: string,
-  summary: SnapshotSummary,
-  withinMinutes: number = RECENT_SNAPSHOT_MINUTES,
-  now: Date = new Date()
-): Promise<boolean> {
-  const since = new Date(now.getTime() - withinMinutes * 60 * 1000).toISOString();
-  const { data, error } = await adminWriteClient
-    .from("map_layout_snapshots")
-    .select("id")
-    .eq("created_by", createdBy)
-    .gte("created_at", since)
-    .limit(1);
-
-  // 調べられなかったときは、念のため作る（戻せないよりは、増えるほうがよい）
-  if (!error && data && data.length > 0) return false;
-
-  await createMapLayoutSnapshot(supabase, adminWriteClient, createdBy, summary);
-  return true;
+  };
 }
 
 /**

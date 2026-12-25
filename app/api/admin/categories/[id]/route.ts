@@ -1,8 +1,10 @@
+import { revalidateCategories } from "@/lib/categories/server";
 import { NextResponse } from "next/server";
-import { getRole } from "@/lib/auth/permissions";
-import { createAdminClient, authorizeAdmin } from "../_helpers";
+import { guardAdminWriteById } from "@/lib/admin/shopApiGuard";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { revalidatePublicShops } from "@/app/(public)/map/services/shopCache";
+import { revalidateShopTranslations } from "@/lib/i18n/shopTranslation.server";
+import { parseCategoryInput } from "@/lib/categories/input";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,19 +12,15 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Params) {
-  const { user, error } = await authorizeAdmin();
-  if (error || !user) return NextResponse.json({ error }, { status: 403 });
+  // 同一オリジン → 管理者の認可 → 管理者ごとの回数制限 → id の形 → JSON の読み取り（ほかの管理 API の書き込みと同じ入口）
+  const guard = await guardAdminWriteById(req, params, { bucket: "admin-categories-update", limit: 30, json: true });
+  if ("error" in guard) return guard.error;
+  const { id, user, role, adminClient: dc, ip } = guard.ctx;
 
-  const { id } = await params;
-  const dc = createAdminClient();
-  if (!dc) return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
-
-  const body = await req.json() as { name?: string };
-  const name = (body.name ?? "").trim();
-
-  if (!name || name.length > 50) {
-    return NextResponse.json({ error: "カテゴリ名は1〜50文字で入力してください" }, { status: 400 });
-  }
+  const body = (guard.body ?? {}) as { name?: string; nameEn?: unknown };
+  const parsed = parseCategoryInput(body);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const { name, nameEn } = parsed;
 
   const { data: existing } = await dc
     .from("categories")
@@ -37,9 +35,9 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const { data, error: dbError } = await dc
     .from("categories")
-    .update({ name })
+    .update({ name, name_en: nameEn })
     .eq("id", id)
-    .select("id, name, created_at")
+    .select("id, name, name_en, created_at")
     .maybeSingle();
 
   if (dbError || !data) {
@@ -48,22 +46,21 @@ export async function PATCH(req: Request, { params }: Params) {
 
   await logAdminAudit(
     dc,
-    { id: user.id, email: user.email, role: getRole(user) },
-    { action: "category_updated", targetType: "category", targetId: id, details: JSON.stringify({ name }) }
+    { id: user.id, email: user.email, role },
+    { action: "category_updated", targetType: "category", targetId: id, details: JSON.stringify({ name, nameEn }), ipAddress: ip }
   );
 
   // カテゴリー名はマップの店舗情報に載るため、キャッシュを捨てる
+  revalidateCategories();
   revalidatePublicShops();
+  revalidateShopTranslations();
   return NextResponse.json({ category: data });
 }
 
-export async function DELETE(_req: Request, { params }: Params) {
-  const { user, error } = await authorizeAdmin();
-  if (error || !user) return NextResponse.json({ error }, { status: 403 });
-
-  const { id } = await params;
-  const dc = createAdminClient();
-  if (!dc) return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+export async function DELETE(req: Request, { params }: Params) {
+  const guard = await guardAdminWriteById(req, params, { bucket: "admin-categories-delete", limit: 30 });
+  if ("error" in guard) return guard.error;
+  const { id, user, role, adminClient: dc, ip } = guard.ctx;
 
   const { data: deleted, error: dbError } = await dc
     .from("categories")
@@ -86,10 +83,12 @@ export async function DELETE(_req: Request, { params }: Params) {
 
   await logAdminAudit(
     dc,
-    { id: user.id, email: user.email, role: getRole(user) },
-    { action: "category_deleted", targetType: "category", targetId: id, details: JSON.stringify({}) }
+    { id: user.id, email: user.email, role },
+    { action: "category_deleted", targetType: "category", targetId: id, details: JSON.stringify({}), ipAddress: ip }
   );
 
+  revalidateCategories();
   revalidatePublicShops();
+  revalidateShopTranslations();
   return NextResponse.json({ ok: true });
 }

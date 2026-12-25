@@ -2,7 +2,7 @@
 
 import { HelpCircle } from "lucide-react";
 import { ShortcutHelp, type KeyboardShortcut } from "@/lib/hooks/useKeyboardShortcuts";
-import { Modal } from "./Modal";
+import { Modal } from "../overlay/Modal";
 import { Tooltip } from "./desktop/Tooltip";
 
 /**

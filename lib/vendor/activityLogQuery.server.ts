@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { VENDOR_ACTIVITY_LABELS } from "./activityLog";
 
 /** 1 回に返す件数 */
@@ -14,21 +15,39 @@ export type ActivityLogItem = {
 };
 
 /**
- * 店舗の操作ログを新しい順に 1 ページ読む。before（日時）を渡すと、それより古い分を返す。
+ * 続きを読むときの位置（前のページの最後の行の created_at と id）。クエリ文字列の ?before=&beforeId= を確かめる。
+ * created_at は PostgREST が返したまま（例 2026-10-08T01:23:45.123456+00:00）渡されるので、オフセット付きを通す。
+ */
+export const ActivityLogCursorSchema = z.object({
+  before: z.string().datetime({ offset: true }).optional(),
+  beforeId: z.coerce.number().int().positive().optional(),
+});
+export type ActivityLogCursor = z.infer<typeof ActivityLogCursorSchema>;
+
+/**
+ * 店舗の操作ログを新しい順（created_at、同じ時刻なら id の大きい順）に 1 ページ読む。
+ * before / beforeId を渡すと、その行より古い分を返す（同じ時刻の行がページの境目で抜けない）。
  * 出店者側（audit_view の権限があるメンバー）と、運営の管理画面の両方が使う。呼ぶ側が、見てよい人かを先に確かめること。
  */
 export async function fetchActivityLogPage(
   db: SupabaseClient,
   vendorId: string,
-  before?: string,
+  cursor: ActivityLogCursor = {},
 ): Promise<{ logs: ActivityLogItem[]; hasMore: boolean } | null> {
+  const { before, beforeId } = cursor;
   let query = db
     .from("vendor_activity_logs")
     .select("id, actor_name, action, summary, created_at")
     .eq("vendor_id", vendorId)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(ACTIVITY_LOG_PAGE_SIZE + 1);
-  if (before) query = query.lt("created_at", before);
+  if (before && beforeId) {
+    // before は ActivityLogCursorSchema で日時の形を確かめた値なので、そのまま式に入れてよい
+    query = query.or(`created_at.lt."${before}",and(created_at.eq."${before}",id.lt.${beforeId})`);
+  } else if (before) {
+    query = query.lt("created_at", before);
+  }
 
   const { data, error } = await query;
   if (error) return null;

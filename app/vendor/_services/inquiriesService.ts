@@ -1,5 +1,4 @@
-import { createClient } from "@/utils/supabase/client";
-import { createPostImage, imageUploadInfo } from "@/lib/image/clientCompression";
+import { createPostImage } from "@/lib/image/clientCompression";
 import type {
   VendorInquiryCategory,
   VendorInquiryTopic,
@@ -93,43 +92,46 @@ export async function fetchInquiryDetail(
 }
 
 /**
- * 添付画像を vendor-images バケットへ上げ、公開URLを返す。
- * postsService.savePost と同じ置き場・命名・変換処理にそろえている。
- * 返すURLは https://<project>.supabase.co/... の形になり、
- * API側の isAllowedVendorInquiryImageUrl の許可条件を満たす。
+ * 添付画像を非公開の置き場へ上げ、DB保存用の参照を返す。
+ * 公開の近況投稿と保存先を分離する。表示時に認可済みAPIが短期署名URLへ変換する。
  *
- * 近況投稿と同じく createPostImage で WebP に縮小してから上げる。
- * バケットは jpeg/png/webp/gif かつ5MBまでなので、スマホの原寸写真（3MB〜10MB）や
- * iPhone の HEIC をそのまま上げると弾かれるため、ここで形式と容量をそろえる。
+ * 保存はサーバー（/api/vendor/inquiry-image）が行い、そこで中身を確かめて WebP にし直す
+ * （R2 が使えるときは R2 の非公開バケット、使えなければ Supabase の vendor-inquiry-images）。
+ * 送る前に近況投稿と同じく createPostImage で縮小する。スマホの原寸写真（3MB〜10MB）は
+ * 本文の上限を超えるため、ここで容量をそろえる。
+ * path と url はどちらも同じ参照（removeInquiryImage と createInquiry にそのまま渡す）。
  */
 export async function uploadInquiryImage(
   vendorId: string,
   file: File
 ): Promise<{ path: string; url: string }> {
-  const supabase = createClient();
   const blob = await createPostImage(file);
-  // WebP を書き出せないブラウザでは JPEG/PNG になるので、実際の形式で保存する
-  const { contentType, ext } = imageUploadInfo(blob);
-  const path = `${vendorId}/inquiries/${Date.now()}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from("vendor-images")
-    .upload(path, blob, { contentType, upsert: false });
-  if (error) throw new Error("画像をアップロードできませんでした");
-
-  const { data } = supabase.storage.from("vendor-images").getPublicUrl(path);
-  return { path, url: data.publicUrl };
+  const form = new FormData();
+  form.append("vendorId", vendorId);
+  form.append("photo", blob, "inquiry");
+  const res = await fetch("/api/vendor/inquiry-image", { method: "POST", body: form });
+  if (!res.ok) throw await readError(res, "画像をアップロードできませんでした");
+  const data = (await res.json()) as { reference?: string };
+  if (!data.reference) throw new Error("画像をアップロードできませんでした");
+  return { path: data.reference, url: data.reference };
 }
 
 /**
  * 連絡に使わなくなった添付画像を消す。
- * 送信に失敗したあとに画像を差し替え・取り消ししたときに呼び、バケットに残らないようにする。
+ * 送信に失敗したあとに画像を差し替え・取り消ししたときに呼び、置き場に残らないようにする。
  * 消せなくても送信の妨げにはしないので、失敗は警告だけにとどめる
  */
-export async function removeInquiryImage(path: string): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase.storage.from("vendor-images").remove([path]);
-  if (error) console.warn("[removeInquiryImage] 画像を削除できませんでした:", error.message);
+export async function removeInquiryImage(vendorId: string, reference: string): Promise<void> {
+  try {
+    const res = await fetch("/api/vendor/inquiry-image", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vendorId, reference }),
+    });
+    if (!res.ok) console.warn("[removeInquiryImage] 画像を削除できませんでした:", res.status);
+  } catch {
+    console.warn("[removeInquiryImage] 画像を削除できませんでした");
+  }
 }
 
 export async function createInquiry(input: {

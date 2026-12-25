@@ -1,3 +1,4 @@
+import { chomeNumberOf } from "@/lib/map/chomeLabel";
 /**
  * viewportSummary
  *
@@ -14,17 +15,19 @@
  *   渡せば「空間で答える」並び順になる。
  */
 
-const CHOME_ORDER = [
-  '一丁目',
-  '二丁目',
-  '三丁目',
-  '四丁目',
-  '五丁目',
-  '六丁目',
-  '七丁目',
-] as const;
+// 丁目の並びは、丁目の名前の数字（一丁目→七丁目）で決める。固定の一覧は持たない
 
 const FALLBACK_CATEGORY = 'その他';
+
+/** 丁目の名前を、数字の順（一丁目→七丁目）に並べる。数字の読めない名前は最後に、名前順 */
+function compareChomeLabels(a: string, b: string): number {
+  const na = chomeNumberOf(a);
+  const nb = chomeNumberOf(b);
+  if (na !== null && nb !== null && na !== nb) return na - nb;
+  if (na !== null && nb === null) return -1;
+  if (na === null && nb !== null) return 1;
+  return a.localeCompare(b);
+}
 
 export type NearbyShopLike = {
   id: number;
@@ -156,35 +159,8 @@ export function summarizeNearbyShops(
 
   return {
     totalCount: inRange.length,
-    chomeLabels: CHOME_ORDER.filter((chome) => chomeSet.has(chome)),
+    chomeLabels: [...chomeSet].sort(compareChomeLabels),
     genres,
     shopIds,
   };
-}
-
-/**
- * 「このへん」パネルに遅れてフェードインする"AIの一言"を組み立てる
- *
- * 【暫定実装】要約データからテンプレートで決定論的に生成する
- * （ハルシネーションゼロ・待ち時間ゼロ）。将来は丁目ごとの事前紹介文
- * や LLM 生成に差し替える想定。
- */
-export function buildNearbyNote(summary: NearbyViewportSummary): string {
-  if (summary.totalCount === 0) {
-    return 'このへんはお店が見当たらんねぇ。道沿いに動かしてみてや。';
-  }
-  const [top, second] = summary.genres;
-  // 毎回同じ言い回しにならないよう、店舗数から決定論的にバリエーションを選ぶ
-  if (!second) {
-    const singleGenreNotes = [
-      `このへんは${top.category}のお店が並ぶあたりやき、ゆっくり見ていってや。`,
-      `${top.category}が好きなら当たりのあたりよ。端から順に覗いてみてや。`,
-    ];
-    return singleGenreNotes[summary.totalCount % singleGenreNotes.length];
-  }
-  const multiGenreNotes = [
-    `このへんは${top.category}のお店が多うて、${second.category}も見つかるき、気になるお店から覗いてみてや。`,
-    `${top.category}を探しゆうなら、ええあたりに来ちゅうよ。${second.category}のお店もあるき、見比べてみてや。`,
-  ];
-  return multiGenreNotes[summary.totalCount % multiGenreNotes.length];
 }

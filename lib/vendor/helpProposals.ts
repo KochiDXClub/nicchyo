@@ -471,7 +471,7 @@ export function applyProposalToSnapshot(
     case "weekly-products":
       return {
         ...snapshot,
-        weekly: { isOpen: snapshot.weekly?.isOpen ?? null, products: answer.products },
+        weekly: { products: answer.products },
       };
     case "shop-name":
       return { ...snapshot, shopName: answer.text };

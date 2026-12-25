@@ -8,6 +8,9 @@
  *
  * 使い方の判断は docs/DESIGN_SYSTEM.md に書いてある。
  */
+const brand = require('./lib/design/brandColors.json');
+const illustratedBasemap = require("./lib/theme/illustrated-basemap-colors.json");
+
 module.exports = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx}",
@@ -20,13 +23,21 @@ module.exports = {
       colors: {
         // ===== ブランド =====
         // base はページの地。html/body にも同じ値が入っている（globals.css）
-        'nicchyo-base':       '#FFFAF0',
+        'nicchyo-base':       brand.base,
         // ink は文字の基準色。濃淡は色を足さずに不透明度で作る（/70 /55 /40）
-        'nicchyo-ink':        '#3A3A3A',
+        'nicchyo-ink':        brand.ink,
         // primary（緑）は面ではなく「しるし」に使う色。引用線・箇条書きの点・選択中の印
-        'nicchyo-primary':    '#7ED957',
-        'nicchyo-accent':     '#FFDE59',
-        'nicchyo-soft-green': '#A0D7A7',
+        'nicchyo-primary':    brand.primary,
+        'nicchyo-accent':     brand.accent,
+        'nicchyo-soft-green': brand.softGreen,
+
+        // ===== B「イラスト中心」：絵と同じ色を、面にもそのまま使う =====
+        // 絵の輪郭は ink（#3A3A3A）の太め線。色は薄めずフルの強さで、クリーム地に置く
+        sun:    { DEFAULT: '#FFDE59', soft: '#FFF3C4' },
+        leaf:   { DEFAULT: '#7ED957', deep: '#3E9B3A', soft: '#DDF5C6' },
+        citrus: { DEFAULT: '#F59A23', soft: '#FFE3C2' },
+        tomato: { DEFAULT: '#E8553D', soft: '#FFD9D1' },
+        sky:    { DEFAULT: '#BFE6F5', soft: '#E3F4FB' },
 
         // ===== 主色（amber） =====
         // 面と主ボタンはこちら。ブランドの緑とは役割が違う
@@ -47,6 +58,20 @@ module.exports = {
           400: '#fb923c',
           500: '#f97316',
           600: '#ea580c',
+        },
+
+        // ===== 文字（暖色の灰）=====
+        // ink の不透明度では暗さが足りない長文用。privacy など読み物の本文と補足
+        'nicchyo-body':  '#5C574F',
+        'nicchyo-muted': '#756D63',
+
+        // ===== 茶（活動ページ）=====
+        // 活動紹介の見出し・リンク・チップ。900 > 700 > 500 の順に濃い
+        earth: {
+          100: '#efe1ce',
+          500: '#8a5129',
+          700: '#5b3015',
+          900: '#4c2810',
         },
 
         // ===== 罫 =====
@@ -93,6 +118,7 @@ module.exports = {
 
         // ===== 面 =====
         'market-map': {
+          illustrated: illustratedBasemap,
           'calendar-dash': '#e0a92c',
           'highlight': '#f1e4cc',
           'active-chip': '#f2b45a',
@@ -139,9 +165,32 @@ module.exports = {
       // 端末の切り欠き・ホームインジケータ。globals.css の :root が実際の値を入れる。
       // これが無いと pt-safe-top / pb-safe-bottom はクラス名だけあって CSS が出ない
       spacing: {
+        tap:     '44px',  // 押せる大きさの最小
+        gutter:  '16px',  // 画面の左右
+        stack:   '12px',  // 要素どうしの間
+        section: '40px',  // まとまりどうしの間
         'safe-top':    'var(--safe-top, 0px)',
         'safe-bottom': 'var(--safe-bottom, 0px)',
       },
+
+      // 文字の大きさ。本文は 16px 未満を作らない（xs=14 は注記だけ）。
+      // 見出しは本文との差をはっきりつけ、行間は日本語向けに広め
+      fontSize: {
+        xs:   ['0.875rem', { lineHeight: '1.5' }],   // 14 注記・バッジ
+        sm:   ['1rem',     { lineHeight: '1.7' }],   // 16 本文（最小）
+        base: ['1.0625rem', { lineHeight: '1.7' }],  // 17 読ませる本文
+        lg:   ['1.25rem',  { lineHeight: '1.5' }],   // 20 小見出し
+        xl:   ['1.5rem',   { lineHeight: '1.35' }],  // 24 見出し
+        '2xl': ['1.75rem', { lineHeight: '1.3' }],   // 28
+        '3xl': ['2.125rem', { lineHeight: '1.2' }],  // 34
+        '4xl': ['2.625rem', { lineHeight: '1.15' }], // 42 ヒーロー
+        '5xl': ['3.25rem', { lineHeight: '1.1' }],   // 52
+      },
+
+      // 余白の段階と、押せる大きさ。tap は指で押せる最小（44px）
+      minHeight: { tap: '44px' },
+      minWidth:  { tap: '44px' },
+      borderWidth: { 3: '3px' },
 
       fontFamily: {
         // Mochiy Pop One は app/layout.tsx の next/font が --font-mochiy に入れる
@@ -157,13 +206,17 @@ module.exports = {
 
       borderRadius: {
         chip:  '9999px', // チップ・主ボタン
-        btn:   '12px',   // フォームの中など、丸くしすぎたくないボタン
-        card:  '22px',   // カード（support の実測値）
-        panel: '20px',   // 画面に固定されるパネル
-        sheet: '28px',   // 下から出るシートの上端
+        btn:   '16px',   // フォームの中など、丸くしすぎたくないボタン
+        card:  '24px',   // カード
+        tile:  '28px',   // 絵のタイル（カテゴリ・操作）
+        panel: '24px',   // 画面に固定されるパネル
+        sheet: '32px',   // 下から出るシートの上端
       },
 
       boxShadow: {
+        // シール風：影をぼかさず、輪郭と同じ色でぺたっと落とす。押すと沈む
+        sticker:    '0 4px 0 #3A3A3A',
+        'sticker-sm': '0 2px 0 #3A3A3A',
         // 触れる小物（チップ・小さいボタン）
         chip: '0 1px 2px rgba(58,58,58,0.06)',
         // 面。地の上にカードを置くときの既定

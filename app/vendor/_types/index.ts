@@ -1,6 +1,5 @@
-export type ExpirationPreset = "1h" | "sunday" | "custom";
 
-export type PostStatus = "active" | "expired" | "scheduled";
+export type PostStatus = "active" | "expired" | "scheduled" | "hidden";
 
 export type Post = {
   id: string;
@@ -9,7 +8,11 @@ export type Post = {
   image_url?: string;
   created_at: string;
   expiration_time: string;
+  market_id?: string | null;
+  market_date?: string | null;
+  market_name?: string | null;
   status: PostStatus;
+  archive_opted_in?: boolean;
   /** ハートリアクション数（content_reactions 集計。取得失敗時は undefined） */
   heartCount?: number;
   /** 見た人の数（content_views 集計。1人1回。取得失敗時は undefined） */

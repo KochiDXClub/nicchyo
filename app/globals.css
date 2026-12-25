@@ -51,7 +51,7 @@
   --desktop-menu-offset: 0px;
   --consult-bg: radial-gradient(120% 120% at 10% 0%, #ffedd5 0%, #fed7aa 50%, #fdba74 100%);
   /* NavigationBar の内側の高さ（h-14）。下に固定するものはこれを避ける */
-  --nav-bar-height: 3.5rem;
+  --nav-bar-height: 4rem;
   --consult-surface: rgba(255, 255, 255, 0.94);
   --consult-border: rgba(148, 163, 184, 0.45);
 }
@@ -76,6 +76,17 @@
 }
 
 /* ===== nicchyo 全体の基本設定 ===== */
+
+html {
+  /* 本文の基準は 16px。ブラウザの文字サイズ設定には従う */
+  font-size: 100%;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.7;
+  font-feature-settings: "palt";
+}
 
 html, body {
   padding: 0;
@@ -226,6 +237,18 @@ body.grandma-chat-open .leaflet-container {
 .map-loading-overlay.is-leaving {
   opacity: 0;
   pointer-events: none;
+}
+
+/* 位置・大きさ・タップ判定は変えず、検索欄がわずかに馴染む。 */
+@media (prefers-reduced-motion: no-preference) {
+  .map-search-entrance {
+    animation: map-search-entrance 140ms ease-out;
+  }
+}
+
+@keyframes map-search-entrance {
+  from { opacity: 0.92; }
+  to { opacity: 1; }
 }
 
 .map-loading-overlay.is-leaving .map-loading-silhouette {
@@ -791,10 +814,6 @@ body.shop-banner-open .hamburger-button {
 }
 
 body.search-inline-shop-banner-open .hamburger-button {
-  display: none;
-}
-
-body.home-poster-zoom-open .hamburger-button {
   display: none;
 }
 
@@ -1823,3 +1842,28 @@ html:has(.support-page) {
   }
 }
 
+
+
+/* ===== B「イラスト中心」：シール風の面 ===== */
+/* 太めの輪郭は残し、押せる要素と装飾用の面で影を使い分ける */
+.sticker {
+  border: 3px solid #3A3A3A;
+  box-shadow: 0 4px 0 #3A3A3A;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.sticker:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #3A3A3A;
+}
+/* 共通 Button / buttonClass と、直接 sticker を使うボタン・リンクに適用。 */
+.sticker:where(button, a[href], [role="button"]) {
+  box-shadow: 0 2px 5px rgb(58 58 58 / 0.14);
+}
+.sticker:where(button, a[href], [role="button"]):active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgb(58 58 58 / 0.10);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticker { transition: none; }
+  .sticker:where(button, a[href], [role="button"]):active { transform: none; }
+}

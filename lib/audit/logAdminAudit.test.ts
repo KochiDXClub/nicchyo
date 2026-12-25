@@ -69,11 +69,14 @@ describe("logAdminAudit", () => {
       logAdminAudit(client, { id: "user-1", role: "admin" }, { action: "spot_created" })
     ).resolves.toBeUndefined();
 
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining("%s"),
-      "spot_created",
-      expect.objectContaining({ message: "boom" })
-    );
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const logged = JSON.parse(String(errorSpy.mock.calls[0][0]));
+    expect(logged).toMatchObject({
+      level: "error",
+      event: "audit.write_failed",
+      action: "spot_created",
+      error: "boom",
+    });
   });
 
   describe("logAdminAuditBatch", () => {

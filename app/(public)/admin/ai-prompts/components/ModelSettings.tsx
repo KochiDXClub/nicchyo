@@ -12,7 +12,17 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LoadingButton } from "@/components/admin";
+import {
+  AdminActions,
+  AdminButton,
+  AdminField,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPanel,
+  AdminSection,
+  AdminSelect,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
 import { showToast } from "@/lib/admin/toast";
 import {
   CODE_AI_CATALOG,
@@ -81,95 +91,77 @@ function UseCaseRow({
   );
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <span className="text-sm font-bold text-slate-900">{def.label}</span>
-        {isDefault ? (
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-            既定のまま
-          </span>
+    <AdminPanel
+      title={def.label}
+      description={def.description}
+      actions={isDefault ? <Badge variant="neutral">既定のまま</Badge> : null}
+    >
+      <div className="space-y-3">
+        {fellBack ? (
+          <AdminNotice tone="critical">
+            前に選んでいたモデルが選べなくなったため、いまは既定のモデルで動いています。
+            選び直して保存してください。
+          </AdminNotice>
         ) : null}
-      </div>
-      <p className="mt-1 text-[13px] text-slate-500">{def.description}</p>
 
-      {fellBack ? (
-        <p className="mt-3 rounded-md border border-red-200 bg-red-50 p-2 text-[12px] leading-relaxed text-red-800">
-          前に選んでいたモデルが選べなくなったため、いまは既定のモデルで動いています。
-          選び直して保存してください。
-        </p>
-      ) : null}
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor={`model-${def.useCase}`}
-            className="text-[12px] font-semibold text-slate-600"
-          >
-            使うモデル
-          </label>
-          <select
-            id={`model-${def.useCase}`}
-            value={value.modelId}
-            onChange={(event) => handleModelChange(event.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 p-2 text-[13px] text-slate-800 focus:border-slate-400 focus:outline-none"
-          >
-            {models.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {efforts.length > 0 ? (
-          <div>
-            <label
-              htmlFor={`effort-${def.useCase}`}
-              className="text-[12px] font-semibold text-slate-600"
+        <div className="grid gap-3 sm:grid-cols-2">
+          <AdminField label="使うモデル">
+            <AdminSelect
+              id={`model-${def.useCase}`}
+              value={value.modelId}
+              onChange={(event) => handleModelChange(event.target.value)}
             >
-              どれくらい考えさせるか
-            </label>
-            <select
-              id={`effort-${def.useCase}`}
-              value={value.reasoningEffort ?? ""}
-              onChange={(event) =>
-                onChange(def.useCase, {
-                  modelId: value.modelId,
-                  reasoningEffort: (event.target.value || undefined) as
-                    | ReasoningEffort
-                    | undefined,
-                })
-              }
-              className="mt-1 w-full rounded-md border border-slate-300 p-2 text-[13px] text-slate-800 focus:border-slate-400 focus:outline-none"
-            >
-              <option value="">おまかせ（{EFFORT_LABELS[efforts[0]]}）</option>
-              {efforts.map((effort) => (
-                <option key={effort} value={effort}>
-                  {EFFORT_LABELS[effort]}
+              {models.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
                 </option>
               ))}
-            </select>
-          </div>
+            </AdminSelect>
+          </AdminField>
+
+          {efforts.length > 0 ? (
+            <AdminField label="どれくらい考えさせるか">
+              <AdminSelect
+                id={`effort-${def.useCase}`}
+                value={value.reasoningEffort ?? ""}
+                onChange={(event) =>
+                  onChange(def.useCase, {
+                    modelId: value.modelId,
+                    reasoningEffort: (event.target.value || undefined) as
+                      | ReasoningEffort
+                      | undefined,
+                  })
+                }
+              >
+                <option value="">おまかせ（{EFFORT_LABELS[efforts[0]]}）</option>
+                {efforts.map((effort) => (
+                  <option key={effort} value={effort}>
+                    {EFFORT_LABELS[effort]}
+                  </option>
+                ))}
+              </AdminSelect>
+            </AdminField>
+          ) : null}
+        </div>
+
+        {model ? (
+          <p className="text-xs leading-relaxed text-nicchyo-ink/70">
+            {model.description}
+            <span className="ml-1 whitespace-nowrap">（{estimateCostYen(model)}）</span>
+          </p>
+        ) : (
+          <p className="text-xs font-semibold text-status-critical-fg">
+            このモデルは選べなくなっています。選び直してください。
+          </p>
+        )}
+
+        {savedAt ? (
+          <p className="text-xs text-nicchyo-ink/70">
+            最終更新: {new Date(savedAt).toLocaleString("ja-JP")}
+          </p>
         ) : null}
       </div>
-
-      {model ? (
-        <p className="mt-3 text-[12px] leading-relaxed text-slate-500">
-          {model.description}
-          <span className="ml-1 whitespace-nowrap text-slate-400">（{estimateCostYen(model)}）</span>
-        </p>
-      ) : (
-        <p className="mt-3 text-[12px] font-semibold text-red-600">
-          このモデルは選べなくなっています。選び直してください。
-        </p>
-      )}
-
-      {savedAt ? (
-        <p className="mt-2 text-[11px] text-slate-400">
-          最終更新: {new Date(savedAt).toLocaleString("ja-JP")}
-        </p>
-      ) : null}
-    </div>
+    </AdminPanel>
   );
 }
 
@@ -249,23 +241,20 @@ export function ModelSettings() {
   }, [changed, draft, load]);
 
   return (
-    <section className="space-y-3">
-      <div>
-        <h2 className="text-base font-bold text-slate-900">AIを使っている機能とモデル</h2>
-        <p className="text-[13px] text-slate-500">
-          機能ごとに別のモデルを割り当てられます。速さが体験に直結する相談・チャットと、
-          じっくり考えさせたい回り方プランでは、向いているモデルが違います。
-        </p>
-      </div>
-
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] leading-relaxed text-amber-900">
+    <AdminSection
+      title="AIを使っている機能とモデル"
+      description="機能ごとに別のモデルを割り当てられます。速さが体験に直結する相談・チャットと、じっくり考えさせたい回り方プランでは、向いているモデルが違います。"
+    >
+      <AdminNotice tone="warning">
         変更すると<strong>次の質問からすぐ反映されます</strong>。
         モデルを変えると返事の文体や長さも変わるので、切り替えたあとは実際に
         その機能を1〜2回試してください。おかしければ元のモデルに選び直せば戻ります。
-      </p>
+      </AdminNotice>
 
       {loading ? (
-        <p className="text-[13px] text-slate-500">読み込み中...</p>
+        <AdminPanel>
+          <AdminLoadingState />
+        </AdminPanel>
       ) : (
         <>
           {useCases.map((def) => (
@@ -280,34 +269,30 @@ export function ModelSettings() {
             />
           ))}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <LoadingButton
+          <AdminActions>
+            {changed.length > 0 ? (
+              <AdminButton variant="ghost" onClick={() => setDraft(saved)}>
+                変更を取り消す
+              </AdminButton>
+            ) : null}
+            <AdminButton
+              variant="primary"
               onClick={handleSave}
-              isLoading={saving}
+              loading={saving}
               loadingText="保存中..."
               disabled={changed.length === 0}
-              className="rounded-md bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white"
             >
               {changed.length > 0 ? `${changed.length}件を保存` : "変更なし"}
-            </LoadingButton>
-            {changed.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setDraft(saved)}
-                className="text-[13px] text-slate-500 underline"
-              >
-                変更を取り消す
-              </button>
-            ) : null}
-          </div>
+            </AdminButton>
+          </AdminActions>
 
-          <p className="text-[12px] leading-relaxed text-slate-400">
+          <p className="text-xs leading-relaxed text-nicchyo-ink/70">
             選べるモデルの一覧はデータベースの台帳（ai_models）から読んでいます。
             新しいモデルを増やす・提供終了したモデルを隠すには、開発側でマイグレーションが要ります。
             機能そのものの追加もコード側の対応が必要です。
           </p>
         </>
       )}
-    </section>
+    </AdminSection>
   );
 }

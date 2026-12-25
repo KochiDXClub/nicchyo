@@ -133,15 +133,16 @@ end $$;
 -- 出店者の画面と同じ形のクエリ（RLS で行は 0 件でも、権限エラーにならないこと）
 select count(id) from public.content_reactions;
 select count(id) from public.content_reactions where created_at >= now() - interval '7 days';
-select intent_category, keywords, is_recommendation from public.ai_consult_logs where store_id = 'x' and consulted_at >= now() - interval '7 days';
-select keywords from public.ai_consult_logs where store_id = 'x' order by consulted_at desc limit 1000;
-select count(id) from public.ai_consult_logs where store_id = 'x' and is_recommendation = true;
--- SECURITY INVOKER の件数集計（20260719181656）は visitor_key を使わないので、権限エラーにならないこと
-select * from public.get_reaction_counts(array[]::uuid[]);
+select intent_category, keywords, is_recommendation from public.ai_consult_logs where store_id = '00000000-0000-0000-0000-000000000000' and consulted_at >= now() - interval '7 days';
+select keywords from public.ai_consult_logs where store_id = '00000000-0000-0000-0000-000000000000' order by consulted_at desc limit 1000;
+select count(id) from public.ai_consult_logs where store_id = '00000000-0000-0000-0000-000000000000' and is_recommendation = true;
 reset role;
 
 -- service_role: visitor_key を読める
 set local role service_role;
+-- 件数の集計（get_reaction_counts）は service_role だけが呼べる（20261223110000 で content_reaction_daily を読む形に替えた。
+-- 権限は supabase/checks/content_counts_daily.sql で確かめる）
+select * from public.get_reaction_counts(array[]::uuid[]);
 select visitor_key from public.ai_consult_logs limit 1;
 select visitor_key from public.content_reactions limit 1;
 reset role;

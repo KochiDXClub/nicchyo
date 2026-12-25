@@ -37,7 +37,7 @@ describe("ActivityLogSection", () => {
 
     expect(await screen.findByText("古い記録")).toBeInTheDocument();
     expect(screen.getByText("新しい記録")).toBeInTheDocument();
-    expect(fetchActivityLogs).toHaveBeenLastCalledWith("2026-10-03T05:00:00Z");
+    expect(fetchActivityLogs).toHaveBeenLastCalledWith({ createdAt: "2026-10-03T05:00:00Z", id: 2 });
     await waitFor(() => expect(screen.queryByRole("button", { name: "もっと見る" })).not.toBeInTheDocument());
   });
 

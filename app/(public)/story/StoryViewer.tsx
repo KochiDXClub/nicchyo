@@ -1,8 +1,10 @@
 "use client";
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
+import { isPrivateStoryImage } from "@/lib/story/privateMedia";
 import Link from "next/link";
 import {
   formatRelativeTime,
@@ -11,9 +13,8 @@ import {
   StoryProgressBars,
   StoryShopInfo,
 } from "./components/StoryChrome";
-import { getOrCreateConsultVisitorKey } from "@/lib/consultVisitorKey";
 import { useBodyScrollLock } from "@/lib/ui/bodyScrollLock";
-import { ChevronUp } from "lucide-react";
+import { ChevronUp, Pause, Play } from "lucide-react";
 import StoryDetailSheet from "./components/StoryDetailSheet";
 import { fetchReactionState, toggleReaction, type ReactionState } from "@/lib/story/reactions";
 import { recordStoryView } from "@/lib/story/views";
@@ -45,13 +46,11 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
   const [index, setIndex] = useState(initialIndex);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [paused, setPaused] = useState(false);
+  const [playbackPaused, setPlaybackPaused] = useState(false);
   // 「詳しく」（店主の説明とマップへの導線）を開いているか。開いているあいだは自動送りを止める
   const [detailOpen, setDetailOpen] = useState(false);
-  const stopped = paused || detailOpen;
-  // 匿名ハート用の visitorKey（相談機能と共通の識別子を流用）
-  const [visitorKey] = useState(() =>
-    typeof window !== "undefined" ? getOrCreateConsultVisitorKey() : ""
-  );
+  const stopped = paused || playbackPaused || detailOpen;
+  // ハートも閲覧も来訪者の ID を使わない（押した・見たかどうかは端末だけが覚える。#1069 判断 G）
   const [reaction, setReaction] = useState<ReactionState | null>(null);
 
   const story = stories[index];
@@ -114,39 +113,38 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
       setReaction({ count: demoHeartCountsRef.current?.[story.id] ?? 0, reacted: false });
       return;
     }
-    if (!visitorKey) return;
     let cancelled = false;
     setReaction(null);
-    fetchReactionState(story.id, visitorKey)
+    fetchReactionState(story.id)
       .then((state) => { if (!cancelled) setReaction(state); })
       .catch(() => { if (!cancelled) setReaction({ count: 0, reacted: false }); });
     return () => { cancelled = true; };
-  }, [isDemo, story.id, visitorKey]);
+  }, [isDemo, story.id]);
 
   // 見たことを記録する（出店者が「見た人」の数を知るため）。同じ画面で行き来しても1投稿1回だけ送る
   const recordedViewsRef = useRef(new Set<string>());
   useEffect(() => {
-    if (isDemo || !visitorKey || recordedViewsRef.current.has(story.id)) return;
+    if (isDemo || recordedViewsRef.current.has(story.id)) return;
     recordedViewsRef.current.add(story.id);
-    recordStoryView(story.id, visitorKey);
-  }, [isDemo, story.id, visitorKey]);
+    recordStoryView(story.id);
+  }, [isDemo, story.id]);
 
   // ハートのトグル（楽観更新→失敗時は元に戻す）
   const handleToggleReaction = useCallback(async () => {
-    if (!reaction || (!isDemo && !visitorKey)) return;
+    if (!reaction) return;
     const previous = reaction;
     setReaction({
       reacted: !previous.reacted,
       count: previous.count + (previous.reacted ? -1 : 1),
     });
-    // デモはこの画面の中だけで数える（visitorKey の判定は型の絞り込みのため）
-    if (isDemo || !visitorKey) return;
+    // デモはこの画面の中だけで数える
+    if (isDemo) return;
     try {
-      setReaction(await toggleReaction(story.id, visitorKey));
+      setReaction(await toggleReaction(story.id, previous.reacted));
     } catch {
       setReaction(previous);
     }
-  }, [isDemo, reaction, story.id, visitorKey]);
+  }, [isDemo, reaction, story.id]);
 
   const handleDragEnd = (_: unknown, info: { offset: { x: number }; velocity: { x: number } }) => {
     const { x } = info.offset;
@@ -249,19 +247,17 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
 
   const timeLabel = formatRelativeTime(new Date(story.created_at));
 
-  // マップ上のショップバナー（/map?shop=<店舗番号>）へのリンク用。
-  // 割当が無い出店者はリンク無効。
+  // 店舗ページ（/shops/<店舗ID 四桁>）へのリンク用。
+  // 店舗 ID が無い（1000 未満）出店者や、割当が無い出店者はリンク無効。
   const storeNumber = story.vendor?.store_number ?? null;
+  const shopHref = storeNumber != null && storeNumber >= 1000 ? `/shops/${storeNumber}` : null;
 
   const shopInfo = <StoryShopInfo shopName={shopName} avatarUrl={avatarUrl} timeLabel={timeLabel} />;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+    <FadeOverlay
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-[10000] bg-black flex flex-col touch-none"
+      className="z-[10000] bg-black flex flex-col touch-none"
       // PC で縦長の枠の外（左右の黒い余白）をクリックしたら閉じる。スマホでは枠が画面いっぱいなので起きない
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -289,12 +285,12 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
 
         {/* ショップ情報行 */}
         <div className="flex items-center gap-2.5">
-          {storeNumber != null ? (
+          {shopHref ? (
             <Link
-              href={`/map?shop=${storeNumber}`}
+              href={shopHref}
               onPointerDown={(e) => e.stopPropagation()}
               className="flex items-center gap-2.5 flex-1 min-w-0 rounded-full transition active:opacity-80"
-              aria-label={`${shopName}をマップで見る`}
+              aria-label={`${shopName}の店舗情報を見る`}
             >
               {shopInfo}
             </Link>
@@ -302,6 +298,15 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
             <div className="flex items-center gap-2.5 flex-1 min-w-0">{shopInfo}</div>
           )}
           {demo && <StoryDemoBadge />}
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setPlaybackPaused((wasPaused) => !wasPaused)}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            aria-label={playbackPaused ? "自動送りを再開" : "自動送りを一時停止"}
+          >
+            {playbackPaused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+          </button>
           <button
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
@@ -337,9 +342,11 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
           className="absolute inset-0 cursor-grab active:cursor-grabbing"
         >
           <Image
-            src={story.image_url}
+            src={story.image_url} unoptimized={isPrivateStoryImage(story.image_url)}
             alt={story.body ?? shopName}
             fill
+            // 枠は画面幅いっぱい（PC では高さの 9/16 幅）。sizes が無いと 100vw 扱いで最大 1920px を要求する
+            sizes="(min-width: 768px) 56.25vh, 100vw"
             className="object-contain select-none"
             draggable={false}
             priority
@@ -437,7 +444,7 @@ export default function StoryViewer({ stories, initialIndex, onClose, demo }: Pr
         </motion.div>
       )}
       </div>
-    </motion.div>
+    </FadeOverlay>
   );
 }
 

@@ -1,3 +1,5 @@
+import { fetchCategories } from "@/lib/categories/server";
+import { CategoryProvider } from "@/lib/categories/CategoryContext";
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
@@ -7,14 +9,23 @@ import { AuthProvider } from "@/lib/auth/AuthContext";
 import { MenuProvider } from "@/lib/ui/MenuContext";
 import FavoritesBagMigration from "@/app/components/FavoritesBagMigration";
 import { PageVisibilityProvider } from "@/lib/pageVisibility/PageVisibilityContext";
+import { fetchEffectivePageVisibility } from "@/lib/pageVisibility/server";
 import AppHeader from "./components/AppHeader";
 import MapLoadingProvider from "./components/MapLoadingProvider";
+import ClientErrorReporter from "./components/ClientErrorReporter";
 import PageVisitTracker from "./components/PageVisitTracker";
+import { readEffectiveWebVitalsSampleRate } from "@/lib/observability/webVitalsSampling.server";
+import { isSecretTokenPath } from "@/lib/analytics/secretPaths";
+import WebVitalsReporter from "./components/WebVitalsReporter";
 import ViewportHeightUpdater from "./components/ViewportHeightUpdater";
 import { Toaster } from "@/components/admin";
 import { safeJsonLd } from "@/lib/utils/jsonLd";
 import { SITE_URL } from "@/lib/constants";
-import { DEFAULT_LOCALE, LOCALE_HEADER, toLocale } from "@/lib/i18n/config";
+import { LOCALE_HEADER, LOCALE_PATH_HEADER, toLocale } from "@/lib/i18n/config";
+import { englishAlternateLanguages, englishRobotsFor } from "@/lib/i18n/seo";
+import { SiteCopyProvider } from "@/lib/site-copy/Context";
+import { getPublishedSiteCopy } from "@/lib/site-copy/server";
+import { resolveSiteTexts } from "@/lib/siteCopy";
 import { LocaleProvider } from "@/lib/i18n/LocaleContext";
 
 // 見出し用の丸文字。以前は globals.css の @import で Google Fonts から読んでいたが、
@@ -66,13 +77,21 @@ const baseMetadata: Metadata = {
 };
 
 /**
- * 英語のページ（/en/…）は、本文の翻訳がそろい hreflang・sitemap を整えるまで検索エンジンに出さない
- * （ほぼ日本語のページが全ルート分、別URLとして索引に載るのを避けるため）。
+ * 英語のページ（/en/…）は、本文の翻訳がそろったページだけ検索エンジンに出す（lib/i18n/seo.ts の EN_INDEXABLE_PATHS）。
+ * 対象外の /en/ は noindex のまま（ほぼ日本語のページが別URLとして索引に載るのを避けるため）。
+ * 対象のページには hreflang（alternates.languages）を出す。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = toLocale((await headers()).get(LOCALE_HEADER));
-  if (locale === DEFAULT_LOCALE) return baseMetadata;
-  return { ...baseMetadata, robots: { index: false, follow: true } };
+  const requestHeaders = await headers();
+  const locale = toLocale(requestHeaders.get(LOCALE_HEADER));
+  const path = requestHeaders.get(LOCALE_PATH_HEADER) ?? "/";
+  const languages = englishAlternateLanguages(path);
+  const robots = englishRobotsFor(locale, path);
+  return {
+    ...baseMetadata,
+    ...(languages ? { alternates: { canonical: "./", languages } } : {}),
+    ...(robots ? { robots } : {}),
+  };
 }
 
 export const viewport: Viewport = {
@@ -104,7 +123,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // script-src 'nonce-…' 'strict-dynamic' の CSP で全スクリプトがブロックされて
   // ハイドレーションしない（近況ページが提灯ローディングで止まる等）ため必須。
   // https://nextjs.org/docs/app/guides/content-security-policy#nonces
-  const requestHeaders = await headers();
+  const incoming = headers();
+  const [categories, requestHeaders, siteCopy, pageVisibility, initialRate] = await Promise.all([
+    fetchCategories().catch(() => []),
+    incoming,
+    getPublishedSiteCopy(),
+    // ナビのリンク表示用。サーバーで読んで初期値にすると、起動後の取得待ちでリンクが出入りしない
+    fetchEffectivePageVisibility().catch(() => null),
+    // 初回の文書だけで既存の公開設定値を渡す。RSC・先読みでは設定を読まない。
+    incoming.then((h) => {
+      if (h.get("sec-fetch-dest") !== "document" || h.has("rsc") || h.has("next-router-prefetch")) return undefined;
+      if (isSecretTokenPath(h.get(LOCALE_PATH_HEADER) ?? "/")) return 0;
+      return readEffectiveWebVitalsSampleRate();
+    }),
+  ]);
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
   const locale = toLocale(requestHeaders.get(LOCALE_HEADER));
 
@@ -119,9 +151,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="bg-nicchyo-base text-nicchyo-ink">
         <ViewportHeightUpdater />
+        <ClientErrorReporter />
+        <WebVitalsReporter initialRate={initialRate} />
+        <SiteCopyProvider initial={resolveSiteTexts(siteCopy, locale)}>
         <LocaleProvider locale={locale}>
+        <CategoryProvider initial={categories}>
         <AuthProvider>
-          <PageVisibilityProvider>
+          <PageVisibilityProvider initial={pageVisibility}>
             <MenuProvider>
               <MapLoadingProvider>
                 <AppHeader />
@@ -135,7 +171,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </MenuProvider>
           </PageVisibilityProvider>
         </AuthProvider>
+        </CategoryProvider>
         </LocaleProvider>
+        </SiteCopyProvider>
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 # マップ店舗マーカー デザイン方針
+<!-- doc-path-base: app/(public)/map/ -->
 
 日曜市マップの店舗マーカーを、拡大倍率ごとに何をどう見せるか決めた方針。
 実装の構成そのものは `docs/ARCHITECTURE_SHOP_MARKERS.md` を参照。

@@ -1,5 +1,6 @@
 "use client";
 
+import { FadeOverlay } from "@/components/overlay/FadeOverlay";
 import { useEffect, useRef, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useBodyScrollLock } from "@/lib/ui/bodyScrollLock";
@@ -46,10 +47,9 @@ export default function VendorSheet({
   }, [onClose, busy]);
 
   return (
-    <motion.div
-      className="fixed inset-0 z-[10000] flex items-end justify-center"
+    <FadeOverlay
+      className="z-[10000] flex items-end justify-center"
       initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.18 } }}
     >
       <button
@@ -75,6 +75,6 @@ export default function VendorSheet({
         <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-nicchyo-ink/15" aria-hidden="true" />
         {children}
       </motion.section>
-    </motion.div>
+    </FadeOverlay>
   );
 }

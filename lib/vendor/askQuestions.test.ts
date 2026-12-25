@@ -14,6 +14,7 @@ const EMPTY: VendorAskSnapshot = {
   categoryOptions: [],
   styleTags: [],
   ownerNamePublic: false,
+  isShopOwner: true,
   products: [],
   schedule: [],
   paymentMethods: [],
@@ -33,7 +34,7 @@ const URGENT_DONE: VendorAskSnapshot = {
   website: "https://example.com",
   rainPolicy: "outdoor",
   rainAnswered: true,
-  weekly: { isOpen: true, products: ["トマト"] },
+  weekly: { products: ["トマト"] },
 };
 
 const ids = (snapshot: VendorAskSnapshot) => pendingQuestions(snapshot).map((question) => question.id);
@@ -46,7 +47,7 @@ describe("pendingQuestions", () => {
   });
 
   it("今週の商品に答え済みなら、いつもの質問は出さない", () => {
-    const picked = ids({ ...EMPTY, weekly: { isOpen: null, products: ["トマト"] } });
+    const picked = ids({ ...EMPTY, weekly: { products: ["トマト"] } });
     expect(picked).not.toContain("weekly-products");
     expect(picked[0]).toBe("hours");
   });
@@ -131,6 +132,14 @@ describe("編集画面の章立て", () => {
     );
     expect(withSignature).toContain("signature-pr");
   });
+
+  it("店主名の質問は代表者にだけ出す（メンバーは店主名を読めず、保存もできないため）", () => {
+    const member = { ...EMPTY, isShopOwner: false };
+    const studioIds = (snapshot: VendorAskSnapshot) =>
+      studioQuestions(snapshot).flatMap((group) => group.questions.map((q) => q.id));
+    expect(studioIds(EMPTY)).toContain("owner");
+    expect(studioIds(member)).not.toContain("owner");
+  });
 });
 
 describe("答えの要約", () => {
@@ -157,6 +166,7 @@ describe("答えの要約", () => {
       schedule: ["毎週日曜日"],
       snsX: "@yamada",
       strength: "あ",
+      introduction: "紹介文",
       motivation: "い",
       yearsRunning: 0,
       sundayLove: "う",

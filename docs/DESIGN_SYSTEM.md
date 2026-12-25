@@ -16,6 +16,8 @@
 3. その画面にしか無いもの → ページの `components/` に置く
 4. どれでもない → トークン（下の表）を組み合わせて書く。生の hex と素の数値は使わない
 
+Tailwind のクラスが使えない場所（MapLibre の paint・SVG・canvas・OG 画像）でブランド色が要るときは、hex を書かず `@/lib/design/brandColors` の `brandColors.ink` などを使う。値の正は `lib/design/brandColors.json`（`tailwind.config.js` も同じファイルを読む）。
+
 「似ているけど少し違うから別に書く」を繰り返した結果が、統合前の状態
 （EmptyState が3実装、店舗カードが3実装、`cn()` が2つ）だった。
 少し違うだけなら **部品側に variant を足す**。
@@ -40,7 +42,7 @@
 
 ### 文字
 
-濃淡は色を足さず `nicchyo-ink` の不透明度で作る。`slate-*` / `gray-*` は新しく書かない。
+白やクリームの地に載せる小さい注記も通常の文字として、背景とのコントラスト比 4.5:1 以上を目安にする。透過の文字色は組み合わせによって不足するので、読んでほしい情報には確認済みの色を使う。`slate-*` / `gray-*` は新しく書かない。
 
 | 用途 | クラス |
 |---|---|
@@ -48,6 +50,9 @@
 | 副次（説明文） | `text-nicchyo-ink/70` |
 | 補足（注記・脚注） | `text-nicchyo-ink/55` |
 | 弱（単位・目盛り） | `text-nicchyo-ink/40` |
+| 読み物の本文（長い文章。ink の不透明度では暗さが足りないとき） | `text-nicchyo-body` |
+| 読み物の補足（長文ページの注記） | `text-nicchyo-muted` |
+| 活動ページの茶（見出し・リンク・チップ） | `text-earth-900` / `text-earth-700` / `text-earth-500` / `bg-earth-100` |
 
 ### 面と罫
 
@@ -66,12 +71,21 @@
 | トークン | 値 | 使うところ |
 |---|---|---|
 | `rounded-chip` | 9999px | チップ、主ボタン |
-| `rounded-btn` | 12px | フォームの中など、丸くしすぎたくないボタン |
-| `rounded-card` | 22px | カード |
-| `rounded-panel` | 20px | 画面に固定されるパネル |
-| `rounded-sheet` | 28px | 下から出るシートの上端 |
+| `rounded-btn` | 16px | 入力欄・フォームの中など、丸くしすぎたくないボタン |
+| `rounded-card` | 24px | カード |
+| `rounded-tile` | 28px | 絵のタイル（カテゴリ・操作） |
+| `rounded-panel` | 24px | 画面に固定されるパネル |
+| `rounded-sheet` | 32px | 下から出るシートの上端 |
 
-`rounded-xl` / `rounded-2xl` / `rounded-[22px]` が混ざっていたのをここに寄せる（直書きは現状 394 箇所残っている）。
+値は `tailwind.config.js` の `borderRadius` が正。表とずれたら表を直す。
+
+`rounded-xl` / `rounded-2xl` / `rounded-3xl` / `rounded-[22px]` が混ざっていたのをここに寄せる。
+直書きの残数は `npm run code-health` の「角丸の直書き」で確かめる。
+
+- 置き換えるときは、要素の役割でトークンを選ぶ。既定の文字サイズ（16px）では `rounded-2xl` と `rounded-btn`、
+  `rounded-3xl` と `rounded-card` / `rounded-panel` は同じ丸みなので、役割が合っていれば見た目は変わらない
+- `rounded-xl`（12px）に当たるトークンはない。`rounded-btn` に寄せると 4px 丸くなるので、表示を確かめてから置き換える
+- カードに `rounded-2xl`（16px）が付いているものを `rounded-card` にすると 24px になる。これも表示を確かめてから置き換える
 
 ### 影
 
@@ -105,7 +119,7 @@
 
 ## 4. 部品
 
-すべて `@/components/ui` から読む。
+すべて `@/components/ui` から読む。管理画面（`/admin/*`）は、この上に乗る管理画面用の部品と決まりがある（`docs/ADMIN_UI.md`）。
 
 ### ページの外枠
 
@@ -164,14 +178,14 @@ import { PageShell, PageContainer, PageHeader } from "@/components/ui";
 |---|---|
 | `primary`（既定） | その画面でいちばんしてほしいこと。**1画面に1つ** |
 | `ink` | 読み物のページの主ボタン。amber だと本文より目立ちすぎる場面 |
-| `secondary` | primary と並べる二番手 |
-| `quiet` | 主張させたくない操作（閉じる・切り替え） |
+| `secondary` | primary と並べる二番手。淡い黄色と枠線、シールの影なし |
+| `quiet` | 主張させたくない操作（閉じる・切り替え）。白い面と枠線、影なし |
 | `ghost` | 面を持たない。アイコンだけ、密に並ぶもの |
 
-大きさは `sm`(h-9) / `md`(h-11、既定) / `lg`(h-12) / `icon`。
-**`md` 以上は指で押せる大きさ（44px）を満たす**ので、画面の主な操作は `sm` にしない。
+大きさは `sm`（44px） / `md`（48px、既定） / `lg`（56px） / `icon`（44×44px）。
+**`sm`、`md`、`lg` と `icon` は既定で指で押せる大きさ（44px以上）を確保する**ので、画面の主な操作は `sm` にしない。
 
-リンクをボタンに見せたいときは `buttonClass()` を使う。クラスを写経しない。
+主ボタンの影は共通スタイルで浅くし、画面側で濃い影を重ねない。装飾用のカードやイラストの影とは分ける。リンクをボタンに見せたいときは `buttonClass()` を使う。フォーカスは影と独立した輪郭で見せ、枠や文字と別に確認する。見出しや情報カードに主ボタンと同じ強さを持たせない。
 
 ### 面
 
@@ -231,9 +245,6 @@ import { PageShell, PageContainer, PageHeader } from "@/components/ui";
 （`thumbnail` や `additional` を見るか）と、カテゴリ既定画像に渡す種（`id` か
 `position` か）が食い違っていた。`id` は 1〜300、`position` は 0〜149 の別物なので、
 **同じ店なのに画面ごとに違う写真が出ていた。**
-
-例外は `app/(public)/my-shop/detail/`。出店者がまだ保存していないフォームの入力を
-プレビューする場所で、`Shop` ではなくフォームの状態を見ているため別扱いにしている。
 
 > 補足: `SpotCard` は店舗のカードではない。電停・お手洗いなどの
 > `MapSpot` を扱うボトムシートで、ドメインが違うので寄せない。

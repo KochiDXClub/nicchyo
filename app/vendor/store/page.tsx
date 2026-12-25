@@ -3,12 +3,15 @@
 export const dynamic = "force-dynamic";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import GrandmaAvatar from "@/app/(public)/consult/components/GrandmaAvatar";
 import { DEFAULT_CONSULT_CHARACTER } from "@/app/(public)/consult/data/consultCharacters";
 import { Button, CenteredLoading, PageContainer, Surface } from "@/components/ui";
 import VendorBackdrop from "@/components/vendor/VendorBackdrop";
+import VendorSeasonInvitation from "@/components/vendor/VendorSeasonInvitation";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { hasShopPermission } from "@/lib/vendor/shopPermissions";
 import AnswerRow from "./components/AnswerRow";
 import AskSheet from "./components/AskSheet";
 import CheerBubble from "./components/CheerBubble";
@@ -29,6 +32,18 @@ export default function VendorStorePage() {
   const reduceMotion = useReducedMotion();
   const studio = useStoreStudio(user?.vendorId ?? null);
   const { snapshot, groups, answeredCount, total, isComplete } = studio;
+
+  const canEdit = hasShopPermission(user?.shopMembership, "store_edit");
+
+  // 店舗編集の既存の質問を開く。権限のないアカウントでは URL からも開かない。
+  const entryHandled = useRef(false);
+  useEffect(() => {
+    if (entryHandled.current || !snapshot || !canEdit) return;
+    entryHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("edit") === "weekly-products") studio.open("weekly-products");
+    else if (params.get("continue") === "1") studio.startQueue();
+  }, [snapshot, canEdit, studio]);
 
   const progress = total > 0 ? answeredCount / total : 0;
 
@@ -56,6 +71,8 @@ export default function VendorStorePage() {
               onEditPhoto={() => studio.open("shop-photo")}
               onEditName={() => studio.open("shop-name")}
             />
+
+            {canEdit && <VendorSeasonInvitation key={user?.vendorId} />}
 
             {/* にちよさん：進み具合と、続きを聞いてもらう入口 */}
             <Surface elevation="lifted" padding="sm" className="flex flex-col gap-4">

@@ -1,5 +1,6 @@
+import { isAnalyticsCollectionEnabled } from "@/lib/analytics/collectionSettings.server";
 import crypto from "crypto";
-import { isSecretTokenPath } from "@/lib/analytics/secretPaths";
+import { isSecretTokenPath, toTrackedPath } from "@/lib/analytics/secretPaths";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
@@ -19,9 +20,7 @@ function isValidVisitorKey(value: string) {
 
 const ADMIN_ROLES = new Set(["admin", "super_admin"]);
 
-async function countDailyVisitor(visitDate: string, visitorKey: string) {
-  const admin = createAdminClient();
-  if (!admin) return;
+async function countDailyVisitor(admin: NonNullable<ReturnType<typeof createAdminClient>>, visitDate: string, visitorKey: string) {
   const { error } = await admin.rpc("track_home_visit", {
     p_visit_date: visitDate,
     p_visitor_key: visitorKey,
@@ -42,8 +41,10 @@ export async function POST(request: NextRequest) {
   });
   if (rateLimited) return rateLimited;
 
+  if (!(await isAnalyticsCollectionEnabled("pageVisits"))) return NextResponse.json({ ok: true, skipped: true });
+
   const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
+  const hasSessionCookie = cookieStore.getAll().some(({ name }) => name.startsWith("sb-"));
 
   let visitorKey = cookieStore.get(VISITOR_COOKIE_NAME)?.value ?? "";
   let shouldSetVisitorCookie = false;
@@ -58,7 +59,8 @@ export async function POST(request: NextRequest) {
     durationSeconds?: number;
   } | null;
 
-  const path = typeof body?.path === "string" ? body.path.trim() : "";
+  // 自由入力のクエリ（?q=）は、古いクライアントから届いてもここで外す
+  const path = typeof body?.path === "string" ? toTrackedPath(body.path.trim()) : "";
   const durationSeconds = Math.max(
     0,
     Math.min(86400, Math.round(typeof body?.durationSeconds === "number" ? body.durationSeconds : 0))
@@ -78,12 +80,15 @@ export async function POST(request: NextRequest) {
     return skippedResponse;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // proxy と同じく、セッション Cookie がない場合だけ認証クライアントの初期化を省く。
+  const user = hasSessionCookie
+    ? (await createClient(cookieStore).auth.getUser()).data.user
+    : null;
 
   const visitDate = todayJstString();
-  const { error } = await supabase.from("web_page_analytics").insert({
+  const admin = createAdminClient();
+  if (!admin) return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+  const { error } = await admin.from("web_page_analytics").insert({
     visit_date: visitDate,
     visitor_key: visitorKey,
     path,
@@ -96,7 +101,7 @@ export async function POST(request: NextRequest) {
   // 管理者の閲覧は web_page_daily_summaries と同じく数えない。
   // track_home_visit は同じ日・同じ visitor を1回しか数えない（失敗しても記録は妨げない）
   if (!error && !ADMIN_ROLES.has(getRole(user) ?? "")) {
-    await countDailyVisitor(visitDate, visitorKey);
+    await countDailyVisitor(admin, visitDate, visitorKey);
   }
 
   const response = NextResponse.json({ ok: !error }, { status: error ? 500 : 200 });

@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { House, LogOut, Map as MapIcon, Store } from "lucide-react";
+import { House, LogOut, Map as MapIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useVendorIntentionOpen } from "./useVendorIntentionOpen";
 import {
   ConsoleSidebar,
   type ConsoleSidebarAccent,
@@ -34,6 +35,7 @@ export default function VendorSidebar({
   const router = useRouter();
   const { user, permissions, logout } = useAuth();
   const navItems = visibleVendorNavItems(permissions.canShop);
+  const intentionOpen = useVendorIntentionOpen(navItems.some((item) => item.dimWhenClosed));
 
   const toItems = (items: VendorNavItem[]) =>
     items.map((item) => ({
@@ -42,6 +44,7 @@ export default function VendorSidebar({
       icon: item.icon,
       description: item.description,
       isActive: isVendorNavItemCurrent(item.href, pathname),
+      dimmed: item.dimWhenClosed === true && intentionOpen === false,
     }));
 
   const groups: ConsoleSidebarGroup[] = [
@@ -79,9 +82,8 @@ export default function VendorSidebar({
       menuLabel="出店者メニュー"
       // スマホは下部バー（VendorNavBar）で代わりの導線を出すので、開閉ボタンは出さない
       showMobileToggle={false}
-      brandIcon={Store}
-      brandClassName="bg-amber-500"
-      title="nicchyo"
+      homeHref={VENDOR_HOME_HREF}
+      homeLabel="nicchyo マイ店舗へ"
       subtitle="出店者ページ"
       groups={groups}
       accent={VENDOR_ACCENT}

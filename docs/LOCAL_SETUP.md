@@ -20,11 +20,11 @@
 
 ```bash
 # 1. ローカルSupabase起動
-#    ※ リポジトリに supabase/config.toml が無いため、初回は先に `npx supabase init` が必要な可能性があります（未確認）
+#    ※ リポジトリに supabase/config.toml は含まれていない（確認済み）。start が設定を求めて失敗したら先に `npx supabase init` を実行する
 npx supabase start
 
-# 2. 本番データをローカルに流し込む
-npm run db:seed
+# 2. デモデータを入れる（既定。本番データは使わない）
+npx supabase db reset
 
 # 3. 開発サーバー起動
 npm run dev
@@ -32,7 +32,7 @@ npm run dev
 
 これだけです。
 
-## `.env.local.production` の入手方法
+## `.env.local.production` の入手方法（本番データを使うときだけ・要承認）
 
 `npm run db:seed` は本番 Supabase への接続に `.env.local.production` を使います。  
 このファイルはセキュリティ上 `.gitignore` されているため、**チームメンバーに共有を依頼してください**。
@@ -55,17 +55,17 @@ npx supabase start   # DBデータはDockerボリュームに保持される
 npm run dev
 ```
 
-データが消えた場合（`npx supabase db reset` を実行した後など）はステップ2を再実行してください。
+データが消えた場合は `npx supabase db reset` で、マイグレーションとデモデータを入れ直してください。
 
-## ローカルデータを最新に更新したいとき
+## ローカルデータをデモに戻したいとき
 
-本番でお店情報が更新された場合など、ローカルを最新に同期したいときは：
+次を実行すると、マイグレーションとデモデータを入れ直します。
 
 ```bash
-npm run db:seed
+npx supabase db reset
 ```
 
-開発中に「なんか表示がおかしい」と思ったらまずこれを試してください。
+本番データを手元に同期する `npm run db:seed` は個人情報を含むため、Yuto の承認を得てから使ってください。
 
 ## トラブルシューティング
 

@@ -1,11 +1,11 @@
+import { alreadyRunning, runSyncJob } from "@/lib/admin/runSyncJob";
+import { createAdminServiceClient } from "@/lib/auth/requireAdminApi";
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApi } from "@/lib/auth/requireAdminApi";
-import { verifyBearerSecret } from "@/lib/security/cronAuth";
-import { requireSameOrigin } from "@/lib/security/requestGuards";
-import { enforceRateLimit } from "@/lib/security/rateLimit";
+import { guardAdminWrite } from "@/lib/admin/shopApiGuard";
+import { hasCronSecret } from "@/lib/security/cronAuth";
 import { DEFAULT_LOCALE, LOCALES, isLocale, type Locale } from "@/lib/i18n/config";
 import { syncShopTranslations } from "@/lib/i18n/shopTranslation.server";
-import { fetchPublicShops } from "@/app/(public)/map/services/shopCache";
+import { fetchPublicShopProfiles } from "@/app/(public)/map/services/shopCache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,10 +18,51 @@ const MAX_LIMIT = 100;
 /** 翻訳先のロケール（日本語は原文なので除く） */
 const TARGET_LOCALES = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 
-async function run(locale: Locale, limit: number) {
-  // 訳す対象は、一般に見える店（anon で読める店）だけ
-  const shops = await fetchPublicShops();
-  return syncShopTranslations({ shops, locale, limit });
+function runTranslations(source: "manual" | "scheduled", locales: Locale[], limit: number) {
+  return runSyncJob("shop-translations", source, maxDuration, async (context) => {
+    const db = createAdminServiceClient();
+    const { data: runId, error } = await db.rpc("begin_shop_translation", { p_source: source });
+    if (error?.code === "23505") return alreadyRunning();
+    if (error) throw error;
+    if (runId === null && source === "scheduled") {
+      context.phase = "skipped";
+      return NextResponse.json({ ok: true, results: [], skipped: "already_completed" });
+    }
+    if (!runId) throw new Error("Missing translation run");
+    context.runId = runId;
+    context.phase = "work";
+    const { signal } = context;
+    const results = [];
+    let status: "succeeded" | "partial" | "failed" | "interrupted";
+    try {
+      const shops = await fetchPublicShopProfiles();
+      for (const locale of locales) {
+        if (signal.aborted) break;
+        const result = await syncShopTranslations({ shops, locale, limit, signal });
+        results.push(result);
+        context.processed += result.translated;
+        context.failed += result.failed;
+      }
+      signal.throwIfAborted();
+      status = context.failed ? "partial" : "succeeded";
+    } catch {
+      status = signal.aborted ? "interrupted" : "failed";
+    }
+
+    context.phase = "finish";
+    const { error: finishError } = await db.rpc("finish_shop_translation", {
+      p_run_id: runId,
+      p_status: status,
+      p_translated: context.processed,
+      p_failed: context.failed,
+    });
+    if (finishError) throw finishError;
+    if (status === "failed" || status === "interrupted") {
+      context.phase = "work";
+      throw new Error("Translation batch incomplete");
+    }
+    return NextResponse.json(source === "scheduled" ? { ok: true, results } : { ok: true, result: results[0] });
+  });
 }
 
 function parseLimit(value: unknown): number {
@@ -32,45 +73,29 @@ function parseLimit(value: unknown): number {
 
 // 定期実行用（Vercel Cron は GET を送る）。CRON_SECRET が合うときだけ動く
 export async function GET(req: NextRequest) {
-  if (!verifyBearerSecret(req.headers.get("authorization"), process.env.CRON_SECRET)) {
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  try {
-    const results = [];
-    for (const locale of TARGET_LOCALES) results.push(await run(locale, DEFAULT_LIMIT));
-    return NextResponse.json({ ok: true, results });
-  } catch (error) {
-    console.error("[shop-translations]", error instanceof Error ? error.message : error);
-    return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
-  }
+  return runTranslations("scheduled", TARGET_LOCALES, DEFAULT_LIMIT);
 }
 
 // 手動実行用（管理者）。body: { locale?: "en", limit?: number }
 export async function POST(req: NextRequest) {
-  const originCheck = requireSameOrigin(req);
-  if (!originCheck.ok) return originCheck.response;
-  const auth = await requireAdminApi();
-  if ("error" in auth) return auth.error;
-
-  // AIの費用がかかる処理なので、連打されても回数を絞る
-  const rateLimited = await enforceRateLimit(req, {
+  const guard = await guardAdminWrite(req, {
     bucket: "admin-shop-translations",
     limit: 6,
-    windowMs: 10 * 60 * 1000,
+    json: req.body !== null,
   });
-  if (rateLimited) return rateLimited;
+  if ("error" in guard) return guard.error;
 
-  const body = (await req.json().catch(() => ({}))) as { locale?: unknown; limit?: unknown };
-  const locale = body.locale === undefined ? TARGET_LOCALES[0] : body.locale;
+  const body = req.body === null ? {} : guard.body;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+  const { locale = TARGET_LOCALES[0], limit } = body as { locale?: unknown; limit?: unknown };
   if (!isLocale(locale) || locale === DEFAULT_LOCALE) {
     return NextResponse.json({ error: "locale が正しくありません" }, { status: 400 });
   }
 
-  try {
-    const result = await run(locale, parseLimit(body.limit));
-    return NextResponse.json({ ok: true, result });
-  } catch (error) {
-    console.error("[shop-translations]", error instanceof Error ? error.message : error);
-    return NextResponse.json({ ok: false, error: "Internal server error" }, { status: 500 });
-  }
+  return runTranslations("manual", [locale], parseLimit(limit));
 }

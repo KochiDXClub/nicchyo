@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import NavigationBar from "../../components/NavigationBar";
+import { formatShopIdToCode } from "@/lib/shops/route";
 import ShopDetailBanner from "../map/components/ShopDetailBanner";
 import ConsultStage from "./components/ConsultStage";
 import {
@@ -19,8 +20,15 @@ import type { Shop } from "../map/data/shops";
 import { getOrCreateConsultVisitorKey } from "@/lib/consultVisitorKey";
 import { useT } from "@/lib/i18n/LocaleContext";
 import { readConsultAskResponse } from "./utils/readConsultAskResponse";
+import { recordFeatureUsage } from "@/lib/analytics/featureUsage";
 
 const PREFERRED_CHARACTER_STORAGE_KEY = "nicchyo-consult-preferred-character";
+
+/**
+ * 1回の相談を待つ上限。OpenAI や回線が詰まったときに「考え中」のまま固まらないよう、
+ * ここで打ち切って失敗として返す（入力欄が再び使える）。回答は数秒〜数十秒で終わる
+ */
+const ASK_TIMEOUT_MS = 60_000;
 
 export default function ConsultClient() {
   const t = useT();
@@ -31,7 +39,27 @@ export default function ConsultClient() {
     useState<ConsultCharacterId>(DEFAULT_CONSULT_CHARACTER_ID);
   // 「これまでの相談」サイドバー（PC・モバイル共通）の開閉。既定は閉じ、チャット欄を中央のまま保つ
   const [isHistorySidebarOpen, setIsHistorySidebarOpen] = useState(false);
+  // 送信中の相談。画面を離れるときに止めて、サーバー側の OpenAI 受信も止める
+  const inFlightAsksRef = useRef(new Set<AbortController>());
+
+  useEffect(() => {
+    recordFeatureUsage("consult");
+  }, []);
+
+  useEffect(() => {
+    const inFlight = inFlightAsksRef.current;
+    return () => inFlight.forEach((controller) => controller.abort());
+  }, []);
   const searchParams = useSearchParams();
+  const router = useRouter();
+
+  // 「ここへ案内」：地図へ移り、着いたらこの店への道案内を始める（店舗ページと同じ経路）
+  const navigateToSelectedShop = useCallback(() => {
+    if (!selectedShop) return;
+    const code = formatShopIdToCode(selectedShop.id);
+    if (!code) return;
+    router.push(`/map?shop=${code}&navigate=1`);
+  }, [selectedShop, router]);
 
   const handleSelectShop = useCallback(
     (shopId: number, shopFromCard?: Shop) => {
@@ -143,8 +171,9 @@ export default function ConsultClient() {
       memorySummary: payload.memorySummary,
       errorCode: ok ? payload.errorCode : payload.errorCode ?? "system_error",
       helperQuestions: payload.helperQuestions,
+      // 知らせの文言はサーバーが来訪者の言語で返す。古いサーバーの日本語が残っても辞書にあれば訳す
       errorMessage:
-        payload.errorMessage ??
+        (payload.errorMessage ? t(payload.errorMessage) : undefined) ??
         (ok
           ? undefined
           : t("相談の送信に失敗しました。通信状況を確認して、もう一度試してください。")),
@@ -164,6 +193,9 @@ export default function ConsultClient() {
     memorySummary?: string,
     onEvent?: (event: ConsultAskStreamEvent) => void
   ): Promise<ConsultAskResponse> => {
+    const controller = new AbortController();
+    inFlightAsksRef.current.add(controller);
+    const timeoutId = setTimeout(() => controller.abort(), ASK_TIMEOUT_MS);
     try {
       const { body, headers } = buildAskRequest(
         text,
@@ -177,8 +209,18 @@ export default function ConsultClient() {
         method: "POST",
         headers,
         body,
+        signal: controller.signal,
       });
       const result = await readConsultAskResponse(response, onEvent);
+      if (result?.rateLimited) {
+        // 回数制限は、すぐ送り直しても同じ結果になる。「もう一度」は出さず、待つよう伝える
+        return {
+          reply: t("ごめんね、今は答えを出せんかった。時間をおいて試してね。"),
+          errorCode: "system_error",
+          errorMessage: t("たくさん聞かれちゅうき、少し待ってからまた聞いてね。"),
+          retryable: false,
+        };
+      }
       if (result) {
         return normalizeAskResponse(result.payload, result.ok);
       }
@@ -196,6 +238,9 @@ export default function ConsultClient() {
         errorMessage: t("接続に失敗しました。少し時間をおいて、もう一度試してください。"),
         retryable: true,
       };
+    } finally {
+      clearTimeout(timeoutId);
+      inFlightAsksRef.current.delete(controller);
     }
   }, [buildAskRequest, normalizeAskResponse, t]);
 
@@ -260,8 +305,16 @@ export default function ConsultClient() {
           />
         </div>
       </main>
-      {selectedShop && <ShopDetailBanner shop={selectedShop} onClose={() => setSelectedShop(null)} />}
-      <NavigationBar activeHref="/consult" backBarOnTop />
+      {selectedShop && (
+        <ShopDetailBanner
+          shop={selectedShop}
+          onClose={() => setSelectedShop(null)}
+          onNavigate={selectedShop && formatShopIdToCode(selectedShop.id) ? navigateToSelectedShop : undefined}
+        />
+      )}
+      {/* お店の詳細を開いている間は、右上のもどるバーを隠す（詳細パネルの閉じる・お気に入りと重なるため）。
+          閉じるはパネル側の × で行う */}
+      <NavigationBar activeHref="/consult" backBarOnTop hideTopBackBar={selectedShop !== null} />
     </div>
   );
 }

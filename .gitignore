@@ -144,11 +144,12 @@ supabase_backup_*.sql
 
 # Playwright テスト結果
 test-results/
+playwright-report/
+blob-report/
 *.pdf
 
 # Claude Code local settings (machine-specific, not for sharing)
 .claude/settings.local.json
-.claude/commands/
 .worktrees/
 
 # maplibre-gl のワーカー（scripts/copy-maplibre-worker.mjs が node_modules から複製する）
@@ -156,3 +157,9 @@ test-results/
 
 # コード健康診断の出力（npm run code-health）
 .code-health/
+
+# Vercel CLI のリンク情報（vercel link で作られる。プロジェクト ID などを含む）
+.vercel
+
+# 画像の R2 へのコピーで書き換えた参照の記録（npm run media:copy-to-r2。店舗・利用者の ID を含む）
+/.r2-copy/

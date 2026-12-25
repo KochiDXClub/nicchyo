@@ -18,13 +18,17 @@
  */
 
 import {
+  Activity,
+  Timer,
   BarChart3,
   Bot,
   CalendarDays,
   ClipboardList,
+  Database,
   FileText,
   Frame,
   Gauge,
+  Home,
   Inbox,
   LayoutDashboard,
   Map as MapIcon,
@@ -65,10 +69,12 @@ export interface AdminNavItem {
 }
 
 export interface AdminNavGroup {
-  /** グループID（テストやアンカーで使う） */
+  /** メインのID（テストやアンカーで使う） */
   id: string;
-  /** グループ見出し */
+  /** メインの名前（左のアイコン列の見出し・モバイルの見出し） */
   label: string;
+  /** メインのアイコン（左のアイコン列） */
+  icon: LucideIcon;
   /** このグループを見られる権限 */
   access: AdminNavAccess;
   items: AdminNavItem[];
@@ -77,13 +83,17 @@ export interface AdminNavGroup {
 /**
  * 管理画面のナビゲーション定義
  *
- * 並び順はそのまま画面の並び順になる。新しい管理機能を追加するときは、
- * 必ずどこかのグループに入れる（入らないなら、そもそも置き場所を再検討する）。
+ * 構成は「メイン（左のアイコン列）→ サブ（メインを選ぶと常に出る一覧）」の2段。
+ * メインは `ADMIN_NAV_GROUPS` の1件、サブはその `items`。サブが1件だけのメイン（マップ編集）は
+ * サブ一覧を出さず、メインを押すとそのページへ行く。
+ * 並び順はそのまま画面の並び順になる。新しい管理機能を追加するときは、必ずどこかのメインの
+ * サブに入れる（入らないなら、そもそも置き場所を再検討する）。
  */
 export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     id: "home",
     label: "ホーム",
+    icon: Home,
     access: "contentModerator",
     items: [
       {
@@ -92,33 +102,34 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: LayoutDashboard,
         description: "未対応の件数と今週の状況をまとめて確認する",
       },
-    ],
-  },
-  {
-    id: "weekly",
-    label: "今週の運用",
-    access: "admin",
-    items: [
       {
         label: "日曜市カレンダー",
         href: "/admin/calendar",
         icon: CalendarDays,
         description: "開催ステータスの切替と、出店予定・イベントの入稿をまとめて行う",
+        access: "admin",
       },
-    ],
-  },
-  {
-    id: "inbox",
-    label: "対応する",
-    access: "contentModerator",
-    items: [
+      {
+        label: "出店予定管理",
+        href: "/admin/market-schedule",
+        icon: CalendarDays,
+        description: "場所と店舗ごとの出店日・繰り返し・休みを管理する",
+        access: "admin",
+      },
+      {
+        label: "出店意向調査",
+        href: "/admin/vendor-intention",
+        icon: ClipboardList,
+        description: "来季の出店意向を集める受付期間を作り、開く・閉じる",
+        access: "admin",
+      },
       {
         label: "受信トレイ",
         href: "/admin/notifications",
         icon: Inbox,
-        description: "届いたもの（通知・通報・問い合わせ）をタブで切り替えて確認し、対応する",
+        description: "届いたもの（通知・通報・問い合わせ・出店者連絡）をタブで切り替えて確認し、対応する",
         badgeKey: "inbox",
-        relatedHrefs: ["/admin/reports", "/admin/inquiries"],
+        relatedHrefs: ["/admin/reports", "/admin/inquiries", "/admin/vendor-inquiries"],
       },
       {
         label: "お知らせ",
@@ -138,8 +149,15 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     id: "data",
     label: "データ管理",
+    icon: Database,
     access: "admin",
     items: [
+      {
+        label: "サイト文言",
+        href: "/admin/site-copy",
+        icon: FileText,
+        description: "FAQ・紹介ページ・マップ案内の文言を編集して公開する",
+      },
       {
         label: "店舗",
         href: "/admin/shops",
@@ -165,10 +183,10 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "店舗カテゴリのマスタを管理する",
       },
       {
-        label: "マップ編集",
-        href: "/admin/map-edit",
-        icon: MapIcon,
-        description: "マップ上の建物と店舗の配置を編集する",
+        label: "市の管理",
+        href: "/admin/markets",
+        icon: MapPinned,
+        description: "市の公開設定や開催曜日を管理する",
       },
       {
         label: "マップの表示範囲",
@@ -177,16 +195,31 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "マップをどこまで動かせるかを地図の上で決める",
       },
       {
-        label: "スポット管理",
+        label: "イラスト管理",
         href: "/admin/spots",
         icon: MapPin,
-        description: "お手洗い・休けい場所・電停などのスポット情報を管理する",
+        description: "地図の来訪者イラストと、お手洗い・電停などのスポットを管理する",
+      },
+    ],
+  },
+  {
+    id: "map-edit",
+    label: "マップ編集",
+    icon: MapIcon,
+    access: "admin",
+    items: [
+      {
+        label: "マップ編集",
+        href: "/admin/map-edit",
+        icon: MapIcon,
+        description: "出店場所や道、建物の位置を編集する",
       },
     ],
   },
   {
     id: "insight",
     label: "分析",
+    icon: BarChart3,
     access: "admin",
     items: [
       {
@@ -196,10 +229,10 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "訪問者の推移や人気ページ・人気店舗を見る",
       },
       {
-        label: "マップ描画の計測",
+        label: "マップの性能計測",
         href: "/admin/map-perf",
         icon: Gauge,
-        description: "マップの描画性能を計測して比較する",
+        description: "店舗データの取得時間とマップの描画性能を計測する",
       },
       {
         label: "コード健康診断",
@@ -207,13 +240,32 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: Stethoscope,
         description: "共通化率・コピペ率・デザインルール違反の状態を見る",
       },
+      {
+        label: "システム状態",
+        href: "/admin/status",
+        icon: Activity,
+        description: "設定・接続・データの新しさ・最近の警告を見る",
+      },
+      {
+        label: "表示速度",
+        href: "/admin/web-vitals",
+        icon: Timer,
+        description: "来訪者の端末で測った表示速度（Web Vitals）をページごとに見る",
+      },
     ],
   },
   {
-    id: "system",
-    label: "システム",
+    id: "settings",
+    label: "設定",
+    icon: Settings,
     access: "admin",
     items: [
+      {
+        label: "設定",
+        href: "/admin/settings",
+        icon: Settings,
+        description: "公開範囲・機能フラグ・通知メールをまとめて設定する",
+      },
       {
         label: "AIの設定",
         href: "/admin/ai-prompts",
@@ -221,10 +273,10 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "話し方と答え方、場面ごとに使うAIモデルを調整する",
       },
       {
-        label: "設定",
-        href: "/admin/settings",
-        icon: Settings,
-        description: "公開範囲・機能フラグ・通知メールをまとめて設定する",
+        label: "埋め込み管理",
+        href: "/admin/embeddings",
+        icon: Database,
+        description: "にちよさんの検索データを更新し、実行履歴を確認する",
       },
       {
         label: "監査ログ",
@@ -266,6 +318,20 @@ export function getVisibleAdminNav(permissions: PermissionCheck): AdminNavGroup[
     .filter((group) => group.items.length > 0);
 }
 
+/**
+ * 今のパスのメインで、サブ一覧を出すべきもの（見られるサブが2件以上）を返す。
+ * サブが1件以下のメインは、サブ一覧を出さない（マップ編集など）。
+ */
+export function getAdminSubPanelGroup(
+  pathname: string | null,
+  permissions: PermissionCheck
+): AdminNavGroup | null {
+  const group = getVisibleAdminNav(permissions).find((g) =>
+    g.items.some((item) => isAdminNavItemCurrent(item, pathname))
+  );
+  return group && group.items.length > 1 ? group : null;
+}
+
 /** 現在のパスがどの項目に対応するかを判定する（サブパスも含める） */
 export function isAdminNavItemActive(href: string, pathname: string | null): boolean {
   if (!pathname) return false;
@@ -288,4 +354,18 @@ export function getAllAdminNavItems(): AdminNavItem[] {
 /** ナビから開ける全ページ（項目本体と、項目の中の画面）。導線チェック用 */
 export function getAllAdminNavHrefs(): string[] {
   return getAllAdminNavItems().flatMap((item) => [item.href, ...(item.relatedHrefs ?? [])]);
+}
+
+/**
+ * 今のパスがナビのどのメイン・サブに当たるかを返す（見出しの上の小さな見出しなどに使う）。
+ * 権限では絞らない（表示中のページの位置を示すだけのため）。当たらなければ null。
+ */
+export function findAdminNavContext(
+  pathname: string | null
+): { group: AdminNavGroup; item: AdminNavItem } | null {
+  for (const group of ADMIN_NAV_GROUPS) {
+    const item = group.items.find((candidate) => isAdminNavItemCurrent(candidate, pathname));
+    if (item) return { group, item };
+  }
+  return null;
 }

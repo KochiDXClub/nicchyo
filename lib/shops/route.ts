@@ -1,27 +1,16 @@
+import { MAX_PUBLIC_VENDOR_ID, parseShopIdentity } from "./identity";
+
 export const MIN_SHOP_ID = 1;
-// 店番は3桁（001〜999）。QRコード・URL（/shops/001）も3桁ゼロ埋めで扱う
+// 店番は3桁（001〜999）。地図の番号としてだけ使い、URL（共有・QR）には店舗 ID（1000 以上）を使う
 export const MAX_SHOP_ID = 999;
 
-const SHOP_CODE_PATTERN = /^\d{3}$/;
-
+/** URL の店舗コード（店舗 ID、1000以上）を数値にする。旧番号（001 形式）は null。 */
 export function normalizeShopCodeToId(shopCode: string): number | null {
-  if (!SHOP_CODE_PATTERN.test(shopCode)) {
-    return null;
-  }
-
-  const shopId = Number.parseInt(shopCode, 10);
-
-  if (Number.isNaN(shopId) || shopId < MIN_SHOP_ID || shopId > MAX_SHOP_ID) {
-    return null;
-  }
-
-  return shopId;
+  return parseShopIdentity(shopCode);
 }
 
+/** 共有・QR・案内に使う店舗 ID（1000以上の店舗固有番号）だけを文字列にする。旧番号（場所の番号）は作らない。 */
 export function formatShopIdToCode(shopId: number): string | null {
-  if (!Number.isInteger(shopId) || shopId < MIN_SHOP_ID || shopId > MAX_SHOP_ID) {
-    return null;
-  }
-
-  return shopId.toString().padStart(3, "0");
+  if (!Number.isSafeInteger(shopId) || shopId <= MAX_SHOP_ID || shopId > MAX_PUBLIC_VENDOR_ID) return null;
+  return String(shopId);
 }

@@ -15,10 +15,6 @@ vi.mock("@/lib/story/views", () => ({
   recordStoryView: (...args: unknown[]) => recordStoryView(...args),
 }));
 
-vi.mock("@/lib/consultVisitorKey", () => ({
-  getOrCreateConsultVisitorKey: () => "visitor-test",
-}));
-
 function makeStory(overrides: Partial<StoryItem> = {}): StoryItem {
   return {
     id: "story-1",
@@ -30,7 +26,7 @@ function makeStory(overrides: Partial<StoryItem> = {}): StoryItem {
       id: "vendor-1",
       shop_name: "テスト青果店",
       shop_image_url: null,
-      store_number: 12,
+      store_number: 1012,
     },
     ...overrides,
   };
@@ -132,6 +128,22 @@ describe("StoryViewer", () => {
     expect(screen.getByText("テスト青果店")).toBeInTheDocument(); // a のまま
   });
 
+  it("一時停止中は投稿を表示し続け、再開すると残り時間で次の投稿へ進む", () => {
+    const stories = [makeStory({ id: "a" }), makeStory({ id: "b", vendor: null })];
+    render(<StoryViewer stories={stories} initialIndex={0} onClose={vi.fn()} demo={{ heartCounts: {} }} />);
+
+    act(() => vi.advanceTimersByTime(5000));
+    fireEvent.click(screen.getByRole("button", { name: "自動送りを一時停止" }));
+    act(() => vi.advanceTimersByTime(20000));
+    expect(screen.getByText("テスト青果店")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "自動送りを再開" }));
+    act(() => vi.advanceTimersByTime(9999));
+    expect(screen.getByText("テスト青果店")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText("出店者")).toBeInTheDocument();
+  });
+
   it("長押しすると一時停止インジケーターが表示され、離しても送られない", () => {
     const stories = [makeStory({ id: "a" }), makeStory({ id: "b" })];
     const onClose = vi.fn();
@@ -141,7 +153,7 @@ describe("StoryViewer", () => {
     const surface = getPressSurface(container);
 
     // 一時停止インジケーター（矩形2本の「II」アイコン）はまだ出ていない
-    expect(container.querySelector("svg rect")).toBeNull();
+    expect(container.querySelector(".pointer-events-none svg rect")).toBeNull();
 
     fireEvent.pointerDown(surface, { clientX: 300, clientY: 400, pointerId: 1 });
 
@@ -151,12 +163,12 @@ describe("StoryViewer", () => {
     });
 
     // 一時停止インジケーターが表示される
-    expect(container.querySelector("svg rect")).not.toBeNull();
+    expect(container.querySelector(".pointer-events-none svg rect")).not.toBeNull();
 
     fireEvent.pointerUp(surface, { clientX: 300, clientY: 400, pointerId: 1 });
 
     // 離すとインジケーターは消える
-    expect(container.querySelector("svg rect")).toBeNull();
+    expect(container.querySelector(".pointer-events-none svg rect")).toBeNull();
 
     // 長押し後に離しても、タップ送りは発生しない（a のまま）
     expect(screen.getByText("テスト青果店")).toBeInTheDocument();
@@ -292,9 +304,18 @@ describe("StoryViewer の「詳しく」", () => {
     const sheet = screen.getByRole("dialog", { name: "テスト青果店の詳しい情報" });
     expect(sheet).toHaveTextContent("朝どれの人参です。");
     expect(sheet).toHaveTextContent("1袋200円。");
-    expect(within(sheet).getByRole("link", { name: /マップでお店を見る/ }).getAttribute("href")).toBe(
-      "/map?shop=12"
+    expect(within(sheet).getByRole("link", { name: /店舗情報を見る/ }).getAttribute("href")).toBe(
+      "/shops/1012"
     );
+  });
+
+  it("固定店舗 ID の近況からは、出店しない週も店舗情報へ移動できる", () => {
+    const story = makeStory({ vendor: { id: "v1", shop_name: "八百屋", shop_image_url: null, store_number: 1001 } });
+    render(<StoryViewer stories={[story]} initialIndex={0} onClose={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "八百屋の店舗情報を見る" })).toHaveAttribute("href", "/shops/1001");
+    fireEvent.click(screen.getByRole("button", { name: /詳しく/ }));
+    const sheet = screen.getByRole("dialog", { name: "八百屋の詳しい情報" });
+    expect(within(sheet).getByRole("link", { name: /店舗情報を見る/ })).toHaveAttribute("href", "/shops/1001");
   });
 
   it("開くとシートへフォーカスが移り、閉じると「詳しく」ボタンへ戻る", () => {
@@ -360,7 +381,7 @@ describe("見た人の記録", () => {
     const { rerender } = render(<StoryViewer stories={[makeStory()]} initialIndex={0} onClose={() => {}} />);
     rerender(<StoryViewer stories={[makeStory()]} initialIndex={0} onClose={() => {}} />);
     expect(recordStoryView).toHaveBeenCalledTimes(1);
-    expect(recordStoryView).toHaveBeenCalledWith("story-1", "visitor-test");
+    expect(recordStoryView).toHaveBeenCalledWith("story-1");
 
     recordStoryView.mockClear();
     render(

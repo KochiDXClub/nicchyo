@@ -26,6 +26,10 @@ async function loadProxy() {
 }
 
 const req = (path: string) => new NextRequest(new URL(path, "https://nicchyo.test"));
+const withSession = (path: string) =>
+  new NextRequest(new URL(path, "https://nicchyo.test"), {
+    headers: { cookie: "sb-example-auth-token=abc" },
+  });
 
 describe("proxy", () => {
   const fetchMock = vi.fn();
@@ -61,7 +65,8 @@ describe("proxy", () => {
       mocks.getResponse.mockReturnValue(refreshed);
 
       const { proxy } = await loadProxy();
-      const res = await proxy(req("/map"));
+      // リフレッシュは本物のログイン Cookie があるときだけ起きるので、それを付けて送る
+      const res = await proxy(withSession("/map"));
       expect(res.cookies.get("sb-token")).toMatchObject({
         value: "v",
         maxAge: 3600,
@@ -79,9 +84,38 @@ describe("proxy", () => {
       mocks.getResponse.mockReturnValue(refreshed);
 
       const { proxy } = await loadProxy();
-      const res = await proxy(req("/admin"));
+      const res = await proxy(withSession("/admin"));
       expect(res.status).toBe(307);
       expect(res.cookies.get("sb-token")).toMatchObject({ maxAge: 100, secure: true });
+    });
+  });
+
+  describe("セッション確認の省略", () => {
+    it("ログイン Cookie の無い来訪者は認証の往復（getUser）を呼ばない", async () => {
+      fetchMock.mockResolvedValue(settingsResponse(false));
+      const { proxy } = await loadProxy();
+      const res = await proxy(req("/map"));
+      expect(mocks.getUser).not.toHaveBeenCalled();
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    });
+
+    it("sb- で始まるログイン Cookie があれば従来どおり getUser で検証する", async () => {
+      fetchMock.mockResolvedValue(settingsResponse(false));
+      const { proxy } = await loadProxy();
+      const request = new NextRequest(new URL("/map", "https://nicchyo.test"), {
+        headers: { cookie: "sb-example-auth-token=abc" },
+      });
+      await proxy(request);
+      expect(mocks.getUser).toHaveBeenCalledTimes(1);
+    });
+
+    it("Cookie が無くても /admin は未ログインとして / へ戻す（判定は変わらない）", async () => {
+      fetchMock.mockResolvedValue(settingsResponse(false));
+      const { proxy } = await loadProxy();
+      const res = await proxy(req("/admin"));
+      expect(mocks.getUser).not.toHaveBeenCalled();
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location")!).pathname).toBe("/");
     });
   });
 
@@ -127,6 +161,22 @@ describe("proxy", () => {
   });
 
   describe("メンテナンスモード", () => {
+    it("OAuth コールバックはメンテナンス時もコードを保持して通す", async () => {
+      fetchMock.mockResolvedValue(settingsResponse(true));
+      const { proxy } = await loadProxy();
+      const res = await proxy(req("/auth/callback?code=example"));
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(res.headers.get("location")).toBeNull();
+    });
+    it("英語設定でも OAuth コールバックを別のURLに転送しない", async () => {
+      const { proxy } = await loadProxy();
+      const request = req("/auth/callback?code=example");
+      request.cookies.set("nicchyo-locale", "en");
+      request.headers.set("accept", "text/html");
+      const res = await proxy(request);
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    });
     it("通常ページは /maintenance に rewrite される", async () => {
       fetchMock.mockResolvedValue(settingsResponse(true));
       const { proxy } = await loadProxy();
@@ -158,7 +208,7 @@ describe("proxy", () => {
       return new RegExp(`^${config.matcher[0]}$`).test(path);
     }
 
-    it.each(["/", "/map", "/shops/001", "/api/shops", "/api/analyticsx", "/imagesfoo"])(
+    it.each(["/", "/map", "/shops/001", "/api/shops", "/api/analyticsx", "/imagesfoo", "/maplibre/other", "/maplibre/maplibre-gl-worker.mjs/extra"])(
       "%s は proxy を通す",
       async (path) => {
         expect(await matches(path)).toBe(true);
@@ -166,6 +216,8 @@ describe("proxy", () => {
     );
 
     it.each([
+      "/maplibre/maplibre-gl-worker.mjs",
+      "/maplibre/maplibre-gl-shared.mjs",
       "/api/analytics/page-visit",
       "/api/analytics/shop-view",
       "/images/shops/a.webp",

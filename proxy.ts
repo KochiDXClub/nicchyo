@@ -1,10 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/middleware";
-import { getRole, isModerator } from "@/lib/auth/permissions";
+import { canAccessCity, getRole, isModerator } from "@/lib/auth/permissions";
 import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
   LOCALE_HEADER,
+  LOCALE_PATH_HEADER,
   isLocale,
   isLocalizablePath,
   localizePath,
@@ -92,10 +93,12 @@ async function fetchSiteSettings(): Promise<SiteSettings> {
 }
 
 const MAINTENANCE_SKIP_PREFIXES = ["/admin", "/api", "/_next", "/maintenance"];
-const MAINTENANCE_SKIP_EXACT = ["/robots.txt", "/sitemap.xml", "/favicon.ico"];
+const MAINTENANCE_SKIP_EXACT = ["/robots.txt", "/sitemap.xml", "/favicon.ico", "/auth/callback"];
 // メンテ中でも管理者が再ログインしてメンテを解除できるよう、ログイン系はメンテ判定だけ免除する
 // （公開設定の判定は引き続き対象）
-const MAINTENANCE_ONLY_SKIP_PREFIXES = ["/login", "/oauth"];
+// /city も同じ扱い：メンテナンス中でも市の担当者が荒天中止などを出せるようにしつつ、
+// 管理画面の「ページ公開設定」で閉じたときは効くようにする
+const MAINTENANCE_ONLY_SKIP_PREFIXES = ["/login", "/oauth", "/city"];
 
 // 店舗データをそのまま返す API は、地図ページ（/map）と同じ公開設定で止める
 const PREPARING_PATH = "/preparing";
@@ -121,6 +124,26 @@ function isDocumentNavigation(request: NextRequest): boolean {
   const dest = request.headers.get("sec-fetch-dest");
   if (dest) return dest === "document";
   return (request.headers.get("accept") ?? "").includes("text/html");
+}
+
+/**
+ * セッションを確認し、ユーザーと Cookie 転写先のレスポンスを返す。
+ *
+ * Supabase のログイン Cookie（名前が sb- で始まる）を持たない来訪者は、getUser() を呼んでも
+ * 必ず未ログインになる。そこで認証サーバーへの往復を省き、user を null として扱う。
+ * 大半の来訪者（公開ページを見るだけの人）はこの経路を通り、proxy の CPU 時間を大きく減らす。
+ * Cookie がある人は従来どおり毎回 getUser() で検証する（改ざんや失効の判定はここで行う）。
+ */
+async function refreshSession(request: NextRequest) {
+  const hasSessionCookie = request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"));
+  if (!hasSessionCookie) {
+    return { user: null, supabaseResponse: NextResponse.next() };
+  }
+  const { supabase, getResponse } = createClient(request);
+  // getUser() 内でセッションリフレッシュが起きると createClient 内の supabaseResponse が
+  // 再代入されるため、呼び出し後に getResponse() で最新のレスポンスを取得する
+  const { data: { user } } = await supabase.auth.getUser();
+  return { user, supabaseResponse: getResponse() };
 }
 
 export async function proxy(request: NextRequest) {
@@ -161,13 +184,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
-  const { supabase, getResponse } = createClient(request);
-
-  // セッション更新（Supabase Auth）
-  // getUser() 内でセッションリフレッシュが起きると createClient 内の supabaseResponse が
-  // 再代入されるため、呼び出し後に getResponse() で最新のレスポンスを取得する
-  const { data: { user } } = await supabase.auth.getUser();
-  const supabaseResponse = getResponse();
+  // セッション更新（Supabase Auth）。ログイン Cookie の無い来訪者は認証の往復を省く（下の関数の説明を参照）
+  const { user, supabaseResponse } = await refreshSession(request);
 
   // パスベースのアクセス制御
   const appRole = getRole(user);
@@ -181,9 +199,20 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  // 高知市（市役所）向け。city_official と admin だけ。moderator は入れない
+  if (pathname === "/city" || pathname.startsWith("/city/")) {
+    if (!user || !canAccessCity(appRole)) {
+      const redirectRes = NextResponse.redirect(new URL("/", request.url));
+      copyCookies(supabaseResponse, redirectRes);
+      return redirectRes;
+    }
+  }
+
   if (pathname.startsWith("/my-shop") || pathname.startsWith("/vendor")) {
     if (!user || appRole !== "vendor") {
-      const redirectRes = NextResponse.redirect(new URL("/", request.url));
+      // 未ログインならログイン画面へ（トップへ飛ばすと、ログインすれば開けることが分からない）。
+      // ログイン済みで出店者でない人はトップへ
+      const redirectRes = NextResponse.redirect(new URL(user ? "/" : "/login", request.url));
       copyCookies(supabaseResponse, redirectRes);
       return redirectRes;
     }
@@ -249,6 +278,8 @@ export async function proxy(request: NextRequest) {
     `connect-src 'self' https:${process.env.NODE_ENV === "development" ? " http://127.0.0.1:* ws://127.0.0.1:*" : ""}`,
     // MapLibre GL JS はタイルのデコードを blob: URL の Web Worker で行う
     "worker-src 'self' blob:",
+    // 新規登録の Cloudflare Turnstile は iframe で認証枠を出す（無いと default-src で塞がれる）
+    "frame-src 'self' https://challenges.cloudflare.com",
     isPerfFramedMap ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -260,6 +291,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("content-security-policy", csp);
   requestHeaders.set(LOCALE_HEADER, locale);
+  requestHeaders.set(LOCALE_PATH_HEADER, pathname);
 
   // 準備中のページは、URL はそのまま中身だけ /preparing に差し替える。
   // /en/… はロケールを外したパスへ書き換えて描画する（ブラウザのURLは /en/… のまま）
@@ -292,6 +324,6 @@ export const config = {
   matcher: [
     // 静的アセット（public/images 等）と、セッション・CSP・公開設定が不要な公開POSTの
     // /api/analytics/* は proxy（auth.getUser の往復）を通さない
-    "/((?!_next/static|_next/image|favicon.ico|images/|api/analytics/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|maplibre/maplibre-gl-(?:shared|worker)\\.mjs$|images/|api/analytics/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2)$).*)",
   ],
 };

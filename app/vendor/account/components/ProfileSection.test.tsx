@@ -8,7 +8,7 @@ const keepOnlyAvatar = vi.fn();
 const discardAvatar = vi.fn();
 const canDecodeImage = vi.fn();
 
-vi.mock("../../_services/accountProfileService", () => ({
+vi.mock("@/lib/auth/accountAvatar", () => ({
   AVATAR_PICK_MAX_BYTES: 10 * 1024 * 1024,
   uploadAccountAvatar: (...args: unknown[]) => uploadAccountAvatar(...args),
   deleteAccountAvatars: (...args: unknown[]) => deleteAccountAvatars(...args),

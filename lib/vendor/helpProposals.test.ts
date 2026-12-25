@@ -206,7 +206,7 @@ describe("applyProposalToSnapshot", () => {
     paymentMethods: ["cash"],
     rainPolicy: "undecided",
     rainAnswered: false,
-    weekly: { isOpen: true, products: ["文旦"] },
+    weekly: { products: ["文旦"] },
   } as unknown as VendorAskSnapshot;
 
   it("入力欄が初期値を読む項目に、案を重ねる", () => {
@@ -216,7 +216,7 @@ describe("applyProposalToSnapshot", () => {
     });
     expect(
       applyProposalToSnapshot(snapshot, { id: "weekly-products", products: ["生姜"] }).weekly
-    ).toEqual({ isOpen: true, products: ["生姜"] });
+    ).toEqual({ products: ["生姜"] });
     expect(applyProposalToSnapshot(snapshot, { id: "x", value: "shop" }).snsX).toBe("shop");
   });
 });

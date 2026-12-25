@@ -14,6 +14,7 @@ vi.mock("@supabase/supabase-js", () => ({
 
 import {
   authorizeAdmin,
+  authorizeModerator,
   createAdminServiceClientOrNull,
   requireAdminApi,
 } from "./requireAdminApi";
@@ -85,5 +86,20 @@ describe("createAdminServiceClientOrNull", () => {
     expect(createAdminServiceClientOrNull()).not.toBeNull();
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
     expect(createAdminServiceClientOrNull()).toBeNull();
+  });
+});
+
+describe("authorizeModerator", () => {
+  const sessionWith = (role?: string) =>
+    ({ auth: { getUser: async () => ({ data: { user: role ? { id: "u1", app_metadata: { role } } : null } }) } }) as never;
+
+  it("moderator と admin を通す", async () => {
+    expect((await authorizeModerator(sessionWith("moderator"))).user?.id).toBe("u1");
+    expect((await authorizeModerator(sessionWith("admin"))).user?.id).toBe("u1");
+  });
+
+  it("出店者・未ログインは Forbidden", async () => {
+    expect(await authorizeModerator(sessionWith("vendor"))).toEqual({ user: null, error: "Forbidden" });
+    expect(await authorizeModerator(sessionWith())).toEqual({ user: null, error: "Forbidden" });
   });
 });

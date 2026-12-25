@@ -73,6 +73,7 @@ export function landmarkToSpot(landmark: Landmark): MapSpot {
     externalUrl: landmark.externalUrl,
     photoUrl: landmark.photoUrl,
     photoCredit: landmark.photoCredit,
+    photoLandmark: landmark.photoLandmark,
     landmarkKey: landmark.key,
   };
 }

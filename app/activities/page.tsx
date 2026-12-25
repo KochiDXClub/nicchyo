@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft } from "lucide-react";
-import { ACTIVITY_CATEGORY_STYLES, getActivitiesSortedDesc } from "../data/activities";
+import { ACTIVITY_CATEGORY_STYLES, getActivitiesSortedDesc, isExternalActivityImage } from "../data/activities";
 
 export const metadata: Metadata = {
   title: "取り組み",
@@ -17,18 +17,18 @@ export default function ActivitiesPage() {
   const archiveActivities = activities.slice(1);
 
   return (
-    <main className="min-h-screen bg-[#f7f1e8] px-4 py-10 text-stone-900 sm:px-6 md:px-10 md:py-14">
+    <main className="min-h-screen bg-nicchyo-base px-4 py-10 text-stone-900 sm:px-6 md:px-10 md:py-14">
       <div className="mx-auto max-w-5xl">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#8a5129] transition hover:text-[#6f3a16]"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-earth-500 transition hover:text-earth-700"
         >
           <ChevronLeft className="h-4 w-4" />
           トップへ戻る
         </Link>
 
         <div className="mt-6 space-y-4">
-          <h1 className="text-4xl font-bold leading-tight text-[#40230e] md:text-6xl">
+          <h1 className="text-4xl font-bold leading-tight text-earth-900 md:text-6xl">
             プロジェクトの歩み
           </h1>
           <p className="max-w-3xl text-lg leading-8 text-stone-700 md:text-xl">
@@ -40,15 +40,16 @@ export default function ActivitiesPage() {
 
         {latestActivity ? (
           <section className="mt-10">
-            <p className="text-sm font-semibold tracking-[0.14em] text-[#9a5a2e]">最新の取り組み</p>
+            <p className="text-sm font-semibold tracking-[0.14em] text-earth-500">最新の取り組み</p>
             <Link
               href={`/activities/${latestActivity.slug}`}
-              className="group mt-4 block overflow-hidden rounded-[2rem] border border-[#ead8c0] bg-white shadow-[0_18px_48px_rgba(102,58,20,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(102,58,20,0.12)]"
+              className="group mt-4 block overflow-hidden rounded-[2rem] border border-line-warm bg-white shadow-[0_18px_48px_rgba(102,58,20,0.08)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(102,58,20,0.12)]"
             >
               {latestActivity.image ? (
-                <div className="relative aspect-[16/8] overflow-hidden bg-[#eadcc9]">
+                <div className="relative aspect-[16/8] overflow-hidden bg-earth-100">
                   <Image
                     src={latestActivity.image}
+                    unoptimized={isExternalActivityImage(latestActivity.image)}
                     alt={latestActivity.title}
                     fill
                     sizes="(max-width: 768px) 100vw, 768px"
@@ -58,7 +59,7 @@ export default function ActivitiesPage() {
               ) : null}
               <div className="space-y-4 px-6 py-6 md:px-8 md:py-8">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-[#5b3015] px-3 py-1 text-[10px] font-bold tracking-[0.18em] text-white">
+                  <span className="rounded-full bg-earth-700 px-3 py-1 text-[10px] font-bold tracking-[0.18em] text-white">
                     最新
                   </span>
                   <span
@@ -66,12 +67,12 @@ export default function ActivitiesPage() {
                   >
                     {latestActivity.category}
                   </span>
-                  <span className="text-xs font-semibold tracking-[0.12em] text-[#9a5a2e]">
+                  <span className="text-xs font-semibold tracking-[0.12em] text-earth-500">
                     {latestActivity.date}
                   </span>
                 </div>
                 <div className="space-y-2">
-                  <h2 className="text-2xl font-bold leading-tight text-[#4c2810] md:text-3xl">
+                  <h2 className="text-2xl font-bold leading-tight text-earth-900 md:text-3xl">
                     {latestActivity.title}
                   </h2>
                   <p className="max-w-3xl text-base leading-8 text-stone-700 md:text-lg">
@@ -81,7 +82,7 @@ export default function ActivitiesPage() {
                     <p className="text-sm font-medium text-stone-500">{latestActivity.note}</p>
                   ) : null}
                 </div>
-                <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#8a5129]">
+                <p className="inline-flex items-center gap-2 text-sm font-semibold text-earth-500">
                   詳しく見る
                   <ArrowUpRight className="h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </p>
@@ -92,10 +93,10 @@ export default function ActivitiesPage() {
 
         <section className="mt-12">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-[#5b3015] shadow-sm">
+            <span className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-earth-700 shadow-sm">
               全{activities.length}件
             </span>
-            <span className="rounded-full bg-[#efe1ce] px-3 py-1.5 text-sm font-semibold text-[#7b4721]">
+            <span className="rounded-full bg-earth-100 px-3 py-1.5 text-sm font-semibold text-earth-700">
               行政連携・現地調査・発表・受賞
             </span>
           </div>
@@ -105,12 +106,13 @@ export default function ActivitiesPage() {
               <article key={`${activity.date}-${activity.title}`}>
                 <Link
                   href={`/activities/${activity.slug}`}
-                  className="group flex flex-col gap-4 rounded-[1.75rem] border border-[#ead8c0] bg-white p-5 shadow-[0_18px_48px_rgba(102,58,20,0.08)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_22px_52px_rgba(102,58,20,0.1)] sm:flex-row sm:items-center sm:p-6"
+                  className="group flex flex-col gap-4 rounded-[1.75rem] border border-line-warm bg-white p-5 shadow-[0_18px_48px_rgba(102,58,20,0.08)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_22px_52px_rgba(102,58,20,0.1)] sm:flex-row sm:items-center sm:p-6"
                 >
                   {activity.image ? (
-                    <div className="relative h-32 w-full overflow-hidden rounded-[1.5rem] bg-[#eadcc9] sm:h-28 sm:w-40 sm:shrink-0">
+                    <div className="relative h-32 w-full overflow-hidden rounded-[1.5rem] bg-earth-100 sm:h-28 sm:w-40 sm:shrink-0">
                       <Image
                         src={activity.image}
+                        unoptimized={isExternalActivityImage(activity.image)}
                         alt={activity.title}
                         fill
                         sizes="(max-width: 640px) 100vw, 160px"
@@ -118,7 +120,7 @@ export default function ActivitiesPage() {
                       />
                     </div>
                   ) : (
-                    <div className="flex h-24 w-full items-center justify-center rounded-[1.5rem] bg-[#f1e1cf] text-sm font-bold tracking-[0.14em] text-[#8a5129] sm:h-28 sm:w-40 sm:shrink-0">
+                    <div className="flex h-24 w-full items-center justify-center rounded-[1.5rem] bg-earth-100 text-sm font-bold tracking-[0.14em] text-earth-500 sm:h-28 sm:w-40 sm:shrink-0">
                       {activity.category}
                     </div>
                   )}
@@ -130,11 +132,11 @@ export default function ActivitiesPage() {
                       >
                         {activity.category}
                       </span>
-                      <span className="text-xs font-semibold tracking-[0.12em] text-[#9a5a2e]">
+                      <span className="text-xs font-semibold tracking-[0.12em] text-earth-500">
                         {activity.date}
                       </span>
                     </div>
-                    <h2 className="text-xl font-bold leading-tight text-[#4c2810]">
+                    <h2 className="text-xl font-bold leading-tight text-earth-900">
                       {activity.title}
                     </h2>
                     <p className="text-sm leading-7 text-stone-700 sm:text-base">
@@ -145,7 +147,7 @@ export default function ActivitiesPage() {
                     ) : null}
                   </div>
 
-                  <div className="flex items-center text-sm font-semibold text-[#8a5129] sm:self-stretch">
+                  <div className="flex items-center text-sm font-semibold text-earth-500 sm:self-stretch">
                     詳しく見る
                     <ArrowUpRight className="ml-2 h-4 w-4 transition duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </div>

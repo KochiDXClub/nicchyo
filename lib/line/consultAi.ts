@@ -84,7 +84,7 @@ export function getKeywordQuickResponse(text: string): string | null {
     normalized === "中止" ||
     normalized === "時間"
   ) {
-    return `日曜市の年間開催スケジュールや、雨天中止のアラートはこちらから確認できるきね！\n\n📅 日曜市カレンダーを見る：\n${APP_BASE_URL}/calendar`;
+    return `日曜市の開催日や中止・特別開催のお知らせは「近況」で確認できるきね！\n\n📅 開催日と近況を見る：\n${APP_BASE_URL}/story`;
   }
 
   if (
@@ -166,20 +166,21 @@ export async function generateLineConsultReply(
     const aiModel = await resolveAiModelFor("consult");
     // LINE の本文は電話・メールが混ざり得るので、OpenAI へ送る前にマスクする
 
-    // タイムアウト用コントローラー（LINEの返信制限時間考慮）
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 9000);
-
-    const response = await requestChatCompletion(apiKey, aiModel, {
-      messages: [
-        { role: "system", content: LINE_GRANDMA_SYSTEM_PROMPT },
-        { role: "user", content: maskPii(trimmed) },
-      ],
-      maxOutputTokens: 350,
-      temperature: 0.7,
-    });
-
-    clearTimeout(timeoutId);
+    // LINE の返信期限に間に合わせるため、9秒で打ち切る。signal は本文の読み出しまで効くので
+    // 後ろの response.json() が止まる場合も同じ catch に落ちる
+    const response = await requestChatCompletion(
+      apiKey,
+      aiModel,
+      {
+        messages: [
+          { role: "system", content: LINE_GRANDMA_SYSTEM_PROMPT },
+          { role: "user", content: maskPii(trimmed) },
+        ],
+        maxOutputTokens: 350,
+        temperature: 0.7,
+      },
+      AbortSignal.timeout(9000)
+    );
 
     if (!response.ok) {
       console.error(

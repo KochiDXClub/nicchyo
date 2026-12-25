@@ -9,6 +9,7 @@
  */
 
 import { useMemo } from "react";
+import { AdminPanel } from "@/components/admin";
 import { CONSULT_CHARACTERS } from "@/app/(public)/consult/data/consultCharacters";
 import { buildGrandmaAiSystemPrompt } from "@/lib/grandma/prompts/consultSystemPrompt";
 import { buildStreamingFormatPrompt } from "@/lib/grandma/prompts/consultConversation";
@@ -27,18 +28,16 @@ export function PromptPreview({ prompts }: { prompts: AiPromptSet }) {
   }, [previewCharacters, prompts]);
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-bold text-slate-900">保存前プレビュー</h2>
-      <p className="mt-1 text-[13px] text-slate-500">
-        いま入力している内容で、AIに送られる文の全体です。保存はまだされていません。
-        話し手はプレビュー用の例で、実際はユーザーが選んだキャラクターになります。
-      </p>
-      <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-slate-50 p-3 text-[12px] leading-relaxed text-slate-700">
+    <AdminPanel
+      as="section"
+      title="保存前プレビュー"
+      description="いま入力している内容で、AIに送られる文の全体です。保存はまだされていません。話し手はプレビュー用の例で、実際はユーザーが選んだキャラクターになります。"
+    >
+      {/* スマホでは箱の中でスクロールさせず、ページごと読む */}
+      <pre className="whitespace-pre-wrap break-words rounded-btn bg-nicchyo-ink/[0.03] p-3 font-mono text-xs leading-relaxed text-nicchyo-ink sm:max-h-96 sm:overflow-y-auto">
         {preview}
       </pre>
-      <p className="mt-2 text-[12px] text-slate-400">
-        {preview.length.toLocaleString()} 文字
-      </p>
-    </section>
+      <p className="mt-2 text-xs text-nicchyo-ink/70">{preview.length.toLocaleString()} 文字</p>
+    </AdminPanel>
   );
 }

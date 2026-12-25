@@ -5,6 +5,8 @@ import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 import { authorizeAdmin } from "../_helpers";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
+import { publicMediaKeys } from "@/lib/objectStorage/keys";
+import { getR2 } from "@/lib/objectStorage/r2.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +44,7 @@ function sniffImageType(head: Uint8Array): string | null {
  *
  * ストレージのポリシーは出店者の自分フォルダ運用を前提にしているため、
  * 運営の画像はサービスロールで market-events/ 配下に置く（管理者認可の後にのみ実行）。
+ * R2 が使えるとき（lib/objectStorage/r2.server.ts の getR2）は R2 の公開バケットの events/ に置く。
  * 返す公開URLは validateImageUrl が通す形式と一致する。
  */
 export async function POST(req: Request) {
@@ -91,13 +94,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "画像ファイルが不正です" }, { status: 400 });
   }
 
-  const path = `market-events/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-  const { error: uploadError } = await dc.storage
-    .from("vendor-images")
-    .upload(path, file, { contentType: file.type, upsert: false });
+  // R2 が使えるときは公開バケットの events/{年}/ に置く（毎回新しい名前なので、1年キャッシュしてよい）
+  const r2 = getR2();
+  let path: string;
+  let url: string;
+  if (r2) {
+    path = publicMediaKeys.eventImage(new Date().getUTCFullYear(), crypto.randomUUID(), ext);
+    try {
+      await r2.put("public", path, new Uint8Array(await file.arrayBuffer()), { contentType: file.type });
+    } catch {
+      return NextResponse.json({ error: "アップロードに失敗しました" }, { status: 500 });
+    }
+    url = r2.publicUrl(path);
+  } else {
+    path = `market-events/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await dc.storage
+      .from("vendor-images")
+      // 毎回新しい名前で保存し上書きしないので、長くキャッシュしてよい（#663）
+      .upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
 
-  if (uploadError) {
-    return NextResponse.json({ error: "アップロードに失敗しました" }, { status: 500 });
+    if (uploadError) {
+      return NextResponse.json({ error: "アップロードに失敗しました" }, { status: 500 });
+    }
+    url = dc.storage.from("vendor-images").getPublicUrl(path).data.publicUrl;
   }
 
   // サービスロールによる特権書き込みなので、他の管理操作と同様に痕跡を残す
@@ -112,6 +131,5 @@ export async function POST(req: Request) {
     }
   );
 
-  const { data } = dc.storage.from("vendor-images").getPublicUrl(path);
-  return NextResponse.json({ url: data.publicUrl });
+  return NextResponse.json({ url });
 }

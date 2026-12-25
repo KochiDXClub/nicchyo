@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { Shop } from "@/app/(public)/map/types/shopData";
+import { buildVendorShops } from "@/app/(public)/map/services/shopDb";
 import {
   applyShopTranslation,
   buildTranslationSource,
+  buildVendorTranslationSource,
   hasTranslatableText,
   limitSourceForTranslation,
   parseTranslationOutput,
@@ -174,5 +176,62 @@ describe("選択項目はAI翻訳から除外", () => {
   test("古いAI訳の雨天対応が混ざっても保存キーを上書きしない", () => {
     const legacy = { name: null, strength: null, style: null, products: {}, rainPolicy: "Closed in the rain" };
     expect(applyShopTranslation({ ...baseShop, rainPolicy: "outdoor" }, legacy).rainPolicy).toBe("outdoor");
+  });
+});
+
+describe("buildVendorTranslationSource", () => {
+  const vendor = {
+    id: "v1",
+    shop_name: "山田農園",
+    strength: "朝採れです",
+    style: "テント",
+    style_tags: null,
+    category_id: null,
+    categories: null,
+    payment_methods: null,
+    rain_policy: null,
+    schedule: null,
+    shop_image_url: null,
+    shop_image_kind: null,
+    sns_instagram: null,
+    sns_x: null,
+    sns_hp: null,
+    business_hours_start: null,
+    business_hours_end: null,
+    introduction: null,
+    closed_dates: null,
+  };
+  const listedRows = [
+    { id: "p1", vendor_id: "v1", name: "トマト", image_url: "https://example.supabase.co/a.webp", sort_order: 1, price: 300 },
+    { id: "p4", vendor_id: "v1", name: "きゅうり", image_url: null, sort_order: 2, price: null },
+  ];
+  // 一覧に出さない行（sort_order が null）。写真のある行は原文に入り、写真の無い行は入らない
+  const unlistedRows = [
+    { id: "p2", vendor_id: "v1", name: "ししとう", image_url: "https://example.supabase.co/b.webp", sort_order: null, price: null },
+    { id: "p3", vendor_id: "v1", name: "ゴーヤ", image_url: null, sort_order: null, price: null },
+  ];
+
+  type Row = (typeof listedRows)[number] | (typeof unlistedRows)[number];
+
+  // 地図の店舗から作った原文と、行から作った原文が同じ（＝ハッシュも同じ）でなければ、保存した訳が古い扱いで隠れる
+  test.each<[string, Row[]]>([
+    ["主な商品と一覧に出さない行がある", [...listedRows, ...unlistedRows]],
+    ["主な商品だけ", listedRows],
+    ["一覧に出さない行だけ", unlistedRows],
+    ["商品が無い", []],
+  ])("%s とき、地図の店舗から作った原文と一致する", (_label, products) => {
+    const [shop] = buildVendorShops(
+      {
+        vendors: [vendor],
+        ownerProfiles: [],
+        categories: [],
+        products,
+        areas: [],
+        locations: [{ id: "l1", store_number: 12, latitude: 33.5, longitude: 133.5, district: "三丁目" }],
+        assignments: [{ vendor_id: "v1", location_id: "l1", market_date: "2026-10-11" }],
+      },
+      []
+    );
+    expect(buildVendorTranslationSource(vendor, products)).toEqual(buildTranslationSource(shop));
   });
 });

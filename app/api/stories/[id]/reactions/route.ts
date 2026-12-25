@@ -3,39 +3,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/adminClient";
 import { requireSameOrigin } from "@/lib/security/requestGuards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
-import { normalizeVisitorKey, isValidContentId } from "./_helpers";
+import { isValidContentId } from "./_helpers";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-async function readReactionState(
-  supabase: SupabaseClient,
-  contentId: string,
-  visitorKey: string
-): Promise<{ count: number; reacted: boolean }> {
-  const [countResult, mineResult] = await Promise.all([
-    supabase
-      .from("content_reactions")
-      .select("*", { count: "exact", head: true })
-      .eq("vendor_content_id", contentId),
-    supabase
-      .from("content_reactions")
-      .select("id")
-      .eq("vendor_content_id", contentId)
-      .eq("visitor_key", visitorKey)
-      .maybeSingle(),
-  ]);
+// どの投稿にハートしたかは端末だけが覚え、サーバーは投稿ごと・日ごとの件数だけを持つ（#1069 判断 G）。
+// 来訪者の ID は受け取らない。二重のハート・他人の投稿のハートを減らすことは、回数制限で抑える。
+// content_reaction_daily と関数は生成済み Database 型に未登録のため型は付けない。
 
-  return {
-    count: countResult.count ?? 0,
-    reacted: !!mineResult.data,
-  };
+/** ハートの数。読めなければ null（0 件と取り違えて返さない） */
+async function readReactionCount(supabase: SupabaseClient, contentId: string): Promise<number | null> {
+  const { data, error } = await supabase.rpc("get_reaction_counts", { content_ids: [contentId] });
+  if (error) {
+    console.error("[stories/reactions] read failed:", error.message);
+    return null;
+  }
+  const row = ((data ?? []) as Array<{ cnt: number | string }>)[0];
+  return row ? Number(row.cnt) : 0;
 }
 
 export async function GET(req: Request, { params }: Params) {
-  // レビュー指摘対応: GET は POST 同様 same-origin ＋ レート制限を課す
-  // （visitorKey がクエリパラメータで漏れた場合の照会封じ・無制限アクセス防止）
   const originCheck = requireSameOrigin(req);
   if (!originCheck.ok) return originCheck.response;
 
@@ -50,20 +39,15 @@ export async function GET(req: Request, { params }: Params) {
   if (!isValidContentId(id)) {
     return NextResponse.json({ error: "不正な id です" }, { status: 400 });
   }
-  const visitorKey = normalizeVisitorKey(new URL(req.url).searchParams.get("visitorKey"));
-  if (!visitorKey) {
-    return NextResponse.json({ error: "visitorKey が必要です" }, { status: 400 });
-  }
 
-  // 読み書きはすべてサービスロールで行う（直接の匿名アクセスは許可しない）。
-  // content_reactions は生成済み Database 型に未登録のため型は付けない。
   const supabase = createAdminClient() as unknown as SupabaseClient | null;
   if (!supabase) {
     return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
   }
 
-  const state = await readReactionState(supabase, id, visitorKey);
-  return NextResponse.json(state);
+  const count = await readReactionCount(supabase, id);
+  if (count === null) return NextResponse.json({ error: "リアクションを読み込めませんでした" }, { status: 500 });
+  return NextResponse.json({ count });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -81,10 +65,19 @@ export async function POST(req: Request, { params }: Params) {
   if (!isValidContentId(id)) {
     return NextResponse.json({ error: "不正な id です" }, { status: 400 });
   }
-  const body = (await req.json().catch(() => ({}))) as { visitorKey?: unknown };
-  const visitorKey = normalizeVisitorKey(body.visitorKey);
-  if (!visitorKey) {
-    return NextResponse.json({ error: "visitorKey が必要です" }, { status: 400 });
+  const body = (await req.json().catch(() => ({}))) as { reacted?: unknown };
+  if (typeof body.reacted !== "boolean") {
+    return NextResponse.json({ error: "reacted が必要です" }, { status: 400 });
+  }
+
+  // ID が無いので、外す操作は誰の投稿のハートでも減らせる。押すより厳しく回数を絞る
+  if (!body.reacted) {
+    const unlikeLimited = await enforceRateLimit(req, {
+      bucket: "story-reactions-unlike",
+      limit: 10,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (unlikeLimited) return unlikeLimited;
   }
 
   const supabase = createAdminClient() as unknown as SupabaseClient | null;
@@ -92,33 +85,17 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
   }
 
-  // 既存判定 → トグル（あれば削除 / なければ挿入）
-  const { data: existing } = await supabase
-    .from("content_reactions")
-    .select("id")
-    .eq("vendor_content_id", id)
-    .eq("visitor_key", visitorKey)
-    .maybeSingle();
-
-  if (existing) {
-    const { error } = await supabase
-      .from("content_reactions")
-      .delete()
-      .eq("vendor_content_id", id)
-      .eq("visitor_key", visitorKey);
-    if (error) {
-      return NextResponse.json({ error: "リアクションの更新に失敗しました" }, { status: 500 });
-    }
-  } else {
-    const { error } = await supabase
-      .from("content_reactions")
-      .insert({ vendor_content_id: id, visitor_key: visitorKey });
-    // unique 制約違反（同時押しで二重 insert）は「既に押されている」とみなして無視する
-    if (error && error.code !== "23505") {
-      return NextResponse.json({ error: "リアクションの更新に失敗しました" }, { status: 500 });
-    }
+  // 戻り値は投稿の新しい合計（0 未満にはならない）。公開中でない投稿に足そうとすると P0002
+  const { data, error } = await supabase.rpc("adjust_content_reaction", {
+    p_content_id: id,
+    p_delta: body.reacted ? 1 : -1,
+  });
+  if (error?.code === "P0002") {
+    return NextResponse.json({ error: "投稿が見つかりません" }, { status: 404 });
   }
-
-  const state = await readReactionState(supabase, id, visitorKey);
-  return NextResponse.json(state);
+  if (error) {
+    console.error("[stories/reactions] update failed:", error.message);
+    return NextResponse.json({ error: "リアクションの更新に失敗しました" }, { status: 500 });
+  }
+  return NextResponse.json({ count: Number(data) });
 }
