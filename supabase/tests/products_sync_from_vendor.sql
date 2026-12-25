@@ -1,5 +1,6 @@
 -- 商品の移行期間の橋渡し（vendors の配列 → products）の動きを確かめる。
--- マイグレーション 20261208140000（トリガー sync_products_from_vendor）と 20261208170000（配列が空の店舗の修正）。
+-- マイグレーション 20261208140000（トリガー sync_products_from_vendor）と 20261208170000（配列が空の店舗の修正）、
+-- 20261225120000（全部外したときの修正）。
 --
 -- 特に、配列（main_products）が空の店舗で並び順（sort_order）を消さないこと。
 -- 消すと、店名だけ直した保存などで地図・AI 案内から商品が消える（#1362 のレビュー）。
@@ -61,6 +62,15 @@ begin
   if (select count(*) from public.products where vendor_id = v and is_signature) <> 1
      or not (select is_signature from public.products where vendor_id = v and name = 'ぶどう') then
     raise exception '看板の付け替えがおかしい';
+  end if;
+
+  -- 6. 名前のあった配列を空にしたら（全部外したら）、残った行も一覧に出さない。看板の印は残る
+  update public.vendors set main_products = '{}', main_product_prices = '{}'::jsonb where id = v;
+  if exists (select 1 from public.products where vendor_id = v and sort_order is not null) then
+    raise exception '全部外したのに一覧に商品が残る';
+  end if;
+  if not (select is_signature from public.products where vendor_id = v and name = 'ぶどう') then
+    raise exception '全部外したら看板の印まで消えた';
   end if;
 
   -- 同期の関数は RPC として呼べない
