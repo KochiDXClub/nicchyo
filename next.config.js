@@ -1,6 +1,37 @@
+/**
+ * R2 の公開バケットの配信 URL（R2_PUBLIC_BASE_URL）を next/image に許可する。未設定なら何も足さない。
+ * 店舗写真などが置かれる場所（docs/OBJECT_STORAGE.md）
+ */
+function r2RemotePatterns() {
+  const raw = process.env.R2_PUBLIC_BASE_URL?.trim();
+  if (!raw) return [];
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return [];
+    const base = url.pathname.replace(/\/+$/, '');
+    return [{ protocol: 'https', hostname: url.hostname, pathname: `${base}/**` }];
+  } catch {
+    return [];
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false, // Leaflet が開発モードで二重初期化されるのを防ぐ
+
+  // R2 の公開バケットの配信 URL を、ブラウザの判定（lib/objectStorage/publicUrl.ts）にも渡す。秘密ではない
+  // R2 のエンドポイントのホストは、非公開画像の署名 URL の判定（lib/vendorInquiries/constants.ts）に使う。
+  // アカウント ID は署名 URL にもそのまま入るので秘密ではない
+  env: {
+    NEXT_PUBLIC_MEDIA_BASE_URL: process.env.R2_PUBLIC_BASE_URL?.trim() || '',
+    NEXT_PUBLIC_R2_ENDPOINT_HOST: process.env.R2_ACCOUNT_ID?.trim()
+      ? `${process.env.R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com`
+      : '',
+  },
+
+  // next dev が AGENTS.md に Next.js 用の案内ブロックを自動で書き足すのを止める。
+  // AGENTS.md はチームで管理しているため、dev を起動するたびに未コミットの差分が出ないようにする。
+  agentRules: false,
 
   experimental: {
     // 直前に見たページの内容を一定時間クライアントに残す（Next 15 以降の既定は 0 秒＝残さない）。
@@ -17,6 +48,8 @@ const nextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 86400, // 店舗写真は出店者の更新時に ?v= 付きの新URLになる（管理者の差し替えは同URL。最大1日古い写真が残りうる）
+    // 期限付きの近況写真（拡張子のない /api/stories/media/:id）は、変換先にコピーを残さない。
+    localPatterns: ['/*', '/**/*'].map(pathname => ({ pathname: pathname + '.{png,jpg,jpeg,webp,avif,gif,svg,ico}' })),
     remotePatterns: [
       {
         // Supabase Storage（出店者がアップロードした店舗写真・投稿画像）
@@ -30,6 +63,7 @@ const nextConfig = {
         hostname: 'lh3.googleusercontent.com',
         pathname: '/**',
       },
+      ...r2RemotePatterns(),
     ],
   },
 
@@ -43,6 +77,9 @@ const nextConfig = {
   // /news は「お知らせ」一覧ページ。以前の /news → /calendar の恒久転送は外した（#1014）
   async redirects() {
     return [
+      // 独立した開催カレンダーは近況へ統合。既存URLの言語とクエリは維持する。
+      { source: '/calendar', destination: '/story', permanent: true },
+      { source: '/en/calendar', destination: '/en/story', permanent: true },
       // 店舗のQRコードは店舗管理（一覧と詳細）に統合した
       {
         source: '/admin/shop-claims',

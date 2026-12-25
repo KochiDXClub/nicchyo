@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Download } from "lucide-react";
+import { AdminButton, AdminField, AdminPanel, AdminSelect } from "@/components/admin";
 
 type ExportType = "page_analytics" | "shop_views" | "search_logs" | "consult_logs" | "guide_events";
 
@@ -49,36 +51,42 @@ export default function AnalyticsExportButton() {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <select
-        value={exportType}
-        onChange={(e) => setExportType(e.target.value as ExportType)}
-        className="rounded-lg border border-nicchyo-ink/20 px-3 py-1.5 text-sm"
-      >
-        {EXPORT_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-      <select aria-label="出力形式" value={mode} onChange={(e) => setMode(e.target.value as "summary" | "raw")} className="rounded-lg border border-nicchyo-ink/20 px-3 py-1.5 text-sm">
-        <option value="summary">日別集計</option><option value="raw">生データ（個人情報を含む場合があります）</option>
-      </select>
-      <select
-        value={days}
-        onChange={(e) => setDays(Number(e.target.value))}
-        className="rounded-lg border border-nicchyo-ink/20 px-3 py-1.5 text-sm"
-      >
-        {DAYS_OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>直近{o.label}</option>
-        ))}
-      </select>
-      <button
-        type="button"
-        onClick={() => void handleExport()}
-        disabled={loading}
-        className="rounded-lg bg-amber-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
-      >
-        {loading ? "出力中..." : "CSV ダウンロード"}
-      </button>
-    </div>
+    <AdminPanel
+      as="section"
+      title="CSV の書き出し"
+      description="集計の元になるデータを、種類・形式・期間を選んで CSV でダウンロードします。"
+      footer={
+        <AdminButton
+          onClick={() => void handleExport()}
+          loading={loading}
+          loadingText="出力中..."
+          icon={<Download className="h-4 w-4" aria-hidden="true" />}
+        >
+          CSV ダウンロード
+        </AdminButton>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <AdminField label="データの種類">
+          <AdminSelect value={exportType} onChange={(e) => setExportType(e.target.value as ExportType)}>
+            {EXPORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="出力形式">
+          <AdminSelect value={mode} onChange={(e) => setMode(e.target.value as "summary" | "raw")}>
+            <option value="summary">日別集計</option><option value="raw">生データ（個人情報を含む場合があります）</option>
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="期間">
+          <AdminSelect value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {DAYS_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>直近{o.label}</option>
+            ))}
+          </AdminSelect>
+        </AdminField>
+      </div>
+    </AdminPanel>
   );
 }

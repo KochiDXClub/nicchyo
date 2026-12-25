@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Surface } from "@/components/ui";
+import { AdminLoadingState, AdminNotice, AdminPanel } from "@/components/admin";
 
 /** 現場登録のメモを店舗管理で閲覧する（読み取りのみ。編集は現場登録の画面で行う） */
 export function ShopFieldMemoSection({ vendorId }: { vendorId: string }) {
@@ -23,15 +23,14 @@ export function ShopFieldMemoSection({ vendorId }: { vendorId: string }) {
   }, [vendorId]);
 
   return (
-    <Surface as="section" padding="sm">
-      <h2 className="mb-1 text-sm font-semibold text-nicchyo-ink/70">現場のメモ（閲覧のみ）</h2>
-      {error && <p className="text-sm text-nicchyo-ink/70">{error}</p>}
-      {!error && memo === null && <p className="text-sm text-nicchyo-ink/50">読み込み中…</p>}
+    <AdminPanel as="section" title="現場のメモ（閲覧のみ）">
+      {error && <AdminNotice tone="critical">{error}</AdminNotice>}
+      {!error && memo === null && <AdminLoadingState />}
       {!error && memo !== null && (memo ? (
         <p className="whitespace-pre-wrap break-words text-sm text-nicchyo-ink">{memo}</p>
       ) : (
-        <p className="text-sm text-nicchyo-ink/50">メモはありません</p>
+        <p className="text-sm text-nicchyo-ink/70">メモはありません</p>
       ))}
-    </Surface>
+    </AdminPanel>
   );
 }

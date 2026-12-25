@@ -1,31 +1,25 @@
-# マップのパフォーマンス方針
+# マップの性能設計と測り方
 <!-- doc-path-base: app/(public)/map/ -->
 
-店舗約300件を載せる `/map` を、スマホで滑らかに動かすための要点。数値の実測は管理画面の計測ページ（`app/(public)/admin/map-perf`）と `MapPerfBridge.tsx` で取る。
+## 描画・読み込み
 
-## 構成の前提
+現行の公開マップは MapLibre GL JS のみ。旧 Leaflet の DOM マーカー・クラスタリングは現行の最適化ではない。[レイヤー構成](./LAYER_ARCHITECTURE.md)を参照。
 
-- Leaflet 版は、店舗を `L.divIcon`（DOM マーカー）で描く。`OptimizedShopLayerWithClustering` が `useMap()` で Leaflet を取得し、生 API でマーカーを管理する。`leaflet.markercluster` の `markerClusterGroup` に載せているが、`disableClusteringAtZoom: 1` なので実質クラスタ化はせず、画面内のマーカーだけを DOM に載せる（ビューポート外のマーカーは載せない）ために使っている。屋台の見た目は [ARCHITECTURE_SHOP_MARKERS.md](./ARCHITECTURE_SHOP_MARKERS.md)
-- MapLibre 版（`components/maplibre/`）は WebGL。店舗はシンボルレイヤーで GPU 描画する。移行中の並走検証用
-- 切替と各施策のオン・オフは `lib/mapFeatureFlags.ts`。優先順位は URL の `?mapFlags=` → 管理画面の設定（`system_settings.map_flags`）→ 既定値。フラグの意味と既定値はそのファイルのコメントが正
+| 工夫 | 実装の入口 |
+|---|---|
+| 最初の表示 | サーバーで店舗・道・ランドマークを並列取得し、個別に失敗を扱う。座標のある店をプロフィール一覧に重複転送しない。[地図ページ](../app/(public)/map/page.tsx) |
+| 店舗データ | 基本データをキャッシュし、短い間隔の差分を重ねる。公開店舗数が合わない場合は公開中の ID と突合。キャッシュが使えない場合は取得し直し、差分失敗時は既存データで続行する。[shopCache.ts](../app/(public)/map/services/shopCache.ts) |
+| 地図描画 | 地図本体をクライアントで遅延読み込みし、店舗を GeoJSON のシンボルとして描画する。ベクター背景の任意スプライトは初期スタイルから分離。ランドマーク画像の準備ができたら表示し、動きを減らす設定ではフェードを省く。[MapViewMapLibre.tsx](../app/(public)/map/components/maplibre/MapViewMapLibre.tsx) |
+| UI の出現 | 検索バーの出現と地図データの準備は別。控えめなモーションで見せ、クリック・タップのための追加待ち時間にしない。[MapPageClient.tsx](../app/(public)/map/MapPageClient.tsx) |
 
-## 入っている施策
+地図の表示条件を比較するときは、[フラグ定義](../lib/mapFeatureFlags.ts)に加え、実際に描画側がそのフラグを参照しているか確認する。URLの実験値、運営の保存値、コードの既定値の順で評価する。
 
-| 施策 | 内容 | 場所 |
+## 3種類の計測を混同しない
+
+| 何を知りたいか | どこで測るか | 結果の読み方 |
 |---|---|---|
-| ズームで React を再描画しない | ズーム値ではなく「表示モードの真偽値」だけを state に持つ（`zoomRenderIsolation`） | `MapView.tsx` |
-| 店舗レイヤーを付け外ししない | 低ズームではペインごと非表示にし、境界をまたぐたびの 300 マーカー再生成を避ける（`shopLayerHiding`） | `OptimizedShopLayerWithClustering.tsx` |
-| DOM の作り直しを 1 境界に限る | `stall` / `photo` / `nameplate` は同じ DOM で CSS クラスだけ切り替え、`setIcon()` は `dot` と他の境界だけ（[MAP_MARKER_DESIGN.md](./MAP_MARKER_DESIGN.md)） | `config/displayConfig.ts` |
-| 屋台は 1 本の inline SVG | div を 6 枚積む方式より軽い（`stallRenderer` = `svg`） | `utils/markerHtmlGenerator.ts` |
-| ランドマーク画像の倍率は CSS 変数 | ズームごとに DivIcon を作り直さない（`landmarkCssScale`） | `MapOverlays.tsx` ほか |
-| 背景オーバーレイは WebP | SVG はズームごとに CPU で描き直されて遅かった（`backgroundOverlay` = `webp`） | `BackgroundOverlay.tsx` |
-| 詳細バナーは MapContainer の外 | バナーの開閉で地図を再描画しない | `MapView.tsx` / `MapPageClient.tsx` |
-| MapLibre 版の差分更新 | 表示状態が変わった店だけ地図に送る。`memo` で包み、現在地の更新で描き直さない | `maplibre/shopFeatures.ts` / `MapViewMapLibre.tsx` |
-| 店舗データの取得 | サーバー側で取得して props で渡す（`fetchPublicShops`） | `app/(public)/map/page.tsx` / `services/shopCache.ts` |
+| 店舗データの取得にどれだけ待つか | 管理画面のマップ計測、[計測API](../app/api/admin/map-perf/shop-reads/route.ts) | 匿名権限による基本データ取得をキャッシュなしで実施。通信込みの取得時間であり、SQL単体・画面描画・通常のキャッシュヒットは含まない |
+| ブラウザの描画・操作が遅いか | マップ計測、`?perf=1`、Chrome DevTools | 端末・回線・ビューポート・キャッシュ状態と操作手順を揃えて比較。同じ条件で複数回取り、場面ごとの時間とばらつきを残す |
+| 実際の来訪者の表示速度 | [Web Vitals 管理画面](../app/(public)/admin/web-vitals/page.tsx) | 今日／直近7日の p75。実測数と推定件数は区別する。INP は観測操作の最大値による近似で、LCP 等と同じ件数とは限らない。修正直後の期間集計は修正前の閲覧を含みうる |
 
-## 計測するとき
-
-1. Chrome DevTools の Performance で、ズーム操作を録画して Scripting 時間を前後比較する
-2. React DevTools の Profiler で、ズーム中の再レンダリング回数を見る
-3. 実験は `?mapFlags=<key>:<value>`（例: `roadSnap:integrated`）で切り替えて同条件で比べる。CPU スロットリングは 4 倍を目安にする
-4. 結果から既定値を変えるときは、`lib/mapFeatureFlags.ts` の `DEFAULT_MAP_FEATURE_FLAGS` とそのコメント（計測日・結論）を更新する
+[WebVitalsReporter](../app/components/WebVitalsReporter.tsx) は抽出対象の最初の表示を計測し、離脱などで送信する。計測拒否は尊重し、別ルートへ移ったあとの操作を最初のページには混ぜない。特定の修正による効果は、同条件の変更前後計測か、反映後の比較可能な期間で確認する。

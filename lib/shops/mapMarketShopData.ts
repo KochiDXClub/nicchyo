@@ -13,6 +13,8 @@ import { nextWeekdayJstString } from "@/lib/time/jstDate";
 export type MapMarketSelection = {
   markets: PublicMarket[];
   initial?: PublicMarket;
+  /** 開催回を指定する出店確認用。通常の地図は従来どおり次の曜日を使う。 */
+  occurrenceDates?: ReadonlyMap<string, string>;
 };
 
 export function scopeShopLocations(base: VendorShopBaseRows, market: PublicMarket): VendorShopBaseRows {
@@ -64,11 +66,26 @@ export async function buildMarketShopData(
   const placementMarkets = new Map<string, PublicMarket>();
   const markets = [...selection.markets].sort((a, b) => Number(b.id === selection.initial?.id) - Number(a.id === selection.initial?.id));
   const visible = new Set(visibleIds.keys());
+  // 店の ID は、予定の公開切替の前でも店舗 ID（1000以上）を使う。場所の番号を ID にすると、
+  // お気に入りページ・店舗ページ（どちらも店舗 ID）で同じ店を見つけられない
+  const identified: VendorShopBaseRows = {
+    ...base,
+    vendors: base.vendors.flatMap((vendor) => {
+      const publicId = visibleIds.get(vendor.id);
+      return publicId === undefined ? [] : [{ ...vendor, public_shop_id: publicId }];
+    }),
+  };
   for (const market of markets) {
-    const scoped = scopeShopLocations(base, market);
+    const scoped = scopeShopLocations(identified, market);
     const plan = schedules.get(market.id);
     const legacy = market.slug === "nichiyo" && !scheduleEnabled;
     if (!legacy && !plan) continue;
+
+    const occurrenceDate = selection.occurrenceDates?.get(market.id);
+    if (legacy && occurrenceDate && new Date(occurrenceDate + "T00:00:00Z").getUTCDay() !== market.weekday) {
+      // 曜日外の特別開催には常設ピンを流用せず、当日の旧配置だけを対象にする。
+      scoped.assignments = scoped.assignments.filter((row) => row.market_date === occurrenceDate);
+    }
 
     if (plan) {
       const { data, date } = plan;
@@ -77,10 +94,6 @@ export async function buildMarketShopData(
       scoped.assignments = assignments.filter(
         (row) => row.vendor_id && (vendorStatuses.get(row.vendor_id) === "scheduled" || !managed.has(row.vendor_id))
       );
-      scoped.vendors = scoped.vendors.flatMap((vendor) => {
-        const publicId = visibleIds.get(vendor.id);
-        return publicId === undefined ? [] : [{ ...vendor, public_shop_id: publicId }];
-      });
       for (const [id, status] of vendorStatuses) {
         if (!statuses.has(id) || statuses.get(id) === "unknown") {
           statuses.set(id, status);
@@ -88,7 +101,7 @@ export async function buildMarketShopData(
         }
       }
     }
-    const shops = legacy ? buildVendorShops(scoped, posts) : buildVendorShops(scoped, posts, {
+    const shops = buildVendorShops(scoped, posts, {
       stableIds: true,
       useStoredRoadSide: market.slug !== "nichiyo",
     });
@@ -96,12 +109,10 @@ export async function buildMarketShopData(
       if (!shop.vendorId) continue;
       const primary = placements.get(shop.vendorId);
       if (!primary) {
-        placements.set(shop.vendorId, shop);
+        placements.set(shop.vendorId, { ...shop, marketId: market.id });
         placementMarkets.set(shop.vendorId, market);
         continue;
       }
-      // 旧識別子の利用中も、日曜市に出る店舗のお気に入りは市を切り替えても同じ ID で扱う。
-      if (legacy) primary.id = shop.id;
       const { lat, lng, position, chome, roadSide, assignmentMarketDate } = shop;
       (primary.otherMarketLocations ??= []).push({ marketId: market.id, lat, lng, position, chome, roadSide, assignmentMarketDate });
     }

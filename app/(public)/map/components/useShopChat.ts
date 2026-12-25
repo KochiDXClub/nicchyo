@@ -4,12 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readTextStream } from "@/lib/ai/readTextStream";
 import type { ShopChatCharacterView } from "@/lib/grandma/shopChat/character";
 import { SHOP_CHAT_MAX_HISTORY } from "@/lib/grandma/shopChat/request";
+import { useT } from "@/lib/i18n/LocaleContext";
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 
-const ERROR_TEXT = "うまく答えられませんでした。もう一度試してみてください。";
-/** 途中まで出た答えが切れたとき、その末尾に足す。足さないと切れた答えが完結して見える */
-const TRUNCATED_NOTE = "\n\n（途中で切れてしまいました。もう一度試してみてください。）";
 /**
  * 1回の答えを待つ上限。OpenAI や回線が詰まったときに「考え中」のまま固まらないよう、
  * ここで打ち切って失敗として見せる。サーバー側（shop-chat の route.ts）はこれより短く打ち切る
@@ -21,6 +19,8 @@ const SHOP_CHAT_TIMEOUT_MS = 30_000;
  * 送るのは shopId・質問・これまでのやりとりだけ（お店の情報はサーバーが読む）。
  */
 export function useShopChat(shopId: number) {
+  // 失敗の知らせは画面の言語で出す（英語のページで日本語の知らせが混ざらないように）
+  const t = useT();
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [streaming, setStreaming] = useState(false);
   /** 直近の回答を識別する ID と、そのときの質問。評価を送るときに使う */
@@ -86,7 +86,13 @@ export function useShopChat(shopId: number) {
             const copy = [...prev];
             const last = copy[copy.length - 1];
             if (last?.role === "assistant") {
-              copy[copy.length - 1] = { ...last, text: last.text ? last.text + TRUNCATED_NOTE : ERROR_TEXT };
+              // 途中まで出た答えが切れたときは、その末尾に足す。足さないと切れた答えが完結して見える
+              copy[copy.length - 1] = {
+                ...last,
+                text: last.text
+                  ? `${last.text}\n\n${t("（途中で切れてしまいました。もう一度試してみてください。）")}`
+                  : t("うまく答えられませんでした。もう一度試してみてください。"),
+              };
             }
             return copy;
           });
@@ -97,7 +103,7 @@ export function useShopChat(shopId: number) {
         abortRef.current = null;
       }
     },
-    [messages, shopId, streaming]
+    [messages, shopId, streaming, t]
   );
 
   const abort = useCallback(() => {

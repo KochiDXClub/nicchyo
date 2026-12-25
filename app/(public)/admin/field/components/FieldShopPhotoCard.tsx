@@ -8,7 +8,10 @@ import type { AdminShopDetail } from "@/lib/admin/shopEdit";
 import { PanoramaThumbPicker, ShopImageKindField } from "@/components/ui";
 import { useObjectUrl } from "@/lib/hooks/useObjectUrl";
 import { useShopImageKind } from "@/lib/image/useShopImageKind";
-import { Card, buttonClass, readError } from "./fieldFormParts";
+import { Camera, ImagePlus } from "lucide-react";
+import { AdminButton, AdminNotice, adminButtonClass } from "@/components/admin";
+import { cn } from "@/lib/utils/cn";
+import { FieldCard, fieldInsetClass, readError } from "./fieldFormParts";
 
 /**
  * 現場登録の「店舗の写真」。撮影・選択した写真を種類（普通／全周）を決めて登録し、
@@ -86,61 +89,68 @@ export function FieldShopPhotoCard({
     }
   };
 
+  const pickDisabled = !shop.photo_use_allowed || photoBusy;
   return (
-      <Card title="店舗の写真" hint={photoUseAllowedInForm ? undefined : "写真を使う許可をもらってから、撮影するか端末の写真から選んで登録します（上の「写真の掲載も許可をもらった」にチェック → 保存）。"}>
+      <FieldCard title="店舗の写真" hint={photoUseAllowedInForm ? undefined : "写真を使う許可をもらってから、撮影するか端末の写真から選んで登録します（上の「写真の掲載も許可をもらった」にチェック → 保存）。"}>
         {shop.shop_image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={shop.shop_image_url} alt={`${shop.shop_name}の写真`} className="max-h-64 w-full rounded-lg border border-line object-contain" />
+          <img src={shop.shop_image_url} alt={`${shop.shop_name}の写真`} className="max-h-64 w-full rounded-btn object-contain ring-1 ring-line" />
         ) : (
-          <p className="text-sm text-nicchyo-ink/40">まだ写真がありません</p>
+          <p className="text-sm text-nicchyo-ink/70">まだ写真がありません</p>
         )}
         {shop.shop_image_url && shop.shop_image_kind === "panorama" ? (
-          <p className="text-[13px] font-semibold text-nicchyo-ink/70">全周カメラ（360°）の写真として登録済み</p>
+          <p className="text-xs font-semibold text-nicchyo-ink/70">全周カメラ（360°）の写真として登録済み</p>
         ) : null}
         {shop.shop_image_url && shop.shop_image_kind === "panorama" ? (
           recropping ? (
-            <div className="space-y-2 rounded-lg border border-line p-3">
+            <div className={fieldInsetClass}>
               <PanoramaThumbPicker src={shop.shop_image_url} value={thumbCenter} onChange={setThumbCenter} disabled={photoBusy} />
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" disabled={photoBusy} onClick={() => setRecropping(false)} className={`${buttonClass} border border-line bg-white text-nicchyo-ink`}>
+                <AdminButton className="whitespace-normal" disabled={photoBusy} onClick={() => setRecropping(false)}>
                   やめる
-                </button>
-                <button type="button" disabled={photoBusy} onClick={() => void recropThumb()} className={`${buttonClass} bg-amber-500 text-white disabled:opacity-50`}>
+                </AdminButton>
+                <AdminButton variant="primary" className="whitespace-normal" disabled={photoBusy} onClick={() => void recropThumb()}>
                   {photoBusy ? "保存しています…" : "この位置で保存"}
-                </button>
+                </AdminButton>
               </div>
             </div>
           ) : (
-            <button
-              type="button"
+            <AdminButton
+              block
               disabled={photoBusy || !shop.photo_use_allowed}
               onClick={() => {
                 setThumbCenter(0.5);
                 setRecropping(true);
               }}
-              className={`${buttonClass} border border-line bg-white text-nicchyo-ink disabled:opacity-50`}
             >
               サムネイルの切り取り位置を変える
-            </button>
+            </AdminButton>
           )
         ) : null}
         {/* 撮る（カメラを起動）と、選ぶ（端末の写真から）は別の入口にする */}
         <div className="grid grid-cols-2 gap-2">
           {[
-            { key: "camera", label: "写真を撮る", capture: "environment" as const },
-            { key: "library", label: "写真を選ぶ", capture: undefined },
+            { key: "camera", label: "写真を撮る", capture: "environment" as const, Icon: Camera },
+            { key: "library", label: "写真を選ぶ", capture: undefined, Icon: ImagePlus },
           ].map((entry) => (
             <label
               key={entry.key}
-              className={`${buttonClass} cursor-pointer bg-amber-500 text-white ${!shop.photo_use_allowed || photoBusy ? "pointer-events-none opacity-50" : ""}`}
+              className={adminButtonClass({
+                block: true,
+                className: cn(
+                  "cursor-pointer whitespace-normal text-center has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-nicchyo-ink has-[:focus-visible]:ring-offset-2",
+                  pickDisabled && "pointer-events-none opacity-45"
+                ),
+              })}
             >
+              <entry.Icon className="h-4 w-4" aria-hidden="true" />
               {photoBusy ? "保存しています…" : entry.label}
               <input
                 type="file"
                 accept="image/*"
                 capture={entry.capture}
                 className="sr-only"
-                disabled={!shop.photo_use_allowed || photoBusy}
+                disabled={pickDisabled}
                 onChange={(e) => {
                   setThumbCenter(0.5);
                   setPendingPhoto(e.target.files?.[0] ?? null);
@@ -151,8 +161,8 @@ export function FieldShopPhotoCard({
           ))}
         </div>
         {pendingPhoto ? (
-          <div className="space-y-2 rounded-lg border border-line p-3">
-            <p className="truncate text-[13px] font-semibold text-nicchyo-ink/70">選んだ写真: {pendingPhoto.name || "撮影した写真"}</p>
+          <div className={fieldInsetClass}>
+            <p className="truncate text-xs font-semibold text-nicchyo-ink/70">選んだ写真: {pendingPhoto.name || "撮影した写真"}</p>
             <ShopImageKindField
               value={pendingPhotoKind.kind}
               onChange={pendingPhotoKind.setKind}
@@ -163,21 +173,21 @@ export function FieldShopPhotoCard({
               <PanoramaThumbPicker src={pendingPhotoUrl} value={thumbCenter} onChange={setThumbCenter} disabled={photoBusy} />
             ) : null}
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={photoBusy} onClick={() => setPendingPhoto(null)} className={`${buttonClass} border border-line bg-white text-nicchyo-ink`}>
+              <AdminButton className="whitespace-normal" disabled={photoBusy} onClick={() => setPendingPhoto(null)}>
                 やめる
-              </button>
-              <button
-                type="button"
+              </AdminButton>
+              <AdminButton
+                variant="primary"
+                className="whitespace-normal"
                 disabled={photoBusy || pendingPhotoKind.checking}
                 onClick={() => void uploadPhoto(pendingPhoto)}
-                className={`${buttonClass} bg-amber-500 text-white disabled:opacity-50`}
               >
                 {photoBusy ? "保存しています…" : "この写真を登録"}
-              </button>
+              </AdminButton>
             </div>
           </div>
         ) : null}
-        {!shop.photo_use_allowed ? <p className="text-[13px] text-amber-700">保存済みの設定で写真の許可がありません</p> : null}
-      </Card>
+        {!shop.photo_use_allowed ? <AdminNotice tone="warning">保存済みの設定で写真の許可がありません</AdminNotice> : null}
+      </FieldCard>
   );
 }

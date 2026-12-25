@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { authorizeAdmin, createAdminServiceClientOrNull } from "@/lib/auth/requireAdminApi";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
-import { Badge, Surface } from "@/components/ui";
+import { AdminNotice, AdminPage, AdminPanel, AdminSection } from "@/components/admin";
+import { Badge } from "@/components/ui";
 import type { BadgeProps } from "@/components/ui";
 import { collectHealthReport } from "@/lib/observability/healthReport";
 import { listClientErrorGroups } from "@/lib/observability/clientErrorStore";
@@ -10,10 +11,11 @@ import type { CheckStatus } from "@/lib/observability/healthChecks";
 export const dynamic = "force-dynamic";
 
 const STATUS_LABEL: Record<CheckStatus, string> = { ok: "正常", warn: "注意", fail: "要対応" };
+/** 良否の3段（docs/ADMIN_UI.md） */
 const STATUS_VARIANT: Record<CheckStatus, NonNullable<BadgeProps["variant"]>> = {
-  ok: "info",
-  warn: "amber",
-  fail: "caution",
+  ok: "good",
+  warn: "warning",
+  fail: "critical",
 };
 
 function StatusBadge({ status }: { status: CheckStatus }) {
@@ -22,6 +24,17 @@ function StatusBadge({ status }: { status: CheckStatus }) {
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+}
+
+/** 札・名前・補足を1行に並べる（スマホでは補足が下に折り返す） */
+function CheckRow({ badge, name, detail }: { badge: ReactNode; name: ReactNode; detail: ReactNode }) {
+  return (
+    <li className="flex min-h-tap flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+      {badge}
+      <span className="min-w-0 break-all text-sm font-medium text-nicchyo-ink">{name}</span>
+      <span className="min-w-0 text-xs text-nicchyo-ink/70">{detail}</span>
+    </li>
+  );
 }
 
 /**
@@ -43,151 +56,157 @@ export default async function AdminStatusPage() {
   const eventCounts = Object.entries(report.events.counts).sort((a, b) => b[1] - a[1]);
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="Status"
-        title="システム状態"
-        description="設定・接続・データの新しさ・最近の警告を一か所で見る"
-      />
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 pb-20">
-        <Surface className="flex flex-wrap items-center gap-3">
+    <AdminPage title="システム状態">
+      <AdminPanel>
+        <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={report.status} />
           <p className="text-sm text-nicchyo-ink/70">
             {formatTime(report.checkedAt)} 時点 ／ {report.build.environment}
             {report.build.region ? ` ／ ${report.build.region}` : ""}
             {report.build.commit ? ` ／ ${report.build.commit}` : ""}
           </p>
-          <p className="w-full text-xs text-nicchyo-ink/55">
+          <p className="w-full text-xs text-nicchyo-ink/70">
             このページを開いた時点の結果です（自動では更新しません）。再読み込みで取り直します。
           </p>
-        </Surface>
+        </div>
+      </AdminPanel>
 
-        <section aria-labelledby="deps">
-          <h2 id="deps" className="mb-2 text-base font-bold">接続とデータ</h2>
-          <Surface className="divide-y divide-line">
+      <AdminSection title="接続とデータ">
+        <AdminPanel padding="none">
+          <ul className="divide-y divide-line">
             {report.dependencies.map((dep) => (
-              <div key={dep.name} className="flex flex-wrap items-center gap-3 py-2">
-                <StatusBadge status={dep.status} />
-                <span className="font-medium">{dep.name}</span>
-                <span className="text-sm text-nicchyo-ink/60">
-                  {dep.latencyMs !== undefined ? `${dep.latencyMs}ms` : ""} {dep.detail ?? ""}
-                </span>
-              </div>
+              <CheckRow
+                key={dep.name}
+                badge={<StatusBadge status={dep.status} />}
+                name={dep.name}
+                detail={`${dep.latencyMs !== undefined ? `${dep.latencyMs}ms` : ""} ${dep.detail ?? ""}`}
+              />
             ))}
             {report.freshness.map((item) => (
-              <div key={item.name} className="flex flex-wrap items-center gap-3 py-2">
-                <StatusBadge status={item.status} />
-                <span className="font-medium">{item.name}</span>
-                <span className="text-sm text-nicchyo-ink/60">
-                  {item.lastUpdatedAt
+              <CheckRow
+                key={item.name}
+                badge={<StatusBadge status={item.status} />}
+                name={item.name}
+                detail={
+                  item.lastUpdatedAt
                     ? `最終更新 ${formatTime(item.lastUpdatedAt)}（${item.ageHours} 時間前）`
-                    : (item.detail ?? "不明")}
-                </span>
-              </div>
+                    : (item.detail ?? "不明")
+                }
+              />
             ))}
-          </Surface>
-        </section>
+          </ul>
+        </AdminPanel>
+      </AdminSection>
 
-        <section aria-labelledby="env">
-          <h2 id="env" className="mb-2 text-base font-bold">環境変数（設定の有無だけ）</h2>
-          <Surface className="divide-y divide-line">
+      <AdminSection title="環境変数（設定の有無だけ）">
+        <AdminPanel padding="none">
+          <ul className="divide-y divide-line">
             {report.env.map((item) => (
-              <div key={item.name} className="flex flex-wrap items-center gap-3 py-2">
-                <Badge variant={item.present ? "info" : item.importance === "critical" ? "caution" : "amber"}>
-                  {item.present ? "あり" : "なし"}
-                </Badge>
-                <code className="text-xs">{item.name}</code>
-                <span className="text-sm text-nicchyo-ink/60">
-                  {item.purpose}（{item.importance === "critical" ? "必須" : "推奨"}）
-                </span>
-              </div>
+              <CheckRow
+                key={item.name}
+                badge={
+                  <Badge variant={item.present ? "good" : item.importance === "critical" ? "critical" : "warning"}>
+                    {item.present ? "あり" : "なし"}
+                  </Badge>
+                }
+                name={<code className="text-xs">{item.name}</code>}
+                detail={`${item.purpose}（${item.importance === "critical" ? "必須" : "推奨"}）`}
+              />
             ))}
-          </Surface>
-        </section>
+          </ul>
+        </AdminPanel>
+      </AdminSection>
 
-        <section aria-labelledby="client-errors">
-          <h2 id="client-errors" className="mb-2 text-base font-bold">ブラウザのエラー（保存・直近14日）</h2>
-          <p className="mb-2 text-xs text-nicchyo-ink/55">
-            来訪者のブラウザで起きた JS エラーを、同じエラーごとにまとめて件数の多い順に並べています（90日で自動削除）。
-            各行を開くと、スタック・直前の操作・ブラウザの種類が見られます。メール・長い数字・URLのクエリは伏せてあり、IP・端末IDは持ちません。
-            同じエラーは約30秒に1回しか書かないので、件数は目安です。
-          </p>
-          {clientErrors.error ? (
-            <Surface className="text-sm text-nicchyo-ink/60">読み込めませんでした（{clientErrors.error}）。</Surface>
-          ) : clientErrors.groups.length === 0 ? (
-            <Surface className="text-sm text-nicchyo-ink/60">この期間に保存されたエラーはありません。</Surface>
-          ) : (
-            <Surface className="divide-y divide-line">
+      <AdminSection
+        title="ブラウザのエラー（保存・直近14日）"
+        description="来訪者のブラウザで起きた JS エラーを、同じエラーごとにまとめて件数の多い順に並べています（90日で自動削除）。各行を開くと、スタック・直前の操作・ブラウザの種類が見られます。メール・長い数字・URLのクエリは伏せてあり、IP・端末IDは持ちません。同じエラーは約30秒に1回しか書かないので、件数は目安です。"
+      >
+        {clientErrors.error ? (
+          <AdminNotice tone="critical">読み込めませんでした（{clientErrors.error}）。</AdminNotice>
+        ) : clientErrors.groups.length === 0 ? (
+          <AdminNotice>この期間に保存されたエラーはありません。</AdminNotice>
+        ) : (
+          <AdminPanel padding="none">
+            <ul className="divide-y divide-line">
               {clientErrors.groups.map((group) => (
-                <details key={group.fingerprint} className="py-2">
-                  <summary className="cursor-pointer space-y-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Badge variant="caution">× {group.count}</Badge>
-                      <span className="text-sm font-medium break-all">{group.message}</span>
-                    </span>
-                    <span className="block text-xs text-nicchyo-ink/55">
-                      {group.source ?? "?"}{group.line ? `:${group.line}` : ""} ／ {group.path ?? "?"} ／ 最後 {formatTime(group.lastSeen)}
-                      ／ {group.days} 日間
-                    </span>
-                  </summary>
-                  <div className="mt-2 space-y-2 text-xs text-nicchyo-ink/70">
-                    {group.sample.stack ? (
-                      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-nicchyo-ink/5 p-2">{group.sample.stack}</pre>
-                    ) : null}
-                    {Array.isArray(group.sample.breadcrumbs) && group.sample.breadcrumbs.length > 0 ? (
-                      <ol className="list-decimal space-y-0.5 pl-5">
-                        {(group.sample.breadcrumbs as { type?: string; target?: string | null; path?: string | null }[]).map((crumb, i) => (
-                          <li key={i}>
-                            {crumb.type === "nav" ? "ページ移動" : "押した"}：{crumb.target ?? ""} <span className="text-nicchyo-ink/50">{crumb.path ?? ""}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    ) : null}
-                    {group.sample.env ? (
-                      <p>環境: {Object.entries(group.sample.env).filter(([, v]) => v).map(([k, v]) => `${k}=${String(v)}`).join(" ／ ")}</p>
-                    ) : null}
-                  </div>
-                </details>
+                <li key={group.fingerprint}>
+                  <details className="group">
+                    <summary className="min-h-tap cursor-pointer space-y-1 px-5 py-3 hover:bg-nicchyo-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nicchyo-ink">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Badge variant="critical">× {group.count}</Badge>
+                        <span className="break-all text-sm font-medium text-nicchyo-ink">{group.message}</span>
+                      </span>
+                      <span className="block break-all text-xs text-nicchyo-ink/70">
+                        {group.source ?? "?"}{group.line ? `:${group.line}` : ""} ／ {group.path ?? "?"} ／ 最後 {formatTime(group.lastSeen)}
+                        ／ {group.days} 日間
+                      </span>
+                    </summary>
+                    <div className="space-y-2 px-5 pb-4 text-xs text-nicchyo-ink/70">
+                      {group.sample.stack ? (
+                        <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-btn bg-nicchyo-ink/[0.04] p-3">{group.sample.stack}</pre>
+                      ) : null}
+                      {Array.isArray(group.sample.breadcrumbs) && group.sample.breadcrumbs.length > 0 ? (
+                        <ol className="list-decimal space-y-0.5 pl-5">
+                          {(group.sample.breadcrumbs as { type?: string; target?: string | null; path?: string | null }[]).map((crumb, i) => (
+                            <li key={i} className="break-all">
+                              {crumb.type === "nav" ? "ページ移動" : "押した"}：{crumb.target ?? ""} <span className="text-nicchyo-ink/70">{crumb.path ?? ""}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : null}
+                      {group.sample.env ? (
+                        <p className="break-all">環境: {Object.entries(group.sample.env).filter(([, v]) => v).map(([k, v]) => `${k}=${String(v)}`).join(" ／ ")}</p>
+                      ) : null}
+                    </div>
+                  </details>
+                </li>
               ))}
-            </Surface>
-          )}
-        </section>
+            </ul>
+          </AdminPanel>
+        )}
+      </AdminSection>
 
-        <section aria-labelledby="events">
-          <h2 id="events" className="mb-2 text-base font-bold">最近の警告・エラー</h2>
-          <p className="mb-2 text-xs text-nicchyo-ink/55">
+      <AdminSection
+        title="最近の警告・エラー"
+        description={
+          <>
             このサーバーインスタンスで起動以降に起きたものです（サーバーレスではインスタンスごとに別で、再起動で消えます）。
             詳しい履歴は Vercel のログを event 名で検索してください。<code>security.*</code> は回数だけ数えます。
-          </p>
-          {eventCounts.length > 0 && (
-            <Surface className="mb-3 flex flex-wrap gap-2">
+          </>
+        }
+      >
+        {eventCounts.length > 0 && (
+          <AdminPanel>
+            <div className="flex flex-wrap gap-2">
               {eventCounts.map(([event, count]) => (
                 <Badge key={event} variant="neutral">{event} × {count}</Badge>
               ))}
-            </Surface>
-          )}
-          {report.events.recent.length === 0 ? (
-            <Surface className="text-sm text-nicchyo-ink/60">最近の警告・エラーはありません。</Surface>
-          ) : (
-            <Surface className="divide-y divide-line">
+            </div>
+          </AdminPanel>
+        )}
+        {report.events.recent.length === 0 ? (
+          <AdminNotice tone="success">最近の警告・エラーはありません。</AdminNotice>
+        ) : (
+          <AdminPanel padding="none">
+            <ul className="divide-y divide-line">
               {report.events.recent.map((record, index) => (
-                <div key={`${record.ts}-${index}`} className="space-y-1 py-2">
+                <li key={`${record.ts}-${index}`} className="space-y-1 px-5 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={record.level === "error" ? "caution" : "amber"}>{record.level}</Badge>
-                    <code className="text-xs font-bold">{record.event}</code>
-                    <span className="text-xs text-nicchyo-ink/55">{formatTime(record.ts)}</span>
+                    <Badge variant={record.level === "error" ? "critical" : "warning"}>{record.level}</Badge>
+                    <code className="break-all text-xs font-bold text-nicchyo-ink">{record.event}</code>
+                    <span className="text-xs text-nicchyo-ink/70">{formatTime(record.ts)}</span>
                   </div>
                   {Object.keys(record.fields).length > 0 && (
-                    <p className="break-all text-xs text-nicchyo-ink/60">
+                    <p className="break-all text-xs text-nicchyo-ink/70">
                       {Object.entries(record.fields).map(([k, v]) => `${k}: ${String(v)}`).join(" ／ ")}
                     </p>
                   )}
-                </div>
+                </li>
               ))}
-            </Surface>
-          )}
-        </section>
-      </div>
-    </AdminLayout>
+            </ul>
+          </AdminPanel>
+        )}
+      </AdminSection>
+    </AdminPage>
   );
 }

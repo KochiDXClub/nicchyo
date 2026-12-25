@@ -47,7 +47,7 @@ describe("POST /api/admin/ai-models/test", () => {
     requireAdminApi.mockResolvedValue({
       error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     });
-    const res = await post({ modelId: "gpt-4o-mini", question: "アイスはある？" });
+    const res = await post({ modelId: "gpt-6-luna", question: "アイスはある？" });
     expect(res.status).toBe(401);
     expect(handleConsultAsk).not.toHaveBeenCalled();
   });
@@ -60,15 +60,15 @@ describe("POST /api/admin/ai-models/test", () => {
 
   it("モデルが受け付けない深さは弾く", async () => {
     const res = await post({
-      modelId: "gpt-4o-mini",
-      reasoningEffort: "high",
+      modelId: "gpt-6-luna",
+      reasoningEffort: "minimal",
       question: "アイスはある？",
     });
     expect(res.status).toBe(400);
   });
 
   it("短すぎる質問は弾く（相談本体の判定と揃える）", async () => {
-    const res = await post({ modelId: "gpt-4o-mini", question: "氷" });
+    const res = await post({ modelId: "gpt-6-luna", question: "氷" });
     expect(res.status).toBe(400);
   });
 

@@ -17,7 +17,9 @@ import {
 import type { ShopProfile as Shop } from "../types/shopData";
 import { formatShopIdToCode } from "@/lib/shops/route";
 import { nextMarketStatusLabel, upcomingClosedDayLabel } from "@/lib/shops/marketStatus";
-import { useLocale } from "@/lib/i18n/LocaleContext";
+import type { PublicAttendance } from "@/lib/market/attendance";
+import { ShopAttendanceBadge } from "./ShopAttendanceBadge";
+import { useLocale, useT } from "@/lib/i18n/LocaleContext";
 import { getShopPreviewImage, getShopThumbnailImage } from "../../../../lib/shopImages";
 import {
   isProductFavorited,
@@ -25,7 +27,7 @@ import {
   toggleFavoriteProduct,
 } from "../../../../lib/favoriteShops";
 import { useFavoriteEntries } from "../../../../lib/hooks/useFavorites";
-import { FavoriteHeartButton } from "@/components/ui";
+import { buttonClass, FavoriteHeartButton } from "@/components/ui";
 import { useShopFavoriteToggle } from "../../../components/favorites/useShopFavoriteToggle";
 import { incrementBannerOpens } from "../../../../lib/storage/marketStats";
 import { useCenterBounceTrigger } from "../../../../lib/hooks/useCenterBounceTrigger";
@@ -107,6 +109,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
 }: ShopDetailBannerProps) {
   const shop = useCategorizedShop(sourceShop);
   const locale = useLocale();
+  const t = useT();
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const favoriteEntries = useFavoriteEntries();
@@ -202,7 +205,26 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const handleFavoritesClick = useCallback(() => { router.push("/favorites"); }, [router]);
 
   const isShopFavorite = isShopFavorited(favoriteEntries, shop.id);
-  const marketStatusLabel = nextMarketStatusLabel(shop, locale);
+  const attendanceVendor = layout === "overlay" ? shop.vendorId : undefined;
+  const attendanceMarket = shop.marketId;
+  const attendanceKey = attendanceVendor && attendanceMarket ? `${attendanceVendor}:${attendanceMarket}:${openNonce}` : null;
+  const [loadedAttendance, setLoadedAttendance] = useState<{ key: string; value: PublicAttendance } | null>(null);
+  useEffect(() => {
+    if (!attendanceKey || !attendanceVendor || !attendanceMarket) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ vendorId: attendanceVendor, marketId: attendanceMarket });
+    fetch(`/api/shops/attendance?${query}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const { attendance } = await res.json() as { attendance: PublicAttendance | null };
+        if (attendance && !controller.signal.aborted) setLoadedAttendance({ key: attendanceKey, value: attendance });
+      })
+      .catch(() => { /* 補足の取得失敗でバナー本体は止めない */ });
+    return () => controller.abort();
+  }, [attendanceKey, attendanceVendor, attendanceMarket]);
+  const attendance = loadedAttendance?.key === attendanceKey ? loadedAttendance.value : null;
+  const attendanceBadge = attendance && <ShopAttendanceBadge {...attendance} locale={locale} />;
+  const marketStatusLabel = attendance ? null : nextMarketStatusLabel(shop, locale);
   const closedDayLabel = upcomingClosedDayLabel(shop, locale);
   // 全周写真の店は、バナーにはサムネイルを出し、重い本体はタップして拡大表示を開いたときに読む。
   // 全周かどうかは、登録のときに付けたラベル（images.mainKind）で決める
@@ -266,16 +288,16 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const photos = useMemo<ShopPhoto[]>(() => [
     ...(heroImageError ? [] : shopPhotoSources).map((src) => ({
       src,
-      alt: `${shop.name}の写真`,
+      alt: t("{name}の写真").replace("{name}", shop.name),
       caption: shop.name,
       kind: src === mainImage ? shop.images?.mainKind : undefined,
     })),
     ...shop.products.flatMap((product) => {
       const src = productImageOf(product);
       const price = shop.productPrices?.[product];
-      return src ? [{ src, alt: `${product}の写真`, caption: price != null ? `${product}　${formatProductPrice(price)}` : product }] : [];
+      return src ? [{ src, alt: t("{name}の写真").replace("{name}", product), caption: price != null ? `${product}　${formatProductPrice(price)}` : product }] : [];
     }),
-  ], [heroImageError, mainImage, productImageOf, shop.images?.mainKind, shop.name, shop.productPrices, shop.products, shopPhotoSources]);
+  ], [heroImageError, mainImage, productImageOf, shop.images?.mainKind, shop.name, shop.productPrices, shop.products, shopPhotoSources, t]);
   const openPhoto = useCallback((src: string) => {
     const index = photos.findIndex((photo) => photo.src === src);
     if (index >= 0) setViewerIndex(index);
@@ -387,7 +409,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
   const handleShare = useCallback(async () => {
     if (typeof window === "undefined" || !shareCode) return;
     const url = `${window.location.origin}/shops/${shareCode}`;
-    const title = `${shop.name}｜高知・日曜市`;
+    const title = t("{name}｜高知・日曜市").replace("{name}", shop.name);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title, text: title, url });
@@ -406,7 +428,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
       "_blank",
       "noopener,noreferrer"
     );
-  }, [shareCode, shop.name]);
+  }, [shareCode, shop.name, t]);
 
   // ─── Theme ──────────────────────────────────────────────────────────────────
   const theme = resolveBannerTheme(shop.themeColor);
@@ -434,7 +456,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
         <button
           type="button"
           onClick={onClose}
-          aria-label="閉じる"
+          aria-label={t("閉じる")}
           tabIndex={-1}
           className="absolute inset-0 cursor-default"
         />
@@ -470,7 +492,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 : "absolute right-8 top-8 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white shadow backdrop-blur-sm transition hover:bg-black/50"
             }
             type="button"
-            aria-label="閉じる"
+            aria-label={t("閉じる")}
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -478,7 +500,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
 
           {showMobileSummaryHeader && (
             <div
-              className="relative shrink-0 overflow-hidden border-b border-nicchyo-ink bg-white px-4 pb-3 pt-2 touch-none"
+              className="relative z-40 shrink-0 overflow-visible border-b border-nicchyo-ink bg-white px-4 pb-3 pt-2 touch-none"
               style={{ height: `${drawerHeights.peek}px` }}
               onTouchStart={handleDrawerTouchStart}
               onTouchMove={handleDrawerTouchMove}
@@ -490,7 +512,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                   type="button"
                   onClick={handleDrawerHandleClick}
                   className="flex h-8 w-16 items-center justify-center"
-                  aria-label="ドロワーを展開"
+                  aria-label={t("ドロワーを展開")}
                 >
                   <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
                 </button>
@@ -499,10 +521,11 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 onClick={onClose}
                 className="absolute right-4 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-full bg-nicchyo-base text-nicchyo-ink/80  transition hover:bg-nicchyo-ink/10"
                 type="button"
-                aria-label="閉じる"
+                aria-label={t("閉じる")}
               >
                 <XIcon className="h-4 w-4" />
               </button>
+              {attendanceBadge && <div className="absolute right-14 top-2 z-40">{attendanceBadge}</div>}
               <ShopBannerHero
                 shop={shop}
                 bannerImage={bannerImage}
@@ -521,7 +544,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
                 type="button"
                 onClick={handleDrawerHandleClick}
                 className="flex h-8 w-16 items-center justify-center"
-                aria-label="ドロワーをたたむ"
+                aria-label={t("ドロワーをたたむ")}
                 onTouchStart={handleDrawerTouchStart}
                 onTouchMove={handleDrawerTouchMove}
                 onTouchEnd={handleDrawerTouchEnd}
@@ -529,11 +552,12 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               >
                 <span className="h-1.5 w-10 rounded-full bg-nicchyo-ink/20" />
               </button>
+              {attendanceBadge && <div className="absolute right-14 top-0">{attendanceBadge}</div>}
               <button
                 type="button"
                 onClick={onClose}
                 className="absolute right-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-nicchyo-ink/[0.06] text-nicchyo-ink/70 transition hover:bg-nicchyo-ink/10"
-                aria-label="閉じる"
+                aria-label={t("閉じる")}
               >
                 <XIcon className="h-4 w-4" />
               </button>
@@ -571,6 +595,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
         {/* ── 写真 ─────────────────────────────────────────────────────────── */}
         {(!isMobileOverlay || isExpandedMobileMain) && (
           <div className={isDesktopDialog ? "px-5 pb-1 pt-5 pr-16" : "px-5 pt-4"}>
+            {!isMobileOverlay && attendanceBadge && <div className="mb-1 flex justify-end">{attendanceBadge}</div>}
             <ShopBannerHero
               shop={shop}
               bannerImage={bannerImage}
@@ -598,23 +623,21 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
             <motion.button
               type="button"
               onClick={onNavigate}
-              whileTap={{ scale: 0.96 }}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-chip bg-nicchyo-accent text-sm font-black text-nicchyo-ink sticker"
+              className={buttonClass({ size: "sm", className: "flex-1" })}
             >
               <Navigation className="h-4 w-4" aria-hidden />
-              ここへ案内
+              {t("ここへ案内")}
             </motion.button>
           )}
           {shareCode && (
           <motion.button
             type="button"
             onClick={handleShare}
-            whileTap={{ scale: 0.96 }}
-            aria-label="このお店を共有する"
-            className={`flex h-11 items-center justify-center gap-2 rounded-chip bg-white px-4 text-sm font-bold text-nicchyo-ink  border-3 border-nicchyo-ink active:bg-nicchyo-ink/[0.04] ${onNavigate && shop.hasMapLocation !== false ? "" : "flex-1"}`}
+            aria-label={t("このお店を共有する")}
+            className={buttonClass({ variant: "quiet", size: "sm", className: onNavigate && shop.hasMapLocation !== false ? undefined : "flex-1" })}
           >
             <Share2 className="h-4 w-4" aria-hidden />
-            共有
+            {t("共有")}
           </motion.button>
           )}
         </div>
@@ -639,7 +662,7 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           {/* ── お店の紹介（出店者が書いた平文。空なら出さない） ── */}
           {shop.introduction && (
             <section>
-              <SectionTitle>お店の紹介</SectionTitle>
+              <SectionTitle>{t("お店の紹介")}</SectionTitle>
               <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-nicchyo-ink">{shop.introduction}</p>
             </section>
           )}
@@ -647,11 +670,11 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
           {/* ── 商品（写真が主役） ──────────────────────────────────────── */}
           <section>
             <div className="mb-2.5 flex items-center justify-between gap-3">
-              <SectionTitle>商品</SectionTitle>
+              <SectionTitle>{t("商品")}</SectionTitle>
               {shop.products.length > 0 && (
                 <FavoriteHeartButton
-                  label="お気に入り"
-                  text="お気に入り"
+                  label={t("お気に入り")}
+                  text={t("お気に入り")}
                   pressed={false}
                   onClick={handleFavoritesClick}
                   className="min-h-0 py-0.5 text-xs"
@@ -681,8 +704,8 @@ const ShopDetailBanner = memo(function ShopDetailBanner({
               <Sparkles className="h-5 w-5 text-white" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold" style={{ color: theme.text }}>AIに相談する</p>
-              <p className="mt-0.5 text-xs text-nicchyo-ink/55">このお店について何でも聞いてみよう</p>
+              <p className="text-sm font-bold" style={{ color: theme.text }}>{t("AIに相談する")}</p>
+              <p className="mt-0.5 text-xs text-nicchyo-ink/55">{t("このお店について何でも聞いてみよう")}</p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-nicchyo-ink/40" aria-hidden />
           </button>

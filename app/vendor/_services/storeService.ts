@@ -3,6 +3,8 @@ import {
   createPanoramaThumbnailFromUrl,
   createStoreImages,
   imageUploadInfo,
+  resizeImageToBlob,
+  STORE_IMAGE_CONFIG,
 } from "@/lib/image/clientCompression";
 import type { ShopImageKind } from "@/lib/shopImages";
 import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
@@ -65,83 +67,97 @@ export async function fetchVendorStore(vendorId: string): Promise<Store | null> 
   };
 }
 
-export async function uploadStoreImage(
+/** 写真の API（app/api/vendor/store-image・product-image）の失敗。message は画面にそのまま出せる文言 */
+export class StoreImageRequestError extends Error {}
+
+async function imageApiRequest(
+  path: "/api/vendor/store-image" | "/api/vendor/product-image",
+  init: RequestInit,
+  fallback: string,
+): Promise<{ url?: string; kind?: ShopImageKind }> {
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, credentials: "same-origin" });
+  } catch {
+    throw new StoreImageRequestError(fallback);
+  }
+  const body = (await response.json().catch(() => null)) as { error?: string; url?: string; kind?: ShopImageKind } | null;
+  if (!response.ok) throw new StoreImageRequestError(body?.error ?? fallback);
+  return body ?? {};
+}
+
+const storeImageRequest = (init: RequestInit, fallback: string) =>
+  imageApiRequest("/api/vendor/store-image", init, fallback);
+
+/**
+ * 商品の行に写真を置く。ブラウザで 1200px の WebP に縮めてから送る。
+ * 置き場所（R2 か Supabase Storage か）と商品の行の URL の保存は、サーバーが行う。保存した URL を返す
+ */
+export async function saveProductImage(vendorId: string, productId: string, file: File): Promise<string> {
+  const blob = await resizeImageToBlob(file, STORE_IMAGE_CONFIG.main);
+  const form = new FormData();
+  form.append("vendorId", vendorId);
+  form.append("productId", productId);
+  form.append("photo", blob, `photo.${imageUploadInfo(blob).ext}`);
+  const { url } = await imageApiRequest("/api/vendor/product-image", { method: "POST", body: form }, "商品の写真を保存できませんでした。");
+  if (!url) throw new StoreImageRequestError("商品の写真を保存できませんでした。");
+  return url;
+}
+
+/**
+ * 外した商品（行を消した・写真の URL を空にした）の写真ファイルを消す。
+ * 消せなくても保存自体は成功させたいので、失敗は握りつぶす（どの行からも指されないファイルが残るだけ）
+ */
+export async function cleanupProductImage(vendorId: string, productId: string): Promise<void> {
+  await imageApiRequest(
+    "/api/vendor/product-image",
+    { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vendorId, productId }) },
+    "",
+  ).catch(() => undefined);
+}
+
+/**
+ * 店舗写真を保存する。ブラウザでメイン用(1200px。全周写真は2400px)とサムネイル用に縮め、
+ * 全周写真のサムネイルは中央の高さを thumbCenter の位置で切り出して、サーバーに送る。
+ * 置き場所（R2 か Supabase Storage か）と店舗の URL の保存は、サーバーが行う。保存した URL を返す
+ */
+export async function saveStoreImage(
   vendorId: string,
   file: File,
   options: { kind?: ShopImageKind; thumbCenter?: number } = {}
 ): Promise<string> {
-  const supabase = createClient();
-
-  // クライアント側でメイン用(1200px。全周写真は2400px)とサムネ用のWebP画像に圧縮・リサイズ。
-  // 全周写真のサムネは、中央の高さを thumbCenter の位置で切り出す
   const { mainBlob, thumbBlob } = await createStoreImages(file, options);
-
-  // WebP を書き出せないブラウザでは JPEG/PNG になるので、実際の形式で保存する
-  const main = imageUploadInfo(mainBlob);
-  const mainPath = `${vendorId}/store-main.${main.ext}`;
-  // サムネイルの URL はメイン画像の URL から store-thumb.webp として組み立てる（lib/shopImages.ts の toStoreThumbUrl）。
-  // 名前は固定したまま Content-Type だけ実際の形式に合わせる。ブラウザは Content-Type で画像を読むので表示できる
-  const thumbPath = `${vendorId}/store-thumb.webp`;
-
-  // メインとサムネイルを並行アップロード
-  const [mainResult, thumbResult] = await Promise.all([
-    supabase.storage
-      .from("vendor-images")
-      .upload(mainPath, mainBlob, { contentType: main.contentType, upsert: true }),
-    supabase.storage
-      .from("vendor-images")
-      .upload(thumbPath, thumbBlob, {
-        contentType: imageUploadInfo(thumbBlob).contentType,
-        upsert: true,
-      }),
-  ]);
-
-  if (mainResult.error) throw mainResult.error;
-  if (thumbResult.error) {
-    console.warn(
-      "[uploadStoreImage] サムネイルのアップロードに失敗しました:",
-      thumbResult.error.message
-    );
-  }
-
-  // 今回保存したもの以外の store-main.*（旧形式の .jpg/.png や、形式が変わったときの前回分）を削除
-  try {
-    const { data: existingFiles } = await supabase.storage
-      .from("vendor-images")
-      .list(vendorId);
-
-    const legacyFiles = (existingFiles ?? [])
-      .filter((f) => f.name.startsWith("store-main."))
-      .map((f) => `${vendorId}/${f.name}`)
-      .filter((path) => path !== mainPath);
-
-    if (legacyFiles.length > 0) {
-      await supabase.storage.from("vendor-images").remove(legacyFiles);
-    }
-  } catch (cleanErr) {
-    console.warn("[uploadStoreImage] 旧店舗画像のクリーンアップに失敗しました:", cleanErr);
-  }
-
-  const { data } = supabase.storage.from("vendor-images").getPublicUrl(mainPath);
-  // 同じ名前で上書きするので、URL を変えないと CDN とブラウザが前の写真を返し続ける
-  return `${data.publicUrl}?v=${Date.now()}`;
+  const form = new FormData();
+  form.append("vendorId", vendorId);
+  form.append("main", mainBlob, `main.${imageUploadInfo(mainBlob).ext}`);
+  form.append("thumb", thumbBlob, `thumb.${imageUploadInfo(thumbBlob).ext}`);
+  form.append("kind", options.kind ?? "normal");
+  const { url } = await storeImageRequest({ method: "POST", body: form }, "写真を保存できませんでした。");
+  if (!url) throw new StoreImageRequestError("写真を保存できませんでした。");
+  return url;
 }
 
 /**
- * 登録済みの全周写真のサムネイルだけを、新しい切り取り位置で作り直す。メインの写真は変えない。
- * 返す URL は、メインの URL の版（?v=）だけを新しくしたもの。呼び出し側が shop_image_url に保存する
+ * 登録済みの全周写真のサムネイルだけを、新しい切り取り位置で作り直す。メインの写真と種類は変えない。
+ * 店舗の URL の保存はサーバーが行う
  */
 export async function recropStoreThumbnail(vendorId: string, sourceUrl: string, center: number): Promise<string> {
-  const supabase = createClient();
   const thumbBlob = await createPanoramaThumbnailFromUrl(sourceUrl, center);
-  const { error } = await supabase.storage
-    .from("vendor-images")
-    .upload(`${vendorId}/store-thumb.webp`, thumbBlob, {
-      contentType: imageUploadInfo(thumbBlob).contentType,
-      upsert: true,
-    });
-  if (error) throw error;
-  return `${sourceUrl.split("?")[0]}?v=${Date.now()}`;
+  const form = new FormData();
+  form.append("vendorId", vendorId);
+  form.append("sourceUrl", sourceUrl);
+  form.append("thumb", thumbBlob, `thumb.${imageUploadInfo(thumbBlob).ext}`);
+  const { url } = await storeImageRequest({ method: "POST", body: form }, "サムネイルを保存できませんでした。");
+  if (!url) throw new StoreImageRequestError("サムネイルを保存できませんでした。");
+  return url;
+}
+
+/** 店舗写真を外す（種類も普通の写真に戻し、写真のファイルも消す） */
+export async function removeStoreImage(vendorId: string): Promise<void> {
+  await storeImageRequest(
+    { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vendorId }) },
+    "写真を外せませんでした。",
+  );
 }
 
 export async function saveVendorStore(

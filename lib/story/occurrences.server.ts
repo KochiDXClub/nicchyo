@@ -1,6 +1,6 @@
 import { createTypedAdminClient } from "@/lib/supabase/adminClient";
 import { normalizeStatus } from "@/lib/market/calendar";
-import { getStoryOccurrencePeriod, storyOccurrenceKey, type StoryNotice, type StoryOccurrence } from "./occurrences";
+import { getStoryOccurrencePeriod, storyArchiveMonthRange, storyBrowseEnd, storyOccurrenceKey, type StoryNotice, type StoryOccurrence } from "./occurrences";
 
 function client() {
   const db = createTypedAdminClient();
@@ -8,10 +8,11 @@ function client() {
   return db;
 }
 
-export async function loadStoryOccurrences({ withCounts = false, futureOnly = false, now = new Date() } = {}) {
+export async function loadStoryOccurrences({ withCounts = false, futureOnly = false, month, now = new Date() }: { withCounts?: boolean; futureOnly?: boolean; month?: string; now?: Date } = {}) {
   const db = client();
   const { today, p_from, p_to } = getStoryOccurrencePeriod(now);
-  const range = { p_from: futureOnly ? today : p_from, p_to };
+  const range = month !== undefined ? storyArchiveMonthRange(month, today, storyBrowseEnd(today)) : { p_from: futureOnly ? today : p_from, p_to };
+  if (!range) return { today, occurrences: [] };
   const [days, counts] = await Promise.all([
     db.rpc("story_market_occurrences", range),
     withCounts ? db.rpc("count_story_occurrence_posts", range) : null,
@@ -34,7 +35,7 @@ export async function loadStoryNotices(occurrence?: StoryOccurrence, now = new D
   const db = client();
   const { p_from, p_to } = getStoryOccurrencePeriod(now);
   let query = db.from("market_events")
-    .select("id,market_id,title,description,event_date,end_date,highlight_dates,markets!inner(is_public)")
+    .select("id,market_id,title,description,event_date,end_date,highlight_dates,start_time,end_time,location,markets!inner(is_public)")
     .eq("is_published", true)
     .eq("markets.is_public", true)
     .order("event_date", { ascending: false }).order("id");

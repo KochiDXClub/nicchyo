@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Surface } from "@/components/ui";
+import { AdminActions, AdminButton, AdminField, AdminInput, AdminLoadingState, AdminNotice, AdminPanel, type AdminNoticeTone } from "@/components/admin";
 import { DEFAULT_WEB_VITALS_SAMPLE_RATE } from "@/lib/observability/webVitalsSampling";
 
 /**
@@ -11,6 +11,8 @@ import { DEFAULT_WEB_VITALS_SAMPLE_RATE } from "@/lib/observability/webVitalsSam
 export default function WebVitalsSamplingForm() {
   const [percent, setPercent] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  /** お知らせ枠の色（文言は message のまま） */
+  const [messageTone, setMessageTone] = useState<AdminNoticeTone>("neutral");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -22,6 +24,7 @@ export default function WebVitalsSamplingForm() {
       .then((data: { percent: number }) => setPercent(data.percent))
       .catch(() => {
         setPercent(Math.round(DEFAULT_WEB_VITALS_SAMPLE_RATE * 100));
+        setMessageTone("warning");
         setMessage("保存済みの割合を読めなかったため、既定値を表示しています。");
       });
   }, []);
@@ -39,8 +42,10 @@ export default function WebVitalsSamplingForm() {
       if (!response.ok) throw new Error();
       const data = (await response.json()) as { percent: number };
       setPercent(data.percent);
+      setMessageTone("success");
       setMessage("保存しました。次に来訪者が開くページから適用されます。");
     } catch {
+      setMessageTone("critical");
       setMessage("保存できませんでした。もう一度お試しください。");
     } finally {
       setSaving(false);
@@ -48,35 +53,37 @@ export default function WebVitalsSamplingForm() {
   }
 
   return (
-    <Surface className="space-y-3">
-      <h2 className="text-lg font-semibold text-nicchyo-ink">計測の割合</h2>
-      <p className="text-sm text-nicchyo-ink/80">
-        計測する来訪者の割合です。来訪者ごとに決まり、同じ人は何度来ても同じ判定になります。0% にすると計測と保存を止めます。
-        来訪者データ取得がオフのときも止まります。
-      </p>
-      {percent === null ? (
-        <p className="text-sm text-nicchyo-ink/70">読み込み中…</p>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-nicchyo-ink">
-            割合
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={1}
-              value={percent}
-              onChange={(event) => setPercent(Number(event.target.value))}
-              className="w-24 rounded-md border border-nicchyo-ink/20 px-2 py-1"
-            />
-            %
-          </label>
-          <Button type="button" disabled={saving} onClick={() => void save()}>
-            {saving ? "保存中" : "割合を保存"}
-          </Button>
-        </div>
-      )}
-      {message ? <p role="status" className="text-sm text-nicchyo-ink/80">{message}</p> : null}
-    </Surface>
+    <AdminPanel
+      title="計測の割合"
+      description="計測する来訪者の割合です。来訪者ごとに決まり、同じ人は何度来ても同じ判定になります。0% にすると計測と保存を止めます。来訪者データ取得がオフのときも止まります。"
+    >
+      <div className="space-y-3">
+        {percent === null ? (
+          <AdminLoadingState />
+        ) : (
+          <AdminActions align="start" className="items-end">
+            <AdminField label="割合（%）" className="w-32">
+              <AdminInput
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={100}
+                step={1}
+                value={percent}
+                onChange={(event) => setPercent(Number(event.target.value))}
+              />
+            </AdminField>
+            <AdminButton variant="primary" loading={saving} loadingText="保存中" onClick={() => void save()}>
+              割合を保存
+            </AdminButton>
+          </AdminActions>
+        )}
+        {message ? (
+          <AdminNotice tone={messageTone} announce="polite">
+            {message}
+          </AdminNotice>
+        ) : null}
+      </div>
+    </AdminPanel>
   );
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Shop } from "../map/data/shops";
 import { LANDING_SHOP_PHOTO_LIMIT, pickLandingShopPhotos, uploadedShopImage } from "./pickLandingShops";
 
@@ -18,6 +18,14 @@ describe("uploadedShopImage", () => {
     expect(uploadedShopImage(shop({ id: 1 }))).toBeNull();
     expect(uploadedShopImage(shop({ id: 1, images: { main: "https://example.com/a.jpg" } }))).toBeNull();
     expect(uploadedShopImage(shop({ id: 1, images: { main: "not a url" } }))).toBeNull();
+  });
+
+  it("R2 の店舗写真（R2_PUBLIC_BASE_URL の下の shops/）も使う", () => {
+    vi.stubEnv("R2_PUBLIC_BASE_URL", "https://media.nicchyo.jp");
+    const r2 = "https://media.nicchyo.jp/shops/a/store/main-0123abcd.webp";
+    expect(uploadedShopImage(shop({ id: 1, images: { main: r2 } }))).toBe(r2);
+    expect(uploadedShopImage(shop({ id: 1, images: { main: "https://media.nicchyo.jp/avatars/a/0123abcd.webp" } }))).toBeNull();
+    vi.unstubAllEnvs();
   });
 });
 

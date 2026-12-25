@@ -124,16 +124,16 @@ export function normalizeHighlightDates(value: unknown): string[] {
   );
 }
 
+/** 種類の名前。画面で種類を示すアイコンは lib/market/categoryIcons.ts の getCategoryIcon を使う */
 export type CategoryPresentation = {
   label: string;
-  emoji: string;
 };
 
 const CATEGORY_PRESENTATION: Record<MarketEventCategory, CategoryPresentation> = {
-  season: { label: "旬", emoji: "🍊" },
-  vendor: { label: "出店予定", emoji: "🏪" },
-  event: { label: "イベント", emoji: "🎪" },
-  notice: { label: "お知らせ", emoji: "📢" },
+  season: { label: "旬" },
+  vendor: { label: "出店予定" },
+  event: { label: "イベント" },
+  notice: { label: "お知らせ" },
 };
 
 export function getCategoryPresentation(category: MarketEventCategory): CategoryPresentation {

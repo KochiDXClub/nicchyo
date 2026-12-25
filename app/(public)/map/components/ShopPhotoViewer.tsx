@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/LocaleContext";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -21,12 +22,13 @@ export type ShopPhoto = {
  * 普通の写真は、枠に収めて見せる。
  */
 function PhotoSlide({ photo, priority }: { photo: ShopPhoto; priority: boolean }) {
+  const t = useT();
   if (photo.kind === "panorama") {
     return (
       <>
         <PanoramaView src={photo.src} alt={photo.alt} />
         <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-chip bg-black/50 px-3 py-1 text-xs font-bold text-white backdrop-blur-sm">
-          360° ドラッグで見渡せます
+          {t("360° ドラッグで見渡せます")}
         </p>
       </>
     );
@@ -61,6 +63,7 @@ export function ShopPhotoViewer({
   initialIndex: number;
   onClose: () => void;
 }) {
+  const t = useT();
   const [index, setIndex] = useState(initialIndex);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -128,7 +131,7 @@ export function ShopPhotoViewer({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="写真の拡大表示"
+      aria-label={t("写真の拡大表示")}
       className="fixed inset-0 z-[2100] flex flex-col bg-black text-white"
       style={{ paddingTop: "var(--safe-top, 0px)", paddingBottom: "var(--safe-bottom, 0px)" }}
     >
@@ -140,7 +143,7 @@ export function ShopPhotoViewer({
           ref={closeButtonRef}
           type="button"
           onClick={onClose}
-          aria-label="閉じる"
+          aria-label={t("閉じる")}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20"
         >
           <XIcon className="h-5 w-5" aria-hidden />
@@ -168,7 +171,7 @@ export function ShopPhotoViewer({
               type="button"
               onClick={() => goTo(index - 1)}
               disabled={index === 0}
-              aria-label="前の写真"
+              aria-label={t("前の写真")}
               className={`absolute left-3 top-1/2 ${arrowVisibility} z-10 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20 disabled:opacity-0`}
             >
               <ChevronLeft className="h-5 w-5" aria-hidden />
@@ -177,7 +180,7 @@ export function ShopPhotoViewer({
               type="button"
               onClick={() => goTo(index + 1)}
               disabled={index === photos.length - 1}
-              aria-label="次の写真"
+              aria-label={t("次の写真")}
               className={`absolute right-3 top-1/2 ${arrowVisibility} z-10 h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20 disabled:opacity-0`}
             >
               <ChevronRight className="h-5 w-5" aria-hidden />

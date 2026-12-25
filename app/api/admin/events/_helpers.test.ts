@@ -24,6 +24,21 @@ describe("validateImageUrl", () => {
     expect(validateImageUrl(valid)).toEqual({ url: valid, error: null });
   });
 
+  it("R2 の公開バケットの events/ は通し、ほかの場所・クエリ付きは弾く", () => {
+    const originalBase = process.env.R2_PUBLIC_BASE_URL;
+    process.env.R2_PUBLIC_BASE_URL = "https://media.nicchyo.jp";
+    try {
+      const r2Url = "https://media.nicchyo.jp/events/2026/0b0c8f4e-6d3a-4c2b-9a1e-2f3d4c5b6a79.jpg";
+      expect(validateImageUrl(r2Url)).toEqual({ url: r2Url, error: null });
+      expect(validateImageUrl("https://media.nicchyo.jp/shops/a/store/main-0123abcd.webp").error).toBeTruthy();
+      expect(validateImageUrl(`${r2Url}?x=1`).error).toBeTruthy();
+      expect(validateImageUrl("https://evil.example.com/events/2026/a.jpg").error).toBeTruthy();
+    } finally {
+      if (originalBase === undefined) delete process.env.R2_PUBLIC_BASE_URL;
+      else process.env.R2_PUBLIC_BASE_URL = originalBase;
+    }
+  });
+
   it("未指定は null として通す", () => {
     expect(validateImageUrl(null)).toEqual({ url: null, error: null });
     expect(validateImageUrl(undefined)).toEqual({ url: null, error: null });

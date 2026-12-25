@@ -12,6 +12,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => createClient() }))
 vi.mock("@/lib/grandma/abuseDetection", () => ({ handleAbuseDetection: async () => "ok" }));
 vi.mock("@/lib/grandma/vendorSearch", () => ({
   fetchShopsByVendorIds: async () => [],
+  fetchVendorRanking: async () => ({ ranking: [], embedded: 0, placed: null }),
   summarizeShops: () => "",
 }));
 vi.mock("@/lib/ai/modelStore.server", () => ({
@@ -60,9 +61,7 @@ describe("POST /api/grandma/itinerary のタイムアウト", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role");
     vi.stubEnv("OPENAI_API_KEY", "sk-test");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    createClient.mockImplementation(
-      () => ({ rpc: () => ({ returns: async () => ({ data: [] }) }) }) as never
-    );
+    createClient.mockImplementation(() => ({}) as never);
   });
   afterEach(() => {
     vi.unstubAllEnvs();

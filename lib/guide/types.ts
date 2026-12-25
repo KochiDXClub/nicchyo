@@ -72,6 +72,8 @@ export type RouteStep = {
   instruction: string;
   distanceMeters: number;
   at: LatLng;
+  /** 歩く向き（北を0度とした時計回り）。まっすぐ歩くステップだけ */
+  bearing?: number;
   /** このステップで歩く道の名前（道の外を歩く区間は null） */
   pathName: string | null;
 };

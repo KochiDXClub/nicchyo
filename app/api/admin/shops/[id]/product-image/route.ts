@@ -1,26 +1,20 @@
 import { NextResponse } from "next/server";
-import sharp from "sharp";
 import { logAdminAudit } from "@/lib/audit/logAdminAudit";
-import { guardAdminShopWrite } from "@/lib/admin/shopApiGuard";
-import { sniffImageType } from "@/lib/admin/imageSniff";
+import { guardAdminShopWrite, type AdminShopWriteContext } from "@/lib/admin/shopApiGuard";
+import { removeProductImageFiles } from "@/lib/admin/productImages";
 import {
-  PRODUCT_IMAGE_BUCKET,
-  ownProductImagePath,
-  productImagePath,
-  removeProductImageFiles,
-} from "@/lib/admin/productImages";
+  PRODUCT_IMAGE_MAX_REQUEST_BYTES,
+  ProductImageInputError,
+  prepareProductImage,
+  sharedWithOtherProduct,
+  writeProductImage,
+  type WrittenProductImage,
+} from "@/lib/objectStorage/productImageWrite.server";
+import { getR2 } from "@/lib/objectStorage/r2.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 受け取る写真の上限。ブラウザで 1200px に縮めたもの（数百KB）が届く前提。Vercel の本文の上限（4.5MB）に収まる値にして、エラーの文言と実際をそろえる */
-const MAX_BYTES = 4 * 1024 * 1024;
-const MAX_REQUEST_BYTES = MAX_BYTES + 1024 * 1024;
-/** 保存する写真の長辺（出店者本人の保存と同じ 1200px） */
-const MAX_DIMENSION = 1200;
-const WEBP_QUALITY = 82;
-/** 極端に大きな画像で、メモリを使い切られないようにする */
-const MAX_INPUT_PIXELS = 24_000_000;
 const MAX_NAME_LENGTH = 60;
 
 /**
@@ -37,11 +31,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const guard = await guardAdminShopWrite(request, params, { bucket: "admin-product-image", limit: 120 });
     if ("error" in guard) return guard.error;
-    const { user, role, adminClient, ip, id } = guard.ctx;
+    const { adminClient, id } = guard.ctx;
 
     // 本文を読む前に、大きすぎるものを断る
     const declared = Number(request.headers.get("content-length") ?? 0);
-    if (declared > MAX_REQUEST_BYTES) return NextResponse.json({ error: "写真が大きすぎます" }, { status: 413 });
+    if (declared > PRODUCT_IMAGE_MAX_REQUEST_BYTES) return NextResponse.json({ error: "写真が大きすぎます" }, { status: 413 });
 
     const { data: vendor } = await adminClient
       .from("vendors")
@@ -65,23 +59,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "商品名が正しくありません" }, { status: 400 });
     }
     if (!(photo instanceof Blob)) return NextResponse.json({ error: "写真が送られていません" }, { status: 400 });
-    if (photo.size > MAX_BYTES) return NextResponse.json({ error: "写真が大きすぎます（4MBまで）" }, { status: 413 });
     if (!(vendor.main_products ?? []).includes(name)) {
       return NextResponse.json({ error: "先に商品を保存してから、写真を登録してください" }, { status: 400 });
     }
 
-    const bytes = new Uint8Array(await photo.arrayBuffer());
-    if (!sniffImageType(bytes)) return NextResponse.json({ error: "写真の形式が正しくありません" }, { status: 400 });
-
-    let webp: Buffer;
+    let webp: Uint8Array;
     try {
-      webp = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
-        .rotate()
-        .resize(MAX_DIMENSION, MAX_DIMENSION, { fit: "inside", withoutEnlargement: true })
-        .webp({ quality: WEBP_QUALITY })
-        .toBuffer();
-    } catch {
-      return NextResponse.json({ error: "写真を読み込めませんでした" }, { status: 400 });
+      webp = await prepareProductImage(photo);
+    } catch (error) {
+      if (error instanceof ProductImageInputError) return NextResponse.json({ error: error.message }, { status: error.status });
+      throw error;
     }
 
     // 同じ名前の商品の行（看板商品など、出店者本人が作ったものを含む）に写真を置く。無ければ作る
@@ -105,46 +92,52 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       productId = created.id;
     }
 
-    const path = productImagePath(id, productId);
-    const upload = await adminClient.storage
-      .from(PRODUCT_IMAGE_BUCKET)
-      .upload(path, webp, { contentType: "image/webp", upsert: true });
-    if (upload.error) return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
+    // ほかの行が使っている写真は片付けない（出店者が看板商品の名前を変えて引き継いだとき）
+    const { data: allRows, error: rowsError } = await adminClient
+      .from("products")
+      .select("id, image_url")
+      .eq("vendor_id", id);
+    if (rowsError) return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
+    const shared = sharedWithOtherProduct(allRows ?? [], id, productId, existing?.image_url);
 
-    // 同じ名前で上書きしても、ブラウザが古い写真を出し続けないよう版を付ける
-    const url = `${adminClient.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+    let written: WrittenProductImage;
+    try {
+      written = await writeProductImage(adminClient, getR2(), id, productId, webp, existing?.image_url);
+    } catch {
+      return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
+    }
     const { error: updateError } = await adminClient
       .from("products")
-      .update({ image_url: url, updated_at: new Date().toISOString() })
+      .update({ image_url: written.url, updated_at: new Date().toISOString() })
       .eq("id", productId)
       .eq("vendor_id", id);
     if (updateError) {
-      // URL を書けなかった。前の写真がこのファイルでなければ、参照されない写真を残さない（前の写真は消さない）
-      if (ownProductImagePath(existing?.image_url, id) !== path) {
-        await adminClient.storage.from(PRODUCT_IMAGE_BUCKET).remove([path]).catch(() => undefined);
-      }
+      await written.rollback();
       return NextResponse.json({ error: "写真の URL を保存できませんでした" }, { status: 500 });
     }
-    // URL を書けてから、前の写真（別の形式・前の商品 id のもの）を片付ける。先に消すと、書き損ねたときに壊れた URL が残る
-    await removeProductImageFiles(adminClient, id, productId, { keepPath: path, imageUrl: existing?.image_url });
+    if (!shared) await written.finalize();
 
-    await logAdminAudit(
-      adminClient,
-      { id: user.id, email: user.email, role },
-      {
-        action: "product_image_upload",
-        targetType: "vendor",
-        targetId: id,
-        targetName: (vendor.shop_name ?? id).slice(0, 500),
-        details: `商品写真を代理でアップロード: ${name}`,
-        ipAddress: ip,
-      },
-    );
+    await logProductImageUpload(guard.ctx, vendor.shop_name, name);
 
-    return NextResponse.json({ ok: true, name, url });
+    return NextResponse.json({ ok: true, name, url: written.url });
   } catch {
     return NextResponse.json({ error: "写真を保存できませんでした" }, { status: 500 });
   }
+}
+
+function logProductImageUpload(ctx: AdminShopWriteContext, shopName: string | null, name: string) {
+  return logAdminAudit(
+    ctx.adminClient,
+    { id: ctx.user.id, email: ctx.user.email, role: ctx.role },
+    {
+      action: "product_image_upload",
+      targetType: "vendor",
+      targetId: ctx.id,
+      targetName: (shopName ?? ctx.id).slice(0, 500),
+      details: `商品写真を代理でアップロード: ${name}`,
+      ipAddress: ctx.ip,
+    },
+  );
 }
 
 /**
@@ -177,6 +170,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     // 写真が無い（行が無い）なら、すでに外れている
     if (withPhoto.length === 0) return NextResponse.json({ ok: true, name });
 
+    const r2 = getR2();
     let cleaned = true;
     for (const product of withPhoto) {
       const { error: updateError } = await adminClient
@@ -185,7 +179,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         .eq("id", product.id)
         .eq("vendor_id", id);
       if (updateError) return NextResponse.json({ error: "写真を外せませんでした" }, { status: 500 });
-      if (!(await removeProductImageFiles(adminClient, id, product.id, { imageUrl: product.image_url }))) cleaned = false;
+      if (!(await removeProductImageFiles(adminClient, id, product.id, { imageUrl: product.image_url, r2 }))) cleaned = false;
     }
 
     await logAdminAudit(

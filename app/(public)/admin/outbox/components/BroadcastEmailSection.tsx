@@ -1,7 +1,18 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { LoadingButton } from "@/components/admin";
+import { Send } from "lucide-react";
+import {
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminPanel,
+  AdminSection,
+  AdminSelect,
+  AdminTextarea,
+  FilterChip,
+  adminChipRowClass,
+} from "@/components/admin";
 import { showToast } from "@/lib/admin/toast";
 import { BROADCAST_TEMPLATES } from "@/lib/email/broadcastTemplates";
 
@@ -98,106 +109,73 @@ export function BroadcastEmailSection() {
   }, [recipientMode, customEmailsText, subject, body]);
 
   return (
-    <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-bold text-slate-800">メールを送る</h2>
-      <p className="mt-1 text-xs text-slate-400">登録ユーザーのメールアドレス宛にお知らせメールを送信します。</p>
-
-      {/* テンプレート選択 */}
-      <div className="mt-4">
-        <p className="mb-2 text-sm font-medium text-slate-700">テンプレート</p>
-        <div className="flex flex-wrap gap-2">
-          {BROADCAST_TEMPLATES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => applyTemplate(t.id)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                selectedTemplateId === t.id
-                  ? "border-orange-500 bg-orange-50 text-orange-700"
-                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={handleBlank}
-            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-              selectedTemplateId === null
-                ? "border-orange-500 bg-orange-50 text-orange-700"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50"
-            }`}
+    <AdminSection title="メールを送る" description="登録ユーザーのメールアドレス宛にお知らせメールを送信します。">
+      <AdminPanel
+        footer={
+          <AdminButton
+            variant="primary"
+            loading={isSending}
+            loadingText="送信中..."
+            icon={<Send className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => void handleSend()}
           >
-            白紙から作成
-          </button>
+            送信する
+          </AdminButton>
+        }
+      >
+        <div className="space-y-4">
+          {/* テンプレート選択 */}
+          <div>
+            <p id="broadcastTemplateLabel" className="mb-1.5 text-xs font-semibold text-nicchyo-ink/80">
+              テンプレート
+            </p>
+            <div role="group" aria-labelledby="broadcastTemplateLabel" className={adminChipRowClass}>
+              {BROADCAST_TEMPLATES.map((t) => (
+                <FilterChip key={t.id} size="sm" active={selectedTemplateId === t.id} onClick={() => applyTemplate(t.id)}>
+                  {t.label}
+                </FilterChip>
+              ))}
+              <FilterChip size="sm" active={selectedTemplateId === null} onClick={handleBlank}>
+                白紙から作成
+              </FilterChip>
+            </div>
+          </div>
+
+          {/* 送信対象 */}
+          <AdminField label="送信対象">
+            <AdminSelect
+              id="recipientMode"
+              className="sm:w-64"
+              value={recipientMode}
+              onChange={(e) => setRecipientMode(e.target.value as RecipientMode)}
+            >
+              {(Object.keys(RECIPIENT_MODE_LABELS) as RecipientMode[]).map((mode) => (
+                <option key={mode} value={mode}>
+                  {RECIPIENT_MODE_LABELS[mode]}
+                </option>
+              ))}
+            </AdminSelect>
+          </AdminField>
+          {recipientMode === "custom" && (
+            <AdminField label="送信先メールアドレス" hint="カンマまたは改行で区切ります。">
+              <AdminTextarea
+                value={customEmailsText}
+                onChange={(e) => setCustomEmailsText(e.target.value)}
+                placeholder="メールアドレスをカンマまたは改行区切りで入力"
+                rows={3}
+              />
+            </AdminField>
+          )}
+
+          {/* 件名・本文 */}
+          <AdminField label="件名">
+            <AdminInput id="broadcastSubject" type="text" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          </AdminField>
+          <AdminField label="本文">
+            <AdminTextarea id="broadcastBody" value={body} onChange={(e) => setBody(e.target.value)} rows={8} />
+          </AdminField>
         </div>
-      </div>
-
-      {/* 送信対象 */}
-      <div className="mt-4">
-        <label htmlFor="recipientMode" className="mb-2 block text-sm font-medium text-slate-700">
-          送信対象
-        </label>
-        <select
-          id="recipientMode"
-          value={recipientMode}
-          onChange={(e) => setRecipientMode(e.target.value as RecipientMode)}
-          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-400 focus:outline-none sm:w-64"
-        >
-          {(Object.keys(RECIPIENT_MODE_LABELS) as RecipientMode[]).map((mode) => (
-            <option key={mode} value={mode}>
-              {RECIPIENT_MODE_LABELS[mode]}
-            </option>
-          ))}
-        </select>
-        {recipientMode === "custom" && (
-          <textarea
-            value={customEmailsText}
-            onChange={(e) => setCustomEmailsText(e.target.value)}
-            placeholder="メールアドレスをカンマまたは改行区切りで入力"
-            rows={3}
-            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-400 focus:outline-none"
-          />
-        )}
-      </div>
-
-      {/* 件名・本文 */}
-      <div className="mt-4">
-        <label htmlFor="broadcastSubject" className="mb-2 block text-sm font-medium text-slate-700">
-          件名
-        </label>
-        <input
-          id="broadcastSubject"
-          type="text"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-400 focus:outline-none"
-        />
-      </div>
-      <div className="mt-4">
-        <label htmlFor="broadcastBody" className="mb-2 block text-sm font-medium text-slate-700">
-          本文
-        </label>
-        <textarea
-          id="broadcastBody"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          rows={8}
-          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-400 focus:outline-none"
-        />
-      </div>
-
-      <div className="mt-4 flex justify-end">
-        <LoadingButton
-          isLoading={isSending}
-          loadingText="送信中..."
-          onClick={() => void handleSend()}
-          className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
-        >
-          送信する
-        </LoadingButton>
-      </div>
-    </section>
+      </AdminPanel>
+    </AdminSection>
   );
 }

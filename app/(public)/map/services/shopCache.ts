@@ -153,13 +153,15 @@ async function loadMarketShopData(
   if (selection.markets.length === 0) return { shops: [], profiles: [] };
   const scheduledMarkets = selection.markets.filter((market) => scheduleEnabled || market.slug !== "nichiyo");
   if (scheduledMarkets.length === 0) {
-    return buildMarketShopData(base, posts, selection, new Map(), new Map(), new Set(), false, locale);
+    return buildMarketShopData(base, posts, selection, new Map(), await readCachedPublicShopIds(), new Set(), false, locale);
   }
 
   const admin = createAdminClient();
   if (!admin) throw new Error("公開予定を取得できません");
   const now = new Date();
-  const dates = scheduledMarkets.map((market) => [market.id, nextWeekdayJstString(market.weekday, now)] as const);
+  const dates = scheduledMarkets.map((market) => [
+    market.id, selection.occurrenceDates?.get(market.id) ?? nextWeekdayJstString(market.weekday, now),
+  ] as const);
   const [schedules, ids, days] = await Promise.all([
     getCachedSchedulesByMarket(),
     readCachedPublicShopIds(),

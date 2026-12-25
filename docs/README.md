@@ -33,8 +33,11 @@
 
 ### 実装（いまのコードがどうなっているか）
 
+現行仕様・データ経路はコードを根拠にする。リリース済みかは別に確認し、本番の設定値や投入データをソースから推定しない。
+
 | ドキュメント | これの正典 |
 |---|---|
+| [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md) | ロール、実行環境、データの流れ、権限境界、検証・リリースを横断する入口 |
 | [map-spec.md](./map-spec.md) | 来訪者向けの画面（マップ・相談・近況・おでかけサポート・カレンダー）の実装の要約。FEATURES.md と食い違ったらこちらが正 |
 | [LAYER_ARCHITECTURE.md](./LAYER_ARCHITECTURE.md) | マップの重なり順（レイヤー）と座標の基準 |
 | [MAP_MARKER_DESIGN.md](./MAP_MARKER_DESIGN.md) | 店舗マーカーを拡大倍率ごとにどう見せるか（見せ方の方針） |
@@ -48,7 +51,7 @@
 | [I18N.md](./I18N.md) | 多言語対応のいまの動き |
 | [SITE_COPY.md](./SITE_COPY.md) | サイト文言の管理（管理画面での編集・公開） |
 | [security/](./security/) | セキュリティのレビュー記録と、書き込みの守り方 |
-| [privacy/](./privacy/) | 個人に関わるデータの扱いの自己評価（位置情報を使う集計など） |
+| [privacy/](./privacy/) | 個人に関わるデータの扱いの自己評価（位置情報を使う集計など）と、旧アクセス解析テーブルの置き換え計画 |
 
 CLAUDE.md の「マップページ構造」は要約で、詳しくは LAYER_ARCHITECTURE.md を正とする。
 

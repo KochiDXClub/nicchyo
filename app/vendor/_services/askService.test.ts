@@ -5,9 +5,6 @@ type Result = { data?: unknown; error?: unknown };
 
 const calls: Call[] = [];
 let respond: (call: Call) => Result = () => ({ data: null, error: null });
-const storageList = vi.fn();
-const storageRemove = vi.fn();
-const storageUpload = vi.fn();
 
 /** 呼ばれた操作を記録し、respond で返事を決める Supabase の代わり */
 function fakeClient() {
@@ -39,26 +36,29 @@ function fakeClient() {
       };
       return builder;
     },
-    storage: {
-      from: () => ({
-        list: storageList,
-        remove: storageRemove,
-        upload: storageUpload,
-        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://example.supabase.co/${path}` } }),
-      }),
+    // rpc も respond で返事を決める（table は "rpc:関数名"）
+    rpc(name: string, args: unknown) {
+      const call: Call = { table: `rpc:${name}`, op: "rpc", payload: args, filters: [] };
+      calls.push(call);
+      return Promise.resolve(respond(call));
     },
   };
 }
 
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => fakeClient() }));
 const recropStoreThumbnail = vi.hoisted(() => vi.fn());
-const uploadStoreImage = vi.hoisted(() => vi.fn());
-vi.mock("./storeService", () => ({ uploadStoreImage, recropStoreThumbnail }));
-// 写真の WebP 変換はブラウザの Canvas を使うので、変換済みの Blob を返す代わりに差し替える
-vi.mock("@/lib/image/clientCompression", () => ({
-  STORE_IMAGE_CONFIG: { main: {} },
-  resizeImageToBlob: vi.fn(async () => new Blob(["webp"], { type: "image/webp" })),
-  imageUploadInfo: (blob: Blob) => ({ contentType: blob.type, ext: "webp" }),
+const saveStoreImage = vi.hoisted(() => vi.fn());
+const removeStoreImage = vi.hoisted(() => vi.fn());
+const saveProductImage = vi.hoisted(() => vi.fn());
+const cleanupProductImage = vi.hoisted(() => vi.fn());
+const StoreImageRequestError = vi.hoisted(() => class StoreImageRequestError extends Error {});
+vi.mock("./storeService", () => ({
+  saveStoreImage,
+  recropStoreThumbnail,
+  removeStoreImage,
+  saveProductImage,
+  cleanupProductImage,
+  StoreImageRequestError,
 }));
 
 import { AskUserFacingError, fetchAskSnapshot, saveAskAnswer } from "./askService";
@@ -67,10 +67,10 @@ const writes = () => calls.filter((call) => call.op !== "select");
 
 beforeEach(() => {
   calls.length = 0;
-  storageList.mockReset();
-  storageRemove.mockReset();
-  storageUpload.mockReset();
-  storageUpload.mockResolvedValue({ error: null });
+  saveProductImage.mockReset();
+  saveProductImage.mockResolvedValue("https://media.example/url");
+  cleanupProductImage.mockReset();
+  cleanupProductImage.mockResolvedValue(undefined);
   // vendors の更新は、更新できた行を返す
   respond = (call) =>
     call.table === "vendors" && call.op === "update" ? { data: [{ id: "v1" }], error: null } : { data: null, error: null };
@@ -82,10 +82,10 @@ describe("saveAskAnswer（どの列に書くか）", () => {
       ? { data: [{ id: "p1", name: "トマト", image_url: null }] } : {};
     await saveAskAnswer("v1", "2026-10-04", { id: "weekly-products", products: ["トマト", "なす"],
       photos: [{ name: "トマト", imageFile: new File(["x"], "tomato.jpg") }] });
-    expect(writes().map(({ table, op }) => [table, op])).toEqual([["products", "update"], ["vendor_weekly_status", "upsert"]]);
-    expect(writes()[0].filters).toEqual(["id=p1", "vendor_id=v1"]);
-    expect(storageUpload.mock.calls[0][0]).toBe("v1/product-p1.webp");
-    expect(writes()[1].payload).toMatchObject({ products: ["トマト", "なす"], week_date: "2026-10-04" });
+    // 写真の保存と商品の行の URL はサーバーが書く
+    expect(writes().map(({ table, op }) => [table, op])).toEqual([["vendor_weekly_status", "upsert"]]);
+    expect(saveProductImage).toHaveBeenCalledWith("v1", "p1", expect.any(File));
+    expect(writes()[0].payload).toMatchObject({ products: ["トマト", "なす"], week_date: "2026-10-04" });
   });
 
   it("X は sns_x に、空なら null で書く", async () => {
@@ -124,20 +124,15 @@ describe("saveAskAnswer（どの列に書くか）", () => {
     ]);
   });
 
-  it("店舗写真を消すと、店舗情報から外し、Storage の写真も消す", async () => {
-    storageList.mockResolvedValue({ data: [{ name: "store-main.webp" }, { name: "store-thumb.webp" }, { name: "p1.webp" }] });
-    storageRemove.mockResolvedValue({ error: null });
-
+  it("店舗写真を消すときは、サーバーに外してもらう（店舗情報もファイルもサーバーが扱う）", async () => {
     await saveAskAnswer("v1", "2026-10-04", { id: "shop-photo", imageFile: null });
 
-    // 写真の種類も普通に戻す（次に入れる写真に全周のラベルを残さない）
-    expect(writes()[0].payload).toEqual(expect.objectContaining({ shop_image_url: null, shop_image_kind: "normal" }));
-    expect(storageRemove).toHaveBeenCalledWith(["v1/store-main.webp", "v1/store-thumb.webp"]);
+    expect(removeStoreImage).toHaveBeenCalledWith("v1");
+    expect(writes()).toHaveLength(0);
+    expect(cleanupProductImage).not.toHaveBeenCalled();
   });
 
-  it("全周写真のサムネイルだけを切り直すと、写真の URL の版だけ更新する（写真は消さず、種類も変えない）", async () => {
-    recropStoreThumbnail.mockResolvedValue("https://example.supabase.co/v1/store-main.webp?v=2");
-
+  it("全周写真のサムネイルだけの切り直しは、サーバーに今の写真と位置を渡す", async () => {
     await saveAskAnswer("v1", "2026-10-04", {
       id: "shop-photo",
       imageFile: null,
@@ -145,21 +140,23 @@ describe("saveAskAnswer（どの列に書くか）", () => {
     });
 
     expect(recropStoreThumbnail).toHaveBeenCalledWith("v1", "https://example.supabase.co/v1/store-main.webp?v=1", 0.3);
-    expect(writes()[0].payload).toEqual(expect.objectContaining({ shop_image_url: "https://example.supabase.co/v1/store-main.webp?v=2" }));
-    expect(writes()[0].payload).not.toHaveProperty("shop_image_kind");
-    expect(storageRemove).not.toHaveBeenCalled();
+    expect(writes()).toHaveLength(0);
   });
 
-  it("全周写真を登録すると、種類と切り取り位置を渡し、返った URL をそのまま保存する", async () => {
-    uploadStoreImage.mockResolvedValue("https://example.supabase.co/v1/store-main.webp?v=9");
+  it("全周写真を登録すると、種類と切り取り位置を渡す", async () => {
     const file = new File(["x"], "p.jpg");
 
     await saveAskAnswer("v1", "2026-10-04", { id: "shop-photo", imageFile: file, imageKind: "panorama", thumbCenter: 0.7 });
 
-    expect(uploadStoreImage).toHaveBeenCalledWith("v1", file, { kind: "panorama", thumbCenter: 0.7 });
-    expect(writes()[0].payload).toEqual(
-      expect.objectContaining({ shop_image_url: "https://example.supabase.co/v1/store-main.webp?v=9", shop_image_kind: "panorama" })
-    );
+    expect(saveStoreImage).toHaveBeenCalledWith("v1", file, { kind: "panorama", thumbCenter: 0.7 });
+    expect(writes()).toHaveLength(0);
+  });
+
+  it("写真の保存に失敗したら、サーバーの文言のまま画面に出せる失敗にする", async () => {
+    saveStoreImage.mockRejectedValueOnce(new StoreImageRequestError("写真の形式が正しくありません"));
+    await expect(
+      saveAskAnswer("v1", "2026-10-04", { id: "shop-photo", imageFile: new File(["x"], "p.jpg"), imageKind: "normal" }),
+    ).rejects.toEqual(new AskUserFacingError("写真の形式が正しくありません"));
   });
 
   it("vendors の更新が0件なら、成功と取り違えない", async () => {
@@ -256,25 +253,16 @@ describe("主な商品の写真", () => {
     };
   };
 
-  it("新しい商品に写真をつけると、商品の行を作り、WebP で保存して URL を書く", async () => {
+  it("新しい商品に写真をつけると、商品の行を作り、写真の保存（URL の書き込みも）をサーバーに頼む", async () => {
     productRows([]);
     await saveAskAnswer("v1", "2026-10-04", {
       id: "products",
       items: [{ name: "トマト", price: 300, imageFile: photo }],
     });
 
-    expect(storageUpload).toHaveBeenCalledWith("v1/product-p-new.webp", expect.any(Blob), {
-      contentType: "image/webp",
-      upsert: true,
-    });
+    expect(saveProductImage).toHaveBeenCalledWith("v1", "p-new", photo);
     const productWrites = writes().filter((call) => call.table === "products");
-    expect(productWrites[0]).toEqual(expect.objectContaining({ op: "insert", payload: { vendor_id: "v1", name: "トマト" } }));
-    expect(productWrites[1]).toEqual(
-      expect.objectContaining({
-        op: "update",
-        payload: expect.objectContaining({ image_url: expect.stringMatching(/^https:\/\/example\.supabase\.co\/v1\/product-p-new\.webp\?v=\d+$/) }),
-      })
-    );
+    expect(productWrites).toEqual([expect.objectContaining({ op: "insert", payload: { vendor_id: "v1", name: "トマト" } })]);
     // 名前と値段は、これまでどおり vendors に書く
     expect(writes().at(-1)).toEqual(
       expect.objectContaining({
@@ -284,6 +272,15 @@ describe("主な商品の写真", () => {
     );
   });
 
+  it("写真の保存をサーバーが断ったときは、その文言を画面に出す", async () => {
+    productRows([{ id: "p1", name: "トマト", image_url: null }], { main_products: ["トマト"] });
+    saveProductImage.mockRejectedValueOnce(new StoreImageRequestError("写真の形式が正しくありません"));
+
+    await expect(
+      saveAskAnswer("v1", "2026-10-04", { id: "products", items: [{ name: "トマト", price: null, imageFile: photo }] }),
+    ).rejects.toEqual(new AskUserFacingError("写真の形式が正しくありません"));
+  });
+
   it("写真を触っていない商品は、products にも Storage にも何も書かない", async () => {
     productRows([{ id: "p1", name: "トマト", image_url: "https://example.supabase.co/v1/product-p1.webp" }], {
       main_products: ["トマト"],
@@ -291,23 +288,21 @@ describe("主な商品の写真", () => {
     await saveAskAnswer("v1", "2026-10-04", { id: "products", items: [{ name: "トマト", price: 350 }] });
 
     expect(writes().map((call) => call.table)).toEqual(["vendors"]);
-    expect(storageUpload).not.toHaveBeenCalled();
-    expect(storageRemove).not.toHaveBeenCalled();
+    expect(saveProductImage).not.toHaveBeenCalled();
+    expect(cleanupProductImage).not.toHaveBeenCalled();
   });
 
-  it("写真を外すと、商品の URL を null にして、Storage の写真も消す", async () => {
+  it("写真を外すと、商品の URL を null にして、写真ファイルの片付けをサーバーに頼む", async () => {
     productRows([{ id: "p1", name: "トマト", image_url: "https://example.supabase.co/v1/product-p1.webp" }], {
       main_products: ["トマト"],
     });
-    storageList.mockResolvedValue({ data: [{ name: "product-p1.webp" }, { name: "product-p2.webp" }] });
-    storageRemove.mockResolvedValue({ error: null });
 
     await saveAskAnswer("v1", "2026-10-04", { id: "products", items: [{ name: "トマト", price: null, imageFile: null }] });
 
     expect(writes()[0]).toEqual(
       expect.objectContaining({ table: "products", op: "update", payload: expect.objectContaining({ image_url: null }) })
     );
-    expect(storageRemove).toHaveBeenCalledWith(["v1/product-p1.webp"]);
+    expect(cleanupProductImage).toHaveBeenCalledWith("v1", "p1");
   });
 
   it("一覧から外した商品のうち、説明も旬も持たない行は、行も写真も消す。看板商品と、画面に出ていない行は残す", async () => {
@@ -320,14 +315,12 @@ describe("主な商品の写真", () => {
       ],
       { main_products: ["トマト", "なす", "看板の柿"], signature_product_name: "看板の柿" }
     );
-    storageList.mockResolvedValue({ data: [{ name: "product-p2.webp" }] });
-    storageRemove.mockResolvedValue({ error: null });
 
     await saveAskAnswer("v1", "2026-10-04", { id: "products", items: [{ name: "トマト", price: null }] });
 
     const deletes = calls.filter((call) => call.op === "delete");
     expect(deletes).toEqual([expect.objectContaining({ table: "products", filters: ["id=p2", "vendor_id=v1"] })]);
-    expect(storageRemove).toHaveBeenCalledWith(["v1/product-p2.webp"]);
+    expect(cleanupProductImage).toHaveBeenCalledWith("v1", "p2");
   });
 
   it("一覧から外した商品でも、説明か旬を持つ行は消さない（マイショップで登録したものを巻き込まない）。写真だけ外す", async () => {
@@ -340,8 +333,6 @@ describe("主な商品の写真", () => {
       { main_products: ["説明つき", "旬つき", "旬つき・写真なし"] },
       [{ product_id: "p2" }, { product_id: "p3" }]
     );
-    storageList.mockResolvedValue({ data: [{ name: "product-p1.webp" }, { name: "product-p2.webp" }] });
-    storageRemove.mockResolvedValue({ error: null });
 
     await saveAskAnswer("v1", "2026-10-04", { id: "products", items: [] });
 
@@ -349,8 +340,8 @@ describe("主な商品の写真", () => {
     const imageClears = writes().filter((call) => call.table === "products" && call.op === "update");
     expect(imageClears.map((call) => call.filters[0])).toEqual(["id=p1", "id=p2"]);
     expect(imageClears.every((call) => (call.payload as { image_url: unknown }).image_url === null)).toBe(true);
-    expect(storageRemove).toHaveBeenCalledWith(["v1/product-p1.webp"]);
-    expect(storageRemove).toHaveBeenCalledWith(["v1/product-p2.webp"]);
+    expect(cleanupProductImage).toHaveBeenCalledWith("v1", "p1");
+    expect(cleanupProductImage).toHaveBeenCalledWith("v1", "p2");
   });
 
   it("今週（ほかの週でも）の商品に載っている名前は、主な商品から外しても行も写真も消さない（写真は翌週も使う）", async () => {
@@ -367,8 +358,6 @@ describe("主な商品の写真", () => {
       call.table === "vendor_weekly_status" && call.op === "select"
         ? { data: [{ products: ["今週だけの商品"] }, { products: ["先週の商品"] }], error: null }
         : base(call);
-    storageList.mockResolvedValue({ data: [{ name: "product-p1.webp" }] });
-    storageRemove.mockResolvedValue({ error: null });
 
     await saveAskAnswer("v1", "2026-10-04", { id: "products", items: [] });
 
@@ -376,7 +365,7 @@ describe("主な商品の写真", () => {
       expect.objectContaining({ table: "products", filters: ["id=p3", "vendor_id=v1"] }),
     ]);
     expect(calls.filter((call) => call.op === "update" && call.table === "products")).toEqual([]);
-    expect(storageRemove).not.toHaveBeenCalledWith(["v1/product-p1.webp"]);
+    expect(cleanupProductImage).not.toHaveBeenCalledWith("v1", "p1");
   });
 
   it("一覧の保存に失敗したときは、商品の行も写真も消さない（掃除は一覧の保存のあと）", async () => {
@@ -392,7 +381,7 @@ describe("主な商品の写真", () => {
     ).rejects.toBeInstanceOf(AskUserFacingError);
 
     expect(calls.filter((call) => call.op === "delete")).toEqual([]);
-    expect(storageRemove).not.toHaveBeenCalled();
+    expect(cleanupProductImage).not.toHaveBeenCalled();
   });
 });
 
@@ -433,5 +422,29 @@ describe("fetchAskSnapshot", () => {
       { name: "なす", price: null, imageUrl: undefined, seasons: [] },
     ]);
     expect(snapshot.signatureProduct?.name).toBe("トマト");
+  });
+  describe("代表者かどうか（店主名の質問を出すか）", () => {
+    const base = (isOwner: Result) => (call: Call): Result => {
+      if (call.table === "rpc:is_shop_owner") return isOwner;
+      if (call.table === "vendors") return { data: { shop_name: "店" }, error: null };
+      return { data: call.table === "vendor_weekly_status" || call.table === "vendor_owner_profiles" ? null : [], error: null };
+    };
+
+    it("is_shop_owner をこの店で呼び、代表者なら isShopOwner は true", async () => {
+      respond = base({ data: true, error: null });
+      const snapshot = await fetchAskSnapshot("v1", "2026-10-04");
+      expect(snapshot.isShopOwner).toBe(true);
+      expect(calls.find((call) => call.table === "rpc:is_shop_owner")?.payload).toEqual({ p_vendor_id: "v1" });
+    });
+
+    it("代表者でないメンバーなら false", async () => {
+      respond = base({ data: false, error: null });
+      expect((await fetchAskSnapshot("v1", "2026-10-04")).isShopOwner).toBe(false);
+    });
+
+    it("判定に失敗しても画面は開き、代表者でないとみなす", async () => {
+      respond = base({ data: null, error: { message: "timeout" } });
+      expect((await fetchAskSnapshot("v1", "2026-10-04")).isShopOwner).toBe(false);
+    });
   });
 });

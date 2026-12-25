@@ -1,7 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Surface } from "@/components/ui";
+import { Send, Undo2 } from "lucide-react";
+import {
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminInput,
+  AdminList,
+  AdminListItem,
+  AdminLoadingState,
+  AdminPanel,
+  AdminSection,
+  AdminTextarea,
+  EmptyState,
+  adminChipClass,
+} from "@/components/admin";
+import { Badge } from "@/components/ui";
+import { cn } from "@/lib/utils/cn";
 import { showToast } from "@/lib/admin/toast";
 import {
   NOTICE_BODY_MAX,
@@ -13,9 +29,6 @@ import {
 } from "@/lib/vendor/notices";
 
 type AdminNotice = Notice & { readCount: number };
-
-const fieldClass =
-  "w-full rounded-btn border border-line bg-white px-3 py-2 text-sm text-nicchyo-ink focus:border-amber-400 focus:outline-none";
 
 function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(
@@ -106,105 +119,115 @@ export function VendorNoticeSection({
   };
 
   return (
-    <Surface className="mb-8">
-      <h2 className="text-lg font-bold text-nicchyo-ink">出店者へのお知らせ</h2>
-      <p className="mt-1 text-xs text-nicchyo-ink/55">
-        全出店者の「連絡」画面に届き、出店者ページでも知らせます。出店者が「確認しました」を押すと数が増えます。
-      </p>
-
-      {fixedSender ? (
-        <p className="mt-4 text-sm text-nicchyo-ink">
-          差出人：<strong>{NOTICE_SENDER_LABELS[fixedSender]}</strong>
-        </p>
-      ) : (
-      <fieldset className="mt-4">
-        <legend className="mb-2 text-sm font-medium text-nicchyo-ink">差出人</legend>
-        <div className="flex gap-2">
-          {NOTICE_SENDERS.map((value) => (
-            <label
-              key={value}
-              className={`cursor-pointer rounded-chip border px-3 py-1.5 text-xs font-medium transition ${
-                sender === value ? "border-amber-500 bg-amber-50 text-amber-800" : "border-line text-nicchyo-ink/70"
-              }`}
-            >
-              <input
-                type="radio"
-                name="noticeSender"
-                value={value}
-                checked={sender === value}
-                onChange={() => setSender(value)}
-                className="sr-only"
-              />
-              {NOTICE_SENDER_LABELS[value]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      )}
-
-      <div className="mt-4">
-        <label htmlFor="noticeTitle" className="mb-2 block text-sm font-medium text-nicchyo-ink">
-          見出し
-        </label>
-        <input
-          id="noticeTitle"
-          type="text"
-          value={title}
-          maxLength={NOTICE_TITLE_MAX}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="例：10月12日は区画の配置が変わります"
-          className={fieldClass}
-        />
-      </div>
-      <div className="mt-4">
-        <label htmlFor="noticeBody" className="mb-2 block text-sm font-medium text-nicchyo-ink">
-          本文
-        </label>
-        <textarea
-          id="noticeBody"
-          value={body}
-          maxLength={NOTICE_BODY_MAX}
-          onChange={(e) => setBody(e.target.value)}
-          rows={6}
-          className={fieldClass}
-        />
-      </div>
-      <label className="mt-3 flex items-center gap-2 text-sm text-nicchyo-ink">
-        <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} />
-        大事なお知らせ（開催中止・区画の変更など。出店者ページで目立たせます）
-      </label>
-
-      <div className="mt-4 flex justify-end">
-        <Button onClick={() => void post()} disabled={posting}>
-          {posting ? "出しています..." : "全出店者に出す"}
-        </Button>
-      </div>
-
-      <h3 className="mt-8 text-sm font-bold text-nicchyo-ink">出したお知らせ</h3>
-      {notices === null ? (
-        <p className="mt-2 text-sm text-nicchyo-ink/55">読み込み中...</p>
-      ) : notices.length === 0 ? (
-        <p className="mt-2 text-sm text-nicchyo-ink/55">まだありません</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-line">
-          {notices.map((notice) => (
-            <li key={notice.id} className="flex items-start gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-nicchyo-ink">
-                  {notice.important && <Badge variant="caution">大事</Badge>}
-                  {notice.title}
-                </p>
-                <p className="mt-0.5 text-xs text-nicchyo-ink/55">
-                  {NOTICE_SENDER_LABELS[notice.sender]}・{formatDate(notice.createdAt)}・確認 {notice.readCount} 店
-                </p>
+    <AdminSection
+      title="出店者へのお知らせ"
+      description="全出店者の「連絡」画面に届き、出店者ページでも知らせます。出店者が「確認しました」を押すと数が増えます。"
+    >
+      <AdminPanel
+        footer={
+          <AdminButton
+            variant="primary"
+            loading={posting}
+            loadingText="出しています..."
+            icon={<Send className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => void post()}
+          >
+            全出店者に出す
+          </AdminButton>
+        }
+      >
+        <div className="space-y-4">
+          {fixedSender ? (
+            <p className="text-sm text-nicchyo-ink">
+              差出人：<strong>{NOTICE_SENDER_LABELS[fixedSender]}</strong>
+            </p>
+          ) : (
+            <fieldset>
+              <legend className="mb-1.5 text-xs font-semibold text-nicchyo-ink/80">差出人</legend>
+              <div className="flex flex-wrap gap-2">
+                {NOTICE_SENDERS.map((value) => (
+                  <label key={value} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="noticeSender"
+                      value={value}
+                      checked={sender === value}
+                      onChange={() => setSender(value)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      className={cn(
+                        adminChipClass({ active: sender === value }),
+                        "peer-focus-visible:ring-2 peer-focus-visible:ring-nicchyo-ink peer-focus-visible:ring-offset-2"
+                      )}
+                    >
+                      {NOTICE_SENDER_LABELS[value]}
+                    </span>
+                  </label>
+                ))}
               </div>
-              <Button variant="ghost" size="sm" onClick={() => void withdraw(notice)}>
-                取り下げる
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Surface>
+            </fieldset>
+          )}
+
+          <AdminField label="見出し">
+            <AdminInput
+              id="noticeTitle"
+              type="text"
+              value={title}
+              maxLength={NOTICE_TITLE_MAX}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="例：10月12日は区画の配置が変わります"
+            />
+          </AdminField>
+          <AdminField label="本文">
+            <AdminTextarea
+              id="noticeBody"
+              value={body}
+              maxLength={NOTICE_BODY_MAX}
+              onChange={(e) => setBody(e.target.value)}
+              rows={6}
+            />
+          </AdminField>
+          <AdminCheckbox
+            checked={important}
+            onChange={(e) => setImportant(e.target.checked)}
+            label="大事なお知らせ（開催中止・区画の変更など。出店者ページで目立たせます）"
+          />
+        </div>
+      </AdminPanel>
+
+      <AdminPanel title="出したお知らせ" padding="none">
+        {notices === null ? (
+          <AdminLoadingState />
+        ) : notices.length === 0 ? (
+          <EmptyState title="まだありません" />
+        ) : (
+          <AdminList label="出したお知らせ">
+            {notices.map((notice) => (
+              <AdminListItem
+                key={notice.id}
+                title={
+                  <span className="flex flex-wrap items-center gap-2 font-bold">
+                    {notice.important && <Badge variant="critical">大事</Badge>}
+                    {notice.title}
+                  </span>
+                }
+                meta={`${NOTICE_SENDER_LABELS[notice.sender]}・${formatDate(notice.createdAt)}・確認 ${notice.readCount} 店`}
+                trailing={
+                  <AdminButton
+                    variant="dangerSecondary"
+                    size="sm"
+                    icon={<Undo2 className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => void withdraw(notice)}
+                  >
+                    取り下げる
+                  </AdminButton>
+                }
+              />
+            ))}
+          </AdminList>
+        )}
+      </AdminPanel>
+    </AdminSection>
   );
 }

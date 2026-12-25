@@ -2,6 +2,7 @@ import NavigationBar from "../../components/NavigationBar";
 import { PageContainer, PageShell } from "@/components/ui";
 import { resolveSiteTexts, siteTextFor } from "@/lib/siteCopy";
 import { getLocale } from "@/lib/i18n/server";
+import { resolveSiteFaq } from "@/lib/site-copy/faqEnglish";
 import { getPublishedSiteCopy } from "@/lib/site-copy/server";
 import FaqClient from "./FaqClient";
 
@@ -27,7 +28,7 @@ export default async function FAQPage() {
       </div>
 
       <PageContainer width="narrow">
-        <FaqClient faq={copy.faq} />
+        <FaqClient faq={resolveSiteFaq(copy, locale)} />
       </PageContainer>
 
       <NavigationBar />

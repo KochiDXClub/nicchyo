@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import MarketMonthCalendar from "@/app/components/market/MarketMonthCalendar";
+import { Badge } from "@/components/ui";
 import type { MarketEvent } from "@/app/api/admin/events/route";
 import { toPublicEvent } from "./EventRow";
 
@@ -26,14 +27,12 @@ export default function AdminMonthCalendar({ events, days, onOpenDay }: Props) {
       events={monthEvents}
       days={days}
       onOpenDay={onOpenDay}
+      // 管理画面の面に影は付けない。間隔は AdminPage が取る
+      className="mb-0 shadow-none"
       renderEventStatus={(event) => (
-        <span
-          className={`rounded-full px-2 py-0.5 font-semibold ${
-            event.is_published ? "bg-green-100 text-green-800" : "bg-nicchyo-ink/5 text-nicchyo-ink/70"
-          }`}
-        >
+        <Badge variant={event.is_published ? "good" : "neutral"}>
           {event.is_published ? "公開中" : "非公開"}
-        </span>
+        </Badge>
       )}
     />
   );

@@ -1,7 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AdminLayout, AdminPageHeader } from "@/components/admin";
+import {
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminLoadingState,
+  AdminNotice,
+  AdminPage,
+  AdminPanel,
+  AdminSection,
+  EmptyState,
+} from "@/components/admin";
+import { Badge, type BadgeProps } from "@/components/ui";
 import IntentionPointMap, { type IntentionMapPoint } from "@/components/intention/IntentionPointMap";
 import type { IntentionSeason } from "@/lib/vendor/intention";
 import { seasonStatus, type SeasonStatus } from "@/lib/vendor/intentionSeasonAdmin";
@@ -19,10 +30,11 @@ const STATUS_LABELS: Record<SeasonStatus, string> = {
   closed: "受付終了",
 };
 
-const STATUS_CLASSES: Record<SeasonStatus, string> = {
-  upcoming: "bg-amber-100 text-amber-800",
-  open: "bg-emerald-100 text-emerald-800",
-  closed: "bg-nicchyo-ink/10 text-nicchyo-ink",
+/** 状態の札の色（docs/ADMIN_UI.md：良否の3段＋中立） */
+const STATUS_BADGE: Record<SeasonStatus, BadgeProps["variant"]> = {
+  upcoming: "info",
+  open: "good",
+  closed: "neutral",
 };
 
 const EMPTY_FORM = { title: "", opensOn: "", closesOn: "" };
@@ -112,122 +124,146 @@ export default function AdminVendorIntentionPage() {
   };
 
   return (
-    <AdminLayout>
-      <AdminPageHeader
-        eyebrow="Vendor intention"
-        title="出店意向調査"
-        description="来季の出店意向を出店者から集める受付期間を作り、今すぐ開く・閉じるを切り替えます（日付は日本時間）"
-      />
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-5">
-        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {notice && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+    <AdminPage
+      title="出店意向調査"
+      description="来季の出店意向を出店者から集める受付期間を作り、今すぐ開く・閉じるを切り替えます（日付は日本時間）"
+    >
+      {(error || notice) && (
+        <div className="space-y-3">
+          {error && (
+            <AdminNotice tone="critical" announce="assertive">
+              {error}
+            </AdminNotice>
+          )}
+          {notice && (
+            <AdminNotice tone="success" announce="polite">
+              {notice}
+            </AdminNotice>
+          )}
+        </div>
+      )}
 
-        <section aria-labelledby="season-list" className="space-y-2">
-          <h2 id="season-list" className="text-lg font-bold">受付期間の一覧</h2>
-          {seasons.length === 0 ? (
-            <p className="rounded-lg border bg-white p-3 text-sm text-nicchyo-ink/70">まだ受付期間がありません。下のフォームから作ってください。</p>
-          ) : (
-            <ul className="divide-y rounded-lg border bg-white">
-              {seasons.map((season) => {
-                const status = seasonStatus(season, today || season.opensOn);
-                return (
-                  <li key={season.seasonYear} className="flex flex-wrap items-center justify-between gap-3 p-3">
-                    <div>
-                      <p className="flex items-center gap-2 font-bold">
-                        {season.seasonYear}年 {season.title}
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASSES[status]}`}>{STATUS_LABELS[status]}</span>
-                      </p>
-                      <p className="text-sm text-nicchyo-ink/70">
-                        {season.opensOn} 〜 {season.closesOn}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button type="button" disabled={busy} className="rounded-lg border px-3 py-1 text-sm font-bold disabled:opacity-50" onClick={() => void loadSummary(season.seasonYear)}>
+      <AdminSection title="受付期間の一覧">
+        {seasons.length === 0 ? (
+          <AdminPanel>
+            <EmptyState title="まだ受付期間がありません" description="下のフォームから作ってください。" />
+          </AdminPanel>
+        ) : (
+          <ul className="space-y-3" aria-label="受付期間の一覧">
+            {seasons.map((season) => {
+              const status = seasonStatus(season, today || season.opensOn);
+              return (
+                <AdminPanel
+                  key={season.seasonYear}
+                  as="li"
+                  footer={
+                    <>
+                      <AdminButton size="sm" disabled={busy} onClick={() => void loadSummary(season.seasonYear)}>
                         集計を見る
-                      </button>
+                      </AdminButton>
                       {status !== "open" && (
-                        <button type="button" disabled={busy} className="rounded-lg bg-nicchyo-primary px-3 py-1 text-sm font-bold disabled:opacity-50" onClick={() => void changeStatus(season, "open")}>
+                        <AdminButton size="sm" disabled={busy} onClick={() => void changeStatus(season, "open")}>
                           今すぐ受付を開く
-                        </button>
+                        </AdminButton>
                       )}
                       {status !== "closed" && (
-                        <button type="button" disabled={busy} className="rounded-lg border px-3 py-1 text-sm font-bold disabled:opacity-50" onClick={() => void changeStatus(season, "close")}>
+                        <AdminButton size="sm" disabled={busy} onClick={() => void changeStatus(season, "close")}>
                           今すぐ受付を閉じる
-                        </button>
+                        </AdminButton>
                       )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {summary.status !== "idle" && (
-          <section aria-labelledby="season-summary" className="space-y-3 rounded-lg border bg-white p-4">
-            <h2 id="season-summary" className="text-lg font-bold">{summary.seasonYear}年の集計（丁目・場所）</h2>
-            {summary.status === "loading" && <p className="text-sm text-nicchyo-ink/70">読み込んでいます…</p>}
-            {summary.status === "error" && <p role="alert" className="text-sm text-red-800">{summary.message}</p>}
-            {summary.status === "ready" && (
-              <>
-                <p className="text-sm">回答者: {summary.summary.respondents ?? 0}店</p>
-                <table className="w-full text-sm">
-                  <caption className="sr-only">丁目ごとの件数</caption>
-                  <thead>
-                    <tr className="text-left"><th scope="col">丁目</th><th scope="col">件数</th></tr>
-                  </thead>
-                  <tbody>
-                    {summary.summary.chomes.map((cell) => (
-                      <tr key={cell.chome}><td>{cell.name}</td><td>{cell.count ?? 0}店</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-                <IntentionPointMap
-                  points={summary.summary.places.map((cell): IntentionMapPoint => ({
-                    id: cell.placeId,
-                    label: `${cell.storeNumber}番${cell.name ? `（${cell.name}）` : ""}: ${cell.count ?? 0}店`,
-                    chome: cell.chome,
-                    lat: cell.lat,
-                    lng: cell.lng,
-                    count: cell.count,
-                  }))}
-                  selectedId={null}
-                  activeChome={null}
-                  label="場所ごとの件数の地図"
-                />
-                <ul className="divide-y text-sm">
-                  {summary.summary.places.map((cell) => (
-                    <li key={cell.placeId} className="flex justify-between py-1">
-                      <span>{cell.storeNumber}番{cell.name ? `（${cell.name}）` : ""}</span>
-                      <span className="font-bold">{cell.count ?? 0}店</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
+                    </>
+                  }
+                >
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-nicchyo-ink">
+                    {season.seasonYear}年 {season.title}
+                    <Badge variant={STATUS_BADGE[status]}>{STATUS_LABELS[status]}</Badge>
+                  </p>
+                  <p className="mt-1 text-xs text-nicchyo-ink/70">
+                    {season.opensOn} 〜 {season.closesOn}
+                  </p>
+                </AdminPanel>
+              );
+            })}
+          </ul>
         )}
+      </AdminSection>
 
-        <section aria-labelledby="season-form" className="space-y-3 rounded-lg border bg-white p-4">
-          <h2 id="season-form" className="text-lg font-bold">受付期間を作る</h2>
-          <label className="block text-sm font-bold">
-            名前（例: 2027年 来季の出店意向）
-            <input className="mt-1 w-full rounded-lg border px-3 py-2" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={80} />
-          </label>
-          <label className="block text-sm font-bold">
-            受付の開始日
-            <input type="date" className="mt-1 w-full rounded-lg border px-3 py-2" value={form.opensOn} onChange={(e) => setForm({ ...form, opensOn: e.target.value })} />
-          </label>
-          <label className="block text-sm font-bold">
-            受付の締切日（この日まで回答を変更できます）
-            <input type="date" className="mt-1 w-full rounded-lg border px-3 py-2" value={form.closesOn} onChange={(e) => setForm({ ...form, closesOn: e.target.value })} />
-          </label>
-          <p className="text-xs text-nicchyo-ink/70">既存の受付期間と日付が重なると作れません。</p>
-          <button type="button" disabled={busy} className="rounded-lg bg-nicchyo-primary px-4 py-2 font-bold disabled:opacity-50" onClick={() => void submit()}>
+      {summary.status !== "idle" && (
+        <AdminPanel as="section" title={`${summary.seasonYear}年の集計（丁目・場所）`}>
+          {summary.status === "loading" && <AdminLoadingState label="読み込んでいます…" />}
+          {summary.status === "error" && (
+            <AdminNotice tone="critical" announce="assertive">
+              {summary.message}
+            </AdminNotice>
+          )}
+          {summary.status === "ready" && (
+            <div className="space-y-4">
+              <p className="text-sm text-nicchyo-ink">回答者: {summary.summary.respondents ?? 0}店</p>
+              <table className="w-full text-sm text-nicchyo-ink">
+                <caption className="sr-only">丁目ごとの件数</caption>
+                <thead>
+                  <tr className="border-b border-line text-left text-xs text-nicchyo-ink/70">
+                    <th scope="col" className="py-2 font-semibold">丁目</th>
+                    <th scope="col" className="py-2 font-semibold">件数</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {summary.summary.chomes.map((cell) => (
+                    <tr key={cell.chome}>
+                      <td className="py-2">{cell.name}</td>
+                      <td className="py-2 tabular-nums">{cell.count ?? 0}店</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <IntentionPointMap
+                points={summary.summary.places.map((cell): IntentionMapPoint => ({
+                  id: cell.placeId,
+                  label: `${cell.storeNumber}番: ${cell.count ?? 0}店`,
+                  chome: cell.chome,
+                  lat: cell.lat,
+                  lng: cell.lng,
+                  count: cell.count,
+                }))}
+                selectedId={null}
+                activeChome={null}
+                label="場所ごとの件数の地図"
+              />
+              <ul className="divide-y divide-line text-sm text-nicchyo-ink">
+                {summary.summary.places.map((cell) => (
+                  <li key={cell.placeId} className="flex justify-between gap-3 py-2">
+                    <span>{cell.storeNumber}番</span>
+                    <span className="font-bold tabular-nums">{cell.count ?? 0}店</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </AdminPanel>
+      )}
+
+      <AdminPanel
+        as="section"
+        title="受付期間を作る"
+        footer={
+          <AdminButton variant="primary" disabled={busy} onClick={() => void submit()}>
             作成する
-          </button>
-        </section>
-      </main>
-    </AdminLayout>
+          </AdminButton>
+        }
+      >
+        <div className="space-y-4">
+          <AdminField label="名前" hint="例: 2027年 来季の出店意向">
+            <AdminInput value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={80} />
+          </AdminField>
+          <AdminField label="受付の開始日">
+            <AdminInput type="date" value={form.opensOn} onChange={(e) => setForm({ ...form, opensOn: e.target.value })} />
+          </AdminField>
+          <AdminField label="受付の締切日" hint="この日まで回答を変更できます">
+            <AdminInput type="date" value={form.closesOn} onChange={(e) => setForm({ ...form, closesOn: e.target.value })} />
+          </AdminField>
+          <p className="text-xs text-nicchyo-ink/70">既存の受付期間と日付が重なると作れません。</p>
+        </div>
+      </AdminPanel>
+    </AdminPage>
   );
 }

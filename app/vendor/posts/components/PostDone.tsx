@@ -8,13 +8,13 @@ import { Button, buttonClass } from "@/components/ui";
 type Props = {
   postId: string;
   imageUrl: string;
-  expiresLabel: string;
+  occurrenceLabel: string;
   onAnother: () => void;
   onBack: () => void;
 };
 
 /** 出し終わったところ。近況でどう見えるかをすぐ見られるようにする */
-export default function PostDone({ postId, imageUrl, expiresLabel, onAnother, onBack }: Props) {
+export default function PostDone({ postId, imageUrl, occurrenceLabel, onAnother, onBack }: Props) {
   return (
     <div className="flex flex-col items-center pt-4 text-center">
       <div className="relative aspect-[3/4] h-40">
@@ -25,7 +25,7 @@ export default function PostDone({ postId, imageUrl, expiresLabel, onAnother, on
           sizes="7.5rem"
           className="rounded-card bg-black object-cover shadow-lift"
           // 端末の中の写真（blob URL）は最適化を通せない
-          unoptimized={imageUrl.startsWith("blob:")}
+          unoptimized={imageUrl.startsWith("blob:") || imageUrl.startsWith("/api/stories/media/")}
         />
         <CheckCircle2
           size={40}
@@ -34,7 +34,10 @@ export default function PostDone({ postId, imageUrl, expiresLabel, onAnother, on
         />
       </div>
       <h2 role="status" className="mt-6 text-2xl font-bold text-nicchyo-ink">近況に出しました！</h2>
-      <p className="mt-1 text-sm text-nicchyo-ink/70">{expiresLabel}、近況とマップのお店に出ます</p>
+      <dl className="mt-3 space-y-1 text-sm text-nicchyo-ink/70">
+        <div><dt className="inline font-semibold">開催回：</dt><dd className="inline">{occurrenceLabel}</dd></div>
+      </dl>
+      <p className="mt-2 text-sm text-nicchyo-ink/70">表示はお店と投稿の公開状態に従います。</p>
 
       <div className="mt-8 flex w-full flex-col gap-3">
         <Link href={`/story?content=${encodeURIComponent(postId)}`} className={buttonClass({ size: "lg" })}>

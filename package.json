@@ -22,6 +22,8 @@
     "code-health:diff": "node scripts/code-health/cli.mjs --base origin/develop --strict",
     "code-health:save": "node scripts/code-health/cli.mjs --save",
     "migrate:vendor-images": "node scripts/migrate-vendor-images.mjs",
+    "media:copy-to-r2": "node --conditions=react-server scripts/copy-media-to-r2.mjs",
+    "admin-ui:audit": "node scripts/admin-ui-audit.mjs",
     "code-health:a11y": "playwright test --config=scripts/code-health/browser/playwright.config.mjs"
   },
   "lint-staged": {
@@ -39,6 +41,7 @@
     "@tanstack/react-virtual": "^3.13.23",
     "@upstash/ratelimit": "^2.0.8",
     "@upstash/redis": "^1.38.0",
+    "aws4fetch": "^1.0.20",
     "clsx": "^2.1.1",
     "framer-motion": "^11.18.2",
     "lucide-react": "^0.577.0",
@@ -78,10 +81,10 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.2.1",
     "sharp": "^0.35.5",
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.8"
     }
   }
 }

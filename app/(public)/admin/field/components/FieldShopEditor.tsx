@@ -13,7 +13,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { showToast } from "@/lib/admin/toast";
-import { Card, Field, buttonClass, inputClass, readError } from "./fieldFormParts";
+import {
+  ADMIN_PAGE_WIDTH_CLASS,
+  AdminButton,
+  AdminCheckbox,
+  AdminField,
+  AdminFieldset,
+  AdminInput,
+  AdminLoadingState,
+  AdminNotice,
+  AdminRadio,
+  AdminSelect,
+  AdminTextarea,
+  adminButtonClass,
+} from "@/components/admin";
+import { cn } from "@/lib/utils/cn";
+import { FieldCard, FieldDisclosure, readError } from "./fieldFormParts";
 import { FieldShopPhotoCard } from "./FieldShopPhotoCard";
 import { FieldProductsCard, type ProductRow } from "./FieldProductsCard";
 import { FieldEnglishCard } from "./FieldEnglishCard";
@@ -205,96 +220,81 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
 
   if (loadError) {
     return (
-      <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+      <AdminNotice tone="critical" announce="assertive">
         {loadError}
-      </p>
+      </AdminNotice>
     );
   }
-  if (!shop || !form) return <p className="text-sm text-nicchyo-ink/55">読み込み中…</p>;
+  if (!shop || !form) return <AdminLoadingState />;
 
   return (
-    <div className="space-y-4 pb-28">
-      <Card title="掲載の許可" hint="出店者本人から、掲載してよいか・写真を使ってよいかを聞いて記録します。「許可済み」の店舗だけが来訪者に表示されます。">
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="掲載許可">
-          {LISTING_STATUSES.map((status) => (
-            <button
-              key={status}
-              type="button"
-              role="radio"
-              aria-checked={form.listing_status === status}
-              onClick={() => update("listing_status", status)}
-              className={`${buttonClass} border ${
-                form.listing_status === status
-                  ? status === "allowed"
-                    ? "border-green-600 bg-green-600 text-white"
-                    : status === "declined"
-                      ? "border-red-600 bg-red-600 text-white"
-                      : "border-amber-500 bg-amber-500 text-white"
-                  : "border-line bg-white text-nicchyo-ink/70"
-              }`}
-            >
-              {LISTING_STATUS_LABELS[status]}
-            </button>
-          ))}
-        </div>
-        <label className="flex min-h-12 items-center gap-3 rounded-lg border border-line px-3">
-          <input
-            type="checkbox"
-            checked={form.photo_use_allowed}
-            onChange={(e) => update("photo_use_allowed", e.target.checked)}
-            className="h-6 w-6"
-          />
-          <span className="text-base text-nicchyo-ink">写真の掲載も許可をもらった</span>
-        </label>
-        <Field label="許可をもらった日">
-          <input type="date" value={form.listing_consented_on} onChange={(e) => update("listing_consented_on", e.target.value)} className={inputClass} />
-        </Field>
-        <Field label="許可のメモ（誰から・どう許可をもらったか）">
-          <textarea
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <FieldCard title="掲載の許可" hint="出店者本人から、掲載してよいか・写真を使ってよいかを聞いて記録します。「許可済み」の店舗だけが来訪者に表示されます。">
+        <AdminFieldset legend="掲載許可">
+          <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
+            {LISTING_STATUSES.map((status) => (
+              <AdminRadio
+                key={status}
+                name="listing_status"
+                label={LISTING_STATUS_LABELS[status]}
+                hint={status === "allowed" ? "来訪者に表示されます" : "来訪者には表示されません"}
+                checked={form.listing_status === status}
+                onChange={() => update("listing_status", status)}
+              />
+            ))}
+          </div>
+        </AdminFieldset>
+        <AdminCheckbox
+          label="写真の掲載も許可をもらった"
+          checked={form.photo_use_allowed}
+          onChange={(e) => update("photo_use_allowed", e.target.checked)}
+        />
+        <AdminField label="許可をもらった日">
+          <AdminInput type="date" value={form.listing_consented_on} onChange={(e) => update("listing_consented_on", e.target.value)} />
+        </AdminField>
+        <AdminField label="許可のメモ（誰から・どう許可をもらったか）">
+          <AdminTextarea
             value={form.listing_consent_note}
             onChange={(e) => update("listing_consent_note", e.target.value)}
             rows={2}
             maxLength={1000}
             placeholder="例: 店主の山田さんから口頭で許可"
-            className={inputClass}
           />
-        </Field>
-      </Card>
+        </AdminField>
+      </FieldCard>
 
       <FieldShopPhotoCard shopId={shopId} shop={shop} setShop={setShop} photoUseAllowedInForm={form.photo_use_allowed} />
 
       <FieldLocationCard key={shopId} shopId={shopId} number={shop.public_shop_id} listingStatus={shop.listing_status} />
-      <details>
-        <summary className="cursor-pointer py-2 font-semibold">出店予定を確認・変更する</summary>
+      <FieldDisclosure summary="出店予定を確認・変更する">
         <FieldMarketPlaceCard shopId={shopId} />
-      </details>
+      </FieldDisclosure>
       <FieldMemoCard shopId={shopId} />
 
-      <Card title="基本の情報">
-        <Field label="店名">
-          <input value={form.shop_name} onChange={(e) => update("shop_name", e.target.value)} maxLength={100} className={inputClass} />
-        </Field>
-        <Field label="カテゴリ">
-          <select value={form.category_id} onChange={(e) => update("category_id", e.target.value)} className={inputClass}>
+      <FieldCard title="基本の情報">
+        <AdminField label="店名">
+          <AdminInput value={form.shop_name} onChange={(e) => update("shop_name", e.target.value)} maxLength={100} />
+        </AdminField>
+        <AdminField label="カテゴリ">
+          <AdminSelect value={form.category_id} onChange={(e) => update("category_id", e.target.value)}>
             <option value="">未設定</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
-        </Field>
-        <Field label="店主のお名前">
-          <input value={form.owner_name} onChange={(e) => update("owner_name", e.target.value)} maxLength={100} className={inputClass} />
-        </Field>
-        <p className="text-[13px] text-nicchyo-ink/55">店主名は、出店者本人が公開に切り替えるまで来訪者には表示されません。</p>
-        <Field label="こだわり・ひとこと">
-          <textarea value={form.strength} onChange={(e) => update("strength", e.target.value)} rows={3} maxLength={500} className={inputClass} />
-        </Field>
-        <Field label="出店スタイル">
-          <input value={form.style} onChange={(e) => update("style", e.target.value)} maxLength={500} className={inputClass} />
-        </Field>
-      </Card>
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="店主のお名前" hint="店主名は、出店者本人が公開に切り替えるまで来訪者には表示されません。">
+          <AdminInput value={form.owner_name} onChange={(e) => update("owner_name", e.target.value)} maxLength={100} />
+        </AdminField>
+        <AdminField label="こだわり・ひとこと">
+          <AdminTextarea value={form.strength} onChange={(e) => update("strength", e.target.value)} rows={3} maxLength={500} />
+        </AdminField>
+        <AdminField label="出店スタイル">
+          <AdminInput value={form.style} onChange={(e) => update("style", e.target.value)} maxLength={500} />
+        </AdminField>
+      </FieldCard>
 
       <FieldProductsCard
         products={form.products}
@@ -308,9 +308,11 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
       />
 
       {englishLoadFailed ? (
-        <Card title="英語版">
-          <p className="text-sm text-nicchyo-ink" role="alert">英語版を読み込めませんでした。確認済みの英語を上書きしないよう、ここでは操作できません。ページを開き直してください。</p>
-        </Card>
+        <FieldCard title="英語版">
+          <AdminNotice tone="critical" announce="assertive">
+            英語版を読み込めませんでした。確認済みの英語を上書きしないよう、ここでは操作できません。ページを開き直してください。
+          </AdminNotice>
+        </FieldCard>
       ) : (
       <FieldEnglishCard
         source={{ name: form.shop_name, strength: form.strength, style: form.style }}
@@ -328,81 +330,81 @@ export function FieldShopEditor({ shopId }: { shopId: string }) {
       />
       )}
 
-      <Card title="出店の情報">
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="開店">
-            <select value={form.business_hours_start} onChange={(e) => update("business_hours_start", e.target.value)} className={inputClass}>
+      <FieldCard title="出店の情報">
+        <div className="grid grid-cols-2 gap-3">
+          <AdminField label="開店">
+            <AdminSelect value={form.business_hours_start} onChange={(e) => update("business_hours_start", e.target.value)}>
               <option value="">未設定</option>
               {TIME_OPTIONS.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
-          </Field>
-          <Field label="閉店">
-            <select value={form.business_hours_end} onChange={(e) => update("business_hours_end", e.target.value)} className={inputClass}>
+            </AdminSelect>
+          </AdminField>
+          <AdminField label="閉店">
+            <AdminSelect value={form.business_hours_end} onChange={(e) => update("business_hours_end", e.target.value)}>
               <option value="">未設定</option>
               {TIME_OPTIONS.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
-          </Field>
+            </AdminSelect>
+          </AdminField>
         </div>
-        {hoursError ? <p role="alert" className="text-sm text-red-600">{hoursError}</p> : null}
-        <fieldset>
-          <legend className="mb-1 text-[13px] font-medium text-nicchyo-ink/70">使える決済</legend>
-          <div className="grid grid-cols-2 gap-2">
+        {hoursError ? (
+          <AdminNotice tone="critical" announce="assertive">
+            {hoursError}
+          </AdminNotice>
+        ) : null}
+        <AdminFieldset legend="使える決済">
+          <div className="grid grid-cols-2 gap-x-4">
             {PAYMENT_OPTIONS.map((o) => (
-              <label key={o.key} className="flex min-h-12 items-center gap-2 rounded-lg border border-line px-3">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5"
-                  checked={form.payment_methods.includes(o.key)}
-                  onChange={(e) =>
-                    update("payment_methods", e.target.checked ? [...form.payment_methods, o.key] : form.payment_methods.filter((k) => k !== o.key))
-                  }
-                />
-                <span className="text-base">{o.label}</span>
-              </label>
+              <AdminCheckbox
+                key={o.key}
+                label={o.label}
+                checked={form.payment_methods.includes(o.key)}
+                onChange={(e) =>
+                  update("payment_methods", e.target.checked ? [...form.payment_methods, o.key] : form.payment_methods.filter((k) => k !== o.key))
+                }
+              />
             ))}
           </div>
-        </fieldset>
-        <fieldset>
-          <legend className="mb-1 text-[13px] font-medium text-nicchyo-ink/70">雨の日</legend>
-          <div className="space-y-2">
-            {RAIN_OPTIONS.map((o) => (
-              <label key={o.key} className="flex min-h-12 items-center gap-2 rounded-lg border border-line px-3">
-                <input type="radio" name="rain" className="h-5 w-5" checked={form.rain_policy === o.key} onChange={() => update("rain_policy", o.key)} />
-                <span className="text-base">{o.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </Card>
+        </AdminFieldset>
+        <AdminFieldset legend="雨の日">
+          {RAIN_OPTIONS.map((o) => (
+            <AdminRadio key={o.key} name="rain" label={o.label} checked={form.rain_policy === o.key} onChange={() => update("rain_policy", o.key)} />
+          ))}
+        </AdminFieldset>
+      </FieldCard>
 
-      <Card title="SNS・ホームページ">
-        <Field label="Instagram">
-          <input value={form.sns_instagram} onChange={(e) => update("sns_instagram", e.target.value)} className={inputClass} />
-        </Field>
-        <Field label="X">
-          <input value={form.sns_x} onChange={(e) => update("sns_x", e.target.value)} className={inputClass} />
-        </Field>
-        <Field label="ホームページ（https:// から）">
-          <input value={form.sns_hp} inputMode="url" onChange={(e) => update("sns_hp", e.target.value)} className={inputClass} />
-        </Field>
-      </Card>
+      <FieldCard title="SNS・ホームページ">
+        <AdminField label="Instagram">
+          <AdminInput value={form.sns_instagram} onChange={(e) => update("sns_instagram", e.target.value)} />
+        </AdminField>
+        <AdminField label="X">
+          <AdminInput value={form.sns_x} onChange={(e) => update("sns_x", e.target.value)} />
+        </AdminField>
+        <AdminField label="ホームページ（https:// から）">
+          <AdminInput value={form.sns_hp} inputMode="url" onChange={(e) => update("sns_hp", e.target.value)} />
+        </AdminField>
+      </FieldCard>
 
-      <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur ${CONSOLE_SIDEBAR_PANEL_LEFT_CLASS}`}>
-        <div className="mx-auto flex max-w-2xl gap-2">
-          <Link href="/admin/field" className={`${buttonClass} border border-line bg-white text-nicchyo-ink/70`}>
+      {/* 保存はいつでも押せるよう、画面の下に固定する（スマホで長いフォームを下まで送らなくてよい） */}
+      <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-6", CONSOLE_SIDEBAR_PANEL_LEFT_CLASS)}>
+        <div className={cn("mx-auto flex gap-2", ADMIN_PAGE_WIDTH_CLASS.form)}>
+          <Link href="/admin/field" className={adminButtonClass({ variant: "secondary" })}>
             一覧へ
           </Link>
-          <button type="button" onClick={() => void save()} disabled={saving || en.translating || !dirty || !!hoursError} className={`${buttonClass} flex-1 bg-green-600 text-white`}>
+          <AdminButton
+            variant="primary"
+            className="flex-1"
+            onClick={() => void save()}
+            disabled={saving || en.translating || !dirty || !!hoursError}
+          >
             {saving ? "保存しています…" : dirty ? "内容を保存" : "変更なし"}
-          </button>
+          </AdminButton>
         </div>
       </div>
     </div>

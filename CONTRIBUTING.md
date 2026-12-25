@@ -45,17 +45,15 @@ npx supabase start
 
 起動後に表示される `API URL` と `anon key` を `.env.local` に設定してください。
 
-### 6. 本番データをローカルに流し込む
+### 6. デモデータをローカルに入れる
 
-マップにお店データを表示するため、本番 Supabase のデータをローカルにコピーします。
-
-**事前準備**: `.env.local.production`（本番接続情報）をチームメンバーから入手してプロジェクトルートに置いてください。
+既定では、リポジトリに含まれる架空のデモデータ（`supabase/seed.sql`）を使います。マイグレーションとデモデータは次で入ります。
 
 ```bash
-npm run db:seed
+npx supabase db reset
 ```
 
-詳細は [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md) を参照してください。
+本番データを手元に取り込む `npm run db:seed` は個人情報を含むため、Yuto の承認を得てから使ってください。手順は [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md) を参照してください。
 
 ### 7. 開発サーバーの起動
 
@@ -78,7 +76,7 @@ npm run dev
 ### ブランチ命名規則
 
 ```
-feature/機能名         # 例: feature/coupon-history
+feature/機能名         # 例: feature/nearby-filter
 fix/バグの内容         # 例: fix/map-marker-overlap
 chore/作業内容         # 例: chore/update-dependencies
 ```
@@ -112,7 +110,7 @@ chore/作業内容         # 例: chore/update-dependencies
 
 ```
 # 良い例
-クーポン一覧ページを追加
+近況の一覧ページを追加
 マップのズーム時のマーカー重なりを修正
 依存パッケージを最新版に更新
 

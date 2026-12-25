@@ -2,8 +2,8 @@
 
 nicchyo の本番リリース（`develop` → `main`）をいつ・どうやって行うかを定めた文書。
 
-> **この方針はまだ適用されていない。** 適用には後述の「初回リリース（v1.4）への移行手順」の実施が必要で、
-> レビュー中のPRが片付いてから着手する。現状は「本番は2026-05-20時点で固定」のまま。
+> **この文書の数字と状態は古い可能性がある（2026-10-07 時点の記録）。** 適用には後述の「初回リリース（v1.4）への移行手順」の実施が必要で、
+> レビュー中のPRが片付いてから着手する。当時の記録のため、着手前に現在の本番・develop・未適用マイグレーションを取り直すこと（2026-11-27 の別レビュー記録では develop が main より 922 件先行、未適用は38本）。
 >
 > **2026-10-07 時点の確認**: `origin/main` は依然 v1.3（`33c2b56`）で `v1.*` タグも無く、未適用のまま。
 > `develop` は `main` より 1903 コミット先行し、直接マージすると 57 件コンフリクトする。マイグレーションは
@@ -133,6 +133,9 @@ npm run build                    # 通ること
 
 ### 4.2 不可逆なマイグレーションの事前確認
 
+- `20261223060000_market_occurrence_editing.sql` の REVOKE は、新設の判定関数2つに限る。既存の日別指定・寸法履歴は変更しない。日別指定を保存できる日に、その市の特別開催日（曜日外）を加える。`20261223030000` の後、画面より先に適用する。
+- `20261223030000_stall_measurements.sql` の REVOKE は新設の非公開履歴と関数に限る。既存の権限・履歴を削除しない。画面切替前に適用し、未適用時は寸法を取得できず全画面保存は停止する。
+
 `develop` には、`main` に無い約70本のマイグレーションがある。そのうち**データを消すもの・元に戻せないもの**は、
 2026-10-07 のレビュー時点で次のとおり（`develop` が進んでいれば増えているので、下のコマンドで取り直す）。
 
@@ -149,6 +152,7 @@ npm run build                    # 通ること
 | `20261208120000_cleanup_product_seasons_fk_and_unused_objects.sql` | `product_seasons` のうち存在しない商品を指す行を DELETE（本番は 2026-12-08 時点で全5874行）してから外部キーを付ける。`market_locations_backup_20261010` / `_20261010b` / `security_reports` を DROP、`match_store_notes` を DROP | 旬の行は指す商品が無いので画面では使われていない。退避用の2テーブル（本番で手作り）を残す必要がないか |
 | `20261208130000_drop_vendors_must_change_password.sql` | `vendors.must_change_password` を DROP（先にトリガー関数 `prevent_vendor_privilege_escalation` から参照を外す） | なし（アプリは develop / main とも読み書きしていない。本番は全行 true） |
 | `20261210100000_harden_market_weekday_functions.sql` | `market_weekday_for_location` / `market_day_matches_location` の EXECUTE を anon・authenticated から REVOKE、`notify_kotodute_reported()` を DROP | なし（2関数を呼ぶのは SECURITY DEFINER の関数だけ。適用後に管理画面の出店予定で、予定の追加・終了と臨時の出店・休みの設定ができることだけ確かめる） |
+| `20261214120000_map_layout_optimistic_lock.sql` | `save_map_layout` / `restore_map_layout_snapshot` を `*_core` に名前を変えて、版を照合する外側の関数をかぶせる。`*_core` の EXECUTE を service_role からも REVOKE（外側からだけ呼ぶ）。保存前のスナップショットと道と市の対応（`map_road_markets`）も、外側の `save_map_layout` の中で版の照合のあとに書く。新しい表 `map_layout_version` を作る | なし（データは消さない）。適用後に、マップ編集で保存と、スナップショットからの復元ができることだけ確かめる。適用前のコードは版を送らないが、その場合は照合せずに保存できる。逆に、新しいコードは適用までマップ編集を開けない（版の表が無いため） |
 | `20261217100000_close_vendor_images_public_listing.sql` | `vendor-images` の SELECT ポリシー `public can view vendor images`（誰でも一覧できる）を DROP し、店舗メンバー用の `vendors can view own images` に置き換える | なし（写真の表示は公開 URL なので RLS を通らない）。適用後に、地図の店舗写真が出ることと、出店者の店舗情報の編集で店舗写真を差し替えられることを確かめる |
 | ほか | `DELETE FROM` による旧データの削除、`REVOKE`（`vendors` の INSERT 剥奪など）、旧機能（バッジ・レシピ・ことづて・出店状況投票）の DROP | 下のコマンドで全件を確認 |
 
@@ -193,7 +197,8 @@ where schemaname = 'public' and (qual ilike '%user_metadata%' or with_check ilik
 | `CRON_SECRET` | 必須 | `sync-embeddings` などの cron が常に拒否される |
 | `NEXT_PUBLIC_SITE_URL` | 設定するなら正しい値 | **値が入っていて不正（http/https 以外・解釈不能）だと本番ビルドが失敗する**。未設定なら `https://nicchyo.jp` |
 | `ANTHROPIC_API_KEY` | 任意 | 管理画面で Claude のモデルを選んでも、既定のモデルに切り替わる |
-| `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` / `ADMIN_NOTIFICATION_EMAIL` | 任意 | メール送信をスキップ（ログのみ） |
+| `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` | 任意 | テスト送信・一斉メールをスキップ（ログのみ）。通報・問い合わせはもともとメールでは送らない |
+| `ADMIN_NOTIFICATION_EMAIL` | 任意 | 管理画面「設定」のテスト送信が「送信先が未設定」で失敗する（テスト送信の送信先。通報・問い合わせの通知には使わない） |
 | `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` | 任意 | LINE webhook は何も処理しない |
 | `NEXT_PUBLIC_GOOGLE_ANALYTICS_ID` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | 任意 | 通知・計測・スパム対策が無効 |
 | `ADMIN_USER_EMAIL` / `ADMIN_USER_PASSWORD` | **本番には設定しない** | 開発専用（`scripts/create-admin-user.mjs`） |
@@ -207,7 +212,7 @@ where schemaname = 'public' and (qual ilike '%user_metadata%' or with_check ilik
 - `production` に **Required reviewers が設定されている**こと。Environment が無い・保護ルールが空だと、ワークフローが Environment を自動作成して**承認なしで本番に適用される**。
 - `production` と `production-dry-run` の両方に、Secrets（`SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD`）と Variable（`SUPABASE_PROJECT_ID`）があり、プロジェクトIDが**本番**のものであること（§9）。
 
-**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
+**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）と、開催日の天気の記録（`market-weather`。毎朝5時台に前7日分の開催日の天気を Open-Meteo から取って `market_weather_hourly` に保存する。過去分は `?from=YYYY-MM-DD&to=YYYY-MM-DD` を付けて `CRON_SECRET` で1年ずつ呼ぶ）と、[参照の無い画像の掃除](OBJECT_STORAGE.md#参照の無い画像の掃除)（`media-sweep`、週1）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
 
 ### 4.4 リリース当日の手順
 
@@ -282,6 +287,7 @@ where schemaname = 'public' and (qual ilike '%user_metadata%' or with_check ilik
 - [ ] `main` → `develop` の取り込み（§4.1）が `develop` に入っている（`git diff origin/develop` が空、ビルドが通る）
 - [ ] §4.2 の破壊的マイグレーション一覧を確認し、データを消してよいと運営が合意している
 - [ ] 本番データの事前確認 SQL（§4.2）を実行し、結果を記録した
+- [ ] 今回未適用のマイグレーションを、本番データの写し（リハーサル）で一度適用した。CI は空の DB でしか検証しないため、承認者が結果を確認する
 - [ ] `npx supabase migration list --linked` で本番と履歴が揃っている（Remote だけにある履歴・手で適用済みの履歴を解消済み）
 - [ ] 今回のリリースに入るマイグレーションが、開発（`develop` の `Migrations Deploy`）で dry-run と apply まで通っている
 - [ ] Vercel Production の環境変数（§4.3）を確認した。`NEXT_PUBLIC_SITE_URL` が不正でない

@@ -1,9 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
-import { imageUploadInfo, resizeImageToBlob, STORE_IMAGE_CONFIG } from "@/lib/image/clientCompression";
 import { normalizeShopImageKind } from "@/lib/shopImages";
 import { listedProducts, type ListedProductRow } from "@/lib/shops/productList";
-import { recropStoreThumbnail, uploadStoreImage } from "./storeService";
+import {
+  cleanupProductImage,
+  recropStoreThumbnail,
+  removeStoreImage,
+  saveProductImage,
+  saveStoreImage,
+  StoreImageRequestError,
+} from "./storeService";
 import { SEASON_ID_BY_KEY, type AskAnswer, type SeasonKey, type VendorAskSnapshot } from "@/lib/vendor/askQuestions";
 
 const SEASON_KEY_BY_ID: Record<number, SeasonKey> = Object.fromEntries(
@@ -43,7 +49,7 @@ export async function fetchAskSnapshot(
 ): Promise<VendorAskSnapshot> {
   const supabase = untypedClient();
 
-  const [vendorResult, productResult, weeklyResult, ownerResult, categoryResult] = await Promise.all([
+  const [vendorResult, productResult, weeklyResult, ownerResult, categoryResult, isOwnerResult] = await Promise.all([
     supabase
       .from("vendors")
       .select(
@@ -69,6 +75,8 @@ export async function fetchAskSnapshot(
       .eq("vendor_id", vendorId)
       .maybeSingle(),
     supabase.from("categories").select("id, name").order("name"),
+    // 店主名の質問は代表者だけに出す（vendor_owner_profiles の RLS と同じ判定）
+    supabase.rpc("is_shop_owner", { p_vendor_id: vendorId }),
   ]);
 
   // どれか1つでも読めなかったら、画面ごと「読めんかった」にする。
@@ -128,6 +136,8 @@ export async function fetchAskSnapshot(
     styleTags: (vendor.style_tags as string[] | null) ?? [],
     ownerName: owner?.owner_name ?? undefined,
     ownerNamePublic: owner?.is_public ?? false,
+    // 判定できなかったときは代表者でないとみなす（質問を出して保存に失敗させるより、出さない方が安全）
+    isShopOwner: !isOwnerResult.error && isOwnerResult.data === true,
     products: listed.names.map((name) => ({
       name,
       price: listed.prices[name] ?? null,
@@ -190,20 +200,6 @@ async function updateVendor(
   if (!data || data.length === 0) throw new AskUserFacingError("店舗情報が見つかりませんでした。");
 }
 
-/** 店舗写真（store-main.* と store-thumb.webp）を Storage から消す。失敗しても投げない */
-async function removeStoreImages(supabase: SupabaseClient, vendorId: string): Promise<void> {
-  try {
-    const { data } = await supabase.storage.from("vendor-images").list(vendorId);
-    const paths = (data ?? [])
-      .map((file) => file.name)
-      .filter((name) => name.startsWith("store-main.") || name === "store-thumb.webp")
-      .map((name) => `${vendorId}/${name}`);
-    if (paths.length > 0) await supabase.storage.from("vendor-images").remove(paths);
-  } catch {
-    // 消せなかった写真は残るが、店舗情報からは外れているので表には出ない
-  }
-}
-
 /** 今の看板商品（vendors.signature_product_name と同じ名前の商品） */
 async function findSignatureProduct(
   supabase: SupabaseClient,
@@ -235,49 +231,14 @@ async function findSignatureProductId(supabase: SupabaseClient, vendorId: string
   return (await findSignatureProduct(supabase, vendorId))?.id ?? null;
 }
 
-/**
- * 商品の写真ファイル（product-<商品id>.*）を Storage から消す。keepPath は残すファイル。
- * 消せなくても保存自体は成功させたいので、失敗は握りつぶす（容量が少し残るだけ）
- */
-async function removeProductImageFiles(
-  supabase: SupabaseClient,
-  vendorId: string,
-  productId: string,
-  keepPath?: string
-): Promise<void> {
+/** 商品の写真を保存する。サーバーの断りの文言（大きすぎる・形式が違うなど）は、そのまま画面に出す */
+async function saveProductImageOrExplain(vendorId: string, productId: string, file: File): Promise<void> {
   try {
-    const { data: files } = await supabase.storage.from("vendor-images").list(vendorId);
-    const stale = (files ?? [])
-      .filter((file) => file.name.startsWith(`product-${productId}.`))
-      .map((file) => `${vendorId}/${file.name}`)
-      .filter((existing) => existing !== keepPath);
-    if (stale.length > 0) await supabase.storage.from("vendor-images").remove(stale);
-  } catch {
-    // 消せなかった写真は残るが、商品の行から外れているので表には出ない
+    await saveProductImage(vendorId, productId, file);
+  } catch (error) {
+    if (error instanceof StoreImageRequestError) throw new AskUserFacingError(error.message);
+    throw error;
   }
-}
-
-async function uploadProductImage(
-  supabase: SupabaseClient,
-  vendorId: string,
-  productId: string,
-  file: File
-): Promise<string> {
-  const blob = await resizeImageToBlob(file, STORE_IMAGE_CONFIG.main);
-  const { contentType, ext } = imageUploadInfo(blob);
-  const path = `${vendorId}/product-${productId}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from("vendor-images")
-    .upload(path, blob, { contentType, upsert: true });
-  if (error) throw error;
-
-  // 形式が変わったとき（jpg → webp など）に前の写真が残らないよう、同じ商品の古いファイルを消す
-  await removeProductImageFiles(supabase, vendorId, productId, path);
-
-  // 同じ名前で上書きしても、ブラウザが古い写真を出し続けないよう版を付ける
-  const { data } = supabase.storage.from("vendor-images").getPublicUrl(path);
-  return `${data.publicUrl}?v=${Date.now()}`;
 }
 
 async function saveSignature(
@@ -321,15 +282,8 @@ async function saveSignature(
     if (error) throw error;
   }
 
-  if (imageFile) {
-    const imageUrl = await uploadProductImage(supabase, vendorId, productId, imageFile);
-    const { error } = await supabase
-      .from("products")
-      .update({ image_url: imageUrl, updated_at: new Date().toISOString() })
-      .eq("id", productId)
-      .eq("vendor_id", vendorId);
-    if (error) throw error;
-  }
+  // 写真の置き場所と商品の行の URL の保存は、サーバー（app/api/vendor/product-image）が行う
+  if (imageFile) await saveProductImageOrExplain(vendorId, productId, imageFile);
 
   // 看板商品は主な商品の一覧にも入れる。一覧は出店者が画面で見ているもの（products の並び順のある行）を元にする。
   // vendors の配列を元にすると、配列が空の店舗（移行で products の行に並び順を振った店舗）で、
@@ -370,7 +324,7 @@ async function saveProductPhotos(
         .eq("id", existing.id)
         .eq("vendor_id", vendorId);
       if (error) throw error;
-      await removeProductImageFiles(supabase, vendorId, existing.id);
+      await cleanupProductImage(vendorId, existing.id);
       continue;
     }
 
@@ -384,19 +338,13 @@ async function saveProductPhotos(
       if (error || !data) throw error ?? new Error("商品を登録できませんでした。");
       productId = data.id as string;
     }
-    const imageUrl = await uploadProductImage(supabase, vendorId, productId, item.imageFile);
-    const { error } = await supabase
-      .from("products")
-      .update({ image_url: imageUrl, updated_at: new Date().toISOString() })
-      .eq("id", productId)
-      .eq("vendor_id", vendorId);
-    if (error) throw error;
+    await saveProductImageOrExplain(vendorId, productId, item.imageFile);
   }
 }
 
 /**
  * 主な商品（名前・値段・写真）を保存する。名前と値段は vendors に、写真は products テーブルの
- * 同じ名前の商品に置く（看板商品と同じ決まり）。写真は WebP に変換して vendor-images に保存する。
+ * 同じ名前の商品に置く（看板商品と同じ決まり）。写真の保存はサーバー（app/api/vendor/product-image）が行う（R2 か Supabase Storage）。
  * 一覧から外した商品は、写真を外し、説明や旬を持たない行は products からも消す（そのままだと、全部外したあとに商品名だけ復活する）
  */
 async function saveProducts(supabase: SupabaseClient, vendorId: string, items: ProductItem[]): Promise<void> {
@@ -464,7 +412,7 @@ async function saveProducts(supabase: SupabaseClient, vendorId: string, items: P
       const { error } = await supabase.from("products").delete().eq("id", row.id).eq("vendor_id", vendorId);
       if (error) throw error;
     }
-    await removeProductImageFiles(supabase, vendorId, row.id);
+    await cleanupProductImage(vendorId, row.id);
   }
 }
 
@@ -571,22 +519,27 @@ export async function saveAskAnswer(
     case "x":
       return updateVendor(supabase, vendorId, { sns_x: orNull(answer.value) });
     case "shop-photo": {
-      if (!answer.imageFile && answer.recrop) {
-        // 全周写真のサムネイルだけの切り直し。メインの写真と種類はそのまま
-        const url = await recropStoreThumbnail(vendorId, answer.recrop.sourceUrl, answer.recrop.center);
-        return updateVendor(supabase, vendorId, { shop_image_url: url });
-      }
-      if (!answer.imageFile) {
-        // 写真を消すときは、種類も普通の写真に戻す（次に入れる写真に全周のラベルを残さない）
-        await updateVendor(supabase, vendorId, { shop_image_url: null, shop_image_kind: "normal" });
-        // 消した写真を公開の URL のまま残さない。消せなくても、答えを消すことは止めない
-        await removeStoreImages(supabase, vendorId);
+      // 写真の置き場所と店舗の URL の保存は、サーバー（app/api/vendor/store-image）が行う
+      try {
+        if (!answer.imageFile && answer.recrop) {
+          // 全周写真のサムネイルだけの切り直し。メインの写真と種類はそのまま
+          await recropStoreThumbnail(vendorId, answer.recrop.sourceUrl, answer.recrop.center);
+          return;
+        }
+        if (!answer.imageFile) {
+          // 写真を消すときは、種類も普通の写真に戻し、公開の URL のまま残さないようファイルも消す
+          await removeStoreImage(vendorId);
+          return;
+        }
+        await saveStoreImage(vendorId, answer.imageFile, {
+          kind: normalizeShopImageKind(answer.imageKind),
+          thumbCenter: answer.thumbCenter,
+        });
         return;
+      } catch (error) {
+        if (error instanceof StoreImageRequestError) throw new AskUserFacingError(error.message);
+        throw error;
       }
-      const kind = normalizeShopImageKind(answer.imageKind);
-      // 毎回同じパスに上書きされるので、返る URL には版（?v=）がついている
-      const imageUrl = await uploadStoreImage(vendorId, answer.imageFile, { kind, thumbCenter: answer.thumbCenter });
-      return updateVendor(supabase, vendorId, { shop_image_url: imageUrl, shop_image_kind: kind });
     }
     case "shop-name":
       return updateVendor(supabase, vendorId, { shop_name: answer.text.trim() });

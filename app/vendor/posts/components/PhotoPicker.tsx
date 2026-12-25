@@ -2,6 +2,7 @@
 
 import { useRef, type ChangeEvent } from "react";
 import { Camera, Images } from "lucide-react";
+import { Button } from "@/components/ui";
 
 type Props = {
   onPick: (file: File) => void;
@@ -26,25 +27,17 @@ export default function PhotoPicker({ onPick }: Props) {
   return (
     <div className="flex flex-col items-center text-center">
       <p className="text-base font-bold text-nicchyo-ink">今日のお店を、写真1枚で</p>
-      <p className="mt-1 text-sm text-nicchyo-ink/70">近況とマップのお店に出ます</p>
+      <p className="mt-1 text-sm text-nicchyo-ink/70">選んだ写真を確認してから投稿できます</p>
 
       <div className="mt-4 grid w-full grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => cameraRef.current?.click()}
-          className="flex flex-col items-center justify-center gap-2 rounded-card py-6 bg-amber-500 text-white shadow-pop transition active:scale-95 motion-reduce:active:scale-100"
-        >
+        <Button shape="soft" size="lg" onClick={() => cameraRef.current?.click()} className="flex-col gap-2 px-2 py-5">
           <Camera size={32} strokeWidth={1.8} aria-hidden="true" />
           <span className="text-lg font-bold">撮る</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => libraryRef.current?.click()}
-          className="flex flex-col items-center justify-center gap-2 rounded-card py-6 bg-white text-amber-700 shadow-card ring-1 ring-amber-200 transition active:scale-95 motion-reduce:active:scale-100"
-        >
+        </Button>
+        <Button variant="quiet" shape="soft" size="lg" onClick={() => libraryRef.current?.click()} className="flex-col gap-2 px-2 py-5">
           <Images size={32} strokeWidth={1.8} aria-hidden="true" />
           <span className="text-lg font-bold">写真を選ぶ</span>
-        </button>
+        </Button>
       </div>
 
       <input

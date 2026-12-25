@@ -9,6 +9,7 @@ import type { ShopProfile as Shop } from '../map/types/shopData';
 import type { Shop as MapShop } from '../map/types/shopData';
 import type { Landmark } from '../map/types/landmark';
 import { buildSearchIndex } from './lib/searchIndex';
+import { formatDeadlineLabel, isSameTokyoDay } from './lib/deadlineLabel';
 import { useShopSearch } from './hooks/useShopSearch';
 import { splitSearchTerms } from '@/lib/search/searchMatch';
 import SearchInput from './components/SearchInput';
@@ -40,67 +41,6 @@ type LatestPostItem = {
   shop: Shop;
   post: NonNullable<Shop['activePosts']>[number];
 };
-
-function isSameTokyoDay(a: Date, b: Date): boolean {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(a) === new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(b);
-}
-
-function formatDeadlineLabel(expiresAt?: string): string {
-  if (!expiresAt) return '';
-
-  const now = new Date();
-  const expiry = new Date(expiresAt);
-  const diffMs = expiry.getTime() - now.getTime();
-
-  if (Number.isNaN(expiry.getTime()) || diffMs <= 0) {
-    return '終了';
-  }
-
-  if (isSameTokyoDay(now, expiry)) {
-    const remainingMinutes = Math.ceil(diffMs / 60000);
-    const remainingHours = Math.ceil(diffMs / 3600000);
-    const hourText = new Intl.DateTimeFormat('ja-JP', {
-      timeZone: 'Asia/Tokyo',
-      hour: 'numeric',
-    }).format(expiry);
-
-    if (remainingMinutes <= 60) {
-      const roundedMinutes = Math.max(10, Math.ceil(remainingMinutes / 10) * 10);
-      return `あと${roundedMinutes}分`;
-    }
-
-    if (remainingHours <= 5) {
-      return `あと${remainingHours}時間`;
-    }
-
-    const minutes = new Intl.DateTimeFormat('ja-JP', {
-      timeZone: 'Asia/Tokyo',
-      minute: '2-digit',
-    }).format(expiry);
-
-    if (hourText === '23' && minutes === '59') {
-      return '今日まで';
-    }
-
-    return `${hourText}まで`;
-  }
-
-  return `${new Intl.DateTimeFormat('ja-JP', {
-    timeZone: 'Asia/Tokyo',
-    month: 'numeric',
-    day: 'numeric',
-  }).format(expiry)}まで`;
-}
 
 function formatPostCreatedAt(createdAt?: string): string {
   if (!createdAt) return '';

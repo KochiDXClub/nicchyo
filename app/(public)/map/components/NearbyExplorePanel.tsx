@@ -6,6 +6,9 @@ import { motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { useCategories } from '@/lib/categories/CategoryContext';
 import { categoryKey, resolveCategory } from '@/lib/categories/catalog';
 import { getShopCategoryColor } from '../config/shopCategories';
+import { chomeLabelFor } from '@/lib/market/chomeLabel';
+import { DEFAULT_LOCALE } from '@/lib/i18n/config';
+import { useLocale, useT } from '@/lib/i18n/LocaleContext';
 import type { NearbyViewportSummary } from '../utils/viewportSummary';
 
 export type NearbyAreaShop = {
@@ -15,14 +18,20 @@ export type NearbyAreaShop = {
   imageUrl?: string;
 };
 
-export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, onGenreFilter, onClose }: {
+export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, onGenreFilter, onClose, onFocusFallback }: {
   summary: NearbyViewportSummary;
   areaShops: NearbyAreaShop[];
   onSelectShop: (shopId: number) => void;
   onGenreFilter?: (genre: string | null, shopIds: number[]) => void;
   onClose: () => void;
+  onFocusFallback?: () => void;
 }) {
   const categories = useCategories();
+  const locale = useLocale();
+  const t = useT();
+  // 英語表示のときだけ、ジャンル名を英語にする（運営の英語名 → 辞書 → 日本語の順）。絞り込みの値は日本語名のまま
+  const categoryLabel = (name: string) =>
+    locale === DEFAULT_LOCALE ? name : resolveCategory(name, categories)?.name_en || t(name);
   const [selected, setSelected] = useState<string | null>(null);
   const panelTitle = useId();
   const panel = useRef<HTMLElement>(null);
@@ -36,7 +45,9 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
   const categoryScrollTop = useRef(0);
   const dragControls = useDragControls();
   const reduceMotion = useReducedMotion();
-  const areaLabel = summary.chomeLabels.length ? `${summary.chomeLabels.join('・')}のあたり` : 'このあたり';
+  const areaLabel = summary.chomeLabels.length
+    ? t('{area}のあたり').replace('{area}', summary.chomeLabels.map((label) => chomeLabelFor(label, locale)).join('・'))
+    : t('このあたり');
 
   const genre = summary.genres.find(({ category }) => category === selected);
   const CenterLabel = genre ? motion.h2 : motion.div;
@@ -69,11 +80,14 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
     if (!opener.current && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
     closeButton.current?.focus({ preventScroll: true });
     return () => {
-      if (opener.current?.isConnected && document.activeElement === document.body) {
+      if (document.activeElement !== document.body) return;
+      if (opener.current?.isConnected && opener.current.tabIndex >= 0 && !opener.current.closest('[aria-hidden="true"]')) {
         opener.current.focus({ preventScroll: true });
+      } else {
+        onFocusFallback?.();
       }
     };
-  }, []);
+  }, [onFocusFallback]);
 
   useEffect(() => {
     if (selected !== null) {
@@ -128,13 +142,13 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
         </div>
         <div className="flex h-tap shrink-0 items-center px-3 sm:px-5">
           {genre ? (
-            <button type="button" onClick={goBack} aria-label="カテゴリに戻る"
+            <button type="button" onClick={goBack} aria-label={t('カテゴリに戻る')}
               className="inline-flex min-h-tap items-center gap-1 rounded-btn pr-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep">
-              <ChevronLeft aria-hidden className="size-4 shrink-0" /> カテゴリ
+              <ChevronLeft aria-hidden className="size-4 shrink-0" /> {t('カテゴリ')}
             </button>
           ) : (
             <>
-              <button ref={closeButton} type="button" aria-label="閉じる" onClick={onClose}
+              <button ref={closeButton} type="button" aria-label={t('閉じる')} onClick={onClose}
                 className="absolute right-2 top-2 z-10 grid size-tap place-items-center rounded-full border border-line bg-white focus-visible:ring-2 focus-visible:ring-leaf-deep">
                 <X className="size-4" aria-hidden />
               </button>
@@ -166,16 +180,16 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
                 className="pointer-events-none relative flex w-[56%] flex-col items-center gap-0.5 text-center outline-none">
-                <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre?.category ?? 'すべて'}</span>
+                <span className="line-clamp-2 break-all text-xs font-semibold leading-tight">{genre ? categoryLabel(genre.category) : t('すべて')}</span>
                 <span className="whitespace-nowrap text-xl font-bold leading-none tabular-nums">
-                  {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">店</span>
+                  {genre?.count ?? summary.totalCount}<span className="ml-0.5 text-xs">{t('店')}</span>
                 </span>
               </CenterLabel>
             </div>
           )}
           {genre ? (
             shops.length > 0 ? (
-              <ul className="grid gap-2 pt-3" aria-label={`${genre.category}のお店`}>
+              <ul className="grid gap-2 pt-3" aria-label={t('{category}のお店').replace('{category}', categoryLabel(genre.category))}>
                 {shops.map((shop) => (
                   <li key={shop.shopId}>
                     <button type="button"
@@ -191,10 +205,10 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
                   </li>
                 ))}
               </ul>
-            ) : <p className="py-4 text-sm">このカテゴリに表示できるお店はありません。</p>
+            ) : <p className="py-4 text-sm">{t('このカテゴリに表示できるお店はありません。')}</p>
           ) : summary.totalCount > 0 ? (
             <>
-              <h3 className="mb-2 text-sm font-bold">カテゴリからお店を探す</h3>
+              <h3 className="mb-2 text-sm font-bold">{t('カテゴリからお店を探す')}</h3>
               <ul className="grid grid-cols-2 gap-1.5">
                 {summary.genres.map(({ category, count, shopIds }) => (
                   <li key={category} className="min-w-0">
@@ -203,15 +217,15 @@ export default function NearbyExplorePanel({ summary, areaShops, onSelectShop, o
                       className="flex min-h-tap w-full items-center gap-1 rounded-btn border border-line bg-white px-2 py-1 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf-deep"
                       onClick={() => openCategory(category, shopIds)}>
                       <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: colorFor(category) }} />
-                      <span className="min-w-0 flex-1 break-words font-semibold">{category}</span>
-                      <span className="shrink-0 tabular-nums">{count}店</span>
+                      <span className="min-w-0 flex-1 break-words font-semibold">{categoryLabel(category)}</span>
+                      <span className="shrink-0 tabular-nums">{t('{count}店').replace('{count}', String(count))}</span>
                       <ChevronRight aria-hidden className="size-3 shrink-0" />
                     </button>
                   </li>
                 ))}
               </ul>
             </>
-          ) : <p className="py-4 text-sm">この範囲にお店はありません。</p>}
+          ) : <p className="py-4 text-sm">{t('この範囲にお店はありません。')}</p>}
         </div>
       </motion.section>
     </div>
