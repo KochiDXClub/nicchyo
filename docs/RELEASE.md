@@ -244,7 +244,7 @@ select
 5. **`app/about/versions.ts` を更新** — `versionHistory` の先頭に新エントリを追加。来訪者から見て何が変わったかを3〜5件で書く（開発の詳細はコミットに残るので書かない）。
    元になる `docs/changelog-unreleased/` は **`npm run changelog:pack` の前にスクリプトを読む**こと（§6）。引数なしで実行すると集約したフラグメントファイルを**実際に削除する**。
    `--help` で使い方、`--dry-run` で集約される行の確認ができる（どちらもファイルを変更しない）。
-6. **リリースPRを作成** — `develop` → `main`。タイトルは `verX.Y: <概要> / Develop (#PR番号)`。本文に §4.2 の破壊的マイグレーション一覧とバックアップ時刻を書く。
+6. **リリースPRを作成** — `develop` → `main`。タイトルは `verX.Y: <概要> / Develop (#PR番号)`。本文に §4.2 の破壊的マイグレーション一覧とバックアップ時刻を書く。 なお `lib/` → `app/` の依存の検査（`scripts/architecture/check.mjs`）は、`develop` に入る時点で済んでいるため、リリースPRだけ対象外にしている（`ci.yml`）。
 7. **Preview で通し確認** — リリースPRの Preview URL で以下を実機確認する。ビルドが通ることは動作の保証にならない。
    - マップ（`/map`）: 店舗マーカー表示・ズーム・道の描画・店舗詳細バナー。既定の描画が Leaflet → MapLibre（WebGL）に変わっているので、iOS Safari / Android Chrome で確認し、`public/maplibre/maplibre-gl-worker.mjs` が 200 で配信されること
    - 検索（`/map` の検索パネル）
