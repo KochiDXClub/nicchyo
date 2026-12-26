@@ -47,12 +47,23 @@ describe("区画の実際の位置", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("DB の失敗を、記録なしと区別する", async () => {
-    auth.mockResolvedValue({ adminClient });
+  it("市の区画と記録だけを返し、DB の失敗を記録なしと区別する", async () => {
+    const rows: Record<string, object[]> = {
+      markets: [{ id: marketId, slug: "nichiyo" }],
+      market_locations: [{ id: locationId, market_id: marketId }, { id: "other", market_id: "thursday" }],
+    };
+    const from = (table: string) => {
+      const query = { select: () => query, order: () => query, range: async () => ({ data: rows[table], error: null }) };
+      return query;
+    };
+    auth.mockResolvedValue({ adminClient: { rpc, from } });
+    rpc.mockResolvedValue({ data: [], error: null });
+    for (const query of [`market=${marketId}`, ""]) {
+      expect(await (await read(query)).json()).toMatchObject({ market: { id: marketId }, places: [{ id: locationId }], positions: [] });
+    }
+    expect((await read(`market=${locationId}`)).status).toBe(404);
+    expect((await read("market=x")).status).toBe(400);
     rpc.mockResolvedValue({ data: null, error: { message: "down" } });
     expect((await read(`market=${marketId}`)).status).toBe(503);
-    expect((await read("market=x")).status).toBe(400);
-    rpc.mockResolvedValue({ data: [], error: null });
-    expect(await (await read(`market=${marketId}`)).json()).toEqual({ positions: [] });
   });
 });

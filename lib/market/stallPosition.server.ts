@@ -1,6 +1,24 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { RecordStatus, StallPosition, StallPositionInput } from "./stallPosition";
+import { readScheduleRows } from "@/lib/market-schedule/read.server";
+import type { RecordStatus, StallPosition, StallPositionInput, StallPositionSheet } from "./stallPosition";
+
+/** 記録する画面で使う、市の区画と今の位置。marketId を省くと日曜市。市が無ければ null */
+export async function readStallPositionSheet(db: SupabaseClient, marketId: string | null): Promise<StallPositionSheet | null> {
+  const [markets, places] = await Promise.all([
+    readScheduleRows(db, "markets", "id,slug,name,weekday,is_public", ["weekday", "id"]),
+    readScheduleRows(db, "market_locations", "id,market_id,store_number,official_number,branch_number,district,latitude,longitude,road_id,road_side", ["id"]),
+  ]);
+  const list = markets as unknown as StallPositionSheet["markets"];
+  const market = list.find((item) => (marketId ? item.id === marketId : item.slug === "nichiyo"));
+  if (!market) return null;
+  return {
+    market,
+    markets: list,
+    places: (places as unknown as StallPositionSheet["places"]).filter((place) => place.market_id === market.id),
+    positions: await readStallPositions(db, market.id),
+  };
+}
 
 /** 市の、区画ごとの今の位置 */
 export async function readStallPositions(db: SupabaseClient, marketId: string): Promise<StallPosition[]> {
