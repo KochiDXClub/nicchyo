@@ -14,7 +14,7 @@
 
 1. **現場登録で聞いた丁目は、地図・出店予定・マップ編集に出ない。** 丁目は `field_shop_locations.chome_id`（数値 1〜7）に入るが、地図が読むのは `market_locations.district`（「一丁目」形式の文字列）。両者は同期されない。 **[直接]**
 2. **丁目の表記が2系統で、変換関数が5つある。** 地図側は「一丁目」の完全一致しか受けず、他は「3」「3丁目」なども受ける。区画名を「丁目」以外の文字に変えると（`market_areas` は自由入力）、地図編集の保存が丁目を弾く可能性がある。 **[直接]／保存が弾かれる動きは [推定]**
-3. **座標も3系統。** 公開マップと出店予定は `market_locations.latitude/longitude`、現場登録は `field_shop_locations.latitude/longitude`（GPS またはピン、null 可）。現場の座標は地図に反映されない（設計どおり）。 **[直接]**
+3. **座標も3系統。** 公開マップと出店予定は `market_locations.latitude/longitude`、現場登録は `field_shop_locations.latitude/longitude`（GPS またはピン、null 可）。現場の座標は地図に反映されない（設計どおり）。 **[直接]** その後（2026-12-26）、区画の実際の位置を追記で残す `stall_positions` を加えた。`market_locations` の座標は 2D で見やすく広げた位置、`stall_positions` は屋台の中心の実際の位置で、記録が無い区画は未確認。
 
 ---
 
