@@ -40,6 +40,7 @@ export const AUDIT_ACTIONS = {
   legacy_shop_identity_revoke: { label: "旧店舗番号の対応を取消", tone: "caution" },
   legacy_shop_identity_confirm: { label: "旧店舗番号の対応を確定", tone: "caution" },
   market_schedule_edit: { label: "出店予定を編集", tone: "info" },
+  stall_position_record: { label: "区画の実際の位置を記録", tone: "info" },
   vendor_intention_season_create: { label: "出店意向調査の受付期間を作成", tone: "good" },
   vendor_intention_season_edit: { label: "出店意向調査の受付を開閉", tone: "caution" },
   // マップ編集
@@ -367,6 +368,8 @@ function describeByAction(log: AuditLogRecord, json: Json | null): Described | n
       return { summary: `店舗${quote(name)}の英語版を確認して保存しました`, facts: text ? [{ label: "内容", value: text }] : [] };
     case "shop_location_edit":
       return { summary: `店舗${quote(name)}の位置を記録しました`, facts: text ? [{ label: "内容", value: text }] : [] };
+    case "stall_position_record":
+      return { summary: `区画${quote(name)}の実際の位置を記録しました`, facts: text ? [{ label: "内容", value: text }] : [] };
     case "shop_image_upload":
       return { summary: `店舗${quote(name)}の写真を代わりに登録しました`, facts: [] };
     case "product_image_upload":
