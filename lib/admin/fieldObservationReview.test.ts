@@ -50,9 +50,9 @@ describe("buildFieldReviewRows", () => {
     ]);
   });
 
-  it("住所録の番号がある区画は、その番号を表示用の番号にする", () => {
+  it("住所録の番号がある区画は、住所で示す", () => {
     const [row] = buildFieldReviewRows([shop({ vendorId: "a", officialNumber: 593, branchNumber: 2 })], [vendor("a", { lat: near(5), lng: 133.538, storeNumber: 574 })]);
-    expect(row.stallLabel).toBe("593-2");
+    expect(row.stallLabel).toBe("住所 593-2");
   });
 });
 

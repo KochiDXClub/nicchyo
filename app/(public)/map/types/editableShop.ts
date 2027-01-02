@@ -1,4 +1,5 @@
 import type { RoadSide } from "@/lib/map/roadSlotPosition";
+import { formatMarketAddress, formatPlaceName } from "@/lib/market-schedule/address";
 
 /**
  * マップ編集画面（/admin/map-edit）で扱う区画の編集用データ型。
@@ -41,10 +42,15 @@ export type EditableShop = {
   branchNumber?: number;
 };
 
-/** 区画の表示用の番号。住所録の番号（123-4）があればそれ、無ければ店番 */
+/** 地図の点に出す短い番号。住所録の番号（123-4）があればそれ、無ければ店番 */
 export function slotLabel(shop: Pick<EditableShop, "position" | "officialNumber" | "branchNumber">): string {
   if (shop.officialNumber == null) return String(shop.position);
-  return shop.branchNumber != null ? `${shop.officialNumber}-${shop.branchNumber}` : String(shop.officialNumber);
+  return formatMarketAddress({ main: shop.officialNumber, branch: shop.branchNumber ?? null });
+}
+
+/** 区画の呼び名（「住所 12-1」。住所が無ければ、地図の点と同じ店番を添えて「住所未設定（店番 12）」） */
+export function slotName(shop: Pick<EditableShop, "position" | "officialNumber" | "branchNumber">): string {
+  return formatPlaceName(shop.officialNumber, shop.branchNumber, `店番 ${shop.position}`);
 }
 
 /**

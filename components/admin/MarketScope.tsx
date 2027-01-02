@@ -10,7 +10,7 @@ type Scope = {
   /** 選んでいる市。null は未指定（場所のリンクならその場所の市、それ以外は既定の市を API が返す）。 */
   market: string | null;
   /** 読み込んだ予定の市を選択欄へ反映する。 */
-  loaded: (data: Schedule) => void;
+  loaded: (data: Pick<Schedule, "market" | "markets">) => void;
   /** 保存中は市を切り替えさせない。 */
   lock: (busy: boolean) => void;
 };
@@ -35,7 +35,7 @@ export function MarketScope({ children }: { children: (scope: Scope) => ReactNod
     setShown(id);
     setMarket(id);
   }
-  function loaded(data: Schedule) {
+  function loaded(data: Pick<Schedule, "market" | "markets">) {
     if (chosen.current && chosen.current !== data.market.id) return;
     setMarkets(data.markets);
     setShown(data.market.id);

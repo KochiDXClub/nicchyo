@@ -212,8 +212,9 @@ function buildShopFeatureCollection(
       properties: {
         locationId: shop.locationId,
         position: shop.position,
-        // 地図に出す番号。住所録の番号（123-4）があればそれ、無ければ店番
+        // 地図に出す番号。住所番号（123-4）があればそれを目立たせ、無ければ店番を控えめに出す
         label: slotLabel(shop),
+        hasAddress: shop.officialNumber != null,
         opacity: match ? 1 : 0.15,
         hasVendor: !!shop.vendorId,
         measured: !!opts.shapes?.has(shop.locationId),
@@ -645,7 +646,7 @@ export default function MapEditCanvasMapLibre({
         layout: {
           "text-field": ["get", "label"],
           "text-font": ["Noto Sans Bold"],
-          "text-size": 10,
+          "text-size": ["case", ["get", "hasAddress"], 11, 8],
           "text-allow-overlap": true,
           "text-ignore-placement": true,
         },

@@ -128,6 +128,10 @@ npm run build                    # 通ること
 
 ### 4.2 不可逆なマイグレーションの事前確認
 
+- `20270102090000_admin_unscheduled_market_places.sql` の REVOKE は、新設の読み取り関数1つに限る。`20270102080000` の関数を使うので、そのあとに適用する。データは変えない。
+- `20270102080000_admin_edit_market_places.sql` の REVOKE は、新設の関数5つに限る。`DELETE FROM` は関数の中だけで、適用しても既存の行は消えない（管理者が、使われたことのない出店場所を1か所ずつ消すときに動く）。3D スタジオの編集画面より先に適用する。未適用でも、スタジオの閲覧と位置の記録は動く。
+- `20270101090000_admin_record_stall_position.sql` の REVOKE は、新設の関数1つに限る。既存の表・位置・権限は変えない。3D スタジオの編集画面（nicchyo-3d-studio）より先に適用する。未適用でもスタジオの閲覧は動き、管理者の保存だけができない。
+- `20261226020000_stall_positions.sql` の REVOKE は、新設の追記履歴と関数2つに限る。既存の表・位置・権限は変えない。位置を記録する画面より先に適用する。
 - `20261223060000_market_occurrence_editing.sql` の REVOKE は、新設の判定関数2つに限る。既存の日別指定・寸法履歴は変更しない。日別指定を保存できる日に、その市の特別開催日（曜日外）を加える。`20261223030000` の後、画面より先に適用する。
 - `20261223030000_stall_measurements.sql` の REVOKE は新設の非公開履歴と関数に限る。既存の権限・履歴を削除しない。画面切替前に適用し、未適用時は寸法を取得できず全画面保存は停止する。
 
@@ -230,7 +234,7 @@ select
 - `production` に **Required reviewers が設定されている**こと。Environment が無い・保護ルールが空だと、ワークフローが Environment を自動作成して**承認なしで本番に適用される**。
 - `production` と `production-dry-run` の両方に、Secrets（`SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD`）と Variable（`SUPABASE_PROJECT_ID`）があり、プロジェクトIDが**本番**のものであること（§9）。
 
-**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）と、開催日の天気の記録（`market-weather`。毎朝5時台に前7日分の開催日の天気を Open-Meteo から取って `market_weather_hourly` に保存する。過去分は `?from=YYYY-MM-DD&to=YYYY-MM-DD` を付けて `CRON_SECRET` で1年ずつ呼ぶ）と、[参照の無い画像の掃除](OBJECT_STORAGE.md#参照の無い画像の掃除)（`media-sweep`、週1）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
+**cron**: `vercel.json` の `crons` は `sync-embeddings` と [店舗翻訳](I18N.md#店舗翻訳の重複防止と再実行)（`shop-translations`）と、開催日の天気の記録（`market-weather`。毎朝5時台に前7日分の開催日の天気を Open-Meteo から取って `market_weather_hourly` に保存する。過去分は `?from=YYYY-MM-DD&to=YYYY-MM-DD` を付けて `CRON_SECRET` で1年ずつ呼ぶ）と、開催日の出店の記録（`market-day-snapshots`。毎日19時台に、前7日分の開催日の店・位置・商品の写しを `market_day_snapshots` に保存する。取り直すときは `?recapture=YYYY-MM-DD` を付けて `CRON_SECRET` で呼ぶと、新しい版が足される。店を残したまま過去の記録だけ消す依頼が来たら、アプリの権限では消せないので、管理者が SQL で `market_day_snapshot_shops` の該当 `vendor_id` の行を消す）と、[参照の無い画像の掃除](OBJECT_STORAGE.md#参照の無い画像の掃除)（`media-sweep`、週1）。週次セキュリティレポート（`weekly-security-report`）は、アクセス分析と中身が重なるため廃止した。
 
 ### 4.4 リリース当日の手順
 

@@ -18,6 +18,7 @@
  */
 
 import {
+  Crosshair,
   Activity,
   Timer,
   BarChart3,
@@ -169,6 +170,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         href: "/admin/field",
         icon: MapPinned,
         description: "日曜市の現地で、店舗の情報・掲載許可・写真・位置をスマホで登録する",
+      },
+      {
+        label: "区画の実際の位置",
+        href: "/admin/stall-positions",
+        icon: Crosshair,
+        description: "屋台が実際に立つ位置を、航空写真の上で合わせて記録する（3D で使う）",
       },
       {
         label: "ユーザー",

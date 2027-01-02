@@ -8,7 +8,8 @@ create table if not exists public.market_weather_hourly (
   market_id               uuid             not null references public.markets(id) on delete cascade,
   -- 開催日（JST）。observed_at の JST の日付と同じ
   market_date             date             not null,
-  -- その1時間の始まり（例: JST 8:00 の値は 8:00〜9:00 を表す。降水量はその1時間の合計）
+  -- 値の時刻。気温・雲量などはその時刻の値、降水量は直前1時間の合計、日射量は直前1時間の平均
+  -- （例: JST 8:00 の行の降水量は 7:00〜8:00 の合計）
   observed_at             timestamptz      not null,
   -- 天気を取った地点（その市の区画の座標の平均）
   latitude                double precision not null check (latitude between -90 and 90),

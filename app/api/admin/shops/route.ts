@@ -32,7 +32,7 @@ export type AdminShop = {
   /** 店番。現場登録の記録があればそれ、無ければ地図上の区画の店番。無ければ null */
   storeNumber: number | null;
   /** 登録済み・旧配置の場所。複数の場所を持つ店舗では一つに決めつけない。 */
-  places?: { storeNumber: number }[];
+  places?: { storeNumber: number; address: string | null }[];
   /** 位置が決まっているか（現場で位置を記録した、または地図上の区画に置かれている） */
   hasLocation: boolean;
   /** 店舗写真があるか */
@@ -93,11 +93,11 @@ export async function GET() {
     }
 
     const sharedPlaces = await loadSharedMarketPlaces(serviceClient as unknown as SupabaseClient);
-    const placesByVendor = new Map<string, { storeNumber: number }[]>();
+    const placesByVendor = new Map<string, NonNullable<AdminShop["places"]>>();
     for (const place of sharedPlaces.values()) {
       for (const vendor of place.vendors) {
         const places = placesByVendor.get(vendor.id) ?? [];
-        places.push({ storeNumber: place.storeNumber });
+        places.push({ storeNumber: place.storeNumber, address: place.address });
         placesByVendor.set(vendor.id, places);
       }
     }

@@ -21,17 +21,16 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { ShopPreview } from "@/components/admin/ShopPreview";
 import { SchedulePointPicker } from "./components/SchedulePointPicker";
 import { Combobox } from "@/components/ui/combobox";
-import { comparePlaceNumbers, formatMarketAddress } from "@/lib/market-schedule/address";
+import { comparePlaceNumbers } from "@/lib/market-schedule/address";
 import { nextWeekdayJstString, todayJstString } from "@/lib/time/jstDate";
 import { WEEKDAY_JA } from "@/lib/market/marketPick";
 import { isHeld, occurrenceLabel, publicationText, upcomingOccurrences, weekdayOf } from "@/lib/market-schedule/occurrences";
-import { readPlan, type Schedule } from "@/lib/market-schedule/dayPlan";
+import { placeName, readPlan, type Schedule } from "@/lib/market-schedule/dayPlan";
 import { resolveSchedule } from "@/lib/market-schedule/resolve";
 import type { ScheduleAdminData } from "@/lib/market-schedule/adminTypes";
 
 function placeLabel(place: ScheduleAdminData["places"][number]) {
-  const address = place.official_number == null ? `住所未設定（区画 ${place.marker_code ?? place.store_number}）` : `住所 ${formatMarketAddress({ main: place.official_number, branch: place.branch_number })}`;
-  return [place.district, address].filter(Boolean).join(" / ");
+  return [place.district, placeName(place)].filter(Boolean).join(" / ");
 }
 
 function ScheduleOverrideField({ date, value, busy, children, onSave }: {

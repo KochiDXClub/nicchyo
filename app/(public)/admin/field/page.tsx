@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 import type { AdminShop } from "@/app/api/admin/shops/route";
 import { ListingStatusBadge } from "../shops/ListingStatusBadge";
+import { compareShopPlaces, shopPlaceName, describeShopPlace, matchesShopPlace } from "./shopPlace";
 import { NewShopForm } from "./components/NewShopForm";
 
 type Filter = "all" | "unlisted" | "noLocation" | "noPhoto";
@@ -74,9 +75,8 @@ function FieldListContent() {
     const q = query.trim().toLowerCase();
     return shops
       .filter(active.match)
-      .filter((s) => q === "" || s.name.toLowerCase().includes(q) || (s.storeNumber !== null && String(s.storeNumber) === q) || (s.places?.some((place) => String(place.storeNumber) === q) ?? false))
-      // 店番の順（位置が未登録の店舗は後ろ）
-      .sort((a, b) => (a.storeNumber ?? Infinity) - (b.storeNumber ?? Infinity) || a.name.localeCompare(b.name, "ja"));
+      .filter((s) => q === "" || s.name.toLowerCase().includes(q) || matchesShopPlace(s, q))
+      .sort((a, b) => compareShopPlaces(a, b) || a.name.localeCompare(b.name, "ja"));
   }, [shops, filter, query]);
 
   if (isLoading || !permissions.isAdmin) return null;
@@ -100,7 +100,7 @@ function FieldListContent() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="店名、または店番の数字"
+            placeholder="店名、または住所番号"
           />
         </AdminField>
         <div className={adminChipRowClass}>
@@ -124,6 +124,7 @@ function FieldListContent() {
             <AdminList label="店舗">
               {visible.map((shop) => {
                 const multiple = (shop.places?.length ?? 0) > 1;
+                const place = describeShopPlace(shop);
                 return (
                   <AdminListItem
                     key={shop.id}
@@ -131,20 +132,23 @@ function FieldListContent() {
                     leading={
                       <span
                         className={cn(
-                          "flex h-12 w-12 shrink-0 items-center justify-center rounded-btn text-lg font-bold",
+                          "flex h-12 min-w-12 shrink-0 items-center justify-center whitespace-nowrap rounded-btn px-1 font-bold",
+                          // 枝番のある住所（123-4）も枠に収める
+                          (shop.places?.[0]?.address?.length ?? 0) > 4 ? "text-sm" : "text-lg",
                           shop.storeNumber !== null || shop.hasLocation
                             ? "bg-status-good-bg text-status-good-fg"
                             : "bg-nicchyo-ink/[0.05] text-nicchyo-ink/70"
                         )}
-                        aria-label={multiple ? "出店場所が複数" : shop.storeNumber !== null ? `店番 ${shop.storeNumber}` : shop.hasLocation ? "店番なし・位置は記録済み" : "位置が未登録"}
+                        aria-label={multiple ? "出店場所が複数" : place ?? (shop.hasLocation ? "住所未設定・位置は記録済み" : "位置が未登録")}
                       >
-                        {multiple ? "複数" : shop.storeNumber ?? "–"}
+                        {multiple ? "複数" : shop.places?.[0]?.address ?? "–"}
                       </span>
                     }
                     title={<span className="block truncate text-base font-semibold">{shop.name}</span>}
                     meta={
                       <>
-                        {multiple && <span className="block">登録場所（旧配置を含む）：{shop.places?.map((place) => place.storeNumber).join("、")}</span>}
+                        {multiple && <span className="block">登録場所（旧配置を含む）：{shop.places?.map(shopPlaceName).join("、")}</span>}
+                        {!multiple && place && !shop.places?.[0]?.address && <span className="block text-xs">{place}</span>}
                         <span className="mt-1 flex flex-wrap items-center gap-1.5">
                           <ListingStatusBadge status={shop.listingStatus} />
                           {!shop.hasPhoto ? <Badge>写真なし</Badge> : null}

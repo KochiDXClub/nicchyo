@@ -16,6 +16,10 @@
       "schedule": "0 20 * * *"
     },
     {
+      "path": "/api/admin/market-day-snapshots",
+      "schedule": "0 10 * * *"
+    },
+    {
       "path": "/api/admin/media-sweep",
       "schedule": "0 19 * * 2"
     }
