@@ -20,3 +20,7 @@ it("住所番号の順に並べ、住所の無い場所・場所の無い店舗�
   const second = { storeNumber: 1, places: [{ storeNumber: 1, address: "12-10" }] };
   expect([none, unaddressed, second, fieldOnly, addressed].sort(compareShopPlaces)).toEqual([addressed, second, fieldOnly, unaddressed, none]);
 });
+it("場所が複数ある店舗は、登録の順によらず、いちばん若い住所番号で並べる", () => {
+  const many = { storeNumber: null, places: [{ storeNumber: 1, address: null }, { storeNumber: 2, address: "100" }, { storeNumber: 3, address: "11" }] };
+  expect([addressed, many].sort(compareShopPlaces)).toEqual([many, addressed]);
+});
