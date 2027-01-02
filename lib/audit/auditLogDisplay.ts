@@ -41,6 +41,9 @@ export const AUDIT_ACTIONS = {
   legacy_shop_identity_confirm: { label: "旧店舗番号の対応を確定", tone: "caution" },
   market_schedule_edit: { label: "出店予定を編集", tone: "info" },
   stall_position_record: { label: "区画の実際の位置を記録", tone: "info" },
+  market_place_address: { label: "出店場所の住所番号を変更", tone: "info" },
+  market_place_add: { label: "出店場所を追加", tone: "good" },
+  market_place_delete: { label: "出店場所を削除", tone: "caution" },
   vendor_intention_season_create: { label: "出店意向調査の受付期間を作成", tone: "good" },
   vendor_intention_season_edit: { label: "出店意向調査の受付を開閉", tone: "caution" },
   // マップ編集
@@ -370,6 +373,12 @@ function describeByAction(log: AuditLogRecord, json: Json | null): Described | n
       return { summary: `店舗${quote(name)}の位置を記録しました`, facts: text ? [{ label: "内容", value: text }] : [] };
     case "stall_position_record":
       return { summary: `区画${quote(name)}の実際の位置を記録しました`, facts: text ? [{ label: "内容", value: text }] : [] };
+    case "market_place_address":
+    case "market_place_add":
+    case "market_place_delete": {
+      const verb = { market_place_address: "の住所番号を変更", market_place_add: "を追加", market_place_delete: "を削除" }[log.action];
+      return { summary: `出店場所（店番 ${name ?? "不明"}）${verb}しました`, facts: text ? [{ label: "内容", value: text }] : [] };
+    }
     case "shop_image_upload":
       return { summary: `店舗${quote(name)}の写真を代わりに登録しました`, facts: [] };
     case "product_image_upload":
