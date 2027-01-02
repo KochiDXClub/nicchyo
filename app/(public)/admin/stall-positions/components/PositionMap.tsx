@@ -18,6 +18,8 @@ type Props = {
   selectedId: string;
   /** 選んだ区画の、今わかっている位置。変わったら、そこへ移る */
   start: LatLng;
+  /** 自分で合わせた位置があるか。なくなったら（記録した・選び直した）、十字を start に戻す */
+  aimed: boolean;
   onAim: (at: LatLng) => void;
   onPick: (id: string) => void;
 };
@@ -25,7 +27,7 @@ type Props = {
 /** 1 画素が約 9cm。スマホの幅に、道の全幅と両脇の建物が入る */
 const ZOOM = 19.5;
 
-export function PositionMap({ dots, selectedId, start, onAim, onPick }: Props) {
+export function PositionMap({ dots, selectedId, start, aimed, onAim, onPick }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   // 地図は 1 回だけ作るので、最新の値は ref から読む
@@ -70,8 +72,8 @@ export function PositionMap({ dots, selectedId, start, onAim, onPick }: Props) {
   useEffect(draw, [dots, selectedId]);
 
   useEffect(() => {
-    mapRef.current?.easeTo({ center: [start.lng, start.lat], duration: 400 }, { auto: true });
-  }, [start.lat, start.lng, selectedId]);
+    if (!aimed) mapRef.current?.easeTo({ center: [start.lng, start.lat], duration: 400 }, { auto: true });
+  }, [start.lat, start.lng, selectedId, aimed]);
 
   return (
     <div className="relative h-[55svh] min-h-72 overflow-hidden rounded-card ring-1 ring-line">

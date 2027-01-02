@@ -15,11 +15,19 @@ const PIN_ACCURACY = 1;
 type LatLng = { lat: number; lng: number };
 type Message = { tone: "success" | "critical"; text: string };
 
+/** 画面に出す理由と、応答の番号。つながらなかったときは 0 */
+class RequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(body.error ?? "通信に失敗しました。もう一度お試しください");
-  return body;
+  const response = await fetch(url, init).catch(() => null);
+  const body = (await response?.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (response?.ok && body) return body;
+  if (response?.status === 401) throw new RequestError("ログインが切れています。別のタブでログインし直してから、もう一度お試しください", 401);
+  throw new RequestError(body?.error ?? "通信に失敗しました。電波の状態を確かめて、もう一度お試しください", response?.status ?? 0);
 }
 
 export function StallPositionClient() {
@@ -70,6 +78,10 @@ function PositionSheet({ market, loaded, lock }: { market: string | null; loaded
     setSelectedId(id);
     setAim(null);
   };
+  // 選択中の点を押しても地図は動かないので、合わせた位置を捨てない
+  const pick = (id: string) => {
+    if (!saving && id !== current.id) select(id);
+  };
   const step = (by: number) => {
     setMessage(null);
     select(dots[index + by].id);
@@ -97,7 +109,12 @@ function PositionSheet({ market, loaded, lock }: { market: string | null; loaded
       setMessage({ tone: "success", text: `${placeName(places[index])} の位置を記録しました` });
       select(dots[index + 1]?.id ?? current.id);
     } catch (error) {
-      setMessage({ tone: "critical", text: (error as Error).message });
+      if (error instanceof RequestError && error.status === 409) {
+        // 古い記録を見たままでは何度押しても断られるので、先に直された位置を出す
+        await load();
+        select(current.id);
+        setMessage({ tone: "critical", text: `${placeName(places[index])} は、ほかの人が先に直しています。最新の位置を出したので、確かめてから記録してください` });
+      } else setMessage({ tone: "critical", text: (error as Error).message });
     } finally {
       setSaving(false);
       lock(false);
@@ -115,7 +132,7 @@ function PositionSheet({ market, loaded, lock }: { market: string | null; loaded
             {dots.map((dot, i) => <option key={dot.id} value={dot.id}>{placeName(places[i])}（{dot.recorded ? "記録済み" : "推定"}）</option>)}
           </AdminSelect>
         </AdminField>
-        <PositionMap dots={dots} selectedId={current.id} start={current} onAim={setAim} onPick={(id) => !saving && select(id)} />
+        <PositionMap dots={dots} selectedId={current.id} start={current} aimed={aim !== null} onAim={setAim} onPick={pick} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <AdminButton disabled={saving || index === 0} onClick={() => step(-1)}>前の区画</AdminButton>
           <AdminButton variant="primary" className="col-span-2 row-start-1" loading={saving} loadingText="記録しています" onClick={() => void save()}>十字の位置で記録</AdminButton>
