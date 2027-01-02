@@ -59,6 +59,16 @@ describe("describeAuditLog（監査ログを読める言葉にする）", () => 
     expect(JSON.stringify(view.facts)).not.toContain("id-");
   });
 
+  it.each([
+    ["market_place_address", "出店場所（店番 12）の住所番号を変更しました"],
+    ["market_place_add", "出店場所（店番 12）を追加しました"],
+    ["market_place_delete", "出店場所（店番 12）を削除しました"],
+  ])("出店場所の操作 %s を文にする", (action, summary) => {
+    const view = describeAuditLog(log({ action, target_type: "market_location", target_name: "12", details: "住所番号 12 → 12-1（3D スタジオ）" }));
+    expect(view.summary).toBe(summary);
+    expect(view.facts).toContainEqual({ label: "内容", value: "住所番号 12 → 12-1（3D スタジオ）" });
+  });
+
   it("日本語の文で残っている details は、そのまま「内容」として出す", () => {
     const details = "現場登録: 店番なし の位置を記録（現在地・誤差約8m: 33.561654, 133.538924）。地図には反映していない";
     const view = describeAuditLog(log({ action: "shop_location_edit", target_name: "革職人服部", details }));
