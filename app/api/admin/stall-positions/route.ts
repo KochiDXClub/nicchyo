@@ -5,7 +5,7 @@ import { logAdminAudit } from "@/lib/audit/logAdminAudit";
 import { requireAdminApi } from "@/lib/auth/requireAdminApi";
 import { privateNoStoreHeaders } from "@/lib/http/cacheHeaders";
 import { stallPositionInput, type RecordStatus } from "@/lib/market/stallPosition";
-import { readStallPositions, recordStallPosition } from "@/lib/market/stallPosition.server";
+import { readStallPositionSheet, recordStallPosition } from "@/lib/market/stallPosition.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,14 +19,15 @@ const REFUSED: Record<Exclude<RecordStatus, "ok">, [message: string, status: num
   far: ["地図上の区画から 60m 以上離れています。区画を選び間違えていないか確かめてください", 422],
 };
 
-/** 市の、区画ごとの実際の位置（記録がある区画だけ） */
+/** 市の区画と、実際の位置の記録（記録がある区画だけ）。市を省くと日曜市 */
 export async function GET(request: Request) {
   const auth = await requireAdminApi();
   if ("error" in auth) return auth.error;
-  const market = new URL(request.url).searchParams.get("market") ?? "";
-  if (!UUID_RE.test(market)) return fail("市の指定が正しくありません", 400);
+  const market = new URL(request.url).searchParams.get("market");
+  if (market && !UUID_RE.test(market)) return fail("市の指定が正しくありません", 400);
   try {
-    return NextResponse.json({ positions: await readStallPositions(auth.adminClient as unknown as SupabaseClient, market) }, { headers });
+    const sheet = await readStallPositionSheet(auth.adminClient as unknown as SupabaseClient, market);
+    return sheet ? NextResponse.json(sheet, { headers }) : fail("市が見つかりません", 404);
   } catch {
     return fail("実際の位置を取得できませんでした", 503);
   }

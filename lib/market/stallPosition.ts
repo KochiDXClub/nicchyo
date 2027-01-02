@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PlaceRow, ScheduleMarket } from "@/lib/market-schedule/adminTypes";
 
 /** 区画の実際の位置の、今の記録（current_stall_positions の行）。記録が無い区画は「未確認」 */
 export type StallPosition = {
@@ -13,6 +14,11 @@ export type StallPosition = {
   accuracy_m: number;
   recorded_at: string;
 };
+
+/** 区画。緯度経度は 2D で見やすく広げた位置 */
+export type StallPlace = PlaceRow & { latitude: number; longitude: number; road_id: string | null; road_side: "left" | "right" | null };
+
+export type StallPositionSheet = { market: ScheduleMarket; markets: ScheduleMarket[]; places: StallPlace[]; positions: StallPosition[] };
 
 /** 保存の入力。範囲は DB の制約と同じ */
 export const stallPositionInput = z.object({
