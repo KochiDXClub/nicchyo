@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShopPreview } from "@/components/admin/ShopPreview";
 import { formatMarketAddress, parseMarketAddress } from "@/lib/market-schedule/address";
-import { slotLabel } from "../../../map/types/editableShop";
+import { slotName } from "../../../map/types/editableShop";
 import { isInsideSundayMarket } from "../../../map/config/roadConfig";
 import { EDITOR_COLORS } from "../editorTheme";
 import type { EditableShop, EditableVendor } from "../types";
@@ -93,7 +93,7 @@ export default function SlotVendorPanel({
   return (
     <div style={panelWrap}>
       <p style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 900 }}>
-        区画 {slotLabel(shop)}
+        {slotName(shop)}
         {shop.officialNumber != null && (
           <span style={{ fontSize: 11.5, fontWeight: 700, color: EDITOR_COLORS.muted }}>（{shop.markerCode ? `番号 ${shop.markerCode}` : `店番 ${shop.position}`}）</span>
         )}

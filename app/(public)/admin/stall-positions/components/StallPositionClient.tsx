@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminButton, AdminField, AdminLoadingState, AdminNotice, AdminPanel, AdminSelect, EmptyState } from "@/components/admin";
 import { MarketScope } from "@/components/admin/MarketScope";
 import { compareAlongStreet, estimateStallPosition } from "@/lib/map/otesuji";
+import { formatMarketAddress } from "@/lib/market-schedule/address";
 import { placeName } from "@/lib/market-schedule/dayPlan";
 import type { StallPosition, StallPositionSheet } from "@/lib/market/stallPosition";
 
@@ -62,7 +63,7 @@ function PositionSheet({ market, loaded, lock }: { market: string | null; loaded
     () => places.map((place) => {
       const record = records.get(place.id);
       const at = record ? { lat: record.latitude, lng: record.longitude } : estimateStallPosition(place);
-      return { id: place.id, label: placeName(place).replace("区画 ", ""), recorded: Boolean(record), ...at };
+      return { id: place.id, label: place.official_number == null ? place.marker_code ?? String(place.store_number) : formatMarketAddress({ main: place.official_number, branch: place.branch_number }), recorded: Boolean(record), ...at };
     }),
     [places, records],
   );

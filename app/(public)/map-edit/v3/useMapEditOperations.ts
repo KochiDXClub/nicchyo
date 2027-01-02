@@ -15,7 +15,7 @@ import {
   type EditableShop,
   type EditableVendor,
 } from "./types";
-import { NEW_VENDOR_ID_PREFIX } from "../../map/types/editableShop";
+import { NEW_VENDOR_ID_PREFIX, slotName } from "../../map/types/editableShop";
 import { isInsideSundayMarket } from "../../map/config/roadConfig";
 import type { MapSettingsLimits } from "./useMapEditData";
 import { useRoadEditOperations } from "./useRoadEditOperations";
@@ -211,7 +211,7 @@ export function useMapEditOperations(params: Params) {
             return s;
           }),
         },
-        String(shop.position),
+        slotName(shop),
         !vendorId
           ? "空きに変更"
           : previous
@@ -228,7 +228,7 @@ export function useMapEditOperations(params: Params) {
     if (!shop || shop.placeName || (shop.placeVendors?.length ?? 0) > 1 || !observation) return;
     commit({ shops: shops.map((item) => item.locationId === locationId
       ? { ...item, lat: observation.lat, lng: observation.lng, roadId: undefined, roadDistanceM: undefined, roadSide: undefined, roadOffsetM: undefined }
-      : item) }, String(shop.position), "確認した現場の位置を反映");
+      : item) }, slotName(shop), "確認した現場の位置を反映");
     setMessage("現場の位置を編集内容に追加しました。マップへ反映するには「変更を保存」を押してください。");
   }, [shops, vendors, commit, setMessage]);
 
@@ -248,7 +248,7 @@ export function useMapEditOperations(params: Params) {
           vendors: [...vendors, vendor],
           shops: shops.map((s) => (s.locationId === locationId ? { ...s, vendorId: id, name: vendor.name } : s)),
         },
-        String(shop.position),
+        slotName(shop),
         `${vendor.name} を新しく登録`
       );
       return id;
@@ -288,7 +288,7 @@ export function useMapEditOperations(params: Params) {
             s.locationId === locationId ? { ...s, vendorId: undefined, name: vacantShopName(s.position) } : s
           ),
         },
-        String(shop.position),
+        slotName(shop),
         `${shop.name} を空きに変更`
       );
     },
@@ -301,14 +301,14 @@ export function useMapEditOperations(params: Params) {
       const shop = shops.find((s) => s.locationId === locationId);
       if (!shop) return false;
       if (shop.placeName) {
-        setMessage(`区画 ${shop.position} は名前付きの出店場所のため削除できません。`);
+        setMessage(`${slotName(shop)}は名前付きの出店場所のため削除できません。`);
         return false;
       }
       if (shop.vendorId) {
-        setMessage(`区画 ${shop.position} には出店者がいます。先に「空きにする」で出店者を外してから削除してください。`);
+        setMessage(`${slotName(shop)}には出店者がいます。先に「空きにする」で出店者を外してから削除してください。`);
         return false;
       }
-      commit({ shops: shops.filter((s) => s.locationId !== locationId) }, String(shop.position), "区画を削除");
+      commit({ shops: shops.filter((s) => s.locationId !== locationId) }, slotName(shop), "区画を削除");
       return true;
     },
     [shops, commit, setMessage]
@@ -320,7 +320,7 @@ export function useMapEditOperations(params: Params) {
     for (let n = MIN_SHOP_ID; n <= MAX_SHOP_ID; n += 1) {
       if (!used.has(n)) return n;
     }
-    setMessage(`空いている店番（${MIN_SHOP_ID}〜${MAX_SHOP_ID}）がないため、出店場所を追加できません。`);
+    setMessage(`出店場所の数が上限（${MAX_SHOP_ID}）に達しているため、出店場所を追加できません。`);
     return null;
   }, [shops, setMessage]);
 
@@ -342,7 +342,7 @@ export function useMapEditOperations(params: Params) {
         lat,
         lng,
       };
-      commit({ shops: [...shops, created] }, "店舗", `店番 ${position} の出店場所を地図に追加`);
+      commit({ shops: [...shops, created] }, "店舗", "住所未設定の出店場所を地図に追加");
       return locationId;
     },
     [shops, commit, takeFreePosition]
@@ -374,7 +374,7 @@ export function useMapEditOperations(params: Params) {
         roadOffsetM: 0,
         ...latLng,
       };
-      commit({ shops: [...shops, created] }, "道", `${road.name} に出店場所（${position}番）を追加`);
+      commit({ shops: [...shops, created] }, "道", `${road.name} に住所未設定の出店場所を追加`);
       return true;
     },
     [shops, commit, setMessage, takeFreePosition]
@@ -388,7 +388,7 @@ export function useMapEditOperations(params: Params) {
       setMessage("同じ住所の場所がすでにあります。登録済みの場所を選んでください。");
       return false;
     }
-    commit({ shops: shops.map((item) => item.locationId === locationId ? { ...item, officialNumber: address?.main, branchNumber: address?.branch ?? undefined } : item) }, String(shop.position), "場所の住所を変更");
+    commit({ shops: shops.map((item) => item.locationId === locationId ? { ...item, officialNumber: address?.main, branchNumber: address?.branch ?? undefined } : item) }, slotName(shop), "場所の住所を変更");
     return true;
   }, [shops, commit, setMessage]);
 
@@ -400,7 +400,7 @@ export function useMapEditOperations(params: Params) {
       const chome = value || undefined;
       commit(
         { shops: shops.map((s) => (s.locationId === locationId ? { ...s, chome, chomeLocked: chome ? true : false } : s)) },
-        String(shop.position),
+        slotName(shop),
         `丁目を ${chome ?? "未設定"} に設定`
       );
     },
@@ -493,7 +493,7 @@ export function useMapEditOperations(params: Params) {
         setMessage("出店位置は道の上にだけ置けます。道に近い座標を入力してください。");
         return false;
       }
-      commit({ shops: shops.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)) }, String(shop.position), "出店位置の座標を入力");
+      commit({ shops: shops.map((s) => (s.locationId === locationId ? { ...s, ...placed } : s)) }, slotName(shop), "出店位置の座標を入力");
       return true;
     },
     [shops, shopPositionOnRoad, commit, setMessage]
