@@ -94,7 +94,7 @@ describe("NewShopForm", () => {
     fireEvent.change(screen.getByLabelText("店名"), { target: { value: "はなや" } });
 
     expect(screen.getByText("同じ名前の店舗がすでにあります")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /はなや（店番 12）/ }).getAttribute("href")).toBe("/admin/field/s1");
+    expect(screen.getByRole("link", { name: /はなや 住所未設定（店番 12）/ }).getAttribute("href")).toBe("/admin/field/s1");
     const button = screen.getByRole("button", { name: "この店舗を作る" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
 

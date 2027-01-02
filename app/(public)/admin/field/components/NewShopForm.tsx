@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { showToast } from "@/lib/admin/toast";
+import { describeShopPlace } from "../shopPlace";
 import { findSameNameShops } from "@/lib/admin/shopName";
 import {
   AdminButton,
@@ -162,14 +163,14 @@ export function NewShopForm({ shops, onClose }: { shops: ExistingShop[]; onClose
         {duplicates.length > 0 ? (
           <AdminNotice tone="warning" announce="assertive" title="同じ名前の店舗がすでにあります">
             <ul className="space-y-1">
-              {duplicates.map((s) => (
+              {duplicates.map((s) => { const place = describeShopPlace(s); return (
                 <li key={s.id}>
                   <Link href={`/admin/field/${s.id}`} className="inline-flex min-h-tap items-center text-nicchyo-ink underline">
                     {s.name}
-                    {s.storeNumber != null ? `（店番 ${s.storeNumber}）` : ""}
+                    {place ? ` ${place}` : ""}
                   </Link>
                 </li>
-              ))}
+              ); })}
             </ul>
             <AdminCheckbox
               label="別の店舗なので、新しく作る"
