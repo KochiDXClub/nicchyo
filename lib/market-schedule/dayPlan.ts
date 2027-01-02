@@ -1,15 +1,14 @@
 import type { ScheduleAdminData, ScheduleMarket, PlaceRow } from "@/lib/market-schedule/adminTypes";
 import { resolveSchedule } from "@/lib/market-schedule/resolve";
 import type { PlannedDay } from "@/lib/market-schedule/calendar";
-import { comparePlaceNumbers, formatMarketAddress } from "@/lib/market-schedule/address";
+import { comparePlaceNumbers, formatPlaceName } from "@/lib/market-schedule/address";
 
 /** 1つの市の予定。enabled は、保存した予定が公開地図に出るか。 */
 export type Schedule = ScheduleAdminData & { enabled: boolean; market: ScheduleMarket; markets: ScheduleMarket[] };
 
+/** 場所の呼び名（「住所 12-1」。住所が無ければ「住所未設定（番号 su012）」） */
 export function placeName(place: PlaceRow) {
-  const number = place.official_number == null ? place.store_number :
-    formatMarketAddress({ main: place.official_number, branch: place.branch_number });
-  return [`区画 ${number}`, place.marker_code].filter(Boolean).join(" · ");
+  return formatPlaceName(place.official_number, place.branch_number, place.marker_code ? `番号 ${place.marker_code}` : `店番 ${place.store_number}`);
 }
 
 export function planFor(data: ScheduleAdminData, date: string) {

@@ -18,8 +18,18 @@ export function formatPlaceVendorNumber(address: MarketAddress, vendorNumber: nu
   const place = formatMarketAddress(address);
   return vendorNumber === null ? `住所 ${place} ／ 店舗番号未設定` : `住所 ${place} ／ 店舗${vendorNumber}`;
 }
+/**
+ * 場所の呼び名。住所番号があればそれだけを出し、無いときだけ、見分けるための番号（mark。「店番 12」など）を添える。
+ * 店番は目印を一意にするだけの番号で、並びや位置の意味は無い。
+ */
+export function formatPlaceName(main: number | null | undefined, branch: number | null | undefined, mark: string): string {
+  return main == null ? `住所未設定（${mark}）` : `住所 ${formatMarketAddress({ main, branch: branch ?? null })}`;
+}
 type NumberedPlace = { store_number: number; official_number: number | null; branch_number: number | null };
-/** 選択欄に並べる順。市の住所番号（無ければ区画番号）、枝番の順。 */
+/** 選択欄に並べる順。住所番号・枝番の順。住所が無い場所は後ろに、店番の順で並べる。 */
 export function comparePlaceNumbers(a: NumberedPlace, b: NumberedPlace): number {
-  return (a.official_number ?? a.store_number) - (b.official_number ?? b.store_number) || (a.branch_number ?? 0) - (b.branch_number ?? 0);
+  if (a.official_number == null || b.official_number == null) {
+    return Number(a.official_number == null) - Number(b.official_number == null) || a.store_number - b.store_number;
+  }
+  return a.official_number - b.official_number || (a.branch_number ?? 0) - (b.branch_number ?? 0);
 }

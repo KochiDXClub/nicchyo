@@ -1,5 +1,5 @@
 import { distanceInMeters } from "@/lib/facilities/geo";
-import { slotLabel, type EditableShop, type EditableVendor } from "@/app/(public)/map/types/editableShop";
+import { slotName, type EditableShop, type EditableVendor } from "@/app/(public)/map/types/editableShop";
 
 /** 現場の記録と区画の位置が、これ以内なら「反映済み」とみなす（反映すると同じ座標になる）距離（m） */
 export const APPLIED_DISTANCE_M = 1;
@@ -20,7 +20,7 @@ export type FieldReviewRow = {
   vendorName: string;
   /** 区画が無い（unplaced）ときは null */
   locationId: string | null;
-  /** 区画の表示用の番号（住所録の番号があればそれ、無ければ店番）。区画が無いときは null */
+  /** 区画の呼び名（住所番号。無ければ「住所未設定」と見分ける番号）。区画が無いときは null */
   stallLabel: string | null;
   recordedStoreNumber: number | null;
   storeNumberMismatch: boolean;
@@ -60,7 +60,7 @@ export function buildFieldReviewRows(shops: EditableShop[], vendors: EditableVen
         : distanceM <= APPLIED_DISTANCE_M
           ? "applied"
           : "pending";
-    rows.push({ ...base, locationId: shop.locationId, stallLabel: slotLabel(shop), storeNumberMismatch, distanceM, status, from });
+    rows.push({ ...base, locationId: shop.locationId, stallLabel: slotName(shop), storeNumberMismatch, distanceM, status, from });
   }
 
   const order: Record<FieldReviewStatus, number> = { needsCheck: 0, pending: 1, unplaced: 2, shared: 3, applied: 4 };
