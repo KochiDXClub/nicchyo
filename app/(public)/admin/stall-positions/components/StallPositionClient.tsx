@@ -70,6 +70,10 @@ function PositionSheet({ market, loaded, lock }: { market: string | null; loaded
     setSelectedId(id);
     setAim(null);
   };
+  // 選択中の点を押しても地図は動かないので、合わせた位置を捨てない
+  const pick = (id: string) => {
+    if (!saving && id !== current.id) select(id);
+  };
   const step = (by: number) => {
     setMessage(null);
     select(dots[index + by].id);
@@ -115,7 +119,7 @@ function PositionSheet({ market, loaded, lock }: { market: string | null; loaded
             {dots.map((dot, i) => <option key={dot.id} value={dot.id}>{placeName(places[i])}（{dot.recorded ? "記録済み" : "推定"}）</option>)}
           </AdminSelect>
         </AdminField>
-        <PositionMap dots={dots} selectedId={current.id} start={current} onAim={setAim} onPick={(id) => !saving && select(id)} />
+        <PositionMap dots={dots} selectedId={current.id} start={current} onAim={setAim} onPick={pick} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <AdminButton disabled={saving || index === 0} onClick={() => step(-1)}>前の区画</AdminButton>
           <AdminButton variant="primary" className="col-span-2 row-start-1" loading={saving} loadingText="記録しています" onClick={() => void save()}>十字の位置で記録</AdminButton>
